@@ -50,7 +50,7 @@ func (input *editorInput) applyPicker(r *web.Request) (*imagePicker, error) {
 	}
 
 	picker := &imagePicker{Locale: input.PickerLocale, Search: input.ImageSearch, Alt: input.ImageAlt}
-	query, err := media.SearchImages(input.ImageSearch)
+	query, err := media.SearchImages(r, input.ImageSearch)
 	if err != nil {
 		return picker, catalog.Invalid("image_search", lang.Get(r, "Enter a valid file name."))
 	}
@@ -72,10 +72,10 @@ func (input *editorInput) applyPicker(r *web.Request) (*imagePicker, error) {
 			return picker, nil
 		}
 		var invalid validation.Errors
-		catalog.CheckText(&invalid, "image_alt", input.ImageAlt, 300, false, false)
+		catalog.CheckText(ctx, &invalid, "image_alt", input.ImageAlt, 300, false, false)
 		markup := fmt.Sprintf(`<img data-media-id="%d" alt="%s">`, image.ID, html.EscapeString(input.ImageAlt))
 		updated := strings.TrimSpace(*body + "\n" + markup)
-		catalog.CheckText(&invalid, field, updated, pageBodyLimit, false, true)
+		catalog.CheckText(ctx, &invalid, field, updated, pageBodyLimit, false, true)
 		if len(invalid) != 0 {
 			return picker, &web.InputError{Fields: invalid}
 		}

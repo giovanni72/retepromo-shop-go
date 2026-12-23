@@ -96,7 +96,9 @@ function saveValue() {
 
 function remove(value?: Value) {
     const name = value?.name ?? props.option.name;
-    const message = value ? `Eliminare il valore «${name}»?` : `Eliminare l’opzione «${name}» e tutti i suoi valori?`;
+    const message = value
+        ? tr('Delete the value «:name»?', { name })
+        : tr('Delete the option «:name» and all its values?', { name });
     if (!window.confirm(message)) return;
     removing.value = name;
     removal.clearErrors();
@@ -112,7 +114,7 @@ function remove(value?: Value) {
 
 <template>
     <Head :title="option.name" />
-    <PageHeader :title="option.name" :back-href="base" back-label="Opzioni prodotto" />
+    <PageHeader :title="option.name" :back-href="base" :back-label="tr('Opzioni prodotto', 'Product options')" />
     <Card :title="tr('Reusable option')" icon="box">
         <form
             class="grid items-start gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_12rem_8rem]"
@@ -207,7 +209,7 @@ function remove(value?: Value) {
                     <div class="flex min-w-0 flex-1 items-baseline gap-3">
                         <span
                             class="min-w-7 text-right text-sm tabular-nums text-zinc-600"
-                            :aria-label="'Posizione ' + value.sort_order"
+                            :aria-label="tr('Posizione', 'Sort position') + ' ' + value.sort_order"
                         >
                             {{ value.sort_order }}
                         </span>
@@ -223,7 +225,7 @@ function remove(value?: Value) {
                             type="button"
                             size="sm"
                             variant="secondary"
-                            :aria-label="'Modifica ' + value.name"
+                            :aria-label="tr('Modifica', 'Edit') + ' ' + value.name"
                             @click="editValue(value)"
                         >
                             {{ tr('Edit') }}
@@ -233,7 +235,7 @@ function remove(value?: Value) {
                             type="button"
                             variant="danger-text"
                             :disabled="removal.processing"
-                            :aria-label="'Elimina ' + value.name"
+                            :aria-label="tr('Elimina', 'Delete') + ' ' + value.name"
                             @click="remove(value)"
                         >
                             {{ tr('Delete') }}

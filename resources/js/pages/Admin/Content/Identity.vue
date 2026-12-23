@@ -91,7 +91,7 @@ const canWrite = () => allowed('settings.write');
                 :error="form.errors.name"
             />
             <div class="grid gap-4 sm:grid-cols-2">
-                <ImageField v-model="logo" :label="storeLogoLabel" :error="form.errors.logo_media_id" />
+                <ImageField v-model="logo" :label="storeLogoLabel()" :error="form.errors.logo_media_id" />
                 <ImageField v-model="favicon" :label="tr('Icon of the card')" :error="form.errors.favicon_media_id" />
             </div>
         </Card>
@@ -130,7 +130,15 @@ const canWrite = () => allowed('settings.write');
             </label>
         </Card>
         <Alert v-if="form.errors.revision" tone="error">{{ form.errors.revision }}</Alert>
-        <FormActionBar v-if="canWrite()" message="Salva per aggiornare vetrina, email e documenti.">
+        <FormActionBar
+            v-if="canWrite()"
+            :message="
+                tr(
+                    'Salva per aggiornare vetrina, email e documenti.',
+                    'Save to update the storefront, emails and documents.',
+                )
+            "
+        >
             <Button type="submit" icon="check" :disabled="form.processing || !form.isDirty">{{
                 tr('Save Settings')
             }}</Button>

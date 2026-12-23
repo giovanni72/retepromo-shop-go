@@ -79,7 +79,7 @@ func renderEditor(r *web.Request, productID, variantID int64, draft *variantForm
 			draft.PriceMode != settings.PriceMode || draft.Currency != settings.Currency ||
 			(existing != nil && (draft.Revision == nil || *draft.Revision != existing.Revision))
 		if stale && len(issues) == 0 {
-			issues.Add("revision", "La variante o le impostazioni del prodotto sono cambiate. Riapri la scheda prima di continuare.")
+			issues.Add("revision", lang.Get(r, "The variant or product settings changed. Reopen the form before continuing."))
 		}
 		props["stale"] = stale
 		if !stale && draft.Action != "" {

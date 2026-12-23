@@ -93,7 +93,7 @@ func previewEditor(r *web.Request, id int64, input editorInput, issues validatio
 	stale := (id != 0 && (input.Revision == nil || *input.Revision != product.Revision)) ||
 		input.Currency != settings.Currency || input.PriceMode != settings.PriceMode
 	if stale && len(issues) == 0 {
-		issues.Add("revision", "Il prodotto o le impostazioni fiscali sono cambiati. Riapri la scheda prima di continuare.")
+		issues.Add("revision", lang.Get(r, "The product or tax settings changed. Reopen the form before continuing."))
 	}
 	props := inertia.Props{
 		"section": editorSection(input.Section), "stale": stale,

@@ -36,7 +36,7 @@ type Operation = {
 };
 
 const props = defineProps<{ events: Page<Operation>; area: string }>();
-const title = 'Registro operazioni';
+const title = tr('Registro operazioni', 'Operation log');
 const date = useRegionalDate();
 const area = ref(props.area);
 watch(
@@ -52,54 +52,58 @@ const areas = [
     { value: 'access', label: tr('Access') },
 ];
 const accessEvents: Record<string, string> = {
-    customer_assistance_start: 'Assistenza cliente avviata',
-    customer_assistance_end: 'Assistenza cliente terminata',
-    admin_login: 'Accesso effettuato',
-    admin_logout: 'Sessione terminata',
-    admin_reset_link: 'Email di recupero accodata',
-    admin_password_reset: 'Password reimpostata via email',
-    admin_assisted_reset: 'Password reimpostata con codice di recupero',
+    customer_assistance_start: tr('Assistenza cliente avviata', 'Customer support started'),
+    customer_assistance_end: tr('Assistenza cliente terminata', 'Customer support ended'),
+    admin_login: tr('Accesso effettuato', 'Signed in'),
+    admin_logout: tr('Sessione terminata', 'Session ended'),
+    admin_reset_link: tr('Email di recupero accodata', 'Recovery email queued'),
+    admin_password_reset: tr('Password reimpostata via email', 'Password reset by email'),
+    admin_assisted_reset: tr('Password reimpostata con codice di recupero', 'Password reset with a recovery code'),
 };
-const actions = { INSERT: 'Creazione', UPDATE: 'Modifica', DELETE: 'Eliminazione' };
+const actions = {
+    INSERT: tr('Creazione', 'Created'),
+    UPDATE: tr('Modifica', 'Edit'),
+    DELETE: tr('Eliminazione', 'Deletion'),
+};
 const resources: Record<string, string> = {
-    users: 'Amministratore',
-    admin_roles: 'Ruolo',
-    catalog_products: 'Prodotto',
-    catalog_products_translations: 'Traduzione prodotto',
-    catalog_variants: 'Variante',
-    catalog_categories: 'Categoria',
-    catalog_categories_translations: 'Traduzione categoria',
-    catalog_brands: 'Marchio',
-    catalog_brands_translations: 'Traduzione marchio',
-    catalog_options: 'Opzione',
-    catalog_option_values: 'Valore opzione',
-    catalog_product_categories: 'Categorie del prodotto',
-    store_pages: 'Pagina',
-    store_seo: 'Configurazione SEO',
+    users: tr('Amministratore', 'Administrator'),
+    admin_roles: tr('Ruolo', 'Role'),
+    catalog_products: tr('Prodotto', 'Product'),
+    catalog_products_translations: tr('Traduzione prodotto', 'Product translation'),
+    catalog_variants: tr('Variante', 'Variant'),
+    catalog_categories: tr('Categoria', 'Category'),
+    catalog_categories_translations: tr('Traduzione categoria', 'Category translation'),
+    catalog_brands: tr('Marchio', 'Brand'),
+    catalog_brands_translations: tr('Traduzione marchio', 'Brand translation'),
+    catalog_options: tr('Opzione', 'Option'),
+    catalog_option_values: tr('Valore opzione', 'Option value'),
+    catalog_product_categories: tr('Categorie del prodotto', 'Product categories'),
+    store_pages: tr('Pagina', 'Page'),
+    store_seo: tr('Configurazione SEO', 'SEO configuration'),
     store_home_banners: 'Banner',
-    shop_orders: 'Ordine',
-    shop_order_events: 'Evento ordine',
-    shop_order_status_history: 'Stato dell’ordine',
-    shop_order_commercial_history: 'Revisione ordine',
-    shop_payment_attempts: 'Pagamento dell’ordine',
-    shop_payment_refunds: 'Rimborso del pagamento',
-    shop_order_statuses: 'Configurazione stato ordine',
-    shop_coupons: 'Coupon',
-    shop_checkout_methods: 'Spedizione o pagamento',
-    shop_checkout_settings: 'Impostazioni di checkout',
-    store_identity: 'Configurazione vetrina',
-    store_regional_settings: 'Impostazioni data e ora',
-    store_email_template: 'Template email',
-    store_smtp_settings: 'Impostazioni SMTP',
-    customer_field_policy: 'Campi cliente',
-    customer_registration_settings: 'Registrazione clienti',
-    catalog_tax_settings: 'Impostazioni fiscali',
-    catalog_tax_rates: 'Aliquota',
-    catalog_tax_classes: 'Classe fiscale',
-    catalog_tax_rules: 'Regola fiscale per paese',
-    catalog_tax_zones: 'Zona fiscale',
-    catalog_tax_zone_countries: 'Destinazioni della zona fiscale',
-    catalog_tax_zone_rules: 'Regole della zona fiscale',
+    shop_orders: tr('Ordine', 'Order'),
+    shop_order_events: tr('Evento ordine', 'Order event'),
+    shop_order_status_history: tr('Stato dell’ordine', 'Status of the order'),
+    shop_order_commercial_history: tr('Revisione ordine', 'Order revision'),
+    shop_payment_attempts: tr('Pagamento dell’ordine', 'Order payment'),
+    shop_payment_refunds: tr('Rimborso del pagamento', 'Payment refund'),
+    shop_order_statuses: tr('Configurazione stato ordine', 'Order status configuration'),
+    shop_coupons: tr('Coupon', 'Coupon'),
+    shop_checkout_methods: tr('Spedizione o pagamento', 'Shipping or payment'),
+    shop_checkout_settings: tr('Impostazioni di checkout', 'Checkout configuration'),
+    store_identity: tr('Configurazione vetrina', 'Storefront configuration'),
+    store_regional_settings: tr('Impostazioni data e ora', 'Date and time settings'),
+    store_email_template: tr('Template email', 'Email template'),
+    store_smtp_settings: tr('Impostazioni SMTP', 'SMTP settings'),
+    customer_field_policy: tr('Campi cliente', 'Customer form fields'),
+    customer_registration_settings: tr('Registrazione clienti', 'Customer registration'),
+    catalog_tax_settings: tr('Impostazioni fiscali', 'Tax settings'),
+    catalog_tax_rates: tr('Aliquota', 'Tax rate'),
+    catalog_tax_classes: tr('Classe fiscale', 'Tax class'),
+    catalog_tax_rules: tr('Regola fiscale per paese', 'Tax rule by country'),
+    catalog_tax_zones: tr('Zona fiscale', 'Tax zone'),
+    catalog_tax_zone_countries: tr('Destinazioni della zona fiscale', 'Tax zone destinations'),
+    catalog_tax_zone_rules: tr('Regole della zona fiscale', 'Tax zone rules'),
 };
 </script>
 
@@ -138,7 +142,9 @@ const resources: Record<string, string> = {
                             >{{ tr('Administrator account #') }}{{ event.resource_key }}</template
                         >
                         <template v-else>{{
-                            event.administrator_id ? 'Amministratore #' + event.administrator_id : tr('System')
+                            event.administrator_id
+                                ? tr('Amministratore', 'Administrator') + ' #' + event.administrator_id
+                                : tr('System')
                         }}</template>
                     </p>
                     <p v-if="event.support" class="text-sm">

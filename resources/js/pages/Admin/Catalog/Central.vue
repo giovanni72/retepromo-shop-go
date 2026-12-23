@@ -71,7 +71,7 @@ function localPrice(row: Row) {
     const [numerator, denominator] = props.localMode === 'inclusive' ? [rate, 10000n] : [10000n, rate];
     const local = !convertTax.value ? cents : Number((BigInt(cents) * numerator + denominator / 2n) / denominator);
     if (local > 999999999999) return tr('Price out of limit');
-    return (row.has_options ? 'da ' : '') + money.value.format(local / 100);
+    return (row.has_options ? tr('da', 'starting from') + ' ' : '') + money.value.format(local / 100);
 }
 const images = ref(true);
 const colors = ref(false);
@@ -464,8 +464,10 @@ async function submit() {
                                 >
                             </div>
                             <div class="col-span-2 min-w-0 break-words lg:col-span-1">
-                                <span class="block font-medium">{{ row.brand || 'Senza marchio' }}</span
-                                ><span class="text-xs text-zinc-500">{{ row.category || 'Senza categoria' }}</span>
+                                <span class="block font-medium">{{ row.brand || tr('Senza marchio', 'No brand') }}</span
+                                ><span class="text-xs text-zinc-500">{{
+                                    row.category || tr('Senza categoria', 'No category')
+                                }}</span>
                             </div>
                             <span class="tabular-nums lg:text-right"
                                 ><span class="lg:hidden">{{ tr('Active variants ·') }} </span>{{ row.variants }}</span

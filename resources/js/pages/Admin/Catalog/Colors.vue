@@ -81,8 +81,15 @@ function save() {
 
 function remove(value: Value) {
     const question = value.color?.imported
-        ? `Disattivare il colore di «${value.name}» in ${paletteName.value}? L’importazione non lo riattiverà.`
-        : `Rimuovere il colore di «${value.name}» da ${paletteName.value}?`;
+        ? tr(
+              'Disattivare il colore di «:a» in :b? L’importazione non lo riattiverà.',
+              'Disable the colour of “:a” in :b? The import will not enable it again.',
+              { a: value.name, b: paletteName.value },
+          )
+        : tr('Rimuovere il colore di «:a» da :b?', 'Remove the colour of “:a” from :b?', {
+              a: value.name,
+              b: paletteName.value,
+          });
     if (!window.confirm(question)) return;
     removal.delete(`${base}/${value.id}` + query(), {
         preserveScroll: true,
@@ -98,7 +105,7 @@ function remove(value: Value) {
     <PageHeader
         :title="tr('Colours')"
         back-href="/admin/catalog/options"
-        back-label="Opzioni prodotto"
+        :back-label="tr('Opzioni prodotto', 'Product options')"
         :description="tr('Pallini color shown in showcase, general or specific for brand.')"
     />
     <Card :title="tr('Palette')" icon="image">
@@ -180,7 +187,7 @@ function remove(value: Value) {
                             type="button"
                             size="sm"
                             variant="secondary"
-                            :aria-label="'Modifica il colore di ' + value.name"
+                            :aria-label="tr('Modifica il colore di', 'Edit the colour of') + ' ' + value.name"
                             @click="edit(value)"
                         >
                             {{ value.color ? tr('Edit') : tr('Set') }}
@@ -191,7 +198,7 @@ function remove(value: Value) {
                             size="sm"
                             variant="secondary"
                             :disabled="removal.processing"
-                            :aria-label="'Rimuovi il colore di ' + value.name"
+                            :aria-label="tr('Rimuovi il colore di', 'Remove the colour of') + ' ' + value.name"
                             @click="remove(value)"
                         >
                             {{ tr('Remove') }}
@@ -219,12 +226,12 @@ function remove(value: Value) {
                         v-model="form.hex_codes[index]"
                         type="color"
                         class="h-10 w-12 cursor-pointer rounded-lg border border-zinc-300 bg-white p-1"
-                        :aria-label="`Scegli il colore ${index + 1}`"
+                        :aria-label="tr('Scegli il colore :a', 'Choose colour :a', { a: index + 1 })"
                     />
                     <ModelInput
                         v-model="form.hex_codes[index]"
                         :id="`color-hex-${index}`"
-                        :label="index ? `Colore ${index + 1}` : tr('Colour')"
+                        :label="index ? tr('Colore :a', 'Colour :a', { a: index + 1 }) : tr('Colour')"
                         maxlength="7"
                         pattern="#[0-9a-fA-F]{6}"
                         required
@@ -234,7 +241,7 @@ function remove(value: Value) {
                         type="button"
                         size="sm"
                         variant="secondary"
-                        :aria-label="`Togli il colore ${index + 1}`"
+                        :aria-label="tr('Togli il colore :a', 'Remove colour :a', { a: index + 1 })"
                         @click="form.hex_codes.splice(index, 1)"
                     >
                         {{ tr('Remove [2]') }}

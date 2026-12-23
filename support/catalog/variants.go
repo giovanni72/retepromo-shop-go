@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -16,13 +17,13 @@ import (
 
 func CheckVariantValues(ctx context.Context, optionIDs, valueIDs []int64) error {
 	if len(optionIDs) == 0 || len(optionIDs) != len(valueIDs) {
-		return Invalid("value_ids", "Scegli un valore per ogni opzione del prodotto.")
+		return Invalid("value_ids", lang.Get(ctx, "Choose a value for each product option."))
 	}
-	const invalidValue = "La combinazione contiene un valore estraneo a una delle opzioni."
+	const invalidValue = "The combination contains a value that does not belong to one of the options."
 	owners := make(map[int64]int64, len(valueIDs))
 	for i, id := range valueIDs {
 		if _, seen := owners[id]; id <= 0 || seen || optionIDs[i] <= 0 {
-			return Invalid("value_ids", invalidValue)
+			return Invalid("value_ids", lang.Get(ctx, invalidValue))
 		}
 		owners[id] = optionIDs[i]
 	}
@@ -31,11 +32,11 @@ func CheckVariantValues(ctx context.Context, optionIDs, valueIDs []int64) error 
 		return err
 	}
 	if len(values) != len(owners) {
-		return Invalid("value_ids", invalidValue)
+		return Invalid("value_ids", lang.Get(ctx, invalidValue))
 	}
 	for _, value := range values {
 		if owners[value.ID] != value.OptionID {
-			return Invalid("value_ids", invalidValue)
+			return Invalid("value_ids", lang.Get(ctx, invalidValue))
 		}
 	}
 	return nil
@@ -74,7 +75,7 @@ func (form *VariantFields) SaveVariant(ctx context.Context, productID, variantID
 			return err
 		}
 		if form.Revision == nil || *form.Revision != existing.Revision {
-			return Invalid("revision", "La variante è cambiata. Ricarica la pagina prima di riprovare.")
+			return Invalid("revision", lang.Get(ctx, "The variant changed. Reload the page before trying again."))
 		}
 	}
 	stock := existing.Stock
@@ -90,7 +91,7 @@ func (form *VariantFields) SaveVariant(ctx context.Context, productID, variantID
 		var valid bool
 		image, valid = media.ParseReference(form.ImageKey.Value, ValidImage)
 		if !valid {
-			return Invalid("image_key", "Scegli un’immagine valida dalla libreria.")
+			return Invalid("image_key", lang.Get(ctx, "Choose a valid image from the library."))
 		}
 	}
 	if image.MediaID != nil && (existing.MediaID == nil || *image.MediaID != *existing.MediaID) && !canReadMedia {
@@ -108,7 +109,7 @@ func (form *VariantFields) SaveVariant(ctx context.Context, productID, variantID
 		if raw := form.SpecialPrice.Value; raw != nil && *raw != "" {
 			n, valid := PriceCents(*raw)
 			if !valid || n <= 0 || n >= price {
-				return Invalid("special_price", "Inserisci un prezzo speciale positivo inferiore al prezzo ordinario.")
+				return Invalid("special_price", lang.Get(ctx, "Enter a positive special price lower than the regular price."))
 			}
 			values["special_cents"] = n
 		}
@@ -126,9 +127,9 @@ func (form *VariantFields) SaveVariant(ctx context.Context, productID, variantID
 	}
 	switch Constraint(err) {
 	case "catalog_variants_sku_unique":
-		err = Invalid("sku", "Questo SKU è già assegnato a una variante.")
+		err = Invalid("sku", lang.Get(ctx, "This SKU is already assigned to a variant."))
 	case "catalog_variants_unique_values":
-		err = Invalid("value_ids", "Questa combinazione di opzioni esiste già.")
+		err = Invalid("value_ids", lang.Get(ctx, "This combination of options already exists."))
 	}
 	if err != nil {
 		return err
@@ -142,17 +143,17 @@ func (form *VariantFields) SaveVariant(ctx context.Context, productID, variantID
 func (f *VariantFields) validated(ctx context.Context, optionIDs []int64, stock int) (int64, error) {
 	var invalid validation.Errors
 	if !ValidCode(f.SKU) {
-		invalid.Add("sku", "Inserisci uno SKU valido, fino a 64 caratteri.")
+		invalid.Add("sku", lang.Get(ctx, "Enter a valid SKU of up to 64 characters."))
 	}
 	price, valid := PriceCents(f.Price)
 	if !valid {
-		invalid.Add("price", "Inserisci un prezzo da 0 con al massimo due decimali.")
+		invalid.Add("price", lang.Get(ctx, "Enter a price of 0 or more with up to two decimals."))
 	}
 	if stock < 0 || stock > MaxQuantity {
-		invalid.Add("stock", "Inserisci una giacenza da 0 a 999999.")
+		invalid.Add("stock", lang.Get(ctx, "Enter a stock quantity from 0 to 999999."))
 	}
 	if len(optionIDs) == 0 || len(optionIDs) != len(f.ValueIDs) {
-		invalid.Add("value_ids", "Scegli un valore per ogni opzione del prodotto.")
+		invalid.Add("value_ids", lang.Get(ctx, "Choose a value for each product option."))
 	}
 	if len(invalid) != 0 {
 		return 0, &web.InputError{Fields: invalid}

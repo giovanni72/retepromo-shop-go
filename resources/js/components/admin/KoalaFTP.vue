@@ -87,7 +87,7 @@ function save() {
                 <ModelInput
                     id="koala-ftp-password"
                     v-model="form.password"
-                    label="Password FTP"
+                    :label="tr('Password FTP', 'FTP password')"
                     type="password"
                     autocomplete="new-password"
                     maxlength="1024"

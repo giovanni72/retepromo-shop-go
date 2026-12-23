@@ -1,3 +1,4 @@
+import { interfaceText as t } from './interfaceText.ts';
 import { ref } from 'vue';
 export type Line = {
     configuration_id?: string;
@@ -16,7 +17,7 @@ export type Customer = { id: number; first_name: string; last_name: string; emai
 type SearchResult = Item | Customer;
 export async function lookup<T>(path: string): Promise<T> {
     const response = await fetch(path, { headers: { Accept: 'application/json' } });
-    if (!response.ok) throw new Error('Richiesta non riuscita.');
+    if (!response.ok) throw new Error(t('Richiesta non riuscita.', 'Request failed.'));
     return response.json();
 }
 export function useDraftSearch(props: {
@@ -43,7 +44,7 @@ export function useDraftSearch(props: {
             else searchResults.value.customers = found as Customer[];
             searchDone.value[kind] = true;
         } catch {
-            lookupError.value = 'La ricerca non è disponibile. Riprova.';
+            lookupError.value = t('La ricerca non è disponibile. Riprova.', 'Search is unavailable. Try again.');
         } finally {
             loading.value[kind] = false;
         }

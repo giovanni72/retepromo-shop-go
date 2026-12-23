@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 )
 
@@ -22,14 +23,12 @@ type OptionValueFilter struct {
 
 func (filter *OptionValueFilter) Valid() bool {
 	filter.Search = strings.TrimSpace(filter.Search)
-	var invalid validation.Errors
-	CheckText(&invalid, "q", filter.Search, 80, false, false)
-	return len(invalid) == 0
+	return ValidText(filter.Search, 80, false, false)
 }
 
-func CheckOptionPosition(invalid *validation.Errors, field string, order int) {
+func CheckOptionPosition(ctx context.Context, invalid *validation.Errors, field string, order int) {
 	if order < 0 || order > 9999 {
-		invalid.Add(field, "Inserisci una posizione da 0 a 9999.")
+		invalid.Add(field, lang.Get(ctx, "Enter a position from 0 to 9999."))
 	}
 }
 

@@ -128,7 +128,12 @@ const canWrite = () => allowed('registration.write');
         <FormActionBar
             v-if="canWrite()"
             :message="
-                form.isDirty ? 'Ci sono modifiche da salvare.' : 'Scegli quali campi mostrare e quali richiedere.'
+                form.isDirty
+                    ? tr('Ci sono modifiche da salvare.', 'There are unsaved changes.')
+                    : tr(
+                          'Scegli quali campi mostrare e quali richiedere.',
+                          'Choose which fields to show and which to require.',
+                      )
             "
         >
             <Button type="submit" icon="check" :disabled="form.processing || !form.isDirty">{{

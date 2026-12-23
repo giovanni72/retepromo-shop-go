@@ -71,10 +71,13 @@ async function inspectNetwork() {
     try {
         findings.value = await jsonRequest<Finding[]>('/admin/shops/integrity');
         const count = findings.value.length;
-        logLine(count ? 'error' : 'ok', 'integrità rete: ' + (count ? count + ' anomalie' : 'nessuna anomalia'));
+        logLine(
+            count ? 'error' : 'ok',
+            'integrità rete: ' + (count ? count + ' anomalie' : tr('nessuna anomalia', 'no anomalies')),
+        );
     } catch {
         inspectionError.value = true;
-        logLine('error', 'integrità rete: verifica non completata');
+        logLine('error', tr('integrità rete: verifica non completata', 'network integrity: check not completed'));
     } finally {
         inspecting.value = false;
     }
@@ -95,7 +98,7 @@ const {
 } = useFleetDirectory(fleetEnabled, toRef(props, 'nodes'));
 const entries = computed(() => shopEntries(stores.value, props.fleet ? rows.value : []));
 const nodeName = (id: string) =>
-    (props.nodes ?? []).find((n) => n.id === id)?.name ?? (id === 'local' ? 'Nodo locale' : id);
+    (props.nodes ?? []).find((n) => n.id === id)?.name ?? (id === 'local' ? tr('Nodo locale', 'Local node') : id);
 
 const initial = readShopsUrl(usePage().url);
 const tab = ref<ShopTab>(initial.tab);
@@ -206,10 +209,13 @@ async function refresh(store: Store) {
         const value = await jsonRequest<Store>('/admin/shops/health', 'post', { reference: store.reference });
         if (value.revision === store.revision) Object.assign(store, value);
         const problem = storeIssues(store).find((issue) => issue.tone !== 'info');
-        logLine(problem ? 'error' : 'ok', store.domain + ': ' + (problem?.text ?? 'servizi verificati'));
+        logLine(
+            problem ? 'error' : 'ok',
+            store.domain + ': ' + (problem?.text ?? tr('servizi verificati', 'services checked')),
+        );
     } catch {
         checkError.value = store.reference;
-        logLine('error', store.domain + ': verifica non riuscita');
+        logLine('error', store.domain + ': ' + tr('verifica non riuscita', 'check failed'));
     } finally {
         checking.value = '';
     }
@@ -285,8 +291,8 @@ async function enterShop(store: Store) {
         if (tab && !tab.closed) tab.location.replace(result.target);
         choose();
         supportNotice.value = revoke
-            ? 'Assistenza revocata su ' + store.domain
-            : 'Assistenza autorizzata su ' + store.domain;
+            ? tr('Assistenza revocata su', 'Support access revoked on') + ' ' + store.domain
+            : tr('Assistenza autorizzata su', 'Support access granted on') + ' ' + store.domain;
         logLine('ok', store.domain + ': assistenza ' + (revoke ? 'revocata' : 'autorizzata'));
     } catch (e) {
         tab?.close();
@@ -302,9 +308,9 @@ const setup = ref<{ store: Store; url: string; code: string; kind: 'setup' | 'lo
 const editor = ref<HTMLFormElement>();
 const resultBox = ref<HTMLElement>();
 const titles = {
-    setup: 'Configurazione del cliente',
-    login: 'Accesso per il setup assistito',
-    handover: 'Consegna al cliente',
+    setup: tr('Configurazione del cliente', 'Customer setup'),
+    login: tr('Accesso per il setup assistito', 'Access for assisted setup'),
+    handover: tr('Consegna al cliente', 'Handover to customer'),
 };
 watch(setup, (value, _, onCleanup) => {
     if (value?.kind !== 'login') return;
@@ -326,8 +332,12 @@ function removed(store: Store, backup: string) {
     if (selected.value === store.domain) selected.value = '';
     removalNotice.value =
         store.domain +
-        ' eliminato. ' +
-        (backup ? 'Backup salvato sul server in SHOPS_ROOT/' + backup : tr('No backup created.'));
+        ' ' +
+        tr('eliminato.', 'deleted.') +
+        ' ' +
+        (backup
+            ? tr('Backup salvato sul server in SHOPS_ROOT/', 'Backup saved on the server in SHOPS_ROOT/') + backup
+            : tr('No backup created.'));
     logLine('ok', removalNotice.value);
 }
 function choose(shop?: Store, access = false, restart = false) {
@@ -438,12 +448,12 @@ async function submit() {
                 password: password.value,
             });
             password.value = '';
-            progress.value = 'Preparazione del negozio…';
+            progress.value = tr('Preparazione del negozio…', 'Preparing the store…');
             const result = 'token' in ticket ? await waitForStore(ticket.token) : ticket;
             if (result.store.nodeId === 'local') stores.value.unshift(result.store);
             else void loadDirectory();
             if (result.invitation) {
-                invitationNotice.value = 'Negozio creato. ' + result.invitation;
+                invitationNotice.value = tr('Negozio creato.', 'Store created.') + ' ' + result.invitation;
                 invitationRevision.value++;
             } else
                 setup.value = {
@@ -452,7 +462,7 @@ async function submit() {
                     url: result.store.url + (result.initialPassword ? '/admin/login' : '/setup'),
                     code: result.initialPassword || result.code || '',
                 };
-            logLine('ok', result.store.domain + ': negozio creato');
+            logLine('ok', result.store.domain + ': ' + tr('negozio creato', 'store created'));
             form.value = blank();
             creating.value = false;
             await open(result.store.domain);
@@ -741,7 +751,7 @@ async function submit() {
                                                     <label class="grid gap-1.5 font-medium text-zinc-900"
                                                         >{{ tr('Primary language')
                                                         }}<select v-model="form.primary" class="form-field font-normal">
-                                                            <option value="it">Italiano</option>
+                                                            <option value="it">{{ tr('Italiano', 'Italian') }}</option>
                                                             <option value="en">{{ tr('English') }}</option>
                                                         </select></label
                                                     >

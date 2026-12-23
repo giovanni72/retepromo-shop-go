@@ -98,7 +98,7 @@ func UpdateProduct(r *web.Request) *web.Response {
 			return sql.ErrNoRows
 		}
 		if f.Revision == nil || *f.Revision != p.Revision {
-			return catalog.Invalid("revision", stale)
+			return catalog.Invalid("revision", lang.Get(ctx, stale))
 		}
 		if err := customization.SaveAssignment(ctx, id, f); err != nil {
 			return err

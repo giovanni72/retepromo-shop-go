@@ -1,3 +1,4 @@
+import { interfaceText as t } from '../../composables/interfaceText.ts';
 export type PhotoPresentation = {
     width: number;
     height: number;
@@ -36,7 +37,11 @@ const layouts = {
 } as const;
 
 const [logoWidth, logoHeight] = layouts.headerLogo.box;
-export const storeLogoLabel = `Logo (dimensioni consigliate: ${logoWidth * 3} × ${logoHeight * 3} px)`;
+export const storeLogoLabel = () =>
+    t('Logo (dimensioni consigliate: :a × :b px)', 'Logo (recommended size: :a × :b px)', {
+        a: logoWidth * 3,
+        b: logoHeight * 3,
+    });
 
 export type PhotoLayout = keyof typeof layouts;
 

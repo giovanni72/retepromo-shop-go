@@ -47,7 +47,7 @@ func editUnsaved(r *web.Request, id int64, input draftUpdate, details checkout.D
 		props["previewIssues"] = issues
 	}
 	if *input.Revision != draft.Revision {
-		props["previewIssues"] = map[string][]string{"review": {"La bozza è cambiata. Riaprila per continuare."}}
+		props["previewIssues"] = map[string][]string{"review": {lang.Get(r, "The draft has changed. Reopen it to continue.")}}
 		props["stale"] = true
 		input.Action = ""
 	}
@@ -91,7 +91,7 @@ func applyEditorAction(r *web.Request, draft *checkout.AdminDraft, input draftUp
 			}
 			return nil
 		}
-		props["previewIssues"] = map[string][]string{"details.lines": {"Cerca nuovamente l’articolo per aggiungerlo."}}
+		props["previewIssues"] = map[string][]string{"details.lines": {lang.Get(r, "Search for the item again to add it.")}}
 	case "remove":
 		index, err := strconv.Atoi(value)
 		if err == nil && index >= 0 && index < len(details.Lines) {

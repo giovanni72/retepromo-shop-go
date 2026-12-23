@@ -2,6 +2,8 @@
 import { Link } from '@inertiajs/vue3';
 
 import Icon from './Icon.vue';
+import { useInterfaceLanguage } from '../composables/interfaceLanguage';
+const tr = useInterfaceLanguage({});
 
 defineProps<{
     title: string;
@@ -19,7 +21,7 @@ defineProps<{
             class="group inline-flex w-fit items-center gap-1.5 text-sm font-medium text-zinc-600 transition-colors hover:text-mare-800"
         >
             <Icon name="arrow-left" size="md" class="transition-transform group-hover:-translate-x-0.5" />
-            {{ backLabel ?? 'Indietro' }}
+            {{ backLabel ?? tr('Indietro', 'Back') }}
         </Link>
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="flex min-w-0 flex-col gap-1.5">

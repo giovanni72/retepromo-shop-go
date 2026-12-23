@@ -68,7 +68,7 @@ const action = 'text-sm font-medium whitespace-nowrap text-brand-800 hover:under
                         <dd class="font-medium wrap-anywhere text-zinc-900">{{ fullName }}</dd>
                     </div>
                     <div>
-                        <dt class="text-zinc-600">Email</dt>
+                        <dt class="text-zinc-600">{{ tr('Email', 'Email') }}</dt>
                         <dd class="font-medium wrap-anywhere text-zinc-900">{{ profile.email }}</dd>
                     </div>
                     <div v-if="profile.phone">

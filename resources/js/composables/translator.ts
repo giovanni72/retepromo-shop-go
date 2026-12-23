@@ -32,15 +32,15 @@ export function translator<A extends Dictionary>(
         return Object.hasOwn(shared, key) ? shared[key] : undefined;
     }
 
-    function text(italian: string, english: string): string;
+    function text(italian: string, english: string, values?: Parameters): string;
     function text(key: Keys<A, Phrase> | Keys<typeof common, string>, values?: Parameters): string;
-    function text(key: string, values: Parameters | string = {}): string {
+    function text(key: string, values: Parameters | string = {}, parameters: Parameters = {}): string {
         if (typeof values === 'string') {
             if (bilingual[values] === key) {
                 const translated = overrides?.()?.[values] ?? builtin(locale(), values);
-                if (typeof translated === 'string') return translated;
+                if (typeof translated === 'string') return interpolate(translated, parameters);
             }
-            return base() === 'en' ? values : key;
+            return interpolate(base() === 'en' ? values : key, parameters);
         }
         const entry = line(key);
         const id = typeof entry === 'object' && 'id' in entry && entry.id ? entry.id : key;

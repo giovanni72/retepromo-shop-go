@@ -153,7 +153,7 @@ function move(event: KeyboardEvent) {
                             data-row
                             class="tree-row pr-3 pl-7 font-mono text-[12.5px]"
                             :aria-current="shop === entry.domain ? 'page' : undefined"
-                            :aria-label="'Apri ' + entry.name + ' · ' + entry.domain"
+                            :aria-label="tr('Apri', 'Open') + ' ' + entry.name + ' · ' + entry.domain"
                             :title="[entry.name, ...entry.issues.map((issue) => issue.text)].join(' · ')"
                             @click="emit('shop', entry.domain)"
                         >

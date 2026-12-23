@@ -13,6 +13,8 @@ import { countryOptions, methodKinds, type MethodDraft } from '../../types/check
 import type { OrderStatus } from '../../types/orders';
 
 import { useAdminPermissions } from '../../composables/adminPermissions';
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+const tr = useInterfaceLanguage({});
 const can = useAdminPermissions();
 const props = defineProps<{
     managedPayments?: boolean;
@@ -27,13 +29,17 @@ const props = defineProps<{
 const form = defineModel<MethodDraft>({ required: true });
 const shipping = computed(() => shippingKinds.includes(form.value.kind));
 const freeShipping = computed(() => form.value.kind === freeShippingKind);
-const fixedCost = computed(() => (form.value.price_mode === 'inclusive' ? 'Costo IVA inclusa' : 'Costo IVA esclusa'));
+const fixedCost = computed(() =>
+    form.value.price_mode === 'inclusive'
+        ? tr('Costo IVA inclusa', 'Cost including VAT')
+        : tr('Costo IVA esclusa', 'Cost excluding VAT'),
+);
 const editableKinds = computed(() =>
-    props.provider ? [{ value: 'online_checkout', label: 'Pagamento online' }] : methodKinds,
+    props.provider ? [{ value: 'online_checkout', label: tr('Pagamento online', 'Online payment') }] : methodKinds,
 );
 const destinations = computed(() => countryOptions(props.countries));
 const classes = computed(() => [
-    { value: '', label: 'Classe predefinita' },
+    { value: '', label: tr('Classe predefinita', 'Default class') },
     ...props.taxClasses.filter((item) => item.active).map(({ id, name }) => ({ value: String(id), label: name })),
 ]);
 </script>
@@ -44,24 +50,24 @@ const classes = computed(() => [
         id="method-kind"
         name="kind"
         v-model="form.kind"
-        label="Tipo"
+        :label="tr('Tipo', 'Type')"
         :options="editableKinds"
         :disabled="fixedKind || !!provider"
         :error="errors.kind"
     />
     <p v-if="provider === 'payment-paypal' && form.currency === 'RON'" class="text-sm text-red-700">
-        PayPal non è disponibile per la valuta RON.
+        {{ tr('PayPal non è disponibile per la valuta RON.', 'PayPal is not available for the RON currency.') }}
     </p>
     <p v-else-if="provider && !paymentProviders[provider]" class="text-sm text-zinc-600">
-        Configura le credenziali di
-        {{ provider === 'stripe' ? 'Stripe' : provider === 'payment-paypal' ? 'PayPal' : provider }} sul server per
-        attivare il metodo.
+        {{ tr('Configura le credenziali di', 'Configure the credentials for') }}
+        {{ provider === 'stripe' ? 'Stripe' : provider === 'payment-paypal' ? 'PayPal' : provider }}
+        {{ tr('sul server per attivare il metodo.', 'on the server to enable the method.') }}
     </p>
     <ModelInput
         id="method-name"
         name="name"
         v-model="form.name"
-        label="Nome"
+        :label="tr('Nome', 'Name')"
         maxlength="100"
         :error="errors.name"
         required
@@ -70,7 +76,7 @@ const classes = computed(() => [
         id="method-name-en"
         name="name_en"
         v-model="form.name_en"
-        label="Nome in inglese"
+        :label="tr('Nome in inglese', 'Name in English')"
         maxlength="100"
         :error="errors.name_en"
     />
@@ -78,18 +84,19 @@ const classes = computed(() => [
         <FormSelect
             id="method-initial-status"
             name="initial_status_id"
-            label="Stato iniziale dell’ordine"
+            :label="tr('Stato iniziale dell’ordine', 'Initial order status')"
             :model-value="String(form.initial_status_id ?? '')"
             :options="[
                 {
                     value: '',
                     label:
-                        'Automatico · ' +
+                        tr('Automatico', 'Automatic') +
+                        ' · ' +
                         (orderStatuses.find((s) => s.is_default)?.name_it ||
                             orderStatuses.find(
                                 (s) => s.role === (form.kind === 'cash_on_delivery' ? 'preparing' : 'awaiting'),
                             )?.name_it ||
-                            'Stato predefinito'),
+                            tr('Stato predefinito', 'Default status')),
                 },
                 ...orderStatuses.map((status) => ({ value: String(status.id), label: status.name_it })),
             ]"
@@ -101,17 +108,26 @@ const classes = computed(() => [
             href="/admin/settings/order-statuses"
             class="w-fit text-sm font-medium text-brand-800 hover:underline"
         >
-            Gestisci stati ordine
+            {{ tr('Gestisci stati ordine', 'Manage order statuses') }}
         </Link>
     </div>
     <fieldset v-if="form.kind === 'bank_transfer'" class="grid gap-3">
-        <legend class="pb-2 text-sm font-semibold">Coordinate per il bonifico</legend>
-        <p class="text-sm text-zinc-600">Per attivare il bonifico, inserisci il beneficiario e un IBAN valido.</p>
+        <legend class="pb-2 text-sm font-semibold">
+            {{ tr('Coordinate per il bonifico', 'Bank transfer details') }}
+        </legend>
+        <p class="text-sm text-zinc-600">
+            {{
+                tr(
+                    'Per attivare il bonifico, inserisci il beneficiario e un IBAN valido.',
+                    'To enable bank transfer, enter the beneficiary and a valid IBAN.',
+                )
+            }}
+        </p>
         <ModelInput
             id="method-bank-beneficiary"
             name="bank_beneficiary"
             v-model="form.bank_beneficiary"
-            label="Beneficiario"
+            :label="tr('Beneficiario', 'Beneficiary')"
             maxlength="160"
             :error="errors.bank_beneficiary"
         />
@@ -129,13 +145,13 @@ const classes = computed(() => [
             v-model="form.bank_bic"
             label="BIC/SWIFT"
             maxlength="14"
-            hint="Inseriscilo per i bonifici internazionali."
+            :hint="tr('Inseriscilo per i bonifici internazionali.', 'Enter it for international transfers.')"
             :error="errors.bank_bic"
         />
     </fieldset>
     <FormTextarea
         id="method-instructions"
-        label="Istruzioni"
+        :label="tr('Istruzioni', 'Instructions')"
         :error="errors.instructions"
         name="instructions"
         v-model="form.instructions"
@@ -144,7 +160,7 @@ const classes = computed(() => [
     />
     <FormTextarea
         id="method-instructions-en"
-        label="Istruzioni in inglese"
+        :label="tr('Istruzioni in inglese', 'Instructions in English')"
         :error="errors.instructions_en"
         name="instructions_en"
         v-model="form.instructions_en"
@@ -158,14 +174,26 @@ const classes = computed(() => [
                 name="threshold"
                 value="0"
             />
-            <p class="text-sm sm:col-span-2">PayPal non applica maggiorazioni al cliente in questo negozio.</p>
+            <p class="text-sm sm:col-span-2">
+                {{
+                    tr(
+                        'PayPal non applica maggiorazioni al cliente in questo negozio.',
+                        'PayPal does not add surcharges for customers in this store.',
+                    )
+                }}
+            </p>
         </template>
         <template v-else-if="freeShipping">
             <input type="hidden" name="fee_kind" value="fixed" />
             <input type="hidden" name="fee" value="0" />
             <input type="hidden" name="threshold" value="0" />
             <p class="rounded-md bg-sabbia-200/30 p-3 text-sm text-zinc-700 sm:col-span-2">
-                La spedizione è gratuita per i paesi serviti, a qualsiasi importo d’ordine.
+                {{
+                    tr(
+                        'La spedizione è gratuita per i paesi serviti, a qualsiasi importo d’ordine.',
+                        'Shipping is free for the countries served, whatever the order amount.',
+                    )
+                }}
             </p>
         </template>
         <template v-else>
@@ -173,10 +201,10 @@ const classes = computed(() => [
                 id="method-fee-kind"
                 name="fee_kind"
                 v-model="form.fee_kind"
-                label="Calcolo del costo"
+                :label="tr('Calcolo del costo', 'Cost calculation')"
                 :options="[
-                    { value: 'fixed', label: 'Importo fisso' },
-                    { value: 'percent', label: 'Percentuale' },
+                    { value: 'fixed', label: tr('Importo fisso', 'Fixed amount') },
+                    { value: 'percent', label: tr('Percentuale', 'Percentage') },
                 ]"
             />
             <ModelInput
@@ -185,14 +213,18 @@ const classes = computed(() => [
                 v-model="form.fee"
                 :label="
                     fixedKind
-                        ? 'Costo o percentuale'
+                        ? tr('Costo o percentuale', 'Cost or percentage')
                         : form.fee_kind === 'percent'
-                          ? 'Percentuale (%)'
+                          ? tr('Percentuale (%)', 'Percentage (%)')
                           : `${fixedCost} (${form.currency})`
                 "
                 :hint="
                     fixedKind
-                        ? `${fixedCost} in ${form.currency} per un importo fisso. Per una percentuale, inserisci solo il numero.`
+                        ? tr(
+                              ':a in :b per un importo fisso. Per una percentuale, inserisci solo il numero.',
+                              ':a in :b for a fixed amount. For a percentage, enter only the number.',
+                              { a: fixedCost, b: form.currency },
+                          )
                         : undefined
                 "
                 :error="errors.fee || errors.currency"
@@ -205,8 +237,10 @@ const classes = computed(() => [
                 v-model="form.threshold"
                 :label="
                     shipping
-                        ? `Consegna gratuita da (${form.currency})`
-                        : `Minimo con consegna IVA inclusa (${form.currency})`
+                        ? tr('Consegna gratuita da (:a)', 'Free delivery from (:a)', { a: form.currency })
+                        : tr('Minimo con consegna IVA inclusa (:a)', 'Minimum with delivery including VAT (:a)', {
+                              a: form.currency,
+                          })
                 "
                 :error="errors.threshold"
                 inputmode="decimal"
@@ -215,7 +249,7 @@ const classes = computed(() => [
             <FormSelect
                 id="method-class"
                 name="tax_class_id"
-                label="Classe IVA"
+                :label="tr('Classe IVA', 'VAT class')"
                 :model-value="String(form.tax_class_id ?? '')"
                 :options="classes"
                 :error="errors.tax_class_id"
@@ -227,7 +261,7 @@ const classes = computed(() => [
             id="method-days"
             name="delivery_days"
             v-model="form.delivery_days"
-            label="Giorni di consegna"
+            :label="tr('Giorni di consegna', 'Delivery days')"
             type="number"
             min="0"
             max="365"
@@ -237,7 +271,7 @@ const classes = computed(() => [
             id="method-sort"
             name="sort_order"
             v-model="form.sort_order"
-            label="Ordinamento"
+            :label="tr('Ordinamento', 'Sort order')"
             type="number"
             min="0"
             max="999999"
@@ -246,9 +280,14 @@ const classes = computed(() => [
     </div>
     <FormMultiSelect
         id="method-destinations"
-        label="Paesi serviti"
+        :label="tr('Paesi serviti', 'Countries served')"
         :hint="
-            shipping ? 'Seleziona almeno un paese per attivare il metodo.' : 'Lascia vuoto per tutti i paesi serviti.'
+            shipping
+                ? tr(
+                      'Seleziona almeno un paese per attivare il metodo.',
+                      'Select at least one country to enable the method.',
+                  )
+                : tr('Lascia vuoto per tutti i paesi serviti.', 'Leave blank for all countries served.')
         "
         :error="errors.countries"
         v-model="form.countries"
@@ -260,8 +299,9 @@ const classes = computed(() => [
         <template v-if="managedPayments && provider">
             <input type="hidden" name="active" :value="String(form.active)" />
             <p class="text-sm">
-                {{ form.active ? 'Attivo' : 'Disattivato' }} · Il proprietario può cambiare lo stato in
-                <Link class="underline" href="/admin/settings/payments">Pagamenti</Link>.
+                {{ form.active ? tr('Attivo', 'Active') : tr('Disattivato', 'Disabled') }} ·
+                {{ tr('Il proprietario può cambiare lo stato in', 'The owner can change the status in') }}
+                <Link class="underline" href="/admin/settings/payments">{{ tr('Pagamenti', 'Payments') }}</Link>.
             </p>
         </template>
         <label v-else class="flex items-center gap-2 text-sm">
@@ -272,7 +312,7 @@ const classes = computed(() => [
                 :aria-describedby="errors.active ? 'method-active-error' : undefined"
                 :aria-invalid="errors.active ? true : undefined"
             />
-            Attivo
+            {{ tr('Attivo', 'Active') }}
         </label>
         <p v-if="errors.active" id="method-active-error" class="text-sm text-red-700">{{ errors.active }}</p>
     </div>

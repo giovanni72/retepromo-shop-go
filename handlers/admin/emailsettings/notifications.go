@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	_ "embed"
+	"slices"
 	"time"
 
 	"go.laravel.com/date"
@@ -22,28 +23,38 @@ import (
 	"app/support/checkout"
 )
 
-var templates = []struct {
+type templateChoice struct {
 	Kind  string `json:"kind"`
 	Label string `json:"label"`
-}{
-	{checkout.ReceiptKind, "Riepilogo ordine"},
-	{"receipt_updated", "Riepilogo aggiornato"},
-	{"receipt_paid", "Ordine confermato e pagato"},
-	{mails.StaffOrder, "Nuovo ordine al personale"},
-	{mails.Payment, "Pagamento ricevuto"},
-	{checkout.StatusCancelled, "Ordine annullato"},
-	{mails.StaffCancel, "Annullamento al personale"},
-	{checkout.StatusRefunded, "Rimborso confermato"},
-	{mails.Shipment, "Ordine spedito"},
-	{mails.Delivery, "Ordine consegnato"},
-	{mails.Tracking, "Tracciamento aggiornato"},
-	{"verification", "Verifica indirizzo email"},
-	{"activation", "Attivazione account cliente"},
-	{"reset", "Recupero password cliente"},
-	{"admin_reset", "Recupero password amministratore"},
-	{"mockup", "Mockup ordine"},
-	{"store_activation", "Configurazione negozio"},
-	{"store_handover", "Consegna negozio"},
+}
+
+var templates = []templateChoice{
+	{checkout.ReceiptKind, "Order summary email"},
+	{"receipt_updated", "Updated order summary"},
+	{"receipt_paid", "Order confirmed and paid"},
+	{mails.StaffOrder, "New order to staff"},
+	{mails.Payment, "Payment received email"},
+	{checkout.StatusCancelled, "Order cancelled email"},
+	{mails.StaffCancel, "Cancellation to staff"},
+	{checkout.StatusRefunded, "Refund confirmed email"},
+	{mails.Shipment, "Order shipped email"},
+	{mails.Delivery, "Order delivered email"},
+	{mails.Tracking, "Tracking updated email"},
+	{"verification", "Email address verification"},
+	{"activation", "Customer account activation"},
+	{"reset", "Customer password recovery"},
+	{"admin_reset", "Administrator password recovery"},
+	{"mockup", "Order mockup email"},
+	{"store_activation", "Store setup email"},
+	{"store_handover", "Store handover email"},
+}
+
+func templateChoices(ctx context.Context) []templateChoice {
+	choices := slices.Clone(templates)
+	for i := range choices {
+		choices[i].Label = lang.Get(ctx, choices[i].Label)
+	}
+	return choices
 }
 
 type notificationLogEntry struct {
@@ -133,7 +144,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return inertia.Render("Admin/Settings/Email", inertia.Props{"settings": settings, "log": log.WithQueryString(),
-		"attempts": attempts, "selected": filter.Selected, "order": filter.OrderID, "view": filter.View, "templates": templates,
+		"attempts": attempts, "selected": filter.Selected, "order": filter.OrderID, "view": filter.View, "templates": templateChoices(r),
 		"transport": transport, "testKey": rand.Text(), "csrfToken": r.Session().Token(),
 		"preview": preview, "emailTemplate": design, "defaultDesign": mails.DefaultDesign(),
 	}).WithHeader("Cache-Control", "no-store")

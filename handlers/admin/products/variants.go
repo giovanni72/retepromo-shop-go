@@ -55,7 +55,7 @@ func saveVariants(ctx context.Context, productID int64, axes []int64, changes []
 			return err
 		}
 		if n != 1 {
-			return catalog.Invalid(fmt.Sprintf("variants.%d.revision", i), "La variante è cambiata. Ricarica la scheda.")
+			return catalog.Invalid(fmt.Sprintf("variants.%d.revision", i), lang.Get(ctx, "The variant changed. Reload the form."))
 		}
 	}
 	for i, row := range changes {

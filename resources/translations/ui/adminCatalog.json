@@ -6,16 +6,25 @@
     "1 item": "1 voce",
     "1 result": "1 risultato",
     "1 selected product": "1 prodotto selezionato",
-    "A product shows the color of its brand and, if it fails, the general color.": "Un prodotto mostra il colore del suo marchio e, se manca, il colore generale.",
+    "A product shows the color of its brand and, if it fails, the general color.": {
+        "en": "A product shows the colour of its brand or, if missing, the general colour.",
+        "it": "Un prodotto mostra il colore del suo marchio e, se manca, il colore generale."
+    },
     "Actions to be applied": "Azioni da applicare",
     "Active": {
         "en": "Active",
         "id": "adminCatalog.active",
         "it": "Attive"
     },
-    "Active change": "Variante attiva",
+    "Active change": {
+        "en": "Active variant",
+        "it": "Variante attiva"
+    },
     "Active in the store": "Attivo nel negozio",
-    "Active promotion": "Attiva promozione",
+    "Active promotion": {
+        "en": "Activate promotion",
+        "it": "Attiva promozione"
+    },
     "Active variant prices excluding VAT": "Prezzo delle varianti attive IVA esclusa",
     "Active variant prices including VAT": "Prezzo delle varianti attive IVA inclusa",
     "Active variants": "Varianti attive",
@@ -24,21 +33,36 @@
     "Add at least one value to each given option.": "Aggiungi almeno un valore a ogni opzione assegnata.",
     "Add category": "Aggiungi categoria",
     "Add combinations in the Variants tab and save the product.": "Aggiungi le combinazioni nella scheda Varianti e salva il prodotto.",
-    "Add to bookcase": "Aggiungi dalla libreria",
+    "Add to bookcase": {
+        "en": "Add from library",
+        "it": "Aggiungi dalla libreria"
+    },
     "Add value": "Aggiungi valore",
-    "Added category": "Categoria aggiuntiva",
+    "Added category": {
+        "en": "Additional category",
+        "it": "Categoria aggiuntiva"
+    },
     "Additional Categories": "Categorie aggiuntive",
     "Address of the logo": "Indirizzo del logo",
-    "Adds missing trademarks and reuses local brands with a corresponding name.": "Aggiunge i marchi mancanti e riusa i marchi locali con un nome corrispondente.",
+    "Adds missing trademarks and reuses local brands with a corresponding name.": {
+        "en": "Adds missing brands and reuses local brands with a matching name.",
+        "it": "Aggiunge i marchi mancanti e riusa i marchi locali con un nome corrispondente."
+    },
     "After": "Dopo",
     "All": "Tutti",
     "All brands": "Tutti i marchi",
-    "All prices will be reset.": "Tutti i prezzi saranno azzerati.",
+    "All prices will be reset.": {
+        "en": "All prices will be set to zero.",
+        "it": "Tutti i prezzi saranno azzerati."
+    },
     "Already received": "Già ricevuto",
     "Also replace custom images of all selected products?": "Sostituire anche le immagini personalizzate di tutti i prodotti selezionati?",
     "Apply actions": "Applica azioni",
     "Ascending": "Crescente",
-    "Assign at least one option in the product card to create variations.": "Assegna almeno un’opzione nella scheda prodotto per creare delle varianti.",
+    "Assign at least one option in the product card to create variations.": {
+        "en": "Assign at least one option in the product form to create variants.",
+        "it": "Assegna almeno un’opzione nella scheda prodotto per creare delle varianti."
+    },
     "Assign attribute": "Assegna attributo",
     "Attribute": "Attributo",
     "Attributes": "Attributi",
@@ -55,13 +79,22 @@
     "Brand in store": "Marchio nel negozio",
     "Brands": "Marchi",
     "Brands of catalogue": "Marchi del catalogo",
-    "Brands of products, with logo and visibility in showcase.": "Marchi dei prodotti, con logo e visibilità in vetrina.",
+    "Brands of products, with logo and visibility in showcase.": {
+        "en": "Product brands, with logo and storefront visibility.",
+        "it": "Marchi dei prodotti, con logo e visibilità in vetrina."
+    },
     "By removing all options you will lose the print code and its exclusions. Continue?": "Rimuovendo tutte le opzioni perderai il codice stampa e le sue esclusioni. Continuare?",
     "Can't read the brands from Koala.": "Impossibile leggere i marchi da Koala.",
     "Can't read the file.": "Impossibile leggere il file.",
     "Cancel": "Annulla",
-    "Catalog categories tree and their visibility in showcase.": "Albero delle categorie del catalogo e loro visibilità in vetrina.",
-    "Catalogue fees": "Attributi del catalogo",
+    "Catalog categories tree and their visibility in showcase.": {
+        "en": "Catalogue category tree and storefront visibility.",
+        "it": "Albero delle categorie del catalogo e loro visibilità in vetrina."
+    },
+    "Catalogue fees": {
+        "en": "Catalogue attributes",
+        "it": "Attributi del catalogo"
+    },
     "Categories": "Categorie",
     "Categories and brands": "Categorie e marchi",
     "Categories and brands from Koala": "Categorie e marchi da Koala",
@@ -83,18 +116,27 @@
     "Clear filters": "Azzera filtri",
     "Close": "Chiudi",
     "Color pages": "Pagine dei colori",
-    "Color with balls": "Colore con pallini",
+    "Color with balls": {
+        "en": "Colour with swatches",
+        "it": "Colore con pallini"
+    },
     "Colors of": "Colori di",
     "Colour": "Colore",
     "Colours": "Colori",
     "Columns": "Colonne",
     "Combination": "Combinazione",
-    "Comparison of lies": "Confronto giacenza",
+    "Comparison of lies": {
+        "en": "Stock comparison",
+        "it": "Confronto giacenza"
+    },
     "Complete the missing logos": "Completa i loghi mancanti",
     "Configure the Koala source to read the brands.": "Configura la sorgente Koala per leggere i marchi.",
     "Connected": "Collegato",
     "Content JSON": "Contenuto JSON",
-    "Create a brand name": "Crea marchio",
+    "Create a brand name": {
+        "en": "Create brand",
+        "it": "Crea marchio"
+    },
     "Create a group before adding attributes.": "Crea un gruppo prima di aggiungere attributi.",
     "Create an option, such as Size or Color, with the values you will use in variants.": "Crea un’opzione, ad esempio Taglia o Colore, con i valori che userai nelle varianti.",
     "Create attribute": "Crea attributo",
@@ -102,7 +144,10 @@
     "Create group": "Crea gruppo",
     "Create option": "Crea opzione",
     "Create product": "Crea prodotto",
-    "Cumula with discounts quantity and coupons": "Cumula con sconti quantità e coupon",
+    "Cumula with discounts quantity and coupons": {
+        "en": "Combine with quantity discounts and coupons",
+        "it": "Cumula con sconti quantità e coupon"
+    },
     "Delete": "Elimina",
     "Delete attribute": "Elimina attributo",
     "Delete category": "Elimina categoria",
@@ -111,11 +156,19 @@
     "Delete permanently": "Elimina definitivamente",
     "Delete product": "Elimina prodotto",
     "Delete products": "Elimina i prodotti",
-    "Delete trademark": "Elimina marchio",
+    "Delete the option «:name» and all its values?": "Eliminare l’opzione «:name» e tutti i suoi valori?",
+    "Delete the value «:name»?": "Eliminare il valore «:name»?",
+    "Delete trademark": {
+        "en": "Delete brand",
+        "it": "Elimina marchio"
+    },
     "Delete variant": "Elimina variante",
     "Descending": "Decrescente",
     "Description": "Descrizione",
-    "Different values (": "Valute diverse (",
+    "Different values (": {
+        "en": "Different currencies (",
+        "it": "Valute diverse ("
+    },
     "Direction": "Direzione",
     "Disabled": {
         "en": "Disabled",
@@ -135,7 +188,10 @@
     "Edit": "Modifica",
     "Edit entry": "Modifica voce",
     "Edit product": "Modifica prodotto",
-    "Elimination in progress…": "Eliminazione in corso…",
+    "Elimination in progress…": {
+        "en": "Deletion in progress…",
+        "it": "Eliminazione in corso…"
+    },
     "Enable": "Attiva",
     "Enable the Koala Import module to read the source.": "Abilita il modulo Importazione Koala per leggere la sorgente.",
     "Enabled": {
@@ -148,16 +204,28 @@
     "English name": "Nome inglese",
     "English translation": "Traduzione inglese",
     "English version": "Versione inglese",
-    "Enter a whole from 0 to": "Inserisci un intero da 0 a",
-    "Enter up to 10 full digits and 2 decimals.": "Inserisci fino a 10 cifre intere e 2 decimali.",
+    "Enter a whole from 0 to": {
+        "en": "Enter a whole number from 0 to",
+        "it": "Inserisci un intero da 0 a"
+    },
+    "Enter up to 10 full digits and 2 decimals.": {
+        "en": "Enter up to 10 whole digits and 2 decimals.",
+        "it": "Inserisci fino a 10 cifre intere e 2 decimali."
+    },
     "Equal": "Uguale",
     "Error": "Errore",
     "Excluding VAT": "IVA esclusa",
     "Filter": "Filtra",
     "Filter variants": "Filtra varianti",
-    "Filters catalogue": "Filtri catalogo",
+    "Filters catalogue": {
+        "en": "Catalogue filters",
+        "it": "Filtri catalogo"
+    },
     "Find SKU or value": "Cerca SKU o valore",
-    "First": "Prima",
+    "First": {
+        "en": "Before",
+        "it": "Prima"
+    },
     "Fixed price or percentage": "Prezzo fisso o percentuale",
     "For variants indicate": "Per le varianti indica",
     "Format": "Formato",
@@ -171,32 +239,71 @@
     "Go to options": "Vai alle opzioni",
     "Group": "Gruppo",
     "Groups of attributes": "Gruppi di attributi",
-    "Here you will find the colors used by the brand products or already defined for him.": "Qui trovi i colori usati dai prodotti del marchio o già definiti per lui.",
+    "Here you will find the colors used by the brand products or already defined for him.": {
+        "en": "Here you will find the colours used by the brand’s products or already defined for it.",
+        "it": "Qui trovi i colori usati dai prodotti del marchio o già definiti per lui."
+    },
     "I confirm removal from the product": "Confermo la rimozione dal prodotto",
     "I confirm the actions on the whole selection": "Confermo le azioni su tutta la selezione",
-    "I confirm the elimination": "Confermo l’eliminazione",
-    "I confirm the elimination of": "Confermo l’eliminazione di",
-    "I confirm the elimination of the variant": "Confermo l’eliminazione della variante",
-    "If empty is generated by the name.": "Se vuoto viene generato dal nome.",
+    "I confirm the elimination": {
+        "en": "I confirm the deletion",
+        "it": "Confermo l’eliminazione"
+    },
+    "I confirm the elimination of": {
+        "en": "I confirm the deletion of",
+        "it": "Confermo l’eliminazione di"
+    },
+    "I confirm the elimination of the variant": {
+        "en": "I confirm the deletion of the variant",
+        "it": "Confermo l’eliminazione della variante"
+    },
+    "If empty is generated by the name.": {
+        "en": "If empty, it is generated from the name.",
+        "it": "Se vuoto viene generato dal nome."
+    },
     "Image": "Immagine",
     "Image (print, camouflage, texture)": "Immagine (stampe, mimetico, texture)",
-    "Image variant": "Immagine variante",
+    "Image variant": {
+        "en": "Variant image",
+        "it": "Immagine variante"
+    },
     "Images": "Immagini",
-    "Images for product": "Immagini per prodotto",
-    "Import and update prices not available.": "). Importazione e aggiornamento prezzi non disponibili.",
+    "Images for product": {
+        "en": "Images per product",
+        "it": "Immagini per prodotto"
+    },
+    "Import and update prices not available.": {
+        "en": "). Import and price update are not available.",
+        "it": "). Importazione e aggiornamento prezzi non disponibili."
+    },
     "Import brands": "Importa marchi",
     "Import brands and complete the missing logos if available.": "Importa i marchi e completa i loghi mancanti, se disponibili.",
-    "Import by Koala": "Importazione da Koala",
+    "Import by Koala": {
+        "en": "Import from Koala",
+        "it": "Importazione da Koala"
+    },
     "Import categories": "Importa categorie",
-    "Import categories and trademarks": "Importa categorie e marchi",
-    "Import charges": "Lotti di importazione",
-    "Import claims in progress and concluded, with their outcome.": "Lotti di importazione in corso e conclusi, con il loro esito.",
+    "Import categories and trademarks": {
+        "en": "Import categories and brands",
+        "it": "Importa categorie e marchi"
+    },
+    "Import charges": {
+        "en": "Import batches",
+        "it": "Lotti di importazione"
+    },
+    "Import claims in progress and concluded, with their outcome.": {
+        "en": "Import batches in progress and completed, with their outcome.",
+        "it": "Lotti di importazione in corso e conclusi, con il loro esito."
+    },
     "Import from Koala": "Importa da Koala",
     "Import in draft": "Importa in bozza",
     "Import main image, gallery and photos of variants": "Importa immagine principale, galleria e foto delle varianti",
     "Import preview": "Anteprima importazione",
     "Import products in draft": "Importa prodotti in bozza",
-    "Import products in draft from a file or source, checking them before posting them.": "Importa prodotti in bozza da un file o da una sorgente, verificandoli prima di pubblicarli.",
+    "Import products in draft from a file or source, checking them before posting them.": {
+        "en": "Import products as drafts from a file or source, checking them before publishing.",
+        "it": "Importa prodotti in bozza da un file o da una sorgente, verificandoli prima di pubblicarli."
+    },
     "Import the products of a brand and its images, if the transfer is configured.": "Importa i prodotti di un marchio e le relative immagini, se il trasferimento è configurato.",
     "Import the tree of categories and brands from the Koala source.": "Importa l’albero delle categorie e i marchi dalla sorgente Koala.",
     "Import the tree of categories or brands with its logos, if available.": "Importa l’albero delle categorie o i marchi con i relativi loghi, se disponibili.",
@@ -209,15 +316,24 @@
     "Imports Koala": "Importazioni Koala",
     "Imports Koala disabled": "Importazioni Koala disabilitate",
     "Imports [2]": {
-        "en": "Imports",
+        "en": "Import history",
         "it": "Storico importazioni"
     },
-    "Imports in draft the products of a brand from the Koala source.": "Importa in bozza i prodotti di un marchio dalla sorgente Koala.",
+    "Imports in draft the products of a brand from the Koala source.": {
+        "en": "Imports the products of a brand from the Koala source as drafts.",
+        "it": "Importa in bozza i prodotti di un marchio dalla sorgente Koala."
+    },
     "Imports products, categories and brands from the Koala source.": "Importa prodotti, categorie e marchi dalla sorgente Koala.",
-    "Imports the products of a trademark": "Importa i prodotti di un marchio",
+    "Imports the products of a trademark": {
+        "en": "Import the products of a brand",
+        "it": "Importa i prodotti di un marchio"
+    },
     "Imports the whole tree with hierarchy, order, status and descriptions available. The already received categories keep the local changes.": "Importa tutto l’albero con gerarchia, ordine, stato e descrizioni disponibili. Le categorie già ricevute mantengono le modifiche locali.",
     "In the store": "Nel negozio",
-    "In the store are shown first the options with the lowest number.": "Nel negozio vengono mostrate prima le opzioni con il numero più basso.",
+    "In the store are shown first the options with the lowest number.": {
+        "en": "In the store, options with the lowest number are shown first.",
+        "it": "Nel negozio vengono mostrate prima le opzioni con il numero più basso."
+    },
     "In use": "In uso",
     "Including VAT": "IVA inclusa",
     "Initial values": "Valori iniziali",
@@ -237,26 +353,44 @@
     "Manage catalog options": "Gestisci le opzioni del catalogo",
     "Manage general colors and brands": "Gestisci i colori generali e dei marchi",
     "Manage groups": "Gestisci gruppi",
-    "Manage lies": "Gestisci giacenza",
+    "Manage lies": {
+        "en": "Manage stock",
+        "it": "Gestisci giacenza"
+    },
     "Manage variants": "Gestisci varianti",
     "Markup": "Ricarico",
-    "Minimum amount": "Quantità minima",
-    "Minor": "Minore",
+    "Minimum amount": {
+        "en": "Minimum quantity",
+        "it": "Quantità minima"
+    },
+    "Minor": {
+        "en": "Lower",
+        "it": "Minore"
+    },
     "Model": "Modello",
     "Model code": "Codice modello",
     "Modified": "Modificato",
-    "Modified the": "Modificato il",
+    "Modified the": {
+        "en": "Modified on",
+        "it": "Modificato il"
+    },
     "Modify variant": "Modifica variante",
     "Modify variant ": "Modifica variante ",
     "Multiple Actions": "Azioni multiple",
-    "Multiple purchases": "Multiplo di acquisto",
+    "Multiple purchases": {
+        "en": "Purchase multiple",
+        "it": "Multiplo di acquisto"
+    },
     "Name": "Nome",
     "Name in English": "Nome in inglese",
     "Name or model": "Nome o modello",
     "Name or slug": "Nome o slug",
     "Name, model, SKU or slug": "Nome, modello, SKU o slug",
     "New attribute": "Nuovo attributo",
-    "New brand name": "Nuovo marchio",
+    "New brand name": {
+        "en": "New brand",
+        "it": "Nuovo marchio"
+    },
     "New category": "Nuova categoria",
     "New entry": "Nuova voce",
     "New group": "Nuovo gruppo",
@@ -273,8 +407,14 @@
     "No colour": "Nessun colore",
     "No entries.": "Nessuna voce.",
     "No group of attributes.": "Nessun gruppo di attributi.",
-    "No lot available.": "Nessun lotto disponibile.",
-    "No other attribute assigned to this product.": "Nessun altro attributo assegnabile a questo prodotto.",
+    "No lot available.": {
+        "en": "No batches available.",
+        "it": "Nessun lotto disponibile."
+    },
+    "No other attribute assigned to this product.": {
+        "en": "No other attributes can be assigned to this product.",
+        "it": "Nessun altro attributo assegnabile a questo prodotto."
+    },
     "No other product on this page. Go back to the first page to see previous results.": "Nessun altro prodotto in questa pagina. Torna alla prima pagina per vedere i risultati precedenti.",
     "No product matches the filters.": "Nessun prodotto corrisponde ai filtri.",
     "No product to import.": "Nessun prodotto da importare.",
@@ -291,9 +431,15 @@
     "Not managed": "Non gestita",
     "On the central price": "Sul prezzo centrale",
     "Only model": "Solo modello",
-    "Only used colors without ball": "Solo colori usati senza pallino",
+    "Only used colors without ball": {
+        "en": "Only used colours without a swatch",
+        "it": "Solo colori usati senza pallino"
+    },
     "Open": "Apri",
-    "Open the room": "Apri locale",
+    "Open the room": {
+        "en": "Open local entry",
+        "it": "Apri locale"
+    },
     "Open variant ": "Apri variante ",
     "Operation on catalog": "Operazione sul catalogo",
     "Option": "Opzione",
@@ -309,21 +455,39 @@
     },
     "Order in showcase": "Ordinamento in vetrina",
     "Organization": "Organizzazione",
-    "Page 1": "Prima pagina",
-    "Page attributes": "Paginazione attributi",
-    "Page produced above table": "Paginazione prodotti sopra la tabella",
-    "Page variants": "Paginazione varianti",
+    "Page 1": {
+        "en": "First page",
+        "it": "Prima pagina"
+    },
+    "Page attributes": {
+        "en": "Attribute pagination",
+        "it": "Paginazione attributi"
+    },
+    "Page produced above table": {
+        "en": "Product pagination above the table",
+        "it": "Paginazione prodotti sopra la tabella"
+    },
+    "Page variants": {
+        "en": "Variant pagination",
+        "it": "Paginazione varianti"
+    },
     "Pages of imports": "Pagine delle importazioni",
     "Pages of options": "Pagine delle opzioni",
     "Pages of results": "Pagine dei risultati",
     "Pages of values": "Pagine dei valori",
     "Palette": "Tavolozza",
-    "Pallini color shown in showcase, general or specific for brand.": "Pallini colore mostrati in vetrina, generali o specifici per marchio.",
+    "Pallini color shown in showcase, general or specific for brand.": {
+        "en": "Colour swatches shown in the storefront, general or brand-specific.",
+        "it": "Pallini colore mostrati in vetrina, generali o specifici per marchio."
+    },
     "Pending": "In attesa",
     "Per page": "Per pagina",
     "Percent": "Percentuale",
     "Position": "Posizione",
-    "Position in stock": "Posizione in magazzino",
+    "Position in stock": {
+        "en": "Warehouse location",
+        "it": "Posizione in magazzino"
+    },
     "Preview": "Anteprima",
     "Preview not available.": "Anteprima non disponibile.",
     "Price": "Prezzo",
@@ -350,7 +514,10 @@
     "Product Sections": "Sezioni prodotto",
     "Product and model": "Prodotto e modello",
     "Product options": "Opzioni prodotto",
-    "Product page": "Paginazione prodotti",
+    "Product page": {
+        "en": "Product pagination",
+        "it": "Paginazione prodotti"
+    },
     "Product variants": "Varianti prodotto",
     "Products": "Prodotti",
     "Products and images": "Prodotti e immagini",
@@ -364,7 +531,10 @@
         "id": "adminCatalog.published",
         "it": "Pubblicato"
     },
-    "Read trademarks from Koala": "Leggi marchi da Koala",
+    "Read trademarks from Koala": {
+        "en": "Read brands from Koala",
+        "it": "Leggi marchi da Koala"
+    },
     "Reading in progress…": "Lettura in corso…",
     "Removal": "Eliminazione",
     "Remove": "Rimuovi",
@@ -376,8 +546,14 @@
     "Remove from product": "Rimuovi dal prodotto",
     "Remove logo": "Rimuovi logo",
     "Remove variant image": "Rimuovi immagine variante",
-    "Reopen product sheet": "Riapri la scheda prodotto",
-    "Reopen the variant card": "Riapri la scheda variante",
+    "Reopen product sheet": {
+        "en": "Reopen product",
+        "it": "Riapri la scheda prodotto"
+    },
+    "Reopen the variant card": {
+        "en": "Reopen the variant",
+        "it": "Riapri la scheda variante"
+    },
     "Replace managed stocks": "Sostituisci le giacenze gestite",
     "Replace sales prices": "Sostituisci i prezzi di vendita",
     "Reset": "Azzera",
@@ -394,7 +570,10 @@
     "Save product": "Salva prodotto",
     "Save value": "Salva valore",
     "Save variant": "Salva variante",
-    "Save without options, the product returns to the draft. You can then set the price and stock of the simple product.": "Salvando senza opzioni, il prodotto torna in bozza. Potrai quindi impostare prezzo e giacenza del prodotto semplice.",
+    "Save without options, the product returns to the draft. You can then set the price and stock of the simple product.": {
+        "en": "If you save without options, the product returns to draft. You can then set the price and stock of the simple product.",
+        "it": "Salvando senza opzioni, il prodotto torna in bozza. Potrai quindi impostare prezzo e giacenza del prodotto semplice."
+    },
     "Save your product options first.": "Salva prima le opzioni del prodotto.",
     "Saving…": "Salvataggio in corso…",
     "Search": "Cerca",
@@ -412,18 +591,30 @@
     "Set": "Imposta",
     "Set prices in the Variants tab. Leave empty those that keep the ordinary price.": "Imposta i prezzi nella scheda Varianti. Lascia vuoti quelli che mantengono il prezzo ordinario.",
     "Set up the MySQL source to import categories and brands.": "Configura la sorgente MySQL per importare categorie e marchi.",
-    "Setting up": "Imposta stato",
-    "Settlement lot": "Accoda lotto",
+    "Setting up": {
+        "en": "Set status",
+        "it": "Imposta stato"
+    },
+    "Settlement lot": {
+        "en": "Queue batch",
+        "it": "Accoda lotto"
+    },
     "Shop VAT": "Negozio IVA",
     "Shop catalog: search, filter and change products and their variants.": "Catalogo del negozio: cerca, filtra e modifica i prodotti e le loro varianti.",
     "Show automatic badge during promotion": "Mostra badge automatico durante la promozione",
     "Simple": "Semplice",
     "Sort by": "Ordina per",
     "Source Koala": "Sorgente Koala",
-    "Source to import into the background": "Sorgente per importare in background",
+    "Source to import into the background": {
+        "en": "Source to import in the background",
+        "it": "Sorgente per importare in background"
+    },
     "Special price": "Prezzo speciale",
     "Start date": "Data inizio",
-    "Starting import": "Avvia importazione",
+    "Starting import": {
+        "en": "Start import",
+        "it": "Avvia importazione"
+    },
     "Status": "Stato",
     "Stock": "Giacenza",
     "Stock not managed": "Giacenza non gestita",
@@ -433,7 +624,7 @@
     "Suspend": "Sospendi",
     "Synchronization": "Sincronizzazione",
     "Synchronized": {
-        "en": "Synchronized",
+        "en": "Synchronize",
         "id": "adminCatalog.synchronized",
         "it": "Sincronizza"
     },
@@ -443,39 +634,81 @@
     },
     "Tax class": "Classe fiscale",
     "Tax classes": "Classi fiscali",
-    "Tax management": "Gestisci fiscalità",
+    "Tax management": {
+        "en": "Manage taxes",
+        "it": "Gestisci fiscalità"
+    },
     "Technical specifications of the products, collected in groups and shown in the product sheet.": "Specifiche tecniche dei prodotti, raccolte in gruppi e mostrate nella scheda prodotto.",
     "The categories marked as ancestors help to recognize the branch and are not counted.": "Le categorie contrassegnate come antenate aiutano a riconoscere il ramo e non sono conteggiate.",
-    "The coupon does not apply to the goods already discounted by the promotion.": "Si applica il prezzo migliore tra promozione e scaglione. Il coupon non si applica alla merce già scontata dalla promozione.",
+    "The coupon does not apply to the goods already discounted by the promotion.": {
+        "en": "The better price between promotion and quantity tier applies. The coupon does not apply to goods already discounted by the promotion.",
+        "it": "Si applica il prezzo migliore tra promozione e scaglione. Il coupon non si applica alla merce già scontata dalla promozione."
+    },
     "The currency Koala (": "La valuta Koala (",
     "The dates are optional and follow the time zone of the store. The discount only covers the goods, excluding printing and setup fee. The fixed price applies only if lower than the ordinary price.": "Le date sono facoltative e seguono il fuso orario del negozio. Lo sconto riguarda solo la merce, esclusi stampa e impianto. Il prezzo fisso si applica solo se più basso del prezzo ordinario.",
-    "The elimination is definitive and also removes the variants of the product.": "L’eliminazione è definitiva e rimuove anche le varianti del prodotto.",
-    "The elimination is definitive and also removes variants.": "L’eliminazione è definitiva e rimuove anche le varianti.",
+    "The elimination is definitive and also removes the variants of the product.": {
+        "en": "Deletion is permanent and also removes the product’s variants.",
+        "it": "L’eliminazione è definitiva e rimuove anche le varianti del prodotto."
+    },
+    "The elimination is definitive and also removes variants.": {
+        "en": "Deletion is permanent and also removes the variants.",
+        "it": "L’eliminazione è definitiva e rimuove anche le varianti."
+    },
     "The file exceeds 512 KiB.": "Il file supera 512 KiB.",
-    "The lot is in the queue for reading the source.": "Il lotto è in coda per la lettura della sorgente.",
+    "The lot is in the queue for reading the source.": {
+        "en": "The batch is queued for reading the source.",
+        "it": "Il lotto è in coda per la lettura della sorgente."
+    },
     "The lowest numbers come first. These manual badges remain visible even outside the promotion dates and do not change the price.": "I numeri più bassi vengono prima. Questi badge manuali restano visibili anche fuori dalle date della promozione e non modificano il prezzo.",
-    "The new products will be created in draft. Prices in the store": "I nuovi prodotti saranno creati in bozza. Prezzi nel negozio",
+    "The new products will be created in draft. Prices in the store": {
+        "en": "The new products will be created as drafts. Prices in the store",
+        "it": "I nuovi prodotti saranno creati in bozza. Prezzi nel negozio"
+    },
     "The product is published and currently hidden in the store. Check its category, brand, tax class and variants.": "Il prodotto è pubblicato, ma al momento è nascosto in vetrina. Controlla categoria, marchio, classe fiscale e varianti.",
-    "The source is read. The total will be available at the end.": "La sorgente è in lettura. Il totale sarà disponibile al termine.",
-    "The values of this option appear as balls.": "I valori di questa opzione compaiono come pallini.",
-    "The variant uses the main image of the product in the showcase.": "La variante usa l’immagine principale del prodotto in vetrina.",
+    "The source is read. The total will be available at the end.": {
+        "en": "The source is being read. The total will be available at the end.",
+        "it": "La sorgente è in lettura. Il totale sarà disponibile al termine."
+    },
+    "The values of this option appear as balls.": {
+        "en": "The values of this option appear as swatches.",
+        "it": "I valori di questa opzione compaiono come pallini."
+    },
+    "The variant uses the main image of the product in the showcase.": {
+        "en": "The variant uses the product’s main image in the storefront.",
+        "it": "La variante usa l’immagine principale del prodotto in vetrina."
+    },
     "There are no active variants.": "Nessuna variante attiva.",
     "To import": "Da importare",
-    "To import a product you need an active tax class with the same name and the same rate as the central. The store imports the missing color brands and samples and saves the products in draft with active variants and shared images.": "Per importare un prodotto serve una classe fiscale attiva con lo stesso nome e la stessa aliquota del centrale. Il negozio importa i marchi e i campioni colore mancanti e salva i prodotti in bozza con varianti attive e immagini condivise. Prima di pubblicarli verifica prezzi e categoria.",
+    "To import a product you need an active tax class with the same name and the same rate as the central. The store imports the missing color brands and samples and saves the products in draft with active variants and shared images.": {
+        "en": "To import a product you need an active tax class with the same name and rate as the central one. The store imports missing brands and colour samples and saves the products as drafts with active variants and shared images. Check prices and category before publishing.",
+        "it": "Per importare un prodotto serve una classe fiscale attiva con lo stesso nome e la stessa aliquota del centrale. Il negozio importa i marchi e i campioni colore mancanti e salva i prodotti in bozza con varianti attive e immagini condivise. Prima di pubblicarli verifica prezzi e categoria."
+    },
     "Total stock across active variants": "Giacenza totale delle varianti attive",
-    "Trademark logos": "Loghi dei marchi",
+    "Trademark logos": {
+        "en": "Brand logos",
+        "it": "Loghi dei marchi"
+    },
     "Type": {
         "en": "Type",
         "id": "adminCatalog.type",
         "it": "Tipo"
     },
     "Type of promotion": "Tipo di promozione",
-    "Unsuccessful operation": "Operazione non riuscita",
+    "Unsuccessful operation": {
+        "en": "Operation failed",
+        "it": "Operazione non riuscita"
+    },
     "Update colors and chromatic samples while maintaining local customizations": "Aggiorna colori e campioni cromatici mantenendo le personalizzazioni locali",
-    "Update selected fields on related products?": "Aggiornare i campi selezionati sui prodotti collegati?",
+    "Update selected fields on related products?": {
+        "en": "Update the selected fields on linked products?",
+        "it": "Aggiornare i campi selezionati sui prodotti collegati?"
+    },
     "Update the configurator module to assign the print code during creation.": "Aggiorna il modulo configuratore per assegnare il codice stampa durante la creazione.",
     "Update your images while keeping those customized": "Aggiorna le immagini mantenendo quelle personalizzate",
-    "Upper category": "Categoria superiore",
+    "Upper category": {
+        "en": "Parent category",
+        "it": "Categoria superiore"
+    },
     "Use": "Usa",
     "Use as primary": "Usa come principale",
     "Use general color": "Usa il colore generale",
@@ -483,9 +716,15 @@
     "VAT": "a IVA",
     "VAT class": "Classe IVA",
     "VAT classes": "Classi IVA",
-    "VAT unit price included": "Prezzo unitario IVA inclusa",
+    "VAT unit price included": {
+        "en": "Unit price including VAT",
+        "it": "Prezzo unitario IVA inclusa"
+    },
     "Value": "Valore",
-    "Value attribute": "Valore attributo",
+    "Value attribute": {
+        "en": "Attribute value",
+        "it": "Valore attributo"
+    },
     "Value in English": "Valore in inglese",
     "Values of the option": "Valori dell’opzione",
     "Variants": "Varianti",
@@ -495,15 +734,24 @@
     "Weight (kg)": "Peso (kg)",
     "With a source, each product requires": "Con una sorgente, ogni prodotto richiede",
     "With variants": "Con varianti",
-    "Without trademark": "Senza marchio",
+    "Without trademark": {
+        "en": "Without brand",
+        "it": "Senza marchio"
+    },
     "accept references to the library as": "accettano riferimenti alla libreria come",
-    "after any recurrence or discounts.": "dopo eventuali ricarichi o sconti.",
+    "after any recurrence or discounts.": {
+        "en": "after any surcharges or discounts.",
+        "it": "dopo eventuali ricarichi o sconti."
+    },
     "and an array": "e un array",
     "for references.": "per i riferimenti.",
     "in the order of options and": "nell’ordine delle opzioni e",
     "of": "su",
     "variants": "varianti",
-    "· Advisers": "· Avvisi",
+    "· Advisers": {
+        "en": "· Warnings",
+        "it": "· Avvisi"
+    },
     "· Disabled": {
         "en": "· Disabled",
         "id": "adminCatalog.inline_disabled",

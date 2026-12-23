@@ -207,3 +207,68 @@ test('Regional plural rules use published forms and preserve older labels', () =
     );
     assert.equal(legacy.choice(':count products', 2), '2 articoli');
 });
+
+import de from '../resources/translations/locales/de.json' with { type: 'json' };
+import es from '../resources/translations/locales/es.json' with { type: 'json' };
+import errors from '../resources/translations/ui/errors.json' with { type: 'json' };
+import pairs from '../resources/translations/locales/pairs.json' with { type: 'json' };
+import { errorText } from '../resources/js/pages/errorText.ts';
+import { payments, proofs, progress } from '../resources/js/components/orders/customerStatus.ts';
+import * as orders from '../resources/js/types/orders.ts';
+
+test('Error pages and recovery notices follow the reader language', () => {
+    const titles = {
+        it: 'Pagina non trovata',
+        en: 'Page not found',
+        fr: 'Page introuvable',
+        de: 'Seite nicht gefunden',
+        es: 'Página no encontrada',
+    };
+    const lines = { fr, de, es };
+    for (const [code, title] of Object.entries(titles)) {
+        const { text } = translator(
+            () => code,
+            errors,
+            () => lines[code],
+        );
+        assert.equal(errorText(404, text, false).title, title);
+        if (lines[code]) for (const key of Object.keys(errors)) assert.ok(lines[code][key], `${code}: ${key}`);
+    }
+});
+
+test('Customer order labels are translated in every storefront language', () => {
+    const order = {
+        status: 'placed',
+        payment_status: 'paid',
+        fulfillment_status: 'pending',
+        snapshot: { shipping: { kind: 'delivery' }, lines: [{ personalized: true }] },
+    };
+    const pickup = { ...order, snapshot: { ...order.snapshot, shipping: { kind: 'pickup' } } };
+    const match = (italian, english) => Object.keys(italian).map((key) => [italian[key], english[key]]);
+    const labels = [
+        ...Object.values(payments),
+        ...Object.values(proofs),
+        ...[order, pickup].flatMap((entry) => progress(entry).map((step) => step.label)),
+        ...match(orders.orderStatus, orders.englishOrderStatus),
+        ...match(orders.onlinePaymentStatus, orders.englishOnlinePaymentStatus),
+        ...match(orders.onlineRefundStatus, orders.englishOnlineRefundStatus),
+    ];
+    for (const [italian, english] of labels) {
+        assert.equal(pairs[english], italian, english);
+        for (const [code, lines] of Object.entries({ fr, de, es })) assert.ok(lines[english], `${code}: ${english}`);
+    }
+});
+
+test('Bilingual phrases interpolate values and shared labels read the current language', async () => {
+    const { text } = translator(() => 'fr');
+    assert.equal(text('Colore :a', 'Colour :a', { a: 2 }), 'Couleur 2');
+    const { mockupLabels } = await import('../resources/js/types/mockups.ts');
+    assert.equal(mockupLabels.confirmed, 'Confermato');
+    assert.deepEqual(Object.keys({ ...mockupLabels }), [
+        'none',
+        'to_prepare',
+        'awaiting_confirmation',
+        'revision',
+        'confirmed',
+    ]);
+});

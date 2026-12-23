@@ -31,10 +31,10 @@ const emit = defineEmits<{ open: [plan: Plan]; template: [key: string]; filter: 
 const tiles = computed(() =>
     (
         [
-            ['active', 'In gestione'],
-            ['published', 'Pubblicati'],
-            ['draft', 'Con bozza'],
-            ['archived', 'Archiviati'],
+            ['active', tr('In gestione', 'Managed')],
+            ['published', tr('Pubblicati', 'Published')],
+            ['draft', tr('Con bozza', 'With draft')],
+            ['archived', tr('Archiviati', 'Archived')],
         ] as const
     ).map(([filter, label]) => ({ filter, label, value: props.plans.filter(planFilters[filter]).length })),
 );
@@ -42,7 +42,13 @@ const tones = { error: 'text-red-700', warning: 'text-amber-800', info: 'text-ma
 
 function state(plan: Plan) {
     if (!plan.current) return tr('Never published');
-    return 'Versione ' + plan.published + ' · ' + (plan.current.visible ? 'Pubblico' : 'Privato');
+    return (
+        tr('Versione', 'Version') +
+        ' ' +
+        plan.published +
+        ' · ' +
+        (plan.current.visible ? tr('Pubblico', 'Public') : tr('Privato', 'Private'))
+    );
 }
 </script>
 
@@ -79,7 +85,7 @@ function state(plan: Plan) {
                     <Button
                         size="sm"
                         variant="secondary"
-                        :aria-label="'Apri piano ' + plan.code"
+                        :aria-label="tr('Apri piano', 'Open plan') + ' ' + plan.code"
                         @click="emit('open', plan)"
                         >{{ tr('Open') }}</Button
                     >
@@ -97,7 +103,7 @@ function state(plan: Plan) {
                     <Button
                         size="sm"
                         variant="secondary"
-                        :aria-label="'Usa modello ' + draft.terms.name"
+                        :aria-label="tr('Usa modello', 'Use template') + ' ' + draft.terms.name"
                         @click="emit('template', key)"
                         >{{ tr('Use model') }}</Button
                     >

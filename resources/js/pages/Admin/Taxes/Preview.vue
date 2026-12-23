@@ -37,7 +37,10 @@ const props = defineProps<{
 const settingsPath = '/admin/settings/taxes';
 const path = settingsPath + '/preview';
 const destinationLabel = (country: string) => (country ? countryLabel(country) : tr('Base tax rate'));
-const storeDestination = { value: '', label: 'Impostazione del negozio · ' + destinationLabel(props.settings.country) };
+const storeDestination = {
+    value: '',
+    label: tr('Impostazione del negozio', 'Store setting') + ' · ' + destinationLabel(props.settings.country),
+};
 const destinations = countryOptions(props.countries);
 const productDestinations = [storeDestination, { value: 'BASE', label: tr('Basic class rate') }, ...destinations];
 const chargeDestinations = [storeDestination, ...destinations];
@@ -57,7 +60,7 @@ const selectedClass = ref(
 const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
 const amounts = [
     { key: 'net', label: tr('Taxable amount') },
-    { key: 'tax', label: 'IVA' },
+    { key: 'tax', label: tr('IVA', 'VAT amount') },
     { key: 'gross', label: tr('Total [2]') },
 ] as const;
 const charges = props.chargeQuote
@@ -186,7 +189,7 @@ const rateLabel = (rate: Rate) =>
                         :rows="charges"
                         :totals="chargeQuote"
                         :currency="chargeQuote.currency"
-                        total-label="Totale costi"
+                        :total-label="tr('Totale costi', 'Total costs')"
                     >
                         <template #rate="{ line }">{{ line.rate_name ? rateLabel(line) : '' }}</template>
                     </ChargeTable>

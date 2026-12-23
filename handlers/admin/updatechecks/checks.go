@@ -19,13 +19,13 @@ func Store(r *web.Request) *web.Response {
 	case err == nil:
 		inertia.Flash(r, "toast", lang.Get(r, "Catalogue of verified updates."))
 	case errors.Is(err, appupdates.ErrUnconfigured):
-		message = "Configura il feed e la chiave pubblica prima di avviare il controllo."
+		message = lang.Get(r, "Configure the feed and public key before starting the check.")
 	case errors.Is(err, releasefeed.ErrUnavailable):
-		message = "Il feed degli aggiornamenti non è raggiungibile."
+		message = lang.Get(r, "The update feed is unreachable.")
 	case errors.Is(err, releasefeed.ErrReplay):
-		message = "La sequenza ricevuta confligge con l’ultima release verificata."
+		message = lang.Get(r, "The received sequence conflicts with the last verified release.")
 	case errors.Is(err, releasefeed.ErrSignature), errors.Is(err, releasefeed.ErrFormat):
-		message = "La firma o il contenuto del catalogo non è valido per questo canale."
+		message = lang.Get(r, "The catalog signature or content is not valid for this channel.")
 	default:
 		return web.Fail(err)
 	}

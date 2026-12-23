@@ -1,3 +1,4 @@
+import { interfaceText as t } from '../composables/interfaceText.ts';
 import type { PhotoPresentation } from '../components/catalog/photos';
 
 export type Status = 'draft' | 'published';
@@ -144,14 +145,24 @@ export function minorMoney(value: string | number, currency = 'EUR', locale = 'i
 export const moneyInput = (cents: number) => `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`;
 
 export const statuses = [
-    { value: 'draft', label: 'Bozza' },
-    { value: 'published', label: 'Pubblicato' },
+    {
+        value: 'draft',
+        get label() {
+            return t('Bozza', 'Draft');
+        },
+    },
+    {
+        value: 'published',
+        get label() {
+            return t('Pubblicato', 'Published product');
+        },
+    },
 ];
-export const choiceOptions = (choices: Choice[], empty = 'Nessuno') => [
+export const choiceOptions = (choices: Choice[], empty = t('Nessuno', 'None')) => [
     { value: '', label: empty },
     ...choices.map((choice) => ({
         value: String(choice.id),
-        label: `${choice.name}${choice.active ? '' : ' (inattivo)'}`,
+        label: `${choice.name}${choice.active ? '' : ' (' + t('inattivo', 'inactive') + ')'}`,
     })),
 ];
 

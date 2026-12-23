@@ -57,7 +57,7 @@ func saveList(r *web.Request, id int64) *web.Response {
 		return web.Fail(err)
 	}
 	if id != 0 && len(f.Targets) > 0 {
-		return web.Invalid("targets", stale)
+		return web.Invalid("targets", lang.Get(r, stale))
 	}
 	f.Code = strings.ToUpper(strings.TrimSpace(f.Code))
 	f.Name = strings.TrimSpace(f.Name)
@@ -90,7 +90,7 @@ func saveList(r *web.Request, id int64) *web.Response {
 					return err
 				}
 				if n != 1 {
-					return catalog.Invalid("revision", stale)
+					return catalog.Invalid("revision", lang.Get(ctx, stale))
 				}
 				if _, err = db.Table("print_list_prices").WhereEq("list_id", id).Delete(ctx); err != nil {
 					return err
@@ -119,7 +119,7 @@ func saveList(r *web.Request, id int64) *web.Response {
 		return web.Invalid("code", lang.Get(r, "List code already used."))
 	}
 	if db.FailureOf(err) == db.ForeignKeyViolation {
-		return web.Invalid("rates", stale)
+		return web.Invalid("rates", lang.Get(r, stale))
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -171,7 +171,7 @@ func Assign(r *web.Request) *web.Response {
 		}
 		if f.ID > 0 {
 			if len(f.Targets) > 0 {
-				return catalog.Invalid("targets", stale)
+				return catalog.Invalid("targets", lang.Get(ctx, stale))
 			}
 			f.Targets = []listTarget{{ID: f.ID, Revision: f.Revision}}
 		}
@@ -181,7 +181,7 @@ func Assign(r *web.Request) *web.Response {
 		return f.protect(ctx, func() error { return f.applyAll(ctx) })
 	})
 	if db.FailureOf(err) == db.ForeignKeyViolation {
-		return web.Invalid("targets", stale)
+		return web.Invalid("targets", lang.Get(r, stale))
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -199,7 +199,7 @@ func (f listAssignment) applyAll(ctx context.Context) error {
 		f.ID, f.Revision = target.ID, target.Revision
 		if f.ID == 0 {
 			if target.TypeID <= 0 || target.PositionID <= 0 || f.Revision != 0 || f.Action == "detach" {
-				return catalog.Invalid("targets", stale)
+				return catalog.Invalid("targets", lang.Get(ctx, stale))
 			}
 			inserted, err := db.Select[struct{ ID int64 }](ctx, `INSERT INTO print_combinations(code_id,type_id,position_id)
  VALUES(?,?,?) ON CONFLICT(code_id,type_id,position_id) DO NOTHING RETURNING id`, f.CodeID, target.TypeID, target.PositionID)
@@ -211,7 +211,7 @@ func (f listAssignment) applyAll(ctx context.Context) error {
 			}
 			f.ID = inserted[0].ID
 		} else if target.TypeID != 0 || target.PositionID != 0 || seen[f.ID] {
-			return catalog.Invalid("targets", stale)
+			return catalog.Invalid("targets", lang.Get(ctx, stale))
 		}
 		seen[f.ID] = true
 		if err := f.apply(ctx, changed); err != nil {
@@ -238,7 +238,7 @@ func (f listAssignment) apply(ctx context.Context, changed map[int64]bool) error
 		return err
 	}
 	if len(rows) != 1 {
-		return catalog.Invalid("revision", stale)
+		return catalog.Invalid("revision", lang.Get(ctx, stale))
 	}
 	old := rows[0].ListID
 	if f.Action == "detach" && old == 0 {
@@ -255,7 +255,7 @@ func (f listAssignment) apply(ctx context.Context, changed map[int64]bool) error
 			return err
 		}
 		if len(lists) != 1 {
-			return catalog.Invalid("list_id", stale)
+			return catalog.Invalid("list_id", lang.Get(ctx, stale))
 		}
 		if f.Action == "link" {
 			values["list_id"] = f.ListID

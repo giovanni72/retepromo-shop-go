@@ -11,6 +11,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+	"go.laravel.com/lang"
 	"go.laravel.com/storage"
 
 	"app/internal/mediaquota"
@@ -181,10 +182,10 @@ func (r *exactSource) Read(p []byte) (int, error) {
 
 func WriteError(ctx context.Context, field string, err error) error {
 	if errors.Is(err, mediaquota.ErrFull) {
-		return invalidFile(ctx, field, mediaquota.ErrFull.Error(), "Insufficient media space. Permanently delete trashed files or request more space.")
+		return invalidFile(field, lang.Get(ctx, "Insufficient media space. Permanently delete trashed files or request more space."))
 	}
 	if errors.Is(err, mediaquota.ErrPolicy) {
-		return invalidFile(ctx, field, mediaquota.ErrPolicy.Error(), "Unable to check media quota. Try again or contact the store manager.")
+		return invalidFile(field, lang.Get(ctx, "Unable to check media quota. Try again or contact the store manager."))
 	}
 	return err
 }

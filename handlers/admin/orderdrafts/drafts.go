@@ -236,7 +236,7 @@ func Publish(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "reason", input.Reason, 1000, true, true)
+	catalog.CheckText(r, &invalid, "reason", input.Reason, 1000, true, true)
 	if !input.Confirm {
 		invalid.Add("confirm", lang.Get(r, "Confirm the quote and stock update."))
 	}

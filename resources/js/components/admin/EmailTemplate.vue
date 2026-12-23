@@ -74,7 +74,12 @@ const fields = [
     { key: 'facebook', label: 'Facebook', max: 500 },
     { key: 'linkedin', label: 'LinkedIn', max: 500 },
 ] as const;
-const styles = { classic: 'Classico', line: 'Linea', stationery: 'Cartoleria', seal: 'Sigillo' };
+const styles = {
+    classic: tr('Classico', 'Classic'),
+    line: tr('Linea', 'Line'),
+    stationery: tr('Cartoleria', 'Stationery'),
+    seal: tr('Sigillo', 'Seal'),
+};
 const artwork = import.meta.glob<string>('../../../../mails/artwork/*.png', {
     eager: true,
     import: 'default',
@@ -88,9 +93,9 @@ const illustrationKind = computed(() =>
         : 'order',
 );
 const toggles = [
-    ['help', 'Mostra assistenza'],
-    ['social', 'Mostra social'],
-    ['footer', 'Mostra dati aziendali e privacy'],
+    ['help', tr('Mostra assistenza', 'Show support')],
+    ['social', tr('Mostra social', 'Show social links')],
+    ['footer', tr('Mostra dati aziendali e privacy', 'Show company details and privacy')],
 ] as const;
 const colors = ['#0045e8', '#007762', '#723ac5', '#bd382d', '#19263b'];
 
@@ -117,7 +122,12 @@ watch(
                 if (controller.signal.aborted) return;
                 if (response.ok && data.html) preview.value = data;
                 else
-                    error.value = data.errors?.design?.[0] ?? 'Anteprima non disponibile. Controlla i valori inseriti.';
+                    error.value =
+                        data.errors?.design?.[0] ??
+                        tr(
+                            'Anteprima non disponibile. Controlla i valori inseriti.',
+                            'Preview unavailable. Check the values entered.',
+                        );
             } catch {
                 if (!controller.signal.aborted) error.value = tr('Impossible to update the preview. Try again.');
             } finally {
@@ -187,7 +197,7 @@ function restore() {
                         v-model="form.design.align"
                         :label="tr('Alignment')"
                         :options="[
-                            { value: 'center', label: 'Centrale' },
+                            { value: 'center', label: tr('Centrale', 'Central') },
                             { value: 'left', label: 'A sinistra' },
                             { value: 'right', label: 'A destra' },
                         ]"
@@ -201,7 +211,7 @@ function restore() {
                                 type="button"
                                 class="size-7 rounded-full border-2 border-white aria-pressed:ring-2 aria-pressed:ring-zinc-600"
                                 :style="{ background: color }"
-                                :aria-label="'Colore ' + color"
+                                :aria-label="tr('Colore', 'Colour') + ' ' + color"
                                 :aria-pressed="color === form.design.accent"
                                 @click="form.design.accent = color"
                             />

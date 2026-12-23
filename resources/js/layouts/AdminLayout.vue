@@ -229,7 +229,7 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
             },
             { label: tr('Store settings'), href: '/admin/settings', permission: ['settings.read'], exact: true },
             { label: tr('Taxes'), href: '/admin/settings/taxes', permission: ['taxes.read'] },
-            { label: 'Email', href: '/admin/settings/email', permission: ['email.read'] },
+            { label: tr('Email', 'Email'), href: '/admin/settings/email', permission: ['email.read'] },
         ],
     },
     {

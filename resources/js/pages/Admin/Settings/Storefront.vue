@@ -76,7 +76,7 @@ const densities = [
     { value: 'compact', label: tr('Compact') },
 ];
 const languages = [
-    { value: '', label: 'Italiano' },
+    { value: '', label: tr('Italiano', 'Italian') },
     { value: '_en', label: 'English' },
 ] as const;
 const inputs = [

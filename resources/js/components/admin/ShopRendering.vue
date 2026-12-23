@@ -11,7 +11,11 @@ import Button from '../Button.vue';
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ store: Store }>();
 const emit = defineEmits<{ changed: [Partial<Store>] }>();
-const labels: Record<string, string> = { '': 'Eredita', on: 'Attivo', off: 'Disattivato' };
+const labels: Record<string, string> = {
+    '': tr('Eredita', 'Inherit'),
+    on: tr('Attivo', 'Active'),
+    off: tr('Disattivato', 'Disabled'),
+};
 const next = ref(props.store.ssrMode ?? '');
 const password = ref('');
 const busy = ref(false);

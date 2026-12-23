@@ -247,7 +247,7 @@ const page = usePage();
     <PageNotices
         :stale="page.props.errors?.fiscal_revision"
         :reload-href="path"
-        reload-label="Ricarica configurazione"
+        :reload-label="tr('Ricarica configurazione', 'Reload configuration')"
     />
     <Tabs v-model="tab" :label="tr('Taxation [2]')" :items="tabs" @update:model-value="removal.clearErrors()">
         <template #panel-settings>
@@ -275,8 +275,8 @@ const page = usePage();
                         v-model="settings.price_mode"
                         :label="tr('Price insert')"
                         :options="[
-                            { value: 'inclusive', label: 'IVA inclusa' },
-                            { value: 'exclusive', label: 'IVA esclusa' },
+                            { value: 'inclusive', label: tr('IVA inclusa', 'Including VAT') },
+                            { value: 'exclusive', label: tr('IVA esclusa', 'Excluding VAT') },
                         ]"
                         :error="settings.errors.price_mode"
                     />
@@ -292,14 +292,20 @@ const page = usePage();
                         id="base-country"
                         v-model="settings.country"
                         :label="tr('Default country')"
-                        :options="[{ value: '', label: 'Nessun paese · usa l’aliquota base' }, ...countryOptions]"
+                        :options="[
+                            {
+                                value: '',
+                                label: tr('Nessun paese · usa l’aliquota base', 'No country · use the base rate'),
+                            },
+                            ...countryOptions,
+                        ]"
                         :error="settings.errors.country"
                     />
                     <FormSelect
                         id="default-class"
                         :label="tr('Tax class of new products')"
                         :model-value="String(settings.default_class_id ?? '')"
-                        :options="[{ value: '', label: 'Nessuna' }, ...classOptions]"
+                        :options="[{ value: '', label: tr('Nessuna', 'No selection') }, ...classOptions]"
                         :error="settings.errors.default_class_id"
                         @update:model-value="settings.default_class_id = Number($event) || null"
                     />
@@ -586,7 +592,7 @@ const page = usePage();
                             :id="field"
                             :label="label"
                             :model-value="String(chargeClasses[field] ?? '')"
-                            :options="[{ value: '', label: 'Nessuna' }, ...classOptions]"
+                            :options="[{ value: '', label: tr('Nessuna', 'No selection') }, ...classOptions]"
                             :error="chargeClasses.errors[field]"
                             @update:model-value="chargeClasses[field] = Number($event) || null"
                         />
@@ -614,14 +620,14 @@ const page = usePage();
                         <ModelInput
                             id="charge-shipping"
                             v-model="charges.shipping"
-                            :label="`Spedizione (${storeCurrency})`"
+                            :label="tr('Spedizione (:a)', 'Shipping (:a)', { a: storeCurrency })"
                             inputmode="decimal"
                             required
                         />
                         <ModelInput
                             id="charge-payment"
                             v-model="charges.payment"
-                            :label="`Commissione di pagamento (${storeCurrency})`"
+                            :label="tr('Commissione di pagamento (:a)', 'Payment fee (:a)', { a: storeCurrency })"
                             inputmode="decimal"
                             required
                         />
@@ -629,7 +635,10 @@ const page = usePage();
                             id="charge-country"
                             v-model="charges.charge_country"
                             :label="tr('Country')"
-                            :options="[{ value: '', label: 'Paese predefinito' }, ...countryOptions]"
+                            :options="[
+                                { value: '', label: tr('Paese predefinito', 'Default country') },
+                                ...countryOptions,
+                            ]"
                         />
                         <Button type="submit" class="self-end justify-self-start">{{ tr('Calculate costs') }}</Button>
                     </form>
@@ -641,7 +650,7 @@ const page = usePage();
                                 :rows="chargeRows"
                                 :totals="chargeQuote"
                                 :currency="settings.currency"
-                                total-label="Totale"
+                                :total-label="tr('Totale', 'Total')"
                             >
                                 <template #rate="{ line }">{{
                                     line.class_id ? percent.format(line.basis_points / 100) + '%' : ''
@@ -662,7 +671,7 @@ const page = usePage();
                     <ModelInput
                         id="quote-amount"
                         v-model="preview.amount"
-                        :label="`Importo unitario (${storeCurrency})`"
+                        :label="tr('Importo unitario (:a)', 'Unit amount (:a)', { a: storeCurrency })"
                         inputmode="decimal"
                         required
                     />
@@ -688,8 +697,8 @@ const page = usePage();
                         v-model="preview.country"
                         :label="tr('Country')"
                         :options="[
-                            { value: '', label: 'Paese predefinito' },
-                            { value: 'BASE', label: 'Aliquota base della classe' },
+                            { value: '', label: tr('Paese predefinito', 'Default country') },
+                            { value: 'BASE', label: tr('Aliquota base della classe', 'Base rate of the class') },
                             ...countryOptions,
                         ]"
                     />
@@ -707,7 +716,7 @@ const page = usePage();
                             <dd class="font-semibold">{{ money(quote.net) }}</dd>
                         </div>
                         <div>
-                            <dt>IVA</dt>
+                            <dt>{{ tr('IVA', 'VAT amount') }}</dt>
                             <dd class="font-semibold">{{ money(quote.tax) }}</dd>
                         </div>
                         <div>

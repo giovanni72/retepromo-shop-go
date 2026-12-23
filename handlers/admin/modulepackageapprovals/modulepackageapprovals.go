@@ -34,7 +34,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := settings.RequirePanel(); err != nil {
+	if err := settings.RequirePanel(r); err != nil {
 		return web.Fail(err)
 	}
 	input, err := r.Validate[form]()
@@ -44,7 +44,7 @@ func Store(r *web.Request) *web.Response {
 	actor := models.CurrentUser(r)
 	var requestError error
 	if err := moduleinstall.WithOwner(r, actor, input.Password, func(ctx context.Context, current moduleinstall.Settings) error {
-		if err := current.RequirePanel(); err != nil {
+		if err := current.RequirePanel(r); err != nil {
 			return err
 		}
 		approval := releaseagent.PackageApproval{Token: input.Token, Owner: current.PreviewOwner(r, actor)}

@@ -81,7 +81,7 @@ function move(event: KeyboardEvent) {
                     class="tree-row px-3"
                     :disabled="disabled"
                     :aria-current="view === 'plan' && selected === plan.id ? 'page' : undefined"
-                    :aria-label="'Apri ' + shownDraft(plan).terms.name + ' · ' + plan.code"
+                    :aria-label="tr('Apri', 'Open') + ' ' + shownDraft(plan).terms.name + ' · ' + plan.code"
                     @click="emit('plan', plan)"
                 >
                     <span class="min-w-0 grow truncate">

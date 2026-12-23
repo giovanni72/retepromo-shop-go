@@ -36,6 +36,16 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	for i := range page.Items() {
+		item := &page.Items()[i]
+		item.Problem = catalogimport.Problem(r, item.Problem)
+		switch item.Name {
+		case "Albero delle categorie":
+			item.Name = lang.Get(r, "Category tree")
+		case "Elenco dei marchi":
+			item.Name = lang.Get(r, "Brand list")
+		}
+	}
 	counts, err := items.Select("state").SelectRaw("count(*) AS count").GroupBy("state").Get[struct {
 		State string `json:"state"`
 		Count int    `json:"count"`
@@ -75,6 +85,7 @@ func Show(r *web.Request) *web.Response {
 				return web.Fail(err)
 			}
 			for _, row := range rows {
+				row.Problem = catalogimport.Problem(r, row.Problem)
 				itemMedia[row.ItemID] = row
 			}
 		}
@@ -111,9 +122,9 @@ func Update(r *web.Request) *web.Response {
 	if err := catalogimport.SetPaused(r, models.CurrentUser(r), id, *input.Generation, *input.Paused); err != nil {
 		return web.Fail(err)
 	}
-	message := "Importazione ripresa."
+	message := lang.Get(r, "Import resumed.")
 	if *input.Paused {
-		message = "Importazione sospesa."
+		message = lang.Get(r, "Import paused.")
 	} else if err := jobs.WakeKoala(r, id); err != nil {
 		r.Report(err)
 	}

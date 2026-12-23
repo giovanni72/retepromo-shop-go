@@ -43,8 +43,8 @@ const can = useAdminPermissions();
             <PageNav
                 :label="tr('Attributes')"
                 :items="[
-                    { label: 'Attributi', href: '/admin/catalog/attributes' },
-                    { label: 'Gruppi di attributi', href: '/admin/catalog/attribute-groups' },
+                    { label: tr('Attributi', 'Attributes'), href: '/admin/catalog/attributes' },
+                    { label: tr('Gruppi di attributi', 'Attribute groups'), href: '/admin/catalog/attribute-groups' },
                 ]"
             />
         </template>

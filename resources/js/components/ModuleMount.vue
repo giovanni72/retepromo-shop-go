@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, useTemplateRef, watch } from 'vue';
+import { useInterfaceLanguage } from '../composables/interfaceLanguage';
+import messages from '../../translations/ui/errors.json';
 
 export type ModuleExtension = { digest: string; version: string };
 
@@ -14,6 +16,7 @@ const props = defineProps<{
 const emit = defineEmits<{ refresh: [] }>();
 const host = useTemplateRef<HTMLElement>('host');
 const failed = ref(false);
+const t = useInterfaceLanguage(messages);
 
 onMounted(() => {
     const shadow = host.value!.attachShadow({ mode: 'open' });
@@ -81,6 +84,6 @@ onMounted(() => {
 <template>
     <div ref="host"></div>
     <p v-if="failed" role="status" class="text-sm text-zinc-600">
-        {{ locale === 'it' ? 'Anteprima non disponibile.' : 'Preview unavailable.' }}
+        {{ t('Preview unavailable.') }}
     </p>
 </template>

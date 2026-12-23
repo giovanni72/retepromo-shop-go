@@ -5,7 +5,7 @@ import messagesIT from '../../../translations/ui/adminPanel.json';
 
 import { computed, nextTick, ref, watch } from 'vue';
 import type { FleetRow } from '../../composables/fleetDirectory';
-import { fleetStatus, rowIssues } from '../../composables/shopNetwork';
+import { commercialLabel, fleetStatus, rowIssues } from '../../composables/shopNetwork';
 import RemoteShop, { type RemoteAction as CommandAction } from './RemoteShop.vue';
 import ShopContract from './ShopContract.vue';
 import ShopHeader from './ShopHeader.vue';
@@ -42,7 +42,11 @@ async function run(next: RemoteAction) {
 
 const issues = computed(() => rowIssues(props.row));
 const manageable = computed(() => !props.row.stale && !props.row.moving && !!props.row.reference);
-const storefronts: Record<string, string> = { '': 'Aperta', maintenance: 'In manutenzione', suspended: 'Sospesa' };
+const storefronts: Record<string, string> = {
+    '': tr('Aperta', 'Open storefront'),
+    maintenance: tr('In manutenzione', 'Under maintenance'),
+    suspended: tr('Sospesa', 'Suspended'),
+};
 const mib = (n: number) => (n / 1048576).toLocaleString(formats.locale.value, { maximumFractionDigits: 2 }) + ' MiB';
 const date = (v: string | null | undefined) =>
     v && !v.startsWith('0001')
@@ -65,7 +69,7 @@ const traffic = computed(() => {
         :id="'shop-' + row.reference"
         tabindex="-1"
         class="scroll-mt-24 pb-6 outline-none"
-        :aria-label="'Dettaglio di ' + (row.name || row.domain)"
+        :aria-label="tr('Dettaglio di', 'Details of') + ' ' + (row.name || row.domain)"
     >
         <ShopHeader :name="row.name" :domain="row.domain" :url="row.url" :issues="issues">
             <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('check')">{{
@@ -132,7 +136,8 @@ const traffic = computed(() => {
                 </template>
             </PropertyRow>
             <PropertyRow :label="tr('Plan')">
-                {{ row.contract.plan || 'Nessun piano' }} · {{ row.commercial || 'Da assegnare' }}
+                {{ row.contract.plan || tr('Nessun piano', 'No plan') }} ·
+                {{ commercialLabel(row.commercial || 'Da assegnare') }}
                 {{ row.contract.ends }}
                 <template #actions>
                     <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('contract')">{{
@@ -167,9 +172,9 @@ const traffic = computed(() => {
                     }}</Button>
                 </template>
             </PropertyRow>
-            <PropertyRow label="Rendering SSR">
+            <PropertyRow :label="tr('Rendering SSR', 'SSR rendering')">
                 {{ row.ssrMode === 'on' ? tr('Active') : row.ssrMode === 'off' ? tr('Inactive') : tr('Inherit') }} ·
-                {{ row.rendering?.state ?? 'Stato sconosciuto' }}
+                {{ row.rendering?.state ?? tr('Stato sconosciuto', 'Unknown status') }}
                 <span v-if="row.rendering">
                     · Media {{ row.rendering.meanMS }} ms · Fallback {{ row.rendering.fallbacks }}</span
                 >
@@ -180,7 +185,10 @@ const traffic = computed(() => {
                 ></PropertyRow
             >
             <PropertyRow :label="tr('Modules')">
-                {{ (row.modules ?? []).map((id) => labels[id] ?? id).join(', ') || 'Solo funzioni base' }}
+                {{
+                    (row.modules ?? []).map((id) => labels[id] ?? id).join(', ') ||
+                    tr('Solo funzioni base', 'Core features only')
+                }}
                 <template #actions>
                     <Button size="sm" variant="secondary" :disabled="!manageable" @click="run('modules')">{{
                         tr('Manage modules')

@@ -108,17 +108,29 @@ function commit() {
     <PageHeader
         :title="tr('Importing products')"
         back-href="/admin/catalog/products"
-        back-label="Prodotti"
+        :back-label="tr('Prodotti', 'Products')"
         :description="tr('Import products in draft from a file or source, checking them before posting them.')"
     >
         <template #nav>
             <PageNav
                 :label="tr('Imports')"
                 :items="[
-                    { label: 'Importa prodotti', href: '/admin/catalog/products/import', exact: true },
-                    { label: 'Storico importazioni', href: '/admin/catalog/products/import/jobs' },
+                    {
+                        label: tr('Importa prodotti', 'Import products'),
+                        href: '/admin/catalog/products/import',
+                        exact: true,
+                    },
+                    {
+                        label: tr('Storico importazioni', 'Import history'),
+                        href: '/admin/catalog/products/import/jobs',
+                    },
                     ...($page.props.koalaEnabled
-                        ? [{ label: 'Importa da Koala', href: '/admin/catalog/products/import/koala' }]
+                        ? [
+                              {
+                                  label: tr('Importa da Koala', 'Import from Koala'),
+                                  href: '/admin/catalog/products/import/koala',
+                              },
+                          ]
                         : []),
                 ]"
             />
@@ -183,7 +195,11 @@ function commit() {
                     class="self-start"
                     :disabled="loading || form.processing || !form.import_token"
                     @click="commit"
-                    >{{ sourceName ? tr('Settlement lot') : `Crea ${preview.length} bozze` }}</Button
+                    >{{
+                        sourceName
+                            ? tr('Settlement lot')
+                            : tr('Crea :a bozze', 'Create :a drafts', { a: preview.length })
+                    }}</Button
                 >
             </template>
         </Card>
@@ -196,7 +212,7 @@ function commit() {
             <pre class="overflow-x-auto rounded-lg bg-sabbia-100 p-3 text-xs">{{ example }}</pre>
             <Accordion
                 :items="[
-                    { id: 'format', title: 'Campi aggiuntivi e varianti' },
+                    { id: 'format', title: tr('Campi aggiuntivi e varianti', 'Additional fields and variants') },
                     { id: 'references', title: 'ID utilizzabili' },
                 ]"
             >

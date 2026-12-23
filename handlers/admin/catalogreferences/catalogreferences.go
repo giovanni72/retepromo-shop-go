@@ -141,14 +141,14 @@ func save(r *web.Request, kind string, id int64, filters *directoryFilters) *web
 		if err != nil {
 			return web.Fail(err)
 		}
-		return web.Redirect(directory.editorPath(id)+filters.suffix()).With("taxonomy_notice", "Modifiche salvate.")
+		return web.Redirect(directory.editorPath(id)+filters.suffix()).With("taxonomy_notice", lang.Get(r, "Changes saved."))
 	}
 	if input.Slug == "" {
 		input.Slug = str.Slug(input.Name)
 	}
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "name", input.Name, 120, true, false)
-	catalog.CheckText(&invalid, "description", input.Description, 4000, false, true)
+	catalog.CheckText(r, &invalid, "name", input.Name, 120, true, false)
+	catalog.CheckText(r, &invalid, "description", input.Description, 4000, false, true)
 	if !catalog.ValidSlug(input.Slug) {
 		invalid.Add("slug", lang.Get(r, "Use tiny letters, numbers and hyphens."))
 	}
@@ -294,7 +294,7 @@ func destroy(r *web.Request, kind string, filters *directoryFilters) *web.Respon
 		}
 		if !form.Confirm {
 			return directory.renderEditor(r, *filters, id, nil,
-				validation.Errors{{Field: "confirm", Messages: []string{"Conferma l’eliminazione della voce."}}})
+				validation.Errors{{Field: "confirm", Messages: []string{lang.Get(r, "Confirm deletion of the entry.")}}})
 		}
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
@@ -308,18 +308,18 @@ func destroy(r *web.Request, kind string, filters *directoryFilters) *web.Respon
 		return err
 	})
 	if failure, ok := errors.AsType[*pgconn.PgError](err); ok && failure.Code == "23503" {
-		const message = "La voce è usata da prodotti o da sottocategorie."
+		const message = "The entry is used by products or subcategories."
 		if filters != nil {
 			return directory.renderEditor(r, *filters, id, nil,
-				validation.Errors{{Field: "confirm", Messages: []string{message}}})
+				validation.Errors{{Field: "confirm", Messages: []string{lang.Get(r, message)}}})
 		}
-		return web.Invalid("reference", message)
+		return web.Invalid("reference", lang.Get(r, message))
 	}
 	if filters != nil {
 		if err != nil {
 			return web.Fail(err)
 		}
-		return web.Redirect(directory.path()+filters.suffix()).With("taxonomy_notice", "Voce eliminata.")
+		return web.Redirect(directory.path()+filters.suffix()).With("taxonomy_notice", lang.Get(r, "Entry deleted."))
 	}
 	return saved(r, err)
 }

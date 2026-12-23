@@ -21,7 +21,7 @@ const links = computed<{ section: Section; href: string; icon: IconName; label: 
     { section: 'addresses', href: '/account/addresses', icon: 'home', label: tr('Addresses') },
     { section: 'billing', href: '/account/billing', icon: 'document', label: tr('Billing') },
     { section: 'profile', href: '/account/profile', icon: 'users', label: tr('Profile') },
-    { section: 'email', href: '/account/email', icon: 'envelope', label: 'Email' },
+    { section: 'email', href: '/account/email', icon: 'envelope', label: tr('Email', 'Email') },
     { section: 'password', href: '/account/password', icon: 'settings', label: 'Password' },
 ]);
 const item =

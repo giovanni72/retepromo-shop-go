@@ -69,7 +69,7 @@ onMounted(() => load());
         >
             <time>{{ new Date(row.at).toLocaleString(formats.locale.value, { timeZone: formats.zone.value }) }}</time>
             <strong>{{ row.domain }}</strong><span>{{ row.action }}</span
-            ><span>{{ row.actor ? 'Proprietario #' + row.actor : tr('System') }}</span>
+            ><span>{{ row.actor ? tr('Proprietario', 'Owner') + ' #' + row.actor : tr('System') }}</span>
             <span v-if="row.detail" class="text-zinc-600 md:col-span-4">{{ row.detail }}</span>
         </div>
         <p v-if="busy" role="status">{{ tr('Loading…') }}</p>

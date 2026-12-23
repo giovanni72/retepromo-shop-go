@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -57,7 +58,7 @@ func submit(r *web.Request, id int64) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect(path+"/"+strconv.FormatInt(savedID, 10)+filter.suffix()).With("coupon_notice", "Coupon salvato.")
+	return web.Redirect(path+"/"+strconv.FormatInt(savedID, 10)+filter.suffix()).With("coupon_notice", lang.Get(r, "Coupon saved."))
 }
 
 func render(r *web.Request, id int64, draft *input, issues validation.Errors) *web.Response {

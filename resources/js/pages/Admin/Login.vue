@@ -7,6 +7,8 @@ import FormInput from '../../components/FormInput.vue';
 import loginMessages from '../../../translations/login.json';
 import { useAdminLanguage } from '../../composables/adminLanguage';
 import AdminAuthLayout from '../../layouts/AdminAuthLayout.vue';
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+const tr = useInterfaceLanguage({});
 
 defineProps<{ csrfToken: string; oldEmail: string }>();
 const { t } = useAdminLanguage(loginMessages);
@@ -31,7 +33,7 @@ const { t } = useAdminLanguage(loginMessages);
         >
             <FormInput
                 id="email"
-                label="Email"
+                :label="tr('Email', 'Email')"
                 name="email"
                 :value="oldEmail"
                 type="email"
@@ -43,7 +45,7 @@ const { t } = useAdminLanguage(loginMessages);
 
             <FormInput
                 id="password"
-                label="Password"
+                :label="tr('Password', 'Password')"
                 name="password"
                 type="password"
                 autocomplete="current-password"

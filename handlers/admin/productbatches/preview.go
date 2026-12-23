@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/cache"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -20,7 +21,7 @@ import (
 )
 
 const productsURL = "/admin/catalog/products"
-const expiredSelection = "Selezione scaduta. Scegli di nuovo i prodotti."
+const expiredSelection = "The selection expired. Choose the products again."
 
 type selectionPreview struct {
 	Products []selectedProduct `json:"products"`
@@ -103,7 +104,7 @@ func loadPreview(r *web.Request, code string) (selectionPreview, bool, error) {
 }
 
 func expiredPreview(r *web.Request) *web.Response {
-	inertia.Flash(r, "toast", expiredSelection)
+	inertia.Flash(r, "toast", lang.Get(r, expiredSelection))
 	return web.Redirect(productsURL)
 }
 

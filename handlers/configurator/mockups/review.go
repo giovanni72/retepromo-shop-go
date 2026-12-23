@@ -13,24 +13,32 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/internal/configprotocol"
+	"app/support/shoplocale"
 )
 
 //go:embed review.html
 var markup string
-var review = template.Must(template.New("mockup").Parse(markup))
+var review = template.Must(template.New("mockup").Funcs(template.FuncMap{"tr": func(key string) string { return key }}).Parse(markup))
 
 type page struct {
 	Proposal
-	Rules                              *configprotocol.MockupPolicy
-	Token, CSRF, Message, Error, Input string
+	Rules                                    *configprotocol.MockupPolicy
+	Token, CSRF, Message, Error, Input, Lang string
 }
 
-func render(data page, status int) *web.Response {
+func render(ctx context.Context, data page, status int) *web.Response {
+	view, err := review.Clone()
+	if err != nil {
+		return web.Fail(err)
+	}
+	view.Funcs(template.FuncMap{"tr": func(key string) string { return lang.Get(ctx, key) }})
+	data.Lang = shoplocale.Current(ctx)
 	var buf bytes.Buffer
-	if err := review.Execute(&buf, data); err != nil {
+	if err := view.Execute(&buf, data); err != nil {
 		return web.Fail(err)
 	}
 	return web.HTML(buf.String()).WithStatus(status).
@@ -38,32 +46,33 @@ func render(data page, status int) *web.Response {
 		WithHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 }
 
-func unavailable(err error) *web.Response {
+func unavailable(ctx context.Context, err error) *web.Response {
 	if db.IsNotFound(err) {
-		return render(page{Message: "Proposta non disponibile. Il link potrebbe essere sospeso, scaduto, sostituito o già utilizzato. Contatta il negozio per assistenza."}, 410)
+		return render(ctx, page{Message: lang.Get(ctx, "Proposal unavailable. The link may have been suspended, expired, replaced or already used. Contact the store for help.")}, 410)
 	}
 	return web.Fail(err)
 }
 
 func Show(r *web.Request) *web.Response {
-	return present(r, "", "")
+	return present(r, nil, "")
 }
 
-func present(r *web.Request, issue, input string) *web.Response {
+func present(r *web.Request, issue func(context.Context) string, input string) *web.Response {
 	token := r.URL.Query().Get("version")
 	p, err := offered(r, proposals(), token).First[Proposal](db.Writer(r))
 	if err != nil {
-		return unavailable(err)
+		return unavailable(r, err)
 	}
 	rules, err := policy(r)
 	if err != nil {
 		return web.Abort(503)
 	}
-	status := 200
-	if issue != "" {
-		status = 422
+	ctx := mockupContext(r, p.Locale)
+	status, message := 200, ""
+	if issue != nil {
+		status, message = 422, issue(ctx)
 	}
-	return render(page{Proposal: p, Rules: rules, Token: token, CSRF: r.Session().Token(), Error: issue, Input: input}, status)
+	return render(ctx, page{Proposal: p, Rules: rules, Token: token, CSRF: r.Session().Token(), Error: message, Input: input}, status)
 }
 
 func Respond(r *web.Request) *web.Response {
@@ -85,7 +94,9 @@ func Respond(r *web.Request) *web.Response {
 		}
 		notes = strings.TrimSpace(input.Notes)
 		if n := utf8.RuneCountInString(notes); n < rules.MinimumNotes || n > rules.MaximumNotes || strings.ContainsRune(notes, 0) {
-			return present(r, fmt.Sprintf("Descrivi le modifiche con un testo da %d a %d caratteri.", rules.MinimumNotes, rules.MaximumNotes), notes)
+			return present(r, func(ctx context.Context) string {
+				return fmt.Sprintf(lang.Get(ctx, "Describe the changes using between %d and %d characters."), rules.MinimumNotes, rules.MaximumNotes)
+			}, notes)
 		}
 		state, message = "revision", "Revisione richiesta"
 	default:
@@ -93,9 +104,14 @@ func Respond(r *web.Request) *web.Response {
 	}
 	p, err := answer(r, func(ctx context.Context) *db.Query { return offered(ctx, proposals(), r.URL.Query().Get("version")) }, state, message, notes)
 	if err != nil {
-		return unavailable(err)
+		return unavailable(r, err)
 	}
-	return render(page{Proposal: p, Message: message + ". Grazie, abbiamo registrato la tua risposta."}, 200)
+	ctx := mockupContext(r, p.Locale)
+	thanks := lang.Get(ctx, "Mockup approved. Thank you, we have recorded your response.")
+	if state == "revision" {
+		thanks = lang.Get(ctx, "Revision requested. Thank you, we have recorded your response.")
+	}
+	return render(ctx, page{Proposal: p, Message: thanks}, 200)
 }
 
 func answer(r *web.Request, scope func(context.Context) *db.Query, state, message, notes string) (Proposal, error) {

@@ -34,7 +34,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect("/admin/settings?section=storefront").With("settings_notice", "Preferenze del configuratore salvate.")
+	return web.Redirect("/admin/settings?section=storefront").With("settings_notice", lang.Get(r, "Configurator preferences saved."))
 }
 
 func Save(ctx context.Context, input Input) error {

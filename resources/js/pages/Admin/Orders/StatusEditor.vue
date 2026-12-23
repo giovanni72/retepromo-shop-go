@@ -80,14 +80,18 @@ const canDelete = !props.status.is_default && !systemStatus && !props.references
     <PageHeader
         :title="title"
         back-href="/admin/settings/order-statuses"
-        back-label="Stati ordine"
+        :back-label="tr('Stati ordine', 'Order statuses')"
         :description="tr('Name, color and location of the state shown in orders and customers.')"
     />
     <PageNotices
         :notice="notice"
         :stale="stale"
         :reload-href="action"
-        :read-only="canWrite ? null : 'Puoi consultare lo stato ma non modificarlo.'"
+        :read-only="
+            canWrite
+                ? null
+                : tr('Puoi consultare lo stato ma non modificarlo.', 'You can view this status but not edit it.')
+        "
     />
     <EditorLayout>
         <form :action="action" method="post" class="grid gap-6">
@@ -102,7 +106,12 @@ const canDelete = !props.status.is_default && !systemStatus && !props.references
                 <dl class="flex flex-wrap items-start gap-x-8 gap-y-3 text-sm">
                     <div class="grid gap-1">
                         <dt class="text-zinc-600">{{ tr('Preview') }}</dt>
-                        <dd><StatusLabel :name="italian || 'Nome dello stato'" :color="previewColor" /></dd>
+                        <dd>
+                            <StatusLabel
+                                :name="italian || tr('Nome dello stato', 'Status name')"
+                                :color="previewColor"
+                            />
+                        </dd>
                     </div>
                     <div class="grid gap-1">
                         <dt class="text-zinc-600">{{ tr('Role') }}</dt>
@@ -221,7 +230,7 @@ const canDelete = !props.status.is_default && !systemStatus && !props.references
                         <ModelInput
                             :id="'subject_' + lang"
                             :name="'subject_' + lang"
-                            :label="'Oggetto ' + lang.toUpperCase()"
+                            :label="tr('Oggetto', 'Subject') + ' ' + lang.toUpperCase()"
                             v-model="subject[lang]"
                             maxlength="160"
                             :error="error('subject_' + lang)"
@@ -229,7 +238,7 @@ const canDelete = !props.status.is_default && !systemStatus && !props.references
                         <FormTextarea
                             :id="'body_' + lang"
                             :name="'body_' + lang"
-                            :label="'Messaggio ' + lang.toUpperCase()"
+                            :label="tr('Messaggio', 'Message') + ' ' + lang.toUpperCase()"
                             v-model="body[lang]"
                             maxlength="3000"
                             :error="error('body_' + lang)"
@@ -254,7 +263,11 @@ const canDelete = !props.status.is_default && !systemStatus && !props.references
             >
             <FormActionBar
                 v-if="canWrite"
-                :message="stale ? 'Riapri la scheda per salvare.' : 'Salva per applicare le modifiche allo stato.'"
+                :message="
+                    stale
+                        ? tr('Riapri la scheda per salvare.', 'Reopen the form to save.')
+                        : tr('Salva per applicare le modifiche allo stato.', 'Save to apply the changes to the status.')
+                "
                 cancel-href="/admin/settings/order-statuses"
             >
                 <Button type="submit" icon="check" :disabled="!!stale">{{ tr('Save status') }}</Button>

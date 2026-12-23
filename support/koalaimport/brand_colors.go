@@ -6,8 +6,6 @@ import (
 	"regexp"
 	"strings"
 
-	"go.laravel.com/validation"
-
 	"app/support/catalog"
 	"app/support/koalasource"
 )
@@ -23,10 +21,8 @@ func brandColors(source []koalasource.BrandColor) map[int64][]catalog.BrandColor
 	colors := map[int64][]catalog.BrandColor{}
 	for _, row := range source {
 		name := plainName(row.Name)
-		var invalid validation.Errors
-		catalog.CheckText(&invalid, "name", name, 80, true, false)
 		hex := colorLook(row.Hex)
-		if len(invalid) != 0 || len(hex) == 0 {
+		if !catalog.ValidText(name, 80, true, false) || len(hex) == 0 {
 			continue
 		}
 		code := []rune(plainName(row.Code))

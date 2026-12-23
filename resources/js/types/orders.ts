@@ -1,3 +1,4 @@
+import { interfaceText as t } from '../composables/interfaceText.ts';
 import type { ConfigurationLine } from './cart';
 export type Totals = { net: string; tax: string; gross: string };
 export type BankDetails = { beneficiary: string; iban: string; bic: string };
@@ -78,14 +79,30 @@ export type OrderStatus = {
     revision: number;
 };
 export const statusRoles: Record<OrderStatus['role'], string> = {
-    custom: 'Personalizzato',
-    awaiting: 'Attesa pagamento',
-    preparing: 'Preparazione',
-    shipped: 'Spedizione',
-    delivered: 'Consegna',
-    cancelled: 'Annullamento',
-    refunded: 'Rimborso',
-    completed: 'Chiusura operativa',
+    get custom() {
+        return t('Personalizzato', 'Custom status');
+    },
+    get awaiting() {
+        return t('Attesa pagamento', 'Pending payment');
+    },
+    get preparing() {
+        return t('Preparazione', 'Preparation');
+    },
+    get shipped() {
+        return t('Spedizione', 'Shipment');
+    },
+    get delivered() {
+        return t('Consegna', 'Delivery');
+    },
+    get cancelled() {
+        return t('Annullamento', 'Cancellation');
+    },
+    get refunded() {
+        return t('Rimborso', 'Refund');
+    },
+    get completed() {
+        return t('Chiusura operativa', 'Operational closure');
+    },
 };
 export const orderStatus = { placed: 'Confermato', cancelled: 'Annullato' };
 export type OnlinePayment = {
@@ -110,18 +127,38 @@ export const onlinePaymentStatus: Record<OnlinePayment['state'], string> = {
     expired: 'Sessione scaduta',
     review: 'Pagamento da verificare',
 };
-export const paymentStatus = { pending: 'Da pagare', paid: 'Pagato', refunded: 'Rimborsato' };
+export const paymentStatus = {
+    get pending() {
+        return t('Da pagare', 'Payment due');
+    },
+    get paid() {
+        return t('Pagato', 'Paid');
+    },
+    get refunded() {
+        return t('Rimborsato', 'Refunded');
+    },
+};
 export function adminPaymentLabel(order: Pick<Order, 'status' | 'payment_status' | 'gross_cents'>, kind?: string) {
     if (order.payment_status !== 'pending') return paymentStatus[order.payment_status];
-    if (order.status === 'cancelled' || order.gross_cents === '0') return 'Nessun importo dovuto';
-    return kind === 'cash_on_delivery' ? 'Contrassegno da incassare' : paymentStatus.pending;
+    if (order.status === 'cancelled' || order.gross_cents === '0') return t('Nessun importo dovuto', 'Nothing to pay');
+    return kind === 'cash_on_delivery'
+        ? t('Contrassegno da incassare', 'Cash on delivery to collect')
+        : paymentStatus.pending;
 }
 
 export const fulfillmentStatus = {
-    pending: 'Da evadere',
-    preparing: 'In preparazione',
-    shipped: 'Spedito',
-    delivered: 'Consegnato',
+    get pending() {
+        return t('Da evadere', 'To fulfil');
+    },
+    get preparing() {
+        return t('In preparazione', 'Being prepared');
+    },
+    get shipped() {
+        return t('Spedito', 'Shipped');
+    },
+    get delivered() {
+        return t('Consegnato', 'Delivered');
+    },
 };
 export const englishOrderStatus = { placed: 'Confirmed', cancelled: 'Cancelled' };
 export const englishPaymentStatus = {
@@ -137,15 +174,15 @@ export const englishFulfillmentStatus = {
 };
 export const englishOnlinePaymentStatus: Record<OnlinePayment['state'], string> = {
     creating: 'Ready to start payment',
-    open: 'Awaiting payment',
-    processing: 'Verifying payment',
+    open: 'Payment pending',
+    processing: 'Payment being verified',
     paid: 'Payment confirmed',
     expired: 'Payment session expired',
     review: 'Payment under review',
 };
 export const englishOnlineRefundStatus: Record<OnlineRefund['state'], string> = {
     queued: 'Refund under review',
-    pending: 'Refund in progress',
+    pending: 'Refund being processed',
     succeeded: 'Full refund confirmed',
     failed: 'Refund failed',
     review: 'Refund requires review',

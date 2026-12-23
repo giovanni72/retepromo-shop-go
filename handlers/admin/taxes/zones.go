@@ -77,7 +77,7 @@ func saveZone(r *web.Request, id int64, editor *entryEditor) *web.Response {
 			input.Rules = append(input.Rules, fiscal.ZoneRule{ClassID: classID, RateID: rateID})
 		}
 	}
-	if invalid := input.validate(); len(invalid) != 0 {
+	if invalid := input.validate(r); len(invalid) != 0 {
 		return editor.failed(r, input, &web.InputError{Fields: invalid})
 	}
 	savedID := id
@@ -108,29 +108,29 @@ func saveZone(r *web.Request, id int64, editor *entryEditor) *web.Response {
 	return editor.saved(r, savedID, input, err)
 }
 
-func (input *zoneInput) validate() validation.Errors {
+func (input *zoneInput) validate(ctx context.Context) validation.Errors {
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "name", input.Name, 80, true, false)
-	catalog.CheckText(&invalid, "description", input.Description, 1000, false, true)
+	catalog.CheckText(ctx, &invalid, "name", input.Name, 80, true, false)
+	catalog.CheckText(ctx, &invalid, "description", input.Description, 1000, false, true)
 	if len(input.Countries) == 0 || len(input.Countries) > len(customerfields.Countries()) {
-		invalid.Add("countries", "Scegli almeno un paese per la zona.")
+		invalid.Add("countries", lang.Get(ctx, "Choose at least one country for the zone."))
 	}
 	countries := make(map[string]bool)
 	for i, country := range input.Countries {
 		country = strings.ToUpper(strings.TrimSpace(country))
 		if !fiscal.ValidCountry(country) || countries[country] {
-			invalid.Add("countries", "Scegli paesi esistenti, una volta ciascuno.")
+			invalid.Add("countries", lang.Get(ctx, "Choose existing countries, each only once."))
 			break
 		}
 		input.Countries[i], countries[country] = country, true
 	}
 	if len(input.Rules) > 100 {
-		invalid.Add("rules", "Una zona può contenere fino a 100 classi fiscali.")
+		invalid.Add("rules", lang.Get(ctx, "A zone can contain up to 100 tax classes."))
 	}
 	classes := make(map[int64]bool)
 	for _, rule := range input.Rules {
 		if rule.ClassID < 1 || rule.RateID < 1 || classes[rule.ClassID] {
-			invalid.Add("rules", "Scegli una sola aliquota per ogni classe fiscale.")
+			invalid.Add("rules", lang.Get(ctx, "Choose a single rate for each tax class."))
 			break
 		}
 		classes[rule.ClassID] = true

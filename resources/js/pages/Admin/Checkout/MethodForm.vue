@@ -42,7 +42,8 @@ const props = defineProps<{
     issues: Record<string, string[]> | null;
     notice: string | null;
 }>();
-const title = props.method.name || methodKinds.find((kind) => kind.value === props.method.kind)?.label || 'Metodo';
+const title =
+    props.method.name || methodKinds.find((kind) => kind.value === props.method.kind)?.label || tr('Metodo', 'Method');
 const form = reactive<MethodDraft>({
     ...methodSnapshot(props.settings, props.methodRevisions, props.method),
     ...props.draft,
@@ -62,15 +63,19 @@ const stale = computed(() => errors.value.method_revision || errors.value.curren
 
 <template>
     <Head :title="title" />
-    <PageHeader :title="title" :back-href="path" :back-label="family === 'shipping' ? 'Spedizioni' : 'Pagamenti'" />
+    <PageHeader
+        :title="title"
+        :back-href="path"
+        :back-label="family === 'shipping' ? tr('Spedizioni', 'Shipping methods') : tr('Pagamenti', 'Payments')"
+    />
     <PageNotices
         :notice="notice"
         :stale="stale"
         :reload-href="editorPath"
-        reload-label="Riapri il metodo"
+        :reload-label="tr('Riapri il metodo', 'Reopen the method')"
         :error="
             issues && Object.keys(issues).some((field) => field !== 'confirm')
-                ? 'Controlla i campi evidenziati e riprova.'
+                ? tr('Controlla i campi evidenziati e riprova.', 'Check the highlighted fields and try again.')
                 : null
         "
     />

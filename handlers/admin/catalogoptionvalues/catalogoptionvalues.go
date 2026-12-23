@@ -100,9 +100,9 @@ func save(r *web.Request, valueID int64) *web.Response {
 	}
 	value.Name, value.NameEN = strings.TrimSpace(value.Name), strings.TrimSpace(value.NameEN)
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "value_name", value.Name, 80, true, false)
-	catalog.CheckText(&invalid, "value_name_en", value.NameEN, 80, false, false)
-	catalog.CheckOptionPosition(&invalid, "value_sort_order", value.SortOrder)
+	catalog.CheckText(r, &invalid, "value_name", value.Name, 80, true, false)
+	catalog.CheckText(r, &invalid, "value_name_en", value.NameEN, 80, false, false)
+	catalog.CheckOptionPosition(r, &invalid, "value_sort_order", value.SortOrder)
 	if len(invalid) != 0 {
 		return web.InvalidErrors(invalid)
 	}

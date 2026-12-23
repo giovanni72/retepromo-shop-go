@@ -123,7 +123,7 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
 <template>
     <Head :title="title" />
 
-    <PageHeader :title="title" :back-href="listPath" back-label="Gruppi clienti">
+    <PageHeader :title="title" :back-href="listPath" :back-label="tr('Gruppi clienti', 'Customer groups')">
         <template #badges>
             <Badge v-if="isDefault" variant="primary" dot>{{ tr('Default') }}</Badge>
             <Badge v-if="isBase" variant="secondary">{{ tr('Basic group') }}</Badge>
@@ -141,7 +141,11 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
         :stale="stale"
         :reload-href="action"
         :error="error('group')"
-        :read-only="canWrite ? null : 'Puoi consultare il gruppo ma non modificarlo.'"
+        :read-only="
+            canWrite
+                ? null
+                : tr('Puoi consultare il gruppo ma non modificarlo.', 'You can view this group but not edit it.')
+        "
     />
 
     <EditorLayout>
@@ -281,7 +285,11 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                                     <FormInput
                                         :id="'minimum-' + index"
                                         :name="'group[tiers][' + index + '][minimum_quantity]'"
-                                        :label="'Quantità minima fascia ' + (index + 1)"
+                                        :label="
+                                            tr('Quantità minima fascia', 'Minimum quantity for tier') +
+                                            ' ' +
+                                            (index + 1)
+                                        "
                                         hide-label
                                         suffix="pz"
                                         type="number"
@@ -316,7 +324,7 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
                                         variant="secondary"
                                         icon="trash"
                                         class="text-zinc-500 enabled:hover:text-red-700"
-                                        :aria-label="'Rimuovi fascia ' + (index + 1)"
+                                        :aria-label="tr('Rimuovi fascia', 'Remove tier') + ' ' + (index + 1)"
                                         formnovalidate
                                     />
                                 </li>
@@ -362,7 +370,11 @@ function updateTier(index: number, key: keyof Tier, event: Event) {
 
             <FormActionBar
                 v-if="canWrite"
-                :message="stale ? 'Riapri la scheda per salvare.' : 'Salva per applicare le modifiche al gruppo.'"
+                :message="
+                    stale
+                        ? tr('Riapri la scheda per salvare.', 'Reopen the form to save.')
+                        : tr('Salva per applicare le modifiche al gruppo.', 'Save to apply the changes to the group.')
+                "
                 :cancel-href="listPath"
             >
                 <Button type="submit" icon="check" :disabled="!!stale">{{ tr('Save group') }}</Button>

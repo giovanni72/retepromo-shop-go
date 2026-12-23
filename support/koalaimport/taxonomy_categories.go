@@ -42,8 +42,8 @@ func orderCategories(source []koalasource.Category) ([]categoryRow, error) {
 		}
 		if category.ID <= 0 || category.SortOrder < 0 || category.SortOrder > catalog.MaxQuantity ||
 			utf8.RuneCountInString(category.Italian.Description) > 16000 || utf8.RuneCountInString(category.English.Description) > 16000 ||
-			plainName(category.SelectedName) == "" || main.Validate("") != nil ||
-			((english.Name != "" || english.Description != "") && english.Validate("") != nil) {
+			plainName(category.SelectedName) == "" || !main.Valid() ||
+			((english.Name != "" || english.Description != "") && !english.Valid()) {
 			return nil, fmt.Errorf("La categoria Koala %d contiene campi non validi", category.ID)
 		}
 		parents[category.ID] = category.ParentID

@@ -1,7 +1,23 @@
+import { interfaceText as t } from '../composables/interfaceText.ts';
 export const priceDisplayOptions = [
-    { value: 'inclusive', label: 'IVA inclusa' },
-    { value: 'exclusive', label: 'Prezzo + IVA' },
-    { value: 'both', label: 'Entrambi (netto e lordo)' },
+    {
+        value: 'inclusive',
+        get label() {
+            return t('IVA inclusa', 'Including VAT');
+        },
+    },
+    {
+        value: 'exclusive',
+        get label() {
+            return t('Prezzo + IVA', 'Price + VAT');
+        },
+    },
+    {
+        value: 'both',
+        get label() {
+            return t('Entrambi (netto e lordo)', 'Both (net and gross)');
+        },
+    },
 ];
 
 export type PricePart = { amount: string; tax: string };

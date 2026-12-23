@@ -1,3 +1,4 @@
+import { interfaceText as t } from './interfaceText.ts';
 import { onMounted, onUnmounted, ref, watch, type Ref } from 'vue';
 import type { Contract } from './shopProvisioning';
 import { jsonRequest } from '../types/requests';
@@ -68,7 +69,10 @@ export function useFleetDirectory(enabled: Ref<boolean>, nodes: Ref<unknown>) {
             }
         } catch {
             if (!controller.signal.aborted)
-                error.value = 'Inventario della rete non aggiornato. Verifica la connessione.';
+                error.value = t(
+                    'Inventario della rete non aggiornato. Verifica la connessione.',
+                    'Network inventory not updated. Check the connection.',
+                );
         } finally {
             if (!controller.signal.aborted) busy.value = false;
         }

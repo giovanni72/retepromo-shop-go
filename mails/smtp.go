@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"go.laravel.com/mail"
+
+	"go.laravel.com/lang"
 )
 
 type SMTP struct {
@@ -93,15 +95,34 @@ type smtpError struct {
 func (err smtpError) Error() string { return "SMTP: " + err.stage }
 func (err smtpError) Unwrap() error { return err.cause }
 
-func SMTPCheckError(err error) string {
+// Delivery logs keep the original stage. The panel shows it in the reader's language.
+var smtpStages = map[string]string{
+	"mittente rifiutato":                      "sender rejected",
+	"destinatario rifiutato":                  "recipient rejected",
+	"apertura del messaggio":                  "message could not be opened",
+	"scrittura del messaggio":                 "message could not be written",
+	"messaggio rifiutato":                     "message rejected",
+	"il server non ha risposto alla verifica": "the server did not respond to the check",
+	"connessione non riuscita":                "connection failed",
+	"handshake TLS non riuscito":              "TLS handshake failed",
+	"apertura della sessione non riuscita":    "session could not be opened",
+	"STARTTLS non riuscito":                   "STARTTLS failed",
+	"autenticazione rifiutata":                "authentication rejected",
+}
+
+func SMTPCheckError(ctx context.Context, err error) string {
 	var connection smtpError
-	if errors.As(err, &connection) {
-		return connection.Error()
+	switch {
+	case errors.As(err, &connection):
+		return "SMTP: " + lang.Get(ctx, smtpStages[connection.stage])
+	case errors.Is(err, ErrSMTPKey):
+		return lang.Get(ctx, "The SMTP credentials key is missing or invalid.")
+	case errors.Is(err, ErrSMTPPaused):
+		return lang.Get(ctx, "SMTP sending is suspended.")
+	case errors.Is(err, ErrSMTPInactive):
+		return lang.Get(ctx, "Configure an active SMTP transport.")
 	}
-	if errors.Is(err, ErrSMTPKey) || errors.Is(err, ErrSMTPPaused) || errors.Is(err, ErrSMTPInactive) {
-		return err.Error()
-	}
-	return "Verifica le impostazioni del trasporto SMTP."
+	return lang.Get(ctx, "Check the SMTP transport settings.")
 }
 
 func (s SMTP) withSession(ctx context.Context, run func(*smtp.Client) error) (err error) {

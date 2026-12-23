@@ -154,7 +154,7 @@ function assign(files: string[]) {
                 >
                     <span>{{ tr('Photos') }}</span><span>{{ axes.map((a) => a.name).join(' / ') }}</span><span>SKU</span
                     ><span
-                        >{{ tr('Price') }} {{ currency }} <br />IVA
+                        >{{ tr('Price') }} {{ currency }} <br />{{ tr('IVA', 'VAT amount') }}
                         {{ priceMode === 'inclusive' ? 'inclusa' : 'esclusa' }}</span
                     ><span v-if="specialPrices">{{ tr('Special') }} {{ currency }}</span><span>{{ tr('Stock') }}</span
                     ><span>{{ tr('Enable') }}</span><span class="sr-only">{{ tr('Actions') }}</span>
@@ -177,7 +177,7 @@ function assign(files: string[]) {
                                 type="button"
                                 class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-zinc-200 bg-white enabled:hover:border-mare-500"
                                 :disabled="!canChooseMedia || row.remove"
-                                :aria-label="'Immagine ' + row.sku"
+                                :aria-label="tr('Immagine', 'Image') + ' ' + row.sku"
                                 @click="choosing = row"
                             >
                                 <img
@@ -209,7 +209,7 @@ function assign(files: string[]) {
                         /></label>
                         <label class="text-xs"
                             ><span class="xl:sr-only"
-                                >{{ tr('Price') }} {{ currency }} IVA
+                                >{{ tr('Price') }} {{ currency }} {{ tr('IVA', 'VAT amount') }}
                                 {{ priceMode === 'inclusive' ? 'inclusa' : 'esclusa' }}</span
                             ><input
                                 v-model="row.price"

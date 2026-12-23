@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -129,7 +130,7 @@ func checkCurrentPassword(ctx context.Context, user *models.User, password strin
 
 func invalidPassword(ctx context.Context) error {
 	var fields validation.Errors
-	fields.Add("current_password", Text(ctx, "La password attuale non è corretta.", "The current password is incorrect."))
+	fields.Add("current_password", lang.Get(ctx, "The current password is incorrect."))
 	return &web.InputError{Fields: fields}
 }
 

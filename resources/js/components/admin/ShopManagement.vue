@@ -46,17 +46,17 @@ function moduleStatus(id: string) {
     if (add.value.includes(id)) return tr('To activate');
     const assigned = props.store.modules.includes(id);
     if (!props.available.includes(id)) return assigned ? tr('Assigned · not available') : tr('Unavailable');
-    if (!assigned) return 'Inattivo';
+    if (!assigned) return tr('Inattivo', 'Inactive');
     if (
         (id === 'stripe' && !props.store.stripeConfigured) ||
         (id === 'payment-paypal' && !props.store.paypalConfigured)
     )
         return tr('To set up');
-    if (props.store.status === 'unavailable') return 'Assegnato';
+    if (props.store.status === 'unavailable') return tr('Assegnato', 'Assigned');
     if (id === 'payment-paypal' && (props.store.paypalUnavailable || props.store.paypalPackageBlocked))
         return tr('Not operating');
     if (id === 'stripe' && props.store.stripeUnavailable) return tr('Not operating');
-    return 'Attivo';
+    return tr('Attivo', 'Active');
 }
 const names = (ids: string[]) => ids.map((id) => props.labels[id] ?? id).join(', ');
 const assist = ref(false);
@@ -134,12 +134,26 @@ const error = ref('');
 const busy = ref(false);
 const canDelete = computed(() => !busy.value && confirmation.value === props.store.domain && !!password.value);
 const choices = [
-    ['full', 'Completo', 'Database, configurazione del negozio, media privati e immagini condivise associate.'],
-    ['database', 'Solo database', 'Conserva i dati senza i file del sito.'],
+    [
+        'full',
+        tr('Completo', 'Full'),
+        tr(
+            'Database, configurazione del negozio, media privati e immagini condivise associate.',
+            'Database, store configuration, private media and associated shared images.',
+        ),
+    ],
+    [
+        'database',
+        tr('Solo database', 'Database only'),
+        tr('Conserva i dati senza i file del sito.', 'Keeps the data without the site files.'),
+    ],
     [
         'none',
-        'Nessun backup',
-        'Elimina anche tutti i backup precedenti e le copie di trasferimento su tutti i nodi. Operazione irreversibile.',
+        tr('Nessun backup', 'No backup'),
+        tr(
+            'Elimina anche tutti i backup precedenti e le copie di trasferimento su tutti i nodi. Operazione irreversibile.',
+            'Also deletes all previous backups and transfer copies on every node. This cannot be undone.',
+        ),
     ],
 ];
 function close() {
@@ -172,8 +186,8 @@ async function submit() {
                 domain +
                     ': ' +
                     (props.store.status === 'unavailable'
-                        ? 'moduli assegnati, attivi al prossimo avvio'
-                        : 'modifiche ai moduli salvate'),
+                        ? tr('moduli assegnati, attivi al prossimo avvio', 'modules assigned, active at the next start')
+                        : tr('modifiche ai moduli salvate', 'module changes saved')),
             );
         } else {
             const result = await jsonRequest<{ backup: string }>('/admin/shops/deletions', 'post', {
@@ -228,7 +242,7 @@ async function submit() {
                         :class="
                             add.includes(id) || remove.includes(id)
                                 ? 'text-amber-800'
-                                : moduleStatus(id) === 'Attivo'
+                                : moduleStatus(id) === tr('Attivo', 'Active')
                                   ? 'text-green-800'
                                   : 'text-zinc-500'
                         "
@@ -350,7 +364,7 @@ async function submit() {
                                 new Date(row.at).toLocaleString(formats.locale.value, { timeZone: formats.zone.value })
                             }}
                             ·
-                            {{ row.actor ? 'Proprietario #' + row.actor : tr('Initial setup') }}
+                            {{ row.actor ? tr('Proprietario', 'Owner') + ' #' + row.actor : tr('Initial setup') }}
                         </p>
                         <p v-if="row.added.length">{{ tr('Enable ·') }} {{ names(row.added) }}</p>
                         <p v-if="row.removed.length">{{ tr('Disable ·') }} {{ names(row.removed) }}</p>
@@ -372,7 +386,10 @@ async function submit() {
                             ? tr('The final cancellation includes previous backups and copies on all nodes.')
                             : store.removal === 'none'
                               ? tr('Elimination already started without backup.')
-                              : 'Backup già creato in SHOPS_ROOT/deleted-backups/' + store.removal
+                              : tr(
+                                    'Backup già creato in SHOPS_ROOT/deleted-backups/',
+                                    'Backup already created in SHOPS_ROOT/deleted-backups/',
+                                ) + store.removal
                     }}
                 </p>
                 <fieldset v-else class="grid gap-2" :disabled="busy">

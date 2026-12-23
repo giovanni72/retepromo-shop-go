@@ -44,7 +44,7 @@ func Update(r *web.Request) *web.Response {
 }
 
 func Save(ctx context.Context, input storecontent.Presentation) error {
-	if err := validate(&input); err != nil {
+	if err := validate(ctx, &input); err != nil {
 		return err
 	}
 	count, err := storecontent.IdentityTable.WhereEq("id", 1).WhereEq("presentation_revision", *input.PresentationRevision).
@@ -55,7 +55,7 @@ func Save(ctx context.Context, input storecontent.Presentation) error {
 	return err
 }
 
-func validate(p *storecontent.Presentation) error {
+func validate(ctx context.Context, p *storecontent.Presentation) error {
 	var invalid validation.Errors
 	for _, choice := range []struct {
 		field, value string
@@ -67,7 +67,7 @@ func validate(p *storecontent.Presentation) error {
 		{"density", p.Density, []string{"comfortable", "compact"}},
 	} {
 		if !slices.Contains(choice.available, choice.value) {
-			invalid.Add(choice.field, "Scegli una delle opzioni disponibili.")
+			invalid.Add(choice.field, lang.Get(ctx, "Choose one of the available options."))
 		}
 	}
 	for _, field := range []struct {
@@ -81,10 +81,10 @@ func validate(p *storecontent.Presentation) error {
 		{"seo_title_en", &p.SEOTitleEN, 120}, {"seo_description_en", &p.SEODescriptionEN, 320},
 	} {
 		*field.text = strings.TrimSpace(*field.text)
-		catalog.CheckText(&invalid, field.name, *field.text, field.max, false, false)
+		catalog.CheckText(ctx, &invalid, field.name, *field.text, field.max, false, false)
 	}
 	if p.PresentationRevision == nil || *p.PresentationRevision < 0 {
-		invalid.Add("presentation_revision", "Ricarica la configurazione della vetrina.")
+		invalid.Add("presentation_revision", lang.Get(ctx, "Reload the storefront settings."))
 	}
 	if len(invalid) != 0 {
 		return &web.InputError{Fields: invalid}

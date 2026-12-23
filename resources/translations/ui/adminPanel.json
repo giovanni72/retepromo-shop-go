@@ -6,10 +6,19 @@
     "- Administrator #": "· Amministratore #",
     ". Enable the payment method in the store.": ". Abilita poi il metodo di pagamento nel negozio.",
     ". It will replace any previous codes. When the customer sets the password, your initial access ends.": ". Sostituirà eventuali codici precedenti. Quando il cliente imposta la password, il tuo accesso iniziale termina.",
-    ". Only this store will be briefly indisposable.": ". Solo questo negozio sarà brevemente indisponibile.",
-    ". The link is worth 24 hours and replaces the previous code.": ". Il link vale 24 ore e sostituisce il codice precedente.",
+    ". Only this store will be briefly indisposable.": {
+        "en": ". Only this store will be briefly unavailable.",
+        "it": ". Solo questo negozio sarà brevemente indisponibile."
+    },
+    ". The link is worth 24 hours and replaces the previous code.": {
+        "en": ". The link is valid for 24 hours and replaces the previous code.",
+        "it": ". Il link vale 24 ore e sostituisce il codice precedente."
+    },
     "/month": "/mese",
-    "1 GiB = 1.024 MiB. Shared images of the central catalogue are excluded from the private quota.": "1 GiB = 1.024 MiB. Le immagini condivise del catalogo centrale sono escluse dalla quota privata.",
+    "1 GiB = 1.024 MiB. Shared images of the central catalogue are excluded from the private quota.": {
+        "en": "1 GiB = 1,024 MiB. Shared images of the central catalogue are excluded from the private quota.",
+        "it": "1 GiB = 1.024 MiB. Le immagini condivise del catalogo centrale sono escluse dalla quota privata."
+    },
     "1 country": "1 paese",
     "1 country enabled": "1 paese abilitato",
     "1 image selected": "1 immagine selezionata",
@@ -20,21 +29,36 @@
     "45 minutes maximum session": "Sessione di 45 minuti al massimo",
     "7 days": "7 giorni",
     ": Includes reading.": ": include la lettura.",
-    ": Online actions in rows and tables.": ": azioni in linea dentro righe e tabelle.",
-    ": irreversible cancellations and cancellations.": ": eliminazioni e annullamenti irreversibili.",
+    ": Online actions in rows and tables.": {
+        "en": ": inline actions in rows and tables.",
+        "it": ": azioni in linea dentro righe e tabelle."
+    },
+    ": irreversible cancellations and cancellations.": {
+        "en": ": irreversible deletions and cancellations.",
+        "it": ": eliminazioni e annullamenti irreversibili."
+    },
     ": only as a state accent, never to save.": ": solo come accento di stato, mai per salvare.",
-    ": see the area.": ": vede l’area.",
+    ": see the area.": {
+        "en": ": sees the area.",
+        "it": ": vede l’area."
+    },
     ": support actions (Edit, Cancel, Columns, Other filters, search within a module or selector).": ": azioni di supporto (Modifica, Annulla, Colonne, Altri filtri, ricerche dentro un modulo o un selettore).",
     ": the main action, one per area (Save, New..., Filter or Search in the filter bar of a list).": ": l’azione principale, una per area (Salva, Nuovo…, Filtra o Cerca nella barra filtri di un elenco).",
     ": the top bar shows only the path. The slot": ": la barra in alto mostra solo il percorso. Lo slot",
-    ": they also activate the necessary permits.": ": attivano anche i permessi necessari.",
+    ": they also activate the necessary permits.": {
+        "en": ": they also activate the necessary permissions.",
+        "it": ": attivano anche i permessi necessari."
+    },
     ":changed processed, :skipped skipped, :failed errors.": ":changed elaborati, :skipped ignorati, :failed errori.",
     ":count files uploaded.": ":count file caricati.",
     ":count images selected": ":count immagini selezionate",
     ":count images uploaded.": ":count immagini caricate.",
     "A private plan remains assignable from the central panel. The link to the public page is expected in phase 6.": "Un piano privato resta assegnabile dal centrale. Il collegamento alla pagina pubblica è previsto nella fase 6.",
     "A reserved place for the initial invitation.": "Un posto riservato per l’invito iniziale.",
-    "Abandoned intervention": "Abbandona intervento",
+    "Abandoned intervention": {
+        "en": "Abandon intervention",
+        "it": "Abbandona intervento"
+    },
     "Access": {
         "en": "Access",
         "id": "adminPanel.access",
@@ -49,10 +73,22 @@
     "Access is active as soon as you create your account.": "L’accesso è attivo appena crei l’account.",
     "Access to the panel": "Accesso al pannello",
     "Accessible nodes": "nodi raggiungibili",
-    "Accession from": "Adesione dal",
-    "Accession up to": "Adesione fino al",
-    "Accessories": "Accessorio",
-    "Accessories cost simulator": "Simulatore dei costi accessori",
+    "Accession from": {
+        "en": "Joined from",
+        "it": "Adesione dal"
+    },
+    "Accession up to": {
+        "en": "Joined until",
+        "it": "Adesione fino al"
+    },
+    "Accessories": {
+        "en": "Accessory",
+        "it": "Accessorio"
+    },
+    "Accessories cost simulator": {
+        "en": "Additional cost simulator",
+        "it": "Simulatore dei costi accessori"
+    },
     "Account ID Stripe": "ID conto Stripe",
     "Account activation": "Attivazione account",
     "Account data": "Dati dell’account",
@@ -76,13 +112,22 @@
         "en": "Active access",
         "it": "Accessi attivi"
     },
-    "Active motor for quotes and lists": "Motore attivo per preventivi e listini",
+    "Active motor for quotes and lists": {
+        "en": "Active engine for quotes and price lists",
+        "it": "Motore attivo per preventivi e listini"
+    },
     "Active notices ·": "Avvisi attivi ·",
-    "Active phase": "Fasce attive",
+    "Active phase": {
+        "en": "Active tiers",
+        "it": "Fasce attive"
+    },
     "Active release": "Release attiva",
     "Active sending": "Invio attivo",
     "Active transport is managed by the server configuration.": "Il trasporto attivo è gestito dalla configurazione del server.",
-    "Active trolleys involved": "Carrelli attivi coinvolti",
+    "Active trolleys involved": {
+        "en": "Active carts involved",
+        "it": "Carrelli attivi coinvolti"
+    },
     "Active zone": "Zona attiva",
     "Activity": "Attività",
     "Add": "Aggiungi",
@@ -95,18 +140,33 @@
     "Add package": "Aggiungi pacchetto",
     "Add to gallery": "Aggiungi alla galleria",
     "Add variant": "Aggiungi variante",
-    "Additional amount": "Quantità aggiuntiva",
+    "Additional amount": {
+        "en": "Additional quantity",
+        "it": "Quantità aggiuntiva"
+    },
     "Additional features of the store: installation, activation and updates.": "Funzionalità aggiuntive del negozio: installazione, attivazione e aggiornamenti.",
     "Additional modules": "Moduli aggiuntivi",
     "Additional packages": "Pacchetti aggiuntivi",
-    "Additions ·": "Aggiunti ·",
-    "Address for answers": "Indirizzo per le risposte",
+    "Additions ·": {
+        "en": "Added ·",
+        "it": "Aggiunti ·"
+    },
+    "Address for answers": {
+        "en": "Reply-to address",
+        "it": "Indirizzo per le risposte"
+    },
     "Adds sample products with categories, images and variants.": "Aggiunge prodotti di esempio con categorie, immagini e varianti.",
-    "Admin Page": "Paginazione amministratori",
+    "Admin Page": {
+        "en": "Administrator pagination",
+        "it": "Paginazione amministratori"
+    },
     "Admin language": "Lingua del pannello",
     "Admin menu": "Menu amministrazione",
     "Admin navigation": "Navigazione amministrazione",
-    "Administrative roles and permits assigned to each.": "Ruoli amministrativi e permessi assegnati a ciascuno.",
+    "Administrative roles and permits assigned to each.": {
+        "en": "Administrative roles and the permissions assigned to each.",
+        "it": "Ruoli amministrativi e permessi assegnati a ciascuno."
+    },
     "Administrator account #": "Account amministratore #",
     "Administrators": "Amministratori",
     "After": "Dopo",
@@ -125,32 +185,59 @@
     "All nodes": "Tutti i nodi",
     "All orders": "Tutti gli ordini",
     "All pages": "Tutte le pagine",
-    "All permits": "Tutti i permessi",
+    "All permits": {
+        "en": "All permissions",
+        "it": "Tutti i permessi"
+    },
     "All results": "Tutti gli esiti",
-    "All role permits": "Tutti i permessi del ruolo",
+    "All role permits": {
+        "en": "All role permissions",
+        "it": "Tutti i permessi del ruolo"
+    },
     "All shops": "Tutti i negozi",
     "All statuses": "Tutti gli stati",
-    "Allow new tabs to get into assistance.": "Consenti le nuove schede per entrare in assistenza.",
+    "Allow new tabs to get into assistance.": {
+        "en": "Allow new tabs to enter support mode.",
+        "it": "Consenti le nuove schede per entrare in assistenza."
+    },
     "Allow new tabs to open support.": "Consenti le nuove schede per aprire l’assistenza.",
-    "Allowed indexing": "Indicizzazione consentita",
+    "Allowed indexing": {
+        "en": "Indexing allowed",
+        "it": "Indicizzazione consentita"
+    },
     "Almost exhausted quota": "Quota quasi esaurita",
     "Already present": "Già presenti",
     "Alternative text": "Testo alternativo",
     "Always mandatory": "Sempre obbligatorio",
     "Amounts in": "Importi in",
-    "An increase incompatible with a published plan is rejected.": ". Un aumento incompatibile con un piano pubblicato viene respinto.",
-    "Annex PDF": "Allegato PDF",
+    "An increase incompatible with a published plan is rejected.": {
+        "en": ". An increase incompatible with a published plan is rejected.",
+        "it": ". Un aumento incompatibile con un piano pubblicato viene respinto."
+    },
+    "Annex PDF": {
+        "en": "PDF attachment",
+        "it": "Allegato PDF"
+    },
     "Annual": "Annuale",
     "Annual not available": "Annuale non disponibile",
-    "Anomalous subscription": "Anomalie abbonamento",
+    "Anomalous subscription": {
+        "en": "Subscription anomalies",
+        "it": "Anomalie abbonamento"
+    },
     "Application release": "Release applicativa",
     "Apply": "Applica",
     "Apply SSR": "Applica SSR",
     "Apply filters": "Applica filtri",
     "Apply link": "Applica link",
     "Apply to renewal, from the day after expiry": "Applica al rinnovo, dal giorno successivo alla scadenza",
-    "Approval of the authorized signatory": "Impronta del firmatario autorizzato",
-    "Approval update": "Approva aggiornamento",
+    "Approval of the authorized signatory": {
+        "en": "Authorized signer fingerprint",
+        "it": "Impronta del firmatario autorizzato"
+    },
+    "Approval update": {
+        "en": "Approve update",
+        "it": "Approva aggiornamento"
+    },
     "Archive": "Archivio",
     "Archive [2]": {
         "en": "Archive",
@@ -158,41 +245,77 @@
     },
     "Archived": "Archiviati",
     "Archiving": "Archiviazione",
-    "Area occupied": "Spazio occupato",
+    "Area occupied": {
+        "en": "Space used",
+        "it": "Spazio occupato"
+    },
     "Areas": "aree",
-    "As each country gets the rate: specific rule, tax area or basic rate.": "Come ogni paese ricava l’aliquota: regola specifica, zona fiscale o aliquota base.",
+    "As each country gets the rate: specific rule, tax area or basic rate.": {
+        "en": "How each country gets its rate: specific rule, tax zone or base rate.",
+        "it": "Come ogni paese ricava l’aliquota: regola specifica, zona fiscale o aliquota base."
+    },
     "Assign attribute": "Assegna attributo",
     "Assign plan": "Assegna piano",
     "Assigned accounts": "Account assegnati",
     "Assigned · not available": "Assegnato · non disponibile",
     "At least 12 characters.": "Almeno 12 caratteri.",
-    "At the beginning, the central panel checks again the consumption. Without confirming the change, it remains waiting if the new share is insufficient.": "Alla decorrenza il centrale verifica di nuovo i consumi. Senza conferma il cambio resta in attesa se la nuova quota è insufficiente.",
-    "Attachment document": "Allega documento",
+    "At the beginning, the central panel checks again the consumption. Without confirming the change, it remains waiting if the new share is insufficient.": {
+        "en": "On the effective date, the central panel checks consumption again. Without confirmation, the change remains pending if the new quota is insufficient.",
+        "it": "Alla decorrenza il centrale verifica di nuovo i consumi. Senza conferma il cambio resta in attesa se la nuova quota è insufficiente."
+    },
+    "Attachment document": {
+        "en": "Attach document",
+        "it": "Allega documento"
+    },
     "Attribute": "Attributo",
     "Attributes": "Attributi",
     "Automatic": "Automatico",
-    "Automatic Tips": "Suggerimenti automatici",
+    "Automatic Tips": {
+        "en": "Automatic suggestions",
+        "it": "Suggerimenti automatici"
+    },
     "Automatic update every 2 seconds": "Aggiornamento automatico ogni 2 secondi",
-    "Average area of local shops": "Spazio media dei negozi locali",
-    "Average quota in MiB (0 without limit)": "Quota media in MiB (0 senza limite)",
-    "Average quote used": "Quota media utilizzata",
-    "Average use · 0–100% · intervals": "Utilizzo medio · 0–100% · intervalli di",
+    "Average area of local shops": {
+        "en": "Media storage of local stores",
+        "it": "Spazio media dei negozi locali"
+    },
+    "Average quota in MiB (0 without limit)": {
+        "en": "Media quota in MiB (0 for no limit)",
+        "it": "Quota media in MiB (0 senza limite)"
+    },
+    "Average quote used": {
+        "en": "Media quota used",
+        "it": "Quota media utilizzata"
+    },
+    "Average use · 0–100% · intervals": {
+        "en": "Average use · 0–100% · intervals of",
+        "it": "Utilizzo medio · 0–100% · intervalli di"
+    },
     "Awaiting fulfilment": "Da evadere",
     "Awaiting payment": "Da incassare",
     "Azzera research": {
         "en": "Clear search",
         "it": "Azzera ricerca"
     },
-    "Back to Primi steps": "Torna a Primi passi",
+    "Back to Primi steps": {
+        "en": "Back to First steps",
+        "it": "Torna a Primi passi"
+    },
     "Back to email recovery": "Torna al recupero via email",
     "Back to overview": "Torna alla panoramica",
     "Back to roles": "Torna ai ruoli",
     "Back to sign-in": "Torna all’accesso",
     "Back to the catalogue": "Torna al catalogo",
     "Back to the central panel": "Torna al centrale",
-    "Back to the store": "Torna al sito",
+    "Back to the store": {
+        "en": "Back to the site",
+        "it": "Torna al sito"
+    },
     "Back up and delete": "Crea backup ed elimina",
-    "Backup and restore manual": "Backup e ripristino manuale",
+    "Backup and restore manual": {
+        "en": "Manual backup and restore",
+        "it": "Backup e ripristino manuale"
+    },
     "Backup before deleting": "Backup prima di eliminare",
     "Base tax rate": "Aliquota base",
     "Basic class rate": "Aliquota base della classe",
@@ -216,20 +339,35 @@
     "Calculation…": "Calcolo…",
     "Can't read the package.": "Impossibile leggere il pacchetto.",
     "Can't show the value.": "Impossibile mostrare il valore.",
-    "Can't update the form availability.": "Impossibile aggiornare la disponibilità del modulo.",
+    "Can't update the form availability.": {
+        "en": "Can't update the module availability.",
+        "it": "Impossibile aggiornare la disponibilità del modulo."
+    },
     "Cancel": "Annulla",
-    "Cancel change on hold": "Annulla cambio in attesa",
-    "Cancel change programmed": "Annulla cambio programmato",
+    "Cancel change on hold": {
+        "en": "Cancel pending change",
+        "it": "Annulla cambio in attesa"
+    },
+    "Cancel change programmed": {
+        "en": "Cancel scheduled change",
+        "it": "Annulla cambio programmato"
+    },
     "Cancel order": "Annulla ordine",
     "Cancel transfer": "Annulla trasferimento",
     "Cancellation": "Annullamento",
-    "Cancellation Confirmation": "Conferma annullamento",
+    "Cancellation Confirmation": {
+        "en": "Confirm cancellation",
+        "it": "Conferma annullamento"
+    },
     "Cancelled": {
         "en": "Cancelled",
         "id": "adminPanel.cancelled",
         "it": "Annullato"
     },
-    "Canonical absent": "Canonical assente",
+    "Canonical absent": {
+        "en": "Canonical missing",
+        "it": "Canonical assente"
+    },
     "Canonical present": "Canonical presente",
     "Card of the module": "Card del modulo",
     "Card with side column": "Scheda con colonna laterale",
@@ -250,21 +388,39 @@
     "Central assistance #": "Assistenza centrale #",
     "Central catalogue": "Catalogo centrale",
     "Central database": "Database centrale",
-    "Change of access": "Modifica accesso",
+    "Change of access": {
+        "en": "Edit access",
+        "it": "Modifica accesso"
+    },
     "Change of account or environment. For previous orders I will manage the refunds directly on the original account": "Cambio conto o ambiente. Per gli ordini precedenti gestirò i rimborsi direttamente sul conto originale",
-    "Change of role": "Modifica ruolo",
-    "Change of tax zone": "Modifica zona fiscale",
+    "Change of role": {
+        "en": "Edit role",
+        "it": "Modifica ruolo"
+    },
+    "Change of tax zone": {
+        "en": "Edit tax zone",
+        "it": "Modifica zona fiscale"
+    },
     "Change package price": "Modifica prezzo pacchetto",
     "Change password": "Cambia password",
     "Change price": "Modifica prezzo",
-    "Change programmed by": "Cambio programmato dal",
+    "Change programmed by": {
+        "en": "Change scheduled from",
+        "it": "Cambio programmato dal"
+    },
     "Change rate": "Modifica aliquota",
     "Change the draft": "Modifica bozza",
     "Change the role or suspend access to the panel.": "Cambia il ruolo o sospendi l’accesso al pannello.",
     "Change to renewal": "Cambio al rinnovo",
-    "Changes": "Cambia stato",
+    "Changes": {
+        "en": "Change status",
+        "it": "Cambia stato"
+    },
     "Changes made by administrators, filterable by area.": "Modifiche eseguite dagli amministratori, filtrabili per area.",
-    "Changes to the draft are not saved. Do you want to leave them?": "Le modifiche alla bozza non sono salvate. Vuoi abbandonarle?",
+    "Changes to the draft are not saved. Do you want to leave them?": {
+        "en": "Changes to the draft are not saved. Do you want to discard them?",
+        "it": "Le modifiche alla bozza non sono salvate. Vuoi abbandonarle?"
+    },
     "Changing mode requires the conversion of catalogue or print prices already saved.": "Cambiare modalità richiede la conversione dei prezzi di catalogo o di stampa già salvati.",
     "Channel and platform": "Canale e piattaforma",
     "Chapters ·": "capitoli ·",
@@ -272,12 +428,21 @@
     "Check assignment": "Verifica assegnazione",
     "Check copy status": "Verifica lo stato della copia",
     "Check domain assignment": "Verifica assegnazione del dominio",
-    "Check for example": "Verifica esempio",
-    "Check in progress. The store could restart during the rescue.": "Verifica in corso. Il negozio potrebbe riavviarsi durante il salvataggio.",
+    "Check for example": {
+        "en": "Check example",
+        "it": "Verifica esempio"
+    },
+    "Check in progress. The store could restart during the rescue.": {
+        "en": "Check in progress. The store could restart while saving.",
+        "it": "Verifica in corso. Il negozio potrebbe riavviarsi durante il salvataggio."
+    },
     "Check in progress…": "Verifica in corso…",
     "Check independent backup. Database, role and file of this copy will be deleted.": "Verifica il backup indipendente. Database, ruolo e file di questa copia verranno eliminati.",
     "Check not completed. Try again soon.": "Verifica non completata. Riprova tra poco.",
-    "Check out the resources reported in the other cluster logs. No resource has been modified.": "Controlla le risorse segnalate anche negli altri registri del cluster. Nessuna risorsa è stata modificata.",
+    "Check out the resources reported in the other cluster logs. No resource has been modified.": {
+        "en": "Check the reported resources in the other cluster registries too. No resource has been modified.",
+        "it": "Controlla le risorse segnalate anche negli altri registri del cluster. Nessuna risorsa è stata modificata."
+    },
     "Check package": "Verifica pacchetto",
     "Check the available offers on the site": "Controlla le offerte visibili sul sito",
     "Check the configuration and try again.": "Verifica la configurazione e riprova.",
@@ -303,13 +468,19 @@
     "Choose from shared library": "Scegli dalla libreria condivisa",
     "Choose from the library": "Scegli dalla libreria",
     "Choose images": "Scegli le immagini",
-    "Choose what you can see and edit in the panel who has this role.": "Scegli cosa può vedere e modificare nel pannello chi ha questo ruolo.",
+    "Choose what you can see and edit in the panel who has this role.": {
+        "en": "Choose what people with this role can see and edit in the panel.",
+        "it": "Scegli cosa può vedere e modificare nel pannello chi ha questo ruolo."
+    },
     "Class rates in the area": "Aliquote per classe nella zona",
     "Clear": "Pulisci",
     "Clear and rebuild the cache": "Svuota e ricrea la cache",
     "Clear filters": "Azzera filtri",
     "Clear formatting": "Rimuovi formattazione",
-    "Clear space by emptying the basket or request an increase in the share.": "Libera spazio svuotando il cestino o richiedi un aumento della quota.",
+    "Clear space by emptying the basket or request an increase in the share.": {
+        "en": "Free up space by emptying the trash or request a larger quota.",
+        "it": "Libera spazio svuotando il cestino o richiedi un aumento della quota."
+    },
     "Client code": "Codice cliente",
     "Close": "Chiudi",
     "Close contract": "Chiudi contratto",
@@ -339,10 +510,16 @@
     "Compulsory option": "Opzione obbligatoria",
     "Configuration Guide": "Guida alla configurazione",
     "Configuration of sale": "Configurazione di vendita",
-    "Configuration store": "Configurazione negozio",
+    "Configuration store": {
+        "en": "Store configuration",
+        "it": "Configurazione negozio"
+    },
     "Configurator unavailable. Reload the draft.": "Configuratore non disponibile. Ricarica la bozza.",
     "Configure": "Configura",
-    "Configure DNS and HTTPS for domain. Links and codes must be hand communicated.": "Configura DNS e HTTPS per il dominio. Link e codici vanno comunicati a mano.",
+    "Configure DNS and HTTPS for domain. Links and codes must be hand communicated.": {
+        "en": "Configure DNS and HTTPS for the domain. Links and codes must be shared manually.",
+        "it": "Configura DNS e HTTPS per il dominio. Link e codici vanno comunicati a mano."
+    },
     "Configure SSR": "Configura SSR",
     "Configure shipments": "Configura le spedizioni",
     "Configured": "Configurata",
@@ -358,14 +535,26 @@
     "Confirm the selection": "Confermo la selezione",
     "Confirm with your password": "Conferma con la tua password",
     "Confirm your identity to see the store's initial password.": "Conferma la tua identità per vedere la password iniziale del negozio.",
-    "Confirmation of authorisation": "Conferma autorizzazione",
-    "Confirmation of publication": "Conferma pubblicazione",
-    "Confirmed attempt": "Conferma tentativo",
+    "Confirmation of authorisation": {
+        "en": "Confirm authorization",
+        "it": "Conferma autorizzazione"
+    },
+    "Confirmation of publication": {
+        "en": "Confirm publication",
+        "it": "Conferma pubblicazione"
+    },
+    "Confirmed attempt": {
+        "en": "Confirm attempt",
+        "it": "Conferma tentativo"
+    },
     "Connected": "Collegato",
     "Connection": "Connessione",
     "Consumption and limits": "Consumi e limiti",
     "Consumption not available": "Consumo non disponibile",
-    "Contained by products, orders or amounts already saved.": "Vincolata da prodotti, ordini o importi già salvati.",
+    "Contained by products, orders or amounts already saved.": {
+        "en": "Locked by products, orders or amounts already saved.",
+        "it": "Vincolata da prodotti, ordini o importi già salvati."
+    },
     "Content": "Contenuto",
     "Content [2]": {
         "en": "Content",
@@ -378,16 +567,28 @@
     "Continue setup": "Continua la configurazione",
     "Continue ·": "Prosegui ·",
     "Contract and quota": "Contratto e quota",
-    "Contracts expiry": "Contratti in scadenza",
-    "Control of": "Controllo del",
+    "Contracts expiry": {
+        "en": "Expiring contracts",
+        "it": "Contratti in scadenza"
+    },
+    "Control of": {
+        "en": "Checked on",
+        "it": "Controllo del"
+    },
     "Control panel": "Pannello di controllo",
     "Coordinates to be verified": "Coordinate da verificare",
     "Copy": "Copia",
-    "Copy URL webhook": "Copia URL webhook",
+    "Copy URL webhook": {
+        "en": "Copy webhook URL",
+        "it": "Copia URL webhook"
+    },
     "Copy created.": "Copia creata.",
     "Copy to folder": "Copia nella cartella",
     "Could not load variants.": "Impossibile caricare le varianti.",
-    "Countries in which the store accepts orders and sends.": "Paesi in cui il negozio accetta ordini e spedisce.",
+    "Countries in which the store accepts orders and sends.": {
+        "en": "Countries where the store accepts orders and ships.",
+        "it": "Paesi in cui il negozio accetta ordini e spedisce."
+    },
     "Countries of the area": "Paesi della zona",
     "Country": "Paese",
     "Country of destination": "Paese di destinazione",
@@ -395,7 +596,10 @@
     "Country or code": "Paese o codice",
     "Country to be added": "Paese da aggiungere",
     "Country, currency and price mode, with VAT rules on shipments and payments.": "Paese, valuta e modalità dei prezzi, con le regole IVA su spedizioni e pagamenti.",
-    "Counts use the original fields of public products before models and translations. In the absence of SEO title you consider the name.": "I conteggi usano i campi originali dei prodotti pubblici prima dei modelli e delle traduzioni. In assenza di titolo SEO si considera il nome.",
+    "Counts use the original fields of public products before models and translations. In the absence of SEO title you consider the name.": {
+        "en": "Counts use the original fields of public products, before templates and translations. If the SEO title is missing, the name is used.",
+        "it": "I conteggi usano i campi originali dei prodotti pubblici prima dei modelli e delle traduzioni. In assenza di titolo SEO si considera il nome."
+    },
     "Coupon Data": "Dati del coupon",
     "Coupons": "Coupon",
     "Create a product from scratch": "Crea un prodotto da zero",
@@ -408,7 +612,10 @@
     "Create store": "Crea negozio",
     "Create the first owner account and select the storefront languages.": "Crea il primo account proprietario e scegli le lingue della vetrina.",
     "Created on": "Creato il",
-    "Creations, assistants, modules, transfers and deletions recorded by the central panel.": "Creazioni, assistenze, moduli, trasferimenti ed eliminazioni registrate dal centrale.",
+    "Creations, assistants, modules, transfers and deletions recorded by the central panel.": {
+        "en": "Creations, support sessions, modules, transfers and deletions recorded by the central panel.",
+        "it": "Creazioni, assistenze, moduli, trasferimenti ed eliminazioni registrate dal centrale."
+    },
     "Currency": "Valuta",
     "Current password": "Password attuale",
     "Current ·": "Attuale ·",
@@ -425,14 +632,20 @@
     },
     "Customer group saved.": "Gruppo cliente salvato.",
     "Customer groups": "Gruppi clienti",
-    "Customer or social reason": "Cliente o ragione sociale",
+    "Customer or social reason": {
+        "en": "Customer or company name",
+        "it": "Cliente o ragione sociale"
+    },
     "Customer registration": "Registrazione clienti",
     "Customers": "Clienti",
     "Customizations": "Personalizzazioni",
     "Customize the template": "Personalizza il template",
     "Danger": "Pericolo",
     "Dangerous zone": "Zona pericolosa",
-    "Data not available. Check the store and update the card.": "Dati non disponibili. Verifica il negozio e aggiorna la scheda.",
+    "Data not available. Check the store and update the card.": {
+        "en": "Data unavailable. Check the store and refresh the form.",
+        "it": "Dati non disponibili. Verifica il negozio e aggiorna la scheda."
+    },
     "Data table": "Tabella dati",
     "Date (UTC)": "Data (UTC)",
     "Day": "Giorno",
@@ -440,11 +653,17 @@
     "Deactivated indexing": "Indicizzazione disattivata",
     "Deactivated maintenance": "Manutenzione disattivata",
     "Deactivation keeps data and settings.": "La disattivazione conserva dati e impostazioni.",
-    "Deadline": "Scadenza",
+    "Deadline": {
+        "en": "Expiry",
+        "it": "Scadenza"
+    },
     "Default": "Predefinito",
     "Default country": "Paese predefinito",
     "Default plan": "Piano predefinito",
-    "Definitive, with optional backup": "Definitiva, con backup facoltativo",
+    "Definitive, with optional backup": {
+        "en": "Permanent, with optional backup",
+        "it": "Definitiva, con backup facoltativo"
+    },
     "Delete": "Elimina",
     "Delete copy": "Elimina copia",
     "Delete draft": "Elimina bozza",
@@ -462,15 +681,30 @@
     "Deletion is incomplete. Confirm to try again.": "Eliminazione incompleta. Conferma per riprovare.",
     "Delivery methods offered at checkout, with areas and costs.": "Metodi di consegna offerti al checkout, con zone e costi.",
     "Delivery to customer": "Consegna al cliente",
-    "Delivery to the owner the link and the disposable code. The code is worth an hour.": "Consegna al proprietario il link e il codice monouso. Il codice vale un’ora.",
+    "Delivery to the owner the link and the disposable code. The code is worth an hour.": {
+        "en": "Give the owner the link and the one-time code. The code is valid for one hour.",
+        "it": "Consegna al proprietario il link e il codice monouso. Il codice vale un’ora."
+    },
     "Demonstration data": "Dati dimostrativi",
-    "Departure model": "Modello di partenza",
-    "Departure models": "Modelli di partenza",
-    "Derogate to the rules of the store · motivates in the internal comment": "Deroga alle regole del negozio · motiva nel commento interno",
+    "Departure model": {
+        "en": "Starting template",
+        "it": "Modello di partenza"
+    },
+    "Departure models": {
+        "en": "Starting templates",
+        "it": "Modelli di partenza"
+    },
+    "Derogate to the rules of the store · motivates in the internal comment": {
+        "en": "Override store rules · give the reason in the internal comment",
+        "it": "Deroga alle regole del negozio · motiva nel commento interno"
+    },
     "Describe the image for screen readers. Leave empty for a decorative image.": "Descrivi l’immagine per chi usa un lettore di schermo. Lascialo vuoto per un’immagine decorativa.",
     "Description": "Descrizione",
     "Deselect": "Deseleziona",
-    "Desktops": "Desktop",
+    "Desktops": {
+        "en": "Desktop",
+        "it": "Desktop"
+    },
     "Destination": {
         "en": "Destination",
         "id": "adminPanel.destination",
@@ -482,20 +716,29 @@
     },
     "Destination folder": "Cartella di destinazione",
     "Destinations for orders": "Destinazioni per gli ordini",
-    "Detail or instrument": "Dettaglio o strumento",
+    "Detail or instrument": {
+        "en": "Detail or tool",
+        "it": "Dettaglio o strumento"
+    },
     "Details": {
         "en": "Details",
         "id": "adminPanel.details",
         "it": "Dettagli"
     },
     "Details of the role": "Dettagli del ruolo",
-    "Details update": "Dettagli aggiornamento",
+    "Details update": {
+        "en": "Update details",
+        "it": "Dettagli aggiornamento"
+    },
     "Diagnostics": "Diagnostica",
     "Difference from calculated ·": "Differenza dal calcolato ·",
     "Differences": "Differenze",
     "Dimensions": "Dimensioni",
     "Direct links to the topic": "Link diretto all’argomento",
-    "Disable ·": "Disattivati ·",
+    "Disable ·": {
+        "en": "Disabled ·",
+        "it": "Disattivati ·"
+    },
     "Disabled": {
         "en": "Disabled",
         "id": "adminPanel.disabled",
@@ -511,7 +754,10 @@
     "Discount value": "Valore dello sconto",
     "Discounted periods": "Periodi scontati",
     "Disk": "Disco",
-    "Disposable code": "Codice monouso",
+    "Disposable code": {
+        "en": "One-time code",
+        "it": "Codice monouso"
+    },
     "Document deleted.": "Documento eliminato.",
     "Document details": "Dettaglio documento",
     "Document moved to trash.": "Documento spostato nel cestino.",
@@ -519,8 +765,14 @@
     "Document restored.": "Documento ripristinato.",
     "Document updated.": "Documento aggiornato.",
     "Documents": "Documenti",
-    "Domains on the knot": "Domini sul nodo",
-    "Dominion or subdomain": "Dominio o sottodominio",
+    "Domains on the knot": {
+        "en": "Domains on the node",
+        "it": "Domini sul nodo"
+    },
+    "Dominion or subdomain": {
+        "en": "Domain or subdomain",
+        "it": "Dominio o sottodominio"
+    },
     "Download": "Scarica",
     "Draft": "Bozza",
     "Draft based on revision :revision. Review differences before continuing.": "Bozza basata sulla revisione :revision. Controlla le differenze prima di proseguire.",
@@ -532,29 +784,56 @@
     "Edit": "Modifica",
     "Edit class": "Modifica classe",
     "Edit this content in HTML to preserve its structure.": "Modifica questo contenuto in HTML per conservarne la struttura.",
-    "Editing card": "Scheda di modifica",
+    "Editing card": {
+        "en": "Edit form",
+        "it": "Scheda di modifica"
+    },
     "Editing mode": "Modalità di modifica",
-    "EditorLayout supports the form to a summary column; FormActionBar remains at the bottom while you scroll.": "EditorLayout affianca il modulo a una colonna di riepilogo; FormActionBar resta in fondo mentre scorri.",
+    "EditorLayout supports the form to a summary column; FormActionBar remains at the bottom while you scroll.": {
+        "en": "EditorLayout places the form next to a summary column; FormActionBar stays at the bottom while you scroll.",
+        "it": "EditorLayout affianca il modulo a una colonna di riepilogo; FormActionBar resta in fondo mentre scorri."
+    },
     "Effective date": "Decorrenza",
-    "Eliminate this tax item?": "Eliminare questa voce fiscale?",
-    "Elimination already started without backup.": "Eliminazione già avviata senza backup.",
+    "Eliminate this tax item?": {
+        "en": "Delete this tax entry?",
+        "it": "Eliminare questa voce fiscale?"
+    },
+    "Elimination already started without backup.": {
+        "en": "Deletion already started without backup.",
+        "it": "Eliminazione già avviata senza backup."
+    },
     "Email Settings ": "Impostazioni email ↗",
-    "Email access": "Email di accesso",
+    "Email access": {
+        "en": "Sign-in email",
+        "it": "Email di accesso"
+    },
     "Email check after login": "Verifica email dopo l’accesso",
-    "Email commercial": "Email commerciale",
+    "Email commercial": {
+        "en": "Business email",
+        "it": "Email commerciale"
+    },
     "Email confirmation before login": "Conferma email prima dell’accesso",
     "Email notifications": "Notifiche email",
     "Email of the owner": "Email del proprietario",
     "Email of the sender": "Email del mittente",
-    "Empty spaces indicate absent measures.": "Gli spazi vuoti indicano misure assenti.",
+    "Empty spaces indicate absent measures.": {
+        "en": "Empty spaces indicate missing measurements.",
+        "it": "Gli spazi vuoti indicano misure assenti."
+    },
     "Empty state": "Stato vuoto",
     "Empty trash": "Svuota cestino",
     "Enable": "Attiva",
     "Enable SMTP sending": "Abilita l’invio SMTP",
-    "Enable accounts and fields required to private individuals and companies in registration and checkout.": "Attivazione degli account e campi richiesti a privati e aziende in registrazione e al checkout.",
+    "Enable accounts and fields required to private individuals and companies in registration and checkout.": {
+        "en": "Account activation and fields required from individuals and companies at registration and checkout.",
+        "it": "Attivazione degli account e campi richiesti a privati e aziende in registrazione e al checkout."
+    },
     "Enable also": "Abilita anche",
     "Enable at least one periodicity.": "Abilita almeno una periodicità.",
-    "Enable ·": "Attivati ·",
+    "Enable ·": {
+        "en": "Enabled ·",
+        "it": "Attivati ·"
+    },
     "Enabled": {
         "en": "Enabled",
         "id": "adminPanel.enabled",
@@ -563,7 +842,10 @@
     "Enabled countries": "Paesi abilitati",
     "Enabled languages": "Lingue attive",
     "End": "Fine",
-    "End of service. You can close this tab.": "Assistenza terminata. Puoi chiudere questa scheda.",
+    "End of service. You can close this tab.": {
+        "en": "Support ended. You can close this tab.",
+        "it": "Assistenza terminata. Puoi chiudere questa scheda."
+    },
     "End support": "Termina assistenza",
     "English": "Inglese",
     "Enter the email address for your administrator account.": "Inserisci l’indirizzo email del tuo account amministratore.",
@@ -576,22 +858,43 @@
     "Estimated origin": "Stima origine",
     "Exact domain": "Dominio esatto",
     "Example with illustrative values": "Esempio con valori illustrativi",
-    "Exchange programme": "Programma cambio",
+    "Exchange programme": {
+        "en": "Schedule change",
+        "it": "Programma cambio"
+    },
     "Excluded": "Escluso",
-    "Excluding platform": "Piattaforma assente",
-    "Exhaust space.": "Spazio in esaurimento.",
-    "Exhausted space.": "Spazio esaurito.",
+    "Excluding platform": {
+        "en": "Platform missing",
+        "it": "Piattaforma assente"
+    },
+    "Exhaust space.": {
+        "en": "Space is running out.",
+        "it": "Spazio in esaurimento."
+    },
+    "Exhausted space.": {
+        "en": "Out of space.",
+        "it": "Spazio esaurito."
+    },
     "Expand ": "Espandi ",
     "Expand everything": "Espandi tutto",
-    "Expected amounts, undetected cash. Renewal ·": "Importi previsti, incassi non rilevati. Rinnovo ·",
-    "Expired": "Scaduta il",
+    "Expected amounts, undetected cash. Renewal ·": {
+        "en": "Expected amounts, payments not tracked. Renewal ·",
+        "it": "Importi previsti, incassi non rilevati. Rinnovo ·"
+    },
+    "Expired": {
+        "en": "Expired on",
+        "it": "Scaduta il"
+    },
     "Expires": "Scade il",
     "Expiry included": "Scadenza inclusa",
     "Expiry · automatic if empty": "Scadenza · automatica se vuota",
     "Explore the panel": "Esplora il pannello",
     "External background (only desktop)": "Sfondo esterno (solo desktop)",
     "Extras": "Extra",
-    "Extras agreed": "Extra concordato",
+    "Extras agreed": {
+        "en": "Agreed extra",
+        "it": "Extra concordato"
+    },
     "FTP Host": "Host FTP",
     "FTP port": "Porta FTP",
     "FTP user": "Utente FTP",
@@ -608,15 +911,27 @@
     "File size": "Peso del file",
     "File to upload": "File da caricare",
     "File uploaded.": "File caricato.",
-    "Filed copies": "Copie archiviate",
+    "Filed copies": {
+        "en": "Archived copies",
+        "it": "Copie archiviate"
+    },
     "Filter": "Filtra",
     "Filter actions": "Azioni dei filtri",
     "Filter by state": "Filtra per stato",
-    "Filter for consumption": "Filtra per consumo",
+    "Filter for consumption": {
+        "en": "Filter by consumption",
+        "it": "Filtra per consumo"
+    },
     "Filters": "Filtri",
-    "Final elimination of": "Eliminazione definitiva di",
+    "Final elimination of": {
+        "en": "Permanent deletion of",
+        "it": "Eliminazione definitiva di"
+    },
     "Find SKU or combination": "Cerca SKU o combinazione",
-    "First": "Prima",
+    "First": {
+        "en": "Before",
+        "it": "Prima"
+    },
     "First steps": "Primi passi",
     "First steps ·": "Primi passi ·",
     "Fixed amount": "Importo fisso",
@@ -633,11 +948,23 @@
     "Folders": "Cartelle",
     "For": "Per",
     "For a positive cost, you need a tax class. To apply zero VAT, assign a class with a rate of 0%.": "Per un costo positivo serve una classe fiscale. Per applicare IVA zero, assegna una classe con aliquota 0%.",
-    "For each country see how many classes use a specific rule, a tax area or the basic rate.": "Per ogni paese vedi quante classi usano una regola specifica, una zona fiscale o l’aliquota base.",
-    "For live keys, use HTTPS. In local use test keys.": "Per le chiavi live serve HTTPS. In locale usa chiavi di test.",
+    "For each country see how many classes use a specific rule, a tax area or the basic rate.": {
+        "en": "For each country, see how many classes use a specific rule, a tax zone or the base rate.",
+        "it": "Per ogni paese vedi quante classi usano una regola specifica, una zona fiscale o l’aliquota base."
+    },
+    "For live keys, use HTTPS. In local use test keys.": {
+        "en": "Live keys require HTTPS. Use test keys locally.",
+        "it": "Per le chiavi live serve HTTPS. In locale usa chiavi di test."
+    },
     "For this plan, choose the local server.": "Per questo piano scegli il server locale.",
-    "For verification, enter the owner's password at the bottom of the module.": "Per la verifica inserisci la password del proprietario in fondo al modulo.",
-    "Forgot password": "Recupera password",
+    "For verification, enter the owner's password at the bottom of the module.": {
+        "en": "For verification, enter the owner's password at the bottom of the form.",
+        "it": "Per la verifica inserisci la password del proprietario in fondo al modulo."
+    },
+    "Forgot password": {
+        "en": "Recover password",
+        "it": "Recupera password"
+    },
     "Format": "Formato",
     "Formatting": "Formattazione",
     "Free": "Gratuita",
@@ -651,14 +978,20 @@
     "From 90% up (": "Dal 90% in su (",
     "From plan ·": "Da piano ·",
     "From the": "Dal",
-    "Full access to the panel. You cannot edit or delete.": "Accesso completo al pannello. Non si può modificare né eliminare.",
+    "Full access to the panel. You cannot edit or delete.": {
+        "en": "Full access to the panel. It cannot be edited or deleted.",
+        "it": "Accesso completo al pannello. Non si può modificare né eliminare."
+    },
     "Full archive name in deleted-backups": "Nome archivio completo in deleted-backups",
     "Full backup": "Backup completo",
     "General": "Generale",
     "Generate a code for": "Genera un codice per",
     "Generate delivery code": "Genera codice di consegna",
     "Generation": "Generazione",
-    "Get in assistance": "Entra in assistenza",
+    "Get in assistance": {
+        "en": "Enter support mode",
+        "it": "Entra in assistenza"
+    },
     "Go": "Vai",
     "Go to Options": "Vai a Opzioni",
     "Go to icons": "Vai alle icone",
@@ -669,10 +1002,19 @@
     "Group Sections": "Sezioni del gruppo",
     "HTML description": "Descrizione in HTML",
     "HTML verification and sitemap": "Verifica HTML e sitemap",
-    "Header page": "Intestazione pagina",
+    "Header page": {
+        "en": "Page header",
+        "it": "Intestazione pagina"
+    },
     "Heading": "Titolo",
-    "Heavens": "Cielo",
-    "Height reached": "Quota raggiunta",
+    "Heavens": {
+        "en": "Sky",
+        "it": "Cielo"
+    },
+    "Height reached": {
+        "en": "Quota reached",
+        "it": "Quota raggiunta"
+    },
     "Hello, :name": "Ciao, :name",
     "Here is how your store is performing.": "Ecco come sta andando il negozio.",
     "Hidden": "Nascosto",
@@ -680,19 +1022,58 @@
     "Hide ": "Nascondi ",
     "Hide menu": "Nascondi menu",
     "Hide tips": "Nascondi suggerimenti",
-    "Historic invitations not available.": "Storico inviti non disponibile.",
-    "Historic not available.": "Storico non disponibile.",
-    "Historic not available. Try to load the events.": "Storico non disponibile. Riprova a caricare gli eventi.",
-    "Historic not updated.": "Storico non aggiornato.",
-    "Historical Hide": "Nascondi storico",
-    "Historical Update": "Aggiorna storico",
-    "Historical contract": "Storico contratto",
-    "Historical database updates": "Storico aggiornamenti database",
-    "Historical forms": "Storico moduli",
-    "Historical invitations": "Storico inviti",
-    "Historical operations SaaS": "Storico operazioni SaaS",
-    "Historical resources": "Storico risorse",
-    "Historical updates": "Storico aggiornamenti",
+    "Historic invitations not available.": {
+        "en": "Invitation history not available.",
+        "it": "Storico inviti non disponibile."
+    },
+    "Historic not available.": {
+        "en": "History not available.",
+        "it": "Storico non disponibile."
+    },
+    "Historic not available. Try to load the events.": {
+        "en": "History not available. Try loading the events again.",
+        "it": "Storico non disponibile. Riprova a caricare gli eventi."
+    },
+    "Historic not updated.": {
+        "en": "History not updated.",
+        "it": "Storico non aggiornato."
+    },
+    "Historical Hide": {
+        "en": "Hide history",
+        "it": "Nascondi storico"
+    },
+    "Historical Update": {
+        "en": "Refresh history",
+        "it": "Aggiorna storico"
+    },
+    "Historical contract": {
+        "en": "Contract history",
+        "it": "Storico contratto"
+    },
+    "Historical database updates": {
+        "en": "Database update history",
+        "it": "Storico aggiornamenti database"
+    },
+    "Historical forms": {
+        "en": "Module history",
+        "it": "Storico moduli"
+    },
+    "Historical invitations": {
+        "en": "Invitation history",
+        "it": "Storico inviti"
+    },
+    "Historical operations SaaS": {
+        "en": "SaaS operation history",
+        "it": "Storico operazioni SaaS"
+    },
+    "Historical resources": {
+        "en": "Resource history",
+        "it": "Storico risorse"
+    },
+    "Historical updates": {
+        "en": "Update history",
+        "it": "Storico aggiornamenti"
+    },
     "History": "Storico",
     "History and migration": "Storico e migrazioni",
     "Home banners": "Banner home",
@@ -703,17 +1084,38 @@
     "I confirm maintenance of the image copies": "Confermo la manutenzione delle copie",
     "I confirm permanent deletion of all files in the trash": "Confermo di eliminare definitivamente tutti i file nel cestino",
     "I confirm permanent deletion of this file": "Confermo l’eliminazione definitiva del file",
-    "I confirm the elimination": "Confermo l’eliminazione",
-    "I confirm the elimination of the method": "Confermo l’eliminazione del metodo",
+    "I confirm the elimination": {
+        "en": "I confirm the deletion",
+        "it": "Confermo l’eliminazione"
+    },
+    "I confirm the elimination of the method": {
+        "en": "I confirm the deletion of the method",
+        "it": "Confermo l’eliminazione del metodo"
+    },
     "I confirm the operation and configured notifications": "Confermo l’operazione e le notifiche configurate",
-    "I confirm the reduction even if the consumption exceeds the new limit. Keep the data and block only the increments until the return.": "Confermo la riduzione anche se il consumo supera il nuovo limite. Conserva i dati e blocca solo gli incrementi fino al rientro.",
-    "I confirm the removal of the modules indicated to the additive": "Confermo la rimozione dei moduli indicati alla decorrenza",
+    "I confirm the reduction even if the consumption exceeds the new limit. Keep the data and block only the increments until the return.": {
+        "en": "I confirm the reduction even if consumption exceeds the new limit. Data is kept and only increases are blocked until usage is back within the limit.",
+        "it": "Confermo la riduzione anche se il consumo supera il nuovo limite. Conserva i dati e blocca solo gli incrementi fino al rientro."
+    },
+    "I confirm the removal of the modules indicated to the additive": {
+        "en": "I confirm the removal of the listed modules on the effective date",
+        "it": "Confermo la rimozione dei moduli indicati alla decorrenza"
+    },
     "Icons": "Icone",
-    "If the configurator is accessory, you can continue to sell ordinary items. Configurations will still require recalculation.": "Se il configuratore è accessorio, puoi continuare a vendere gli articoli ordinari. Le configurazioni richiederanno comunque il ricalcolo.",
-    "If the enabled form does not respond, the store is not available.": "Se il modulo abilitato non risponde, il negozio risulta non disponibile.",
+    "If the configurator is accessory, you can continue to sell ordinary items. Configurations will still require recalculation.": {
+        "en": "If the configurator is optional, you can continue to sell ordinary items. Configurations will still require recalculation.",
+        "it": "Se il configuratore è accessorio, puoi continuare a vendere gli articoli ordinari. Le configurazioni richiederanno comunque il ricalcolo."
+    },
+    "If the enabled form does not respond, the store is not available.": {
+        "en": "If the enabled module does not respond, the store is reported as unavailable.",
+        "it": "Se il modulo abilitato non risponde, il negozio risulta non disponibile."
+    },
     "If the module stops responding, the store can continue to serve customers.": "Se il modulo smette di rispondere, il negozio può continuare a servire i clienti.",
     "If the store is active on the assigned node, the central restores the connection. If all nodes confirm that it is absent, frees the domain.": "Se il negozio è attivo sul nodo assegnato, il centrale ripristina il collegamento. Se tutti i nodi confermano che è assente, libera il dominio.",
-    "If there are incompatible operations, the previous contract remains active.": "Il cambio riavvia il negozio. Se ci sono operazioni incompatibili, il contratto precedente resta attivo.",
+    "If there are incompatible operations, the previous contract remains active.": {
+        "en": "The change restarts the store. If there are incompatible operations, the previous contract remains active.",
+        "it": "Il cambio riavvia il negozio. Se ci sono operazioni incompatibili, il contratto precedente resta attivo."
+    },
     "Illustration style": "Stile illustrazione",
     "Image deleted.": "Immagine eliminata.",
     "Image details": "Dettaglio immagine",
@@ -728,23 +1130,41 @@
     "Images": "Immagini",
     "Images you uploaded, visible only in your account.": "Immagini caricate da te, visibili solo nel tuo account.",
     "Implied FTPS": "FTPS implicito",
-    "Import of orders": "Importo degli ordini",
+    "Import of orders": {
+        "en": "Order amount",
+        "it": "Importo degli ordini"
+    },
     "Import products": "Importa prodotti",
     "Imported in draft": "Importati in bozza",
     "Imported products and images will remain available.": "I prodotti e le immagini importati resteranno disponibili.",
     "Imports": "Importazioni",
-    "Imports in euro per store, excluding VAT": "Importi in euro per negozio, IVA esclusa",
+    "Imports in euro per store, excluding VAT": {
+        "en": "Amounts in euros per store, excluding VAT",
+        "it": "Importi in euro per negozio, IVA esclusa"
+    },
     "Impossible to update the preview. Try again.": "Impossibile aggiornare l’anteprima. Riprova.",
     "In New Import, select a product and choose «Import in draft». Check the price, the tax class and the category before posting it.": "In Nuova importazione seleziona un prodotto e scegli «Importa in bozza». Controlla il prezzo, la classe fiscale e la categoria prima di pubblicarlo.",
     "In Verification": "In verifica",
-    "In emptiness": "In svuotamento",
+    "In emptiness": {
+        "en": "Emptying",
+        "it": "In svuotamento"
+    },
     "In management": "In gestione",
     "In progress": "In corso",
     "In progress or interrupted": "In corso o interrotto",
-    "In stock": "Disponibile",
+    "In stock": {
+        "en": "Available",
+        "it": "Disponibile"
+    },
     "In use": "In uso",
-    "In working": "In lavorazione",
-    "In working ·": "In lavorazione ·",
+    "In working": {
+        "en": "Processing",
+        "it": "In lavorazione"
+    },
+    "In working ·": {
+        "en": "Processing ·",
+        "it": "In lavorazione ·"
+    },
     "Inactive": "Disattivato",
     "Inactive [2]": {
         "en": "Inactive",
@@ -753,18 +1173,27 @@
     "Include comment in the email": "Includi il commento nell’email",
     "Included": "Incluso",
     "Included in RetePromo Shop": "Incluso in RetePromo Shop",
-    "Including basket and generated formats. Excluding shared photos of the central catalog.": "Inclusi cestino e formati generati. Escluse le foto condivise del catalogo centrale.",
+    "Including basket and generated formats. Excluding shared photos of the central catalog.": {
+        "en": "Includes trash and generated formats. Excludes shared photos of the central catalogue.",
+        "it": "Inclusi cestino e formati generati. Escluse le foto condivise del catalogo centrale."
+    },
     "Incompatible Configurator. Check API versions, interface and schema before installing another package.": "Configuratore incompatibile. Verifica le versioni di API, interfaccia e schema prima di installare un altro pacchetto.",
     "Incomplete": "Da completare",
     "Incomplete configuration": "Configurazione incompleta",
-    "Increases price list": "Aumenta il prezzo di listino",
+    "Increases price list": {
+        "en": "Increases the list price",
+        "it": "Aumenta il prezzo di listino"
+    },
     "Index of chapters": "Indice dei capitoli",
     "Indicates the folder that contains the recorded image paths in Koala.": {
-        "en": "Specify the folder containing the image paths recorded in Koala.",
+        "en": "Specify the folder that contains the image paths recorded in Koala.",
         "it": "Indica la cartella che contiene i percorsi immagine registrati in Koala."
     },
     "Information": "Informazione",
-    "Information thresholds report consumption without blocking operations. Those blockers prevent only increments. Shared images excluded from private share.": "Le soglie informative segnalano il consumo senza bloccare le operazioni. Quelle bloccanti impediscono solo gli incrementi. Immagini condivise escluse dalla quota privata.",
+    "Information thresholds report consumption without blocking operations. Those blockers prevent only increments. Shared images excluded from private share.": {
+        "en": "Informational thresholds report consumption without blocking operations. Blocking thresholds prevent only increases. Shared images are excluded from the private quota.",
+        "it": "Le soglie informative segnalano il consumo senza bloccare le operazioni. Quelle bloccanti impediscono solo gli incrementi. Immagini condivise escluse dalla quota privata."
+    },
     "Infrastructure": "Infrastruttura",
     "Inherit": "Eredita",
     "Initial password": "Password iniziale",
@@ -772,7 +1201,10 @@
     "Initial style": "Stile iniziale",
     "Input fields": "Campi di input",
     "Insert image": "Inserisci immagine",
-    "Install or update a form": "Installa o aggiorna un modulo",
+    "Install or update a form": {
+        "en": "Install or update a module",
+        "it": "Installa o aggiorna un modulo"
+    },
     "Installation": "Installazione",
     "Installation mode": "Modalità di installazione",
     "Installed extensions, status and availability.": "Estensioni installate, stato e disponibilità.",
@@ -784,17 +1216,35 @@
     "Invalid reset link": "Link di recupero non valido",
     "Inventory not available": "Inventario non disponibile",
     "Invitation to configuration": "Invito alla configurazione",
-    "It has 30 minutes to choose its password. It can then be accessed from a private channel": "Comunica al cliente il link e il codice monouso tramite un canale riservato. Ha 30 minuti per scegliere la sua password. Potrà poi accedere da",
+    "It has 30 minutes to choose its password. It can then be accessed from a private channel": {
+        "en": "Give the customer the link and one-time code through a private channel. They have 30 minutes to choose their password. They can then sign in from",
+        "it": "Comunica al cliente il link e il codice monouso tramite un canale riservato. Ha 30 minuti per scegliere la sua password. Potrà poi accedere da"
+    },
     "It is impossible to update the register of signatories.": "Impossibile aggiornare il registro dei firmatari.",
-    "It'll stop working.": "smetterà di funzionare.",
-    "It's impossible to update progress.": "Impossibile aggiornare i progressi. Riprova.",
+    "It'll stop working.": {
+        "en": "will stop working.",
+        "it": "smetterà di funzionare."
+    },
+    "It's impossible to update progress.": {
+        "en": "Can't update the progress. Try again.",
+        "it": "Impossibile aggiornare i progressi. Riprova."
+    },
     "Italic": "Corsivo",
     "JPEG, PNG or WebP up to 2 MB.": "JPEG, PNG o WebP fino a 2 MB.",
     "Jobs": "Lavori",
-    "Just preview": "Solo anteprima",
-    "Just use test data.": "Usa solo dati di prova.",
+    "Just preview": {
+        "en": "Preview only",
+        "it": "Solo anteprima"
+    },
+    "Just use test data.": {
+        "en": "Use test data only.",
+        "it": "Usa solo dati di prova."
+    },
     "Keep": "Mantieni",
-    "Key section of Stripe": "sezione chiavi di Stripe",
+    "Key section of Stripe": {
+        "en": "Stripe keys section",
+        "it": "sezione chiavi di Stripe"
+    },
     "Koala import": "Importazione Koala",
     "Language": "Lingua",
     "Last 12 months": "Ultimi 12 mesi",
@@ -810,10 +1260,16 @@
     "Latest Errors": "Errori più recenti",
     "Latest orders": "Ultimi ordini",
     "Leave empty company name, contacts and data to use the store identity. Enter HTTPS links for social and privacy.": "Lascia vuoti nome, contatti e dati aziendali per usare l’identità del negozio. Inserisci link HTTPS per social e privacy.",
-    "Leave empty for section model": "Lascia vuoto per il modello della sezione",
+    "Leave empty for section model": {
+        "en": "Leave empty to use the section template",
+        "it": "Lascia vuoto per il modello della sezione"
+    },
     "Leave empty to keep the password of the saved connection.": "Lascia vuoto per mantenere la password della connessione salvata.",
     "Leave this page open until the end of the operation.": "Lascia aperta questa pagina fino al termine dell’operazione.",
-    "Leaves blank to allow unlimited use.": "Lascia vuoto per consentire utilizzi illimitati.",
+    "Leaves blank to allow unlimited use.": {
+        "en": "Leave blank to allow unlimited use.",
+        "it": "Lascia vuoto per consentire utilizzi illimitati."
+    },
     "Library": "Libreria",
     "Library files": "File della libreria",
     "Library pages": "Pagine della libreria",
@@ -826,20 +1282,44 @@
     "Limit time (s)": "Tempo limite (s)",
     "Limits exceeded": "Limiti superati",
     "Link address": "Indirizzo del link",
-    "Link to button": "Link a pulsante",
+    "Link to button": {
+        "en": "Link as button",
+        "it": "Link a pulsante"
+    },
     "List": "Elenco",
-    "List and plans": "Listino e piani",
-    "List settings": "Impostazioni del listino",
-    "Live · Real income after activation.": "Live · incassi reali dopo l’attivazione.",
+    "List and plans": {
+        "en": "Price list and plans",
+        "it": "Listino e piani"
+    },
+    "List settings": {
+        "en": "Price list settings",
+        "it": "Impostazioni del listino"
+    },
+    "Live · Real income after activation.": {
+        "en": "Live · real payments after activation.",
+        "it": "Live · incassi reali dopo l’attivazione."
+    },
     "Load the demo catalogue": "Carica il catalogo dimostrativo",
-    "Loading": "Carico",
-    "Loading package": "Carica pacchetto",
-    "Loading the historical…": "Caricamento dello storico…",
+    "Loading": {
+        "en": "Load",
+        "it": "Carico"
+    },
+    "Loading package": {
+        "en": "Upload package",
+        "it": "Carica pacchetto"
+    },
+    "Loading the historical…": {
+        "en": "Loading the history…",
+        "it": "Caricamento dello storico…"
+    },
     "Loading the store…": "Caricamento del negozio…",
     "Loading variants…": "Caricamento varianti…",
     "Loading…": "Caricamento…",
     "Local total": "Totale locale",
-    "Login to the panel and prepare the store. Delivery the access when ready.": "Accedi al pannello e prepara il negozio. Consegna l’accesso quando è pronto.",
+    "Login to the panel and prepare the store. Delivery the access when ready.": {
+        "en": "Sign in to the panel and prepare the store. Hand over access when it is ready.",
+        "it": "Accedi al pannello e prepara il negozio. Consegna l’accesso quando è pronto."
+    },
     "Logo and storefront appearance": "Logo e aspetto della vetrina",
     "Logo dedicated to emails": "Logo dedicato alle email",
     "Logo postponed.": "Logo rimandato.",
@@ -850,11 +1330,14 @@
     "Maintain current contract": "Mantieni contratto attuale",
     "Maintenance": "Manutenzione",
     "Maintenance [2]": {
-        "en": "Maintenance",
+        "en": "Under maintenance",
         "it": "In manutenzione"
     },
     "Maintenance status is unavailable.": "Stato della manutenzione non disponibile.",
-    "Make it necessary": "Rendi necessario",
+    "Make it necessary": {
+        "en": "Make required",
+        "it": "Rendi necessario"
+    },
     "Manage": "Gestisci",
     "Manage attributes": "Gestisci attributi",
     "Manage folder": "Gestisci la cartella",
@@ -869,26 +1352,50 @@
     "Management suspended during transfer.": "Gestione sospesa durante il trasferimento.",
     "Markup": "Ricarico",
     "Matrix": "Matrice",
-    "Measures not updated": "Misure non aggiornate",
-    "Measuring": "Misurazione del",
+    "Measures not updated": {
+        "en": "Measurements not updated",
+        "it": "Misure non aggiornate"
+    },
+    "Measuring": {
+        "en": "Measured on",
+        "it": "Misurazione del"
+    },
     "Media library": "Libreria media",
     "Media storage": "Spazio media",
-    "Mesh not available": "Mensile non disponibile",
+    "Mesh not available": {
+        "en": "Monthly not available",
+        "it": "Mensile non disponibile"
+    },
     "Message": "Messaggio",
-    "Messages always pass by": "I messaggi passano sempre da",
+    "Messages always pass by": {
+        "en": "Messages always go through",
+        "it": "I messaggi passano sempre da"
+    },
     "Methods of delivery": "Metodi di consegna",
-    "MiB · Conservation 30 days": "MiB · Conservazione 30 giorni",
+    "MiB · Conservation 30 days": {
+        "en": "MiB · Retained for 30 days",
+        "it": "MiB · Conservazione 30 giorni"
+    },
     "Mindful and Answers": {
         "en": "Sender and replies",
         "it": "Mittente e risposte"
     },
-    "Minimo monthly configurator and catalog": "Minimo mensile configuratore e catalogo",
+    "Minimo monthly configurator and catalog": {
+        "en": "Monthly minimum for configurator and catalog",
+        "it": "Minimo mensile configuratore e catalogo"
+    },
     "Minimum ": "Minimo ",
-    "Minimum amount": "Quantità minima",
+    "Minimum amount": {
+        "en": "Minimum quantity",
+        "it": "Quantità minima"
+    },
     "Minimum threshold": "Soglia minima",
     "Missing data": "Dati mancanti",
     "Model": "Modello",
-    "Models and single pages": "Modelli e singole pagine",
+    "Models and single pages": {
+        "en": "Templates and single pages",
+        "it": "Modelli e singole pagine"
+    },
     "Module Management": "Gestione moduli",
     "Modules": "Moduli",
     "Modules and prices": "Moduli e prezzi",
@@ -899,7 +1406,10 @@
     "Monthly": "Mensile",
     "Monthly equivalent": "Equivalente mensile",
     "Monthly fee in cents": "Canone mensile in centesimi",
-    "More cost": "Maggior costo",
+    "More cost": {
+        "en": "Additional cost",
+        "it": "Maggior costo"
+    },
     "More filters": "Altri filtri",
     "Move or rename": "Sposta o rinomina",
     "Move to trash": "Sposta nel cestino",
@@ -940,12 +1450,18 @@
     "No active tax class.": "Nessuna classe fiscale attiva.",
     "No administrator": "Nessun amministratore",
     "No anomaly detected.": "Nessuna anomalia rilevata.",
-    "No approved version.": "Nessuna versione approvabile.",
+    "No approved version.": {
+        "en": "No version to approve.",
+        "it": "Nessuna versione approvabile."
+    },
     "No assigned attribute.": "Nessun attributo assegnato.",
     "No attached document.": "Nessun documento allegato.",
     "No authorized signatories.": "Nessun firmatario autorizzato.",
     "No backup created.": "Nessun backup creato.",
-    "No band": "Nessuna fascia",
+    "No band": {
+        "en": "No tier",
+        "it": "Nessuna fascia"
+    },
     "No changes recorded.": "Nessuna variazione registrata.",
     "No complete backups verified in the last 26 hours for": "Nessun backup completo verificato nelle ultime 26 ore per",
     "No configured method.": "Nessun metodo configurato.",
@@ -954,7 +1470,10 @@
     "No country · use the basic rate": "Nessun paese · usa l’aliquota base",
     "No coupons found.": "Nessun coupon trovato.",
     "No default class": "Nessuna classe predefinita",
-    "No email leaves: you communicate the initial password. You then change from “My account”.": "Non parte alcuna email: comunica tu la password iniziale. Si cambia poi da «Il mio account».",
+    "No email leaves: you communicate the initial password. You then change from “My account”.": {
+        "en": "No email is sent: share the initial password yourself. It can then be changed from “My account”.",
+        "it": "Non parte alcuna email: comunica tu la password iniziale. Si cambia poi da «Il mio account»."
+    },
     "No error for this selection.": "Nessun errore per questa selezione.",
     "No event for selected filters.": "Nessun evento per i filtri selezionati.",
     "No files found.": "Nessun file trovato.",
@@ -968,7 +1487,10 @@
     "No order registered.": "Nessun ordine registrato.",
     "No plan matches the filters.": "Nessun piano corrisponde ai filtri.",
     "No planned copy": "Nessuna copia programmata",
-    "No pre-election": "Nessuna preselezione",
+    "No pre-election": {
+        "en": "No preselection",
+        "it": "Nessuna preselezione"
+    },
     "No problem": "Nessun problema",
     "No problem open on shops and infrastructure.": "Nessun problema aperto su negozi e infrastruttura.",
     "No product to add.": "Nessun prodotto da aggiungere.",
@@ -982,7 +1504,10 @@
     "No shop available": "Nessun negozio disponibile",
     "No shop with these filters.": "Nessun negozio con questi filtri.",
     "No shop with this filter.": "Nessun negozio con questo filtro.",
-    "No signed event received from the last start.": "Nessun evento firmato ricevuto dall’ultimo avvio.",
+    "No signed event received from the last start.": {
+        "en": "No signed event received since the last start.",
+        "it": "Nessun evento firmato ricevuto dall’ultimo avvio."
+    },
     "No store. Create one with New store.": "Nessun negozio. Creane uno con Nuovo negozio.",
     "No tax class.": "Nessuna classe fiscale.",
     "No tax zone.": "Nessuna zona fiscale.",
@@ -1005,11 +1530,17 @@
     "Notice": "Avviso",
     "Notice %": "Avviso %",
     "Notice (%)": "Avviso (%)",
-    "Notification of the customer by email": "Notifica il cliente via email",
+    "Notification of the customer by email": {
+        "en": "Notify the customer by email",
+        "it": "Notifica il cliente via email"
+    },
     "Number of orders": "Numero di ordini",
     "Number of tax classes that use a rule per country, an area rule or the basic rate.": "Numero di classi fiscali che usano una regola per paese, una regola di zona o l’aliquota base.",
     "Numbered list": "Elenco numerato",
-    "Obligation": "Obbligatorio",
+    "Obligation": {
+        "en": "Required",
+        "it": "Obbligatorio"
+    },
     "On request": "Su preventivo",
     "Only completed orders": "Solo ordini completati",
     "Open": "Apri",
@@ -1018,7 +1549,10 @@
         "it": "Aperta"
     },
     "Open administration panel ": "Apri pannello di amministrazione ↗",
-    "Open attribute card": "Apri scheda attributo",
+    "Open attribute card": {
+        "en": "Open attribute",
+        "it": "Apri scheda attributo"
+    },
     "Open menu": "Apri menu",
     "Open node": "Apri nodo",
     "Open original": "Apri originale",
@@ -1028,7 +1562,10 @@
     "Open the draft": "Apri la bozza",
     "Open the list from Store Settings → First Steps.": "Riapri l’elenco da Impostazioni negozio → Primi passi.",
     "Open the website of RetePromo": "Apri il sito di RetePromo",
-    "Opening of the current panel…": "Apertura del pannello in corso…",
+    "Opening of the current panel…": {
+        "en": "Opening the panel…",
+        "it": "Apertura del pannello in corso…"
+    },
     "Opens the store in a new tab and replaces the customer session in this browser.": "Apre il negozio in una nuova scheda e sostituisce la sessione cliente di questo browser.",
     "Operation": "Operazione",
     "Operation log": "Registro operazioni",
@@ -1036,7 +1573,10 @@
     "Operational": "Operativo",
     "Operations log pages": "Pagine del registro operazioni",
     "Optional": "Facoltativa",
-    "Optional Publishing Key": "Chiave pubblicabile facoltativa",
+    "Optional Publishing Key": {
+        "en": "Optional publishable key",
+        "it": "Chiave pubblicabile facoltativa"
+    },
     "Optional Slug": "Slug facoltativo",
     "Optional [2]": {
         "en": "Optional",
@@ -1061,9 +1601,15 @@
     "Original domain": "Dominio originale",
     "Other": "Altro",
     "Outcome": "Esito",
-    "Overtaken share": "Quota superata di",
+    "Overtaken share": {
+        "en": "Quota exceeded by",
+        "it": "Quota superata di"
+    },
     "Overview": "Panoramica",
-    "Overview of rates, classes and tax areas applied at prices and costs.": "Panoramica di aliquote, classi e zone fiscali applicate a prezzi e costi.",
+    "Overview of rates, classes and tax areas applied at prices and costs.": {
+        "en": "Overview of the rates, classes and tax zones applied to prices and costs.",
+        "it": "Panoramica di aliquote, classi e zone fiscali applicate a prezzi e costi."
+    },
     "Owner": "Proprietario",
     "Owner account": "Account proprietario",
     "Owner's name": "Nome del proprietario",
@@ -1073,30 +1619,57 @@
     "Package .rpmodule": "Pacchetto .rpmodule",
     "Package code": "Codice pacchetto",
     "Packages": "Pacchetti",
-    "Packing is not available at the moment.": "Il caricamento dei pacchetti non è disponibile al momento.",
-    "Page": "Paginazione",
+    "Packing is not available at the moment.": {
+        "en": "Package upload is not available at the moment.",
+        "it": "Il caricamento dei pacchetti non è disponibile al momento."
+    },
+    "Page": {
+        "en": "Pagination",
+        "it": "Paginazione"
+    },
     "Page :page of :total": "Pagina :page di :total",
     "Page Notices": "Avvisi di pagina",
     "Page [2]": {
         "en": "Page",
         "it": "Pagina"
     },
-    "Page diagrams": "Schemi di pagina",
+    "Page diagrams": {
+        "en": "Page layouts",
+        "it": "Schemi di pagina"
+    },
     "Page or component": "Pagina o componente",
-    "PageNotices collects confirmations, errors, unregistered cards and read-only access.": "PageNotices raccoglie conferme, errori, schede non aggiornate e accesso in sola lettura.",
-    "Pages coupon": "Pagine coupon",
-    "Pages fiscal coverage": "Pagine copertura fiscale",
+    "PageNotices collects confirmations, errors, unregistered cards and read-only access.": {
+        "en": "PageNotices collects confirmations, errors, outdated forms and read-only access.",
+        "it": "PageNotices raccoglie conferme, errori, schede non aggiornate e accesso in sola lettura."
+    },
+    "Pages coupon": {
+        "en": "Coupon pages",
+        "it": "Pagine coupon"
+    },
+    "Pages fiscal coverage": {
+        "en": "Tax coverage pages",
+        "it": "Pagine copertura fiscale"
+    },
     "Pages of consumption": "Pagine dei consumi",
     "Panel links and accents use colors": "I link e gli accenti del pannello usano i colori",
     "Paragraph": "Paragrafo",
     "Parent": "Antenata",
     "Parent folder": "Cartella superiore",
-    "Passage completed.": "Passaggio completato.",
+    "Passage completed.": {
+        "en": "Step completed.",
+        "it": "Passaggio completato."
+    },
     "Passive mode": "Modalità passiva",
-    "Password central administrator": "Password amministratore centrale",
+    "Password central administrator": {
+        "en": "Central administrator password",
+        "it": "Password amministratore centrale"
+    },
     "Password of the central owner": "Password del proprietario centrale",
     "Paste the table markup in HTML mode.": "Incolla il codice della tabella in modalità HTML.",
-    "PayPal does not operate. Check package and credentials.": "PayPal non operativo. Controlla pacchetto e credenziali.",
+    "PayPal does not operate. Check package and credentials.": {
+        "en": "PayPal is not operational. Check the package and credentials.",
+        "it": "PayPal non operativo. Controlla pacchetto e credenziali."
+    },
     "PayPal package to check.": "Pacchetto PayPal da verificare.",
     "Payment Commission": "Commissione di pagamento",
     "Payment Methods": "Metodi di pagamento",
@@ -1108,8 +1681,14 @@
     "Percent": "Percentuale",
     "Percentage VAT": "Percentuale IVA",
     "Period": "Periodo",
-    "Period for payment": "Periodo a pagamento",
-    "Periodical": "Periodicità",
+    "Period for payment": {
+        "en": "Paid period",
+        "it": "Periodo a pagamento"
+    },
+    "Periodical": {
+        "en": "Billing interval",
+        "it": "Periodicità"
+    },
     "Permanently deletes files already in the trash across all folders, regardless of filters. Files in use are kept.": "Elimina definitivamente i file già nel cestino in tutte le cartelle, anche fuori dai filtri. I file assegnati vengono conservati.",
     "Personal files": "File personali",
     "Phone": "Telefono",
@@ -1121,16 +1700,34 @@
     "Plan status": "Stato del piano",
     "Plans": "Piani",
     "Platform": "Piattaforma",
-    "Please check the Register send or update the status manually.": "Invio ancora in attesa. Controlla il Registro invii o aggiorna lo stato manualmente.",
+    "Please check the Register send or update the status manually.": {
+        "en": "Sending is still pending. Check the sending log or refresh the status manually.",
+        "it": "Invio ancora in attesa. Controlla il Registro invii o aggiorna lo stato manualmente."
+    },
     "Popups and messages": "Popup e messaggi",
     "Port": "Porta",
     "Position": "Posizione",
     "Positions": "Posizioni",
-    "Possible store stop. Check first orders, payments and imports.": "Possibile fermo del negozio. Verifica prima ordini, pagamenti e importazioni.",
-    "Pre-election": "Preselezione",
-    "Pre-transfer": "Prepara trasferimento",
-    "Predefined tax classes": "Classi fiscali predefinite",
-    "Preserved historical and existing contracts": "Storico e contratti esistenti conservati",
+    "Possible store stop. Check first orders, payments and imports.": {
+        "en": "The store may stop. Check orders, payments and imports first.",
+        "it": "Possibile fermo del negozio. Verifica prima ordini, pagamenti e importazioni."
+    },
+    "Pre-election": {
+        "en": "Preselection",
+        "it": "Preselezione"
+    },
+    "Pre-transfer": {
+        "en": "Prepare transfer",
+        "it": "Prepara trasferimento"
+    },
+    "Predefined tax classes": {
+        "en": "Default tax classes",
+        "it": "Classi fiscali predefinite"
+    },
+    "Preserved historical and existing contracts": {
+        "en": "History and existing contracts preserved",
+        "it": "Storico e contratti esistenti conservati"
+    },
     "Preview": "Anteprima",
     "Preview of the email template": "Anteprima del template email",
     "Previous": "Precedente",
@@ -1139,7 +1736,10 @@
         "it": "Precedenti"
     },
     "Previous errors": "Errori precedenti",
-    "Previous historical invitation": "Storico invii precedenti",
+    "Previous historical invitation": {
+        "en": "Previous sending history",
+        "it": "Storico invii precedenti"
+    },
     "Previous operations": "Operazioni precedenti",
     "Price": "Prezzo",
     "Price (excluding VAT)": {
@@ -1148,7 +1748,10 @@
         "it": "Prezzi IVA esclusa"
     },
     "Price and availability": "Prezzo e disponibilità",
-    "Price insert": "Inserimento prezzi",
+    "Price insert": {
+        "en": "Price entry",
+        "it": "Inserimento prezzi"
+    },
     "Price not registered": "Prezzo non registrato",
     "Prices and VAT settings": "Impostazioni prezzi e IVA",
     "Prices reserved for retailers with discounts per quantity.": "Prezzi riservati ai rivenditori con sconti per quantità.",
@@ -1170,7 +1773,10 @@
     "Product Miniature": "Miniatura prodotto",
     "Product Name": "Nome prodotto",
     "Product image": "Immagine prodotto",
-    "Product page": "Scheda prodotto",
+    "Product page": {
+        "en": "Product pagination",
+        "it": "Scheda prodotto"
+    },
     "Product slug": "Slug prodotto",
     "Product specifications": "Specifiche prodotto",
     "Production": "Produzione",
@@ -1181,7 +1787,10 @@
     "Profile": "Profilo",
     "Profile photo": "Foto del profilo",
     "Profile, password, panel language and sessions of your account.": "Profilo, password, lingua del pannello e sessioni del tuo account.",
-    "Programmed change": "Cambio programmato",
+    "Programmed change": {
+        "en": "Scheduled change",
+        "it": "Cambio programmato"
+    },
     "Progress is shared with the customer.": "I progressi sono condivisi con il cliente.",
     "Promotional price": "Prezzo promozionale",
     "Promotions": "Promozioni",
@@ -1190,7 +1799,10 @@
     "Public Website": "Sito pubblico",
     "Public key Ed25519 in PEM format": "Chiave pubblica Ed25519 in formato PEM",
     "Public sample without session. Decorative images can have an empty alternative text.": "Campione pubblico senza sessione. Le immagini decorative possono avere un testo alternativo vuoto.",
-    "Public version": "Pubblica versione",
+    "Public version": {
+        "en": "Publish version",
+        "it": "Pubblica versione"
+    },
     "Publication": "Pubblicazione",
     "Publish selection": "Pubblica selezione",
     "Published": {
@@ -1204,14 +1816,20 @@
     },
     "Published entries": "Pubblicate",
     "Published text": "Pubblicato",
-    "Publishing key for Elements (optional)": "Chiave pubblicabile per Elements (facoltativa)",
+    "Publishing key for Elements (optional)": {
+        "en": "Publishable key for Elements (optional)",
+        "it": "Chiave pubblicabile per Elements (facoltativa)"
+    },
     "Quantity": "Quantità",
     "Quantity tiers": "Scaglioni",
     "Queued.": "In coda.",
     "Quote": "Citazione",
     "Reachable": "Raggiungibile",
     "Reactivate": "Riattiva",
-    "Reactivated origin · Cleaning of the expected destination. The central panel will automatically try again.": "Origine riattivata · Pulizia della destinazione in attesa. Il centrale riproverà automaticamente.",
+    "Reactivated origin · Cleaning of the expected destination. The central panel will automatically try again.": {
+        "en": "Origin reactivated · Destination cleanup pending. The central panel will retry automatically.",
+        "it": "Origine riattivata · Pulizia della destinazione in attesa. Il centrale riproverà automaticamente."
+    },
     "Read more": "Leggi tutto",
     "Reading": "Lettura",
     "Reading in progress": "Lettura in corso",
@@ -1224,22 +1842,40 @@
     },
     "Reason for intervention (without confidential data)": "Motivo dell’intervento (senza dati riservati)",
     "Recent creations": "Creazioni recenti",
-    "Recognize the same intervention": "Riprendi lo stesso intervento",
+    "Recognize the same intervention": {
+        "en": "Resume the same intervention",
+        "it": "Riprendi lo stesso intervento"
+    },
     "Recorded operations": "Operazioni registrate",
     "Recovery code": "Codice di recupero",
     "Recovery with a code": "Recupero con codice",
     "Redo": "Ripristina",
-    "Reduces price list": "Riduce il prezzo di listino",
+    "Reduces price list": {
+        "en": "Reduces the list price",
+        "it": "Riduce il prezzo di listino"
+    },
     "Refresh status": "Aggiorna stato",
     "Regenerate all copies": "Rigenera tutte le copie",
     "Regenerate code": "Rigenera codice",
-    "Register renewal with new expiration": "Registra rinnovo con nuova scadenza",
+    "Register renewal with new expiration": {
+        "en": "Record renewal with new expiry",
+        "it": "Registra rinnovo con nuova scadenza"
+    },
     "Register this webhook in your account": "Registra questo webhook nel tuo conto",
     "Registered Errors": "Errori registrati",
-    "Registered contract. Final verification of the processes to be completed.": "Contratto registrato. Verifica finale dei processi da completare.",
+    "Registered contract. Final verification of the processes to be completed.": {
+        "en": "Contract recorded. Final process verification still to be completed.",
+        "it": "Contratto registrato. Verifica finale dei processi da completare."
+    },
     "Related products": "Prodotti correlati",
-    "Release nominated": "Release candidata",
-    "Relevated the": "Rilevato il",
+    "Release nominated": {
+        "en": "Release candidate",
+        "it": "Release candidata"
+    },
+    "Relevated the": {
+        "en": "Detected on",
+        "it": "Rilevato il"
+    },
     "Reload": "Ricarica",
     "Removal": "Eliminazione",
     "Remove": "Rimuovi",
@@ -1249,9 +1885,18 @@
     "Remove photo": "Rimuovi foto",
     "Remove saved password": "Rimuovi la password salvata",
     "Removed ·": "Rimossi ·",
-    "Removes the form from the register. Store data is stored.": "Rimuove il modulo dal registro. I dati del negozio vengono conservati.",
-    "Renewal": "Registra rinnovo",
-    "Renewal under current conditions": "Rinnova alle condizioni attuali",
+    "Removes the form from the register. Store data is stored.": {
+        "en": "Removes the module from the registry. Store data is kept.",
+        "it": "Rimuove il modulo dal registro. I dati del negozio vengono conservati."
+    },
+    "Renewal": {
+        "en": "Record renewal",
+        "it": "Registra rinnovo"
+    },
+    "Renewal under current conditions": {
+        "en": "Renew under current terms",
+        "it": "Rinnova alle condizioni attuali"
+    },
     "Repair missing or damaged copies": "Ripara copie mancanti o danneggiate",
     "Repair missing or damaged copies [2]": {
         "en": "Repair missing or damaged copies",
@@ -1264,16 +1909,28 @@
     "Replace from library": "Sostituisci dalla libreria",
     "Replace the saved draft with this revision too?": "Sostituire anche la bozza salvata con questa revisione?",
     "Request a new link": "Richiedi un nuovo link",
-    "Request attention": "Richiedono attenzione",
+    "Request attention": {
+        "en": "Need attention",
+        "it": "Richiedono attenzione"
+    },
     "Request sent. Check the new version before continuing.": "Richiesta inviata. Verifica la nuova versione prima di proseguire.",
     "Requests": "Richieste",
     "Required modules ·": "Moduli richiesti ·",
     "Required to change your email address.": "Richiesta per cambiare email.",
     "Required verification": "Verifica necessaria",
     "Requires shared catalogue and product authorization.": "Richiede catalogo condivisibile e autorizzazione ai prodotti.",
-    "Rescue failed, try again soon.": "Salvataggio non riuscito. Riprova tra poco.",
-    "Rescue failed.": "Salvataggio non riuscito.",
-    "Rescue…": "Salvataggio…",
+    "Rescue failed, try again soon.": {
+        "en": "Saving failed. Try again shortly.",
+        "it": "Salvataggio non riuscito. Riprova tra poco."
+    },
+    "Rescue failed.": {
+        "en": "Saving failed.",
+        "it": "Salvataggio non riuscito."
+    },
+    "Rescue…": {
+        "en": "Saving…",
+        "it": "Salvataggio…"
+    },
     "Resellers": "Rivenditori",
     "Reset": "Azzera",
     "Reset Modules": "Ripristina moduli",
@@ -1301,7 +1958,10 @@
     "Resume cancellation": "Riprendi annullamento",
     "Resume change": "Riprendi cambio",
     "Resume customizations on the current list": "Riprendi le personalizzazioni sul listino attuale",
-    "Resume transfer ": "Riprendi il trasferimento di ",
+    "Resume transfer ": {
+        "en": "Resume transfer of ",
+        "it": "Riprendi il trasferimento di "
+    },
     "RetePromo SaaS": "RetePromo SaaS",
     "RetePromo · Operating Manual": "RetePromo · Manuale operativo",
     "Retry": "Riprova",
@@ -1334,12 +1994,21 @@
     "Same primary category": "Stessa categoria primaria",
     "Same primary category or same trademark": "Stessa categoria primaria o stesso marchio",
     "Same variants of Button, for actions opening a page.": "Stesse varianti di Button, per azioni che aprono una pagina.",
-    "Sample Page": "Paginazione di esempio",
+    "Sample Page": {
+        "en": "Sample pagination",
+        "it": "Paginazione di esempio"
+    },
     "Sample Product Sections": "Sezioni del prodotto di esempio",
     "Sand": "Sabbia",
-    "Sandals": "Sand",
+    "Sandals": {
+        "en": "Sand",
+        "it": "Sand"
+    },
     "Save": "Salva",
-    "Save Area": "Salva zona",
+    "Save Area": {
+        "en": "Save zone",
+        "it": "Salva zona"
+    },
     "Save Credentials": "Salva credenziali",
     "Save Enabled Countries": "Salva paesi abilitati",
     "Save Role": "Salva ruolo",
@@ -1386,12 +2055,24 @@
     "Search the guide": "Cerca nella guida",
     "Search the library": "Cerca nella libreria",
     "Secondary": "Secondario",
-    "Secret client": "Client Secret",
+    "Secret client": {
+        "en": "Client Secret",
+        "it": "Client Secret"
+    },
     "Secret key": "Chiave segreta",
-    "Secret of webhook signature": "Segreto di firma webhook",
-    "Secret webhook": "Segreto webhook",
+    "Secret of webhook signature": {
+        "en": "Webhook signing secret",
+        "it": "Segreto di firma webhook"
+    },
+    "Secret webhook": {
+        "en": "Webhook secret",
+        "it": "Segreto webhook"
+    },
     "Section": "Sezione",
-    "Secure connection verification": "Verifica connessione salvata",
+    "Secure connection verification": {
+        "en": "Verify saved connection",
+        "it": "Verifica connessione salvata"
+    },
     "Security": "Sicurezza",
     "Security of FTP connection": "Sicurezza della connessione FTP",
     "See the store as your customers see it": "Guarda il negozio come lo vedono i clienti",
@@ -1426,7 +2107,10 @@
     "Service": "Servizio",
     "Set a finite limit before adding a package.": "Imposta un limite finito prima di aggiungere un pacchetto.",
     "Set up an active tax class": "Configura una classe fiscale attiva",
-    "Set up during the setup": "Configura durante l’allestimento",
+    "Set up during the setup": {
+        "en": "Configure during setup",
+        "it": "Configura durante l’allestimento"
+    },
     "Set up the store": "Configura il negozio",
     "Set your password": "Imposta la password",
     "Setting up…": "Configurazione in corso…",
@@ -1476,7 +2160,10 @@
     "Sign in with the email you provided to the store operator.": "Per accedere userai l’email indicata al gestore del negozio.",
     "Sign out": "Esci",
     "Signatories of modules": "Firmatari dei moduli",
-    "Signatory authorization": "Autorizza firmatario",
+    "Signatory authorization": {
+        "en": "Authorize signer",
+        "it": "Autorizza firmatario"
+    },
     "Signers": "Firmatari",
     "Simulator": "Simulatore",
     "Size": "Dimensione",
@@ -1529,16 +2216,31 @@
     "Subtotal": "Totale parziale",
     "Success": "Successo",
     "Suggested redistribution ·": "Redistribuzione suggerita ·",
-    "Summary and elimination": "Riepilogo ed eliminazione",
+    "Summary and elimination": {
+        "en": "Summary and deletion",
+        "it": "Riepilogo ed eliminazione"
+    },
     "Support": "Assistenza",
     "Support email": "Email di assistenza",
     "Support mode": "Assistenza attiva",
-    "Supporting FTP Images": "Sorgente immagini FTP",
+    "Supporting FTP Images": {
+        "en": "FTP image source",
+        "it": "Sorgente immagini FTP"
+    },
     "Suspend": "Sospendi",
-    "Suspend cash before replacing the credentials. You can continue to handle previous orders.": "Sospendi gli incassi prima di sostituire le credenziali. Puoi continuare a gestire gli ordini precedenti.",
+    "Suspend cash before replacing the credentials. You can continue to handle previous orders.": {
+        "en": "Suspend payments before replacing the credentials. You can continue to handle previous orders.",
+        "it": "Sospendi gli incassi prima di sostituire le credenziali. Puoi continuare a gestire gli ordini precedenti."
+    },
     "Suspended": "Sospesa",
-    "Suspended shipment": "Invio sospeso",
-    "Switch to the thumbnail or select it to enlarge it.": "Passa sulla miniatura o selezionala per ingrandirla.",
+    "Suspended shipment": {
+        "en": "Sending suspended",
+        "it": "Invio sospeso"
+    },
+    "Switch to the thumbnail or select it to enlarge it.": {
+        "en": "Hover over the thumbnail or select it to enlarge it.",
+        "it": "Passa sulla miniatura o selezionala per ingrandirla."
+    },
     "Synchronized": {
         "en": "Synchronized",
         "id": "adminPanel.synchronized",
@@ -1560,18 +2262,21 @@
     "Tax rate (%)": "Aliquota (%)",
     "Tax rates": "Aliquote",
     "Tax rates [2]": {
-        "en": "Tax rates",
+        "en": "Rates per tax class",
         "it": "Aliquote per classe fiscale"
     },
     "Tax rates used to calculate VAT on products, shipments and payments.": "Voci fiscali usate per calcolare l’IVA su prodotti, spedizioni e pagamenti.",
     "Taxable amount": "Imponibile",
-    "Taxation": "Zona fiscale",
+    "Taxation": {
+        "en": "Tax zone",
+        "it": "Zona fiscale"
+    },
     "Taxation [2]": {
-        "en": "Taxation",
+        "en": "Tax sections",
         "it": "Sezioni fiscalità"
     },
     "Taxation [3]": {
-        "en": "Taxation",
+        "en": "Tax zones",
         "it": "Zone fiscali"
     },
     "Taxes": "Fiscalità",
@@ -1579,17 +2284,26 @@
     "Technical assignment of modules and suspension remain manual. Deadlines are calculated in UTC.": "Assegnazione tecnica dei moduli e sospensione restano manuali. Le scadenze sono calcolate in UTC.",
     "Techniques": "Tecniche",
     "Temporarily unavailable space. Try again shortly.": "Spazio temporaneamente non disponibile. Riprova tra poco.",
-    "Temporarily unavailable state. Try again shortly.": "Stato temporaneamente non disponibile. Riprova tra poco.",
+    "Temporarily unavailable state. Try again shortly.": {
+        "en": "Status temporarily unavailable. Try again shortly.",
+        "it": "Stato temporaneamente non disponibile. Riprova tra poco."
+    },
     "Test Restore": "Ripristino di prova",
     "Test emails in progress. Automatic control every 5 seconds for a maximum of 2 minutes.": "Email di prova in corso. Controllo automatico ogni 5 secondi per un massimo di 2 minuti.",
-    "Test environment · recesses are simulated.": "Ambiente di prova · gli incassi sono simulati.",
+    "Test environment · recesses are simulated.": {
+        "en": "Test environment · payments are simulated.",
+        "it": "Ambiente di prova · gli incassi sono simulati."
+    },
     "Test environment · simulated payments.": "Ambiente di prova · pagamenti simulati.",
     "Test period": "Periodo di prova",
     "Test product": "Prodotto di prova",
     "Text": "Testo",
     "Text editor": "Editor di testo",
     "Text version": "Versione testo",
-    "The Stripe package has changed or is not verifiable. Restores the approved or complete version of the upgrade from the Modules panel of the central.": "Il pacchetto Stripe è cambiato o non è verificabile. Ripristina la versione approvata o completa l’aggiornamento dal pannello Moduli del centrale.",
+    "The Stripe package has changed or is not verifiable. Restores the approved or complete version of the upgrade from the Modules panel of the central.": {
+        "en": "The Stripe package has changed or cannot be verified. Restore the approved version or complete the update from the Modules panel of the central.",
+        "it": "Il pacchetto Stripe è cambiato o non è verificabile. Ripristina la versione approvata o completa l’aggiornamento dal pannello Moduli del centrale."
+    },
     "The account can enter the panel.": "L’account può entrare nel pannello.",
     "The account remains saved but cannot enter the panel.": "L’account resta salvato ma non può entrare nel pannello.",
     "The actual change restarts the store on the assigned node.": "Il cambio effettivo riavvia il negozio sul nodo assegnato.",
@@ -1598,33 +2312,81 @@
     "The availability configuration is unreadable. The enabled modules are treated as necessary.": "La configurazione di disponibilità è illeggibile. I moduli abilitati sono trattati come necessari.",
     "The changes are saved together with the product.": "Le modifiche si salvano insieme al prodotto.",
     "The changes will be active at the next start.": "Le modifiche saranno attive al prossimo avvio.",
-    "The code and service session of this store will be blocked at the next request.": "Alla prossima richiesta verranno bloccati il codice e la sessione di assistenza di questo negozio.",
+    "The code and service session of this store will be blocked at the next request.": {
+        "en": "The code and support session of this store will be blocked at the next request.",
+        "it": "Alla prossima richiesta verranno bloccati il codice e la sessione di assistenza di questo negozio."
+    },
     "The configurations and attachments will remain saved. To complete the purchase, you will need to re-activate the configurator and recalculate the prices or remove the configurations from the shopping cart.": "Le configurazioni e gli allegati resteranno salvati. Per completare l’acquisto occorrerà riattivare il configuratore e ricalcolare i prezzi oppure rimuovere le configurazioni dal carrello.",
     "The control has started, but the final result is missing. Check the next control.": "Il controllo è iniziato, ma manca l’esito finale. Verifica il controllo successivo.",
-    "The count includes the basket and the formats generated. Shared photos of the central catalog are excluded.": "Il conteggio include il cestino e i formati generati. Le foto condivise del catalogo centrale sono escluse.",
+    "The count includes the basket and the formats generated. Shared photos of the central catalog are excluded.": {
+        "en": "The count includes the trash and generated formats. Shared photos of the central catalogue are excluded.",
+        "it": "Il conteggio include il cestino e i formati generati. Le foto condivise del catalogo centrale sono escluse."
+    },
     "The customer": "Il cliente",
     "The customer receives an invitation or code for the autonomous setup.": "Il cliente riceve un invito o un codice per il setup autonomo.",
-    "The data follow the date of creation and the current status of the order. The amounts include VAT, shipping and fees": "I dati seguono la data di creazione e lo stato attuale dell’ordine. Gli importi includono IVA, spedizione e commissioni. Fuso orario",
-    "The database and private files will be deleted. Shared images will remain in the center.": "Verranno cancellati il database e i file privati. Le immagini condivise resteranno nel centrale.",
-    "The fields compiled in the product sheet have priority. They follow the settings of the single slug and finally the general model.": "I campi compilati nella scheda prodotto hanno priorità. Seguono le impostazioni del singolo slug e infine il modello generale. Lascia vuoto un campo per ereditare il valore successivo.",
+    "The data follow the date of creation and the current status of the order. The amounts include VAT, shipping and fees": {
+        "en": "Data follows the creation date and current status of the order. Amounts include VAT, shipping and fees. Time zone",
+        "it": "I dati seguono la data di creazione e lo stato attuale dell’ordine. Gli importi includono IVA, spedizione e commissioni. Fuso orario"
+    },
+    "The database and private files will be deleted. Shared images will remain in the center.": {
+        "en": "The database and private files will be deleted. Shared images will remain in the central panel.",
+        "it": "Verranno cancellati il database e i file privati. Le immagini condivise resteranno nel centrale."
+    },
+    "The fields compiled in the product sheet have priority. They follow the settings of the single slug and finally the general model.": {
+        "en": "Fields filled in on the product form take priority, followed by the settings of the individual slug and finally the general template. Leave a field empty to inherit the next value.",
+        "it": "I campi compilati nella scheda prodotto hanno priorità. Seguono le impostazioni del singolo slug e infine il modello generale. Lascia vuoto un campo per ereditare il valore successivo."
+    },
     "The file remains on the device.": "Il file rimane sul dispositivo.",
-    "The final cancellation includes previous backups and copies on all nodes.": "La cancellazione definitiva comprende i backup precedenti e le copie su tutti i nodi.",
-    "The initial password of this store is not recoverable. Confirm again to replace it.The old password will stop working.The delivery code remains valid.": "La password iniziale di questo negozio non è recuperabile. Conferma di nuovo per sostituirla. La vecchia password smetterà di funzionare. Il codice di consegna resta valido.",
+    "The final cancellation includes previous backups and copies on all nodes.": {
+        "en": "Permanent deletion includes previous backups and copies on all nodes.",
+        "it": "La cancellazione definitiva comprende i backup precedenti e le copie su tutti i nodi."
+    },
+    "The initial password of this store is not recoverable. Confirm again to replace it.The old password will stop working.The delivery code remains valid.": {
+        "en": "The initial password of this store cannot be recovered. Confirm again to replace it. The old password will stop working. The handover code remains valid.",
+        "it": "La password iniziale di questo negozio non è recuperabile. Conferma di nuovo per sostituirla. La vecchia password smetterà di funzionare. Il codice di consegna resta valido."
+    },
     "The installation and updating of the modules are only available from terminal.": "L’installazione e l’aggiornamento dei moduli sono disponibili solo da terminale.",
     "The last day the coupon is valid, in the time zone of the store.": "L’ultimo giorno in cui il coupon è valido, nel fuso orario del negozio.",
     "The last valid preview is visible.": "È visibile l’ultima anteprima valida.",
     "The link may have expired or already been used.": "Il link potrebbe essere scaduto o già utilizzato.",
-    "The list is empty.": "Il listino è vuoto.",
-    "The list is empty. Choose a model or create a new plan.": "Il listino è vuoto. Scegli un modello o crea un nuovo piano.",
-    "The logo is wide": "Il logo è largo",
-    "The main cards have icon and description. A form that occupies the page saved by FormActionBar; a form inside a single Card saves with the button at the bottom of the Card.": "Le Card principali hanno icona e descrizione. Un form che occupa la pagina salva dalla FormActionBar; un form dentro una singola Card salva con il pulsante in fondo alla Card.",
-    "The module log is not readable. Check the configuration on the server.": "Il registro dei moduli non è leggibile. Verifica la configurazione sul server.",
-    "The new loads are blocked.": "I nuovi caricamenti sono bloccati.",
-    "The number of shops associated with each version is in the historical.": "I contratti esistenti conservano la versione concordata. Il numero di negozi associati a ciascuna versione è nello storico.",
+    "The list is empty.": {
+        "en": "The price list is empty.",
+        "it": "Il listino è vuoto."
+    },
+    "The list is empty. Choose a model or create a new plan.": {
+        "en": "The price list is empty. Choose a template or create a new plan.",
+        "it": "Il listino è vuoto. Scegli un modello o crea un nuovo piano."
+    },
+    "The logo is wide": {
+        "en": "The logo width is",
+        "it": "Il logo è largo"
+    },
+    "The main cards have icon and description. A form that occupies the page saved by FormActionBar; a form inside a single Card saves with the button at the bottom of the Card.": {
+        "en": "Main Cards have an icon and description. A form that fills the page saves from FormActionBar; a form inside a single Card saves with the button at the bottom of the Card.",
+        "it": "Le Card principali hanno icona e descrizione. Un form che occupa la pagina salva dalla FormActionBar; un form dentro una singola Card salva con il pulsante in fondo alla Card."
+    },
+    "The module log is not readable. Check the configuration on the server.": {
+        "en": "The module registry is not readable. Check the configuration on the server.",
+        "it": "Il registro dei moduli non è leggibile. Verifica la configurazione sul server."
+    },
+    "The new loads are blocked.": {
+        "en": "New uploads are blocked.",
+        "it": "I nuovi caricamenti sono bloccati."
+    },
+    "The number of shops associated with each version is in the historical.": {
+        "en": "Existing contracts keep the agreed version. The number of shops associated with each version is in the history.",
+        "it": "I contratti esistenti conservano la versione concordata. Il numero di negozi associati a ciascuna versione è nello storico."
+    },
     "The operation failed.": "Operazione non riuscita.",
     "The operation restarts the store’s services.": "L’operazione riavvia i servizi del negozio.",
-    "The ordinary sale is available without additional forms.": "Senza moduli aggiuntivi resta disponibile la vendita ordinaria.",
-    "The original domain must be free. Check orders, payments and transactions in the queue at the date of the copy.": "Il dominio originale deve essere libero. Verifica ordini, pagamenti e operazioni in coda alla data della copia.",
+    "The ordinary sale is available without additional forms.": {
+        "en": "Ordinary sales remain available without additional modules.",
+        "it": "Senza moduli aggiuntivi resta disponibile la vendita ordinaria."
+    },
+    "The original domain must be free. Check orders, payments and transactions in the queue at the date of the copy.": {
+        "en": "The original domain must be free. Check orders, payments and queued operations as of the date of the copy.",
+        "it": "Il dominio originale deve essere libero. Verifica ordini, pagamenti e operazioni in coda alla data della copia."
+    },
     "The owner can connect the accounts in Sales → Payments. The saved keys are restored with reassignment.": "Il proprietario può collegare i conti in Vendite → Pagamenti. Le chiavi conservate vengono ripristinate con la riassegnazione.",
     "The owner manages the links in Sales → Payments. The reassignment restores the stored credentials and can reactivate an already active method.": "Il proprietario gestisce i collegamenti in Vendite → Pagamenti. La riassegnazione ripristina le credenziali conservate e può riattivare un metodo già attivo.",
     "The password is hidden after a minute. New initial credentials expire after 24 hours or when the customer chooses their password.": "La password si nasconde dopo un minuto. Le nuove credenziali iniziali scadono dopo 24 ore o quando il cliente sceglie la propria password.",
@@ -1632,42 +2394,93 @@
     "The previous code of": "Il codice precedente di",
     "The previous contract remains active.": "Il contratto precedente resta attivo.",
     "The published version has changed. Have you compared all differences?": "La versione pubblicata è cambiata. Hai confrontato tutte le differenze?",
-    "The rescue will only get this store back.": "Al salvataggio si riavvierà soltanto questo negozio.",
-    "The rescue will require a new access to the assigned accounts (": "Il salvataggio richiederà un nuovo accesso agli account assegnati (",
+    "The rescue will only get this store back.": {
+        "en": "Saving will restart only this store.",
+        "it": "Al salvataggio si riavvierà soltanto questo negozio."
+    },
+    "The rescue will require a new access to the assigned accounts (": {
+        "en": "Saving will require the assigned accounts to sign in again (",
+        "it": "Il salvataggio richiederà un nuovo accesso agli account assegnati ("
+    },
     "The revocation blocks the use of this signature for the packages to be installed.": "La revoca blocca l’uso di questa firma per i pacchetti da installare.",
     "The role decides what it can see and change.": "Il ruolo decide cosa può vedere e modificare.",
-    "The rule by country has precedence over that of the area. In the absence of both the basic rate of the class applies.": "La regola per paese ha precedenza su quella della zona. In assenza di entrambe si applica l’aliquota base della classe.",
-    "The saved prices and the total to be paid remain unchanged.": "Cambia solo la visualizzazione. I prezzi salvati e il totale da pagare restano invariati.",
-    "The selected store will be offline during the copy. You will find the name of the archive in the historical activity.": "Il negozio selezionato sarà offline durante la copia. Troverai il nome dell’archivio nello storico attività.",
-    "The selection only updates the miniature test. The library is that of the store.": "La selezione aggiorna solo la miniatura di prova. La libreria è quella del negozio.",
+    "The rule by country has precedence over that of the area. In the absence of both the basic rate of the class applies.": {
+        "en": "The country rule takes precedence over the zone rule. If neither exists, the base rate of the class applies.",
+        "it": "La regola per paese ha precedenza su quella della zona. In assenza di entrambe si applica l’aliquota base della classe."
+    },
+    "The saved prices and the total to be paid remain unchanged.": {
+        "en": "Only the display changes. Saved prices and the total to pay remain unchanged.",
+        "it": "Cambia solo la visualizzazione. I prezzi salvati e il totale da pagare restano invariati."
+    },
+    "The selected store will be offline during the copy. You will find the name of the archive in the historical activity.": {
+        "en": "The selected store will be offline during the copy. You will find the archive name in the activity history.",
+        "it": "Il negozio selezionato sarà offline durante la copia. Troverai il nome dell’archivio nello storico attività."
+    },
+    "The selection only updates the miniature test. The library is that of the store.": {
+        "en": "The selection only updates the test thumbnail. The library is that of the store.",
+        "it": "La selezione aggiorna solo la miniatura di prova. La libreria è quella del negozio."
+    },
     "The session lasts 45 minutes. A new access replaces the previous one.": "La sessione dura al massimo 45 minuti. Un nuovo accesso sostituisce il precedente.",
-    "The simulator uses predefined VAT classes for shipping and commission.": "Il simulatore usa le classi IVA predefinite per spedizione e commissione.",
+    "The simulator uses predefined VAT classes for shipping and commission.": {
+        "en": "The simulator uses the default VAT classes for shipping and fees.",
+        "it": "Il simulatore usa le classi IVA predefinite per spedizione e commissione."
+    },
     "The start requires the owner’s confirmation.": "L’avvio richiede la conferma del proprietario.",
     "The store remains available even if the module does not respond.": "Il negozio resta disponibile anche se il modulo non risponde.",
     "The store will be back online": "Il negozio tornerà online",
-    "The store will remain still during the copy. Check first payments, imports and queues. After confirming the copy, the origin will remain deactivated.": "Il negozio resterà fermo durante la copia. Verifica prima pagamenti, importazioni e code. Dopo la conferma della copia, l’origine resterà disattivata.",
-    "The supervisor rechecks the form status and uses the package already approved, if provided by the operation.": "Il supervisore ricontrolla lo stato del modulo e usa il pacchetto già approvato, se previsto dall’operazione.",
+    "The store will remain still during the copy. Check first payments, imports and queues. After confirming the copy, the origin will remain deactivated.": {
+        "en": "The store will be stopped during the copy. Check payments, imports and queues first. After the copy is confirmed, the origin will remain deactivated.",
+        "it": "Il negozio resterà fermo durante la copia. Verifica prima pagamenti, importazioni e code. Dopo la conferma della copia, l’origine resterà disattivata."
+    },
+    "The supervisor rechecks the form status and uses the package already approved, if provided by the operation.": {
+        "en": "The supervisor rechecks the module status and uses the already approved package, if the operation requires it.",
+        "it": "Il supervisore ricontrolla lo stato del modulo e usa il pacchetto già approvato, se previsto dall’operazione."
+    },
     "The supervisor will stop the services during backup and upgrade.": "Il supervisore fermerà i servizi durante il backup e l’aggiornamento.",
-    "The trader configures the credentials before stocks.": "Il commerciante configura le credenziali prima degli incassi.",
+    "The trader configures the credentials before stocks.": {
+        "en": "The merchant configures the credentials before taking payments.",
+        "it": "Il commerciante configura le credenziali prima degli incassi."
+    },
     "The visual editor is unavailable. You can use HTML mode.": "L’editor visuale non è disponibile. Puoi usare la modalità HTML.",
     "They apply when the product has no manual links.": "Si applicano quando il prodotto non ha collegamenti manuali.",
     "Timeout in seconds": "Timeout in secondi",
-    "Title, badge, description and actions of a card.": "Titolo, badge, descrizione e azioni di una scheda.",
+    "Title, badge, description and actions of a card.": {
+        "en": "Title, badge, description and actions of a panel.",
+        "it": "Titolo, badge, descrizione e azioni di una scheda."
+    },
     "To activate": "Da attivare",
     "To activate ·": "Da attivare ·",
-    "To apply promotions or add variations in the product card, you can also create or edit the product.": "Per applicare promozioni o aggiungere varianti nella scheda prodotto serve anche il permesso di creare o modificare il prodotto. L’editor separato delle varianti richiede la modifica del prodotto.",
+    "To apply promotions or add variations in the product card, you can also create or edit the product.": {
+        "en": "To apply promotions or add variants in the product form, permission to create or edit the product is also required. The separate variant editor requires permission to edit the product.",
+        "it": "Per applicare promozioni o aggiungere varianti nella scheda prodotto serve anche il permesso di creare o modificare il prodotto. L’editor separato delle varianti richiede la modifica del prodotto."
+    },
     "To be applied ·": "Da applicare ·",
-    "To be reallined ·": "Da riallineare ·",
+    "To be reallined ·": {
+        "en": "To be realigned ·",
+        "it": "Da riallineare ·"
+    },
     "To check": "Da verificare",
-    "To delete to the rescue": "Da eliminare al salvataggio",
+    "To delete to the rescue": {
+        "en": "Will be deleted when saving",
+        "it": "Da eliminare al salvataggio"
+    },
     "To disable": "Da disattivare",
     "To install": "Da installare",
-    "To install the modules configure the log on the server.": "Per installare i moduli configura il registro sul server.",
-    "To save you need ID accounts, secret key and webhook secret.": "Per salvare servono ID account, chiave segreta e segreto webhook.",
-    "To send a proof of the saved template, use the Preview tab.": "Per inviare una prova del template salvato usa la scheda Anteprime.",
+    "To install the modules configure the log on the server.": {
+        "en": "To install modules, configure the registry on the server.",
+        "it": "Per installare i moduli configura il registro sul server."
+    },
+    "To save you need ID accounts, secret key and webhook secret.": {
+        "en": "To save, you need the account ID, secret key and webhook secret.",
+        "it": "Per salvare servono ID account, chiave segreta e segreto webhook."
+    },
+    "To send a proof of the saved template, use the Preview tab.": {
+        "en": "To send a test of the saved template, use the Previews tab.",
+        "it": "Per inviare una prova del template salvato usa la scheda Anteprime."
+    },
     "To set up": "Da configurare",
     "Total": {
-        "en": "Total",
+        "en": "Total quota",
         "id": "adminPanel.total",
         "it": "Quota totale"
     },
@@ -1682,10 +2495,19 @@
         "id": "adminPanel.tracking_code",
         "it": "Codice tracking"
     },
-    "Trade Note": "Nota commerciale",
+    "Trade Note": {
+        "en": "Commercial note",
+        "it": "Nota commerciale"
+    },
     "Transfer confirmation": "Conferma trasferimento",
-    "Transfers": "Trasferisci",
-    "Transfers ": "Trasferisci ",
+    "Transfers": {
+        "en": "Transfer",
+        "it": "Trasferisci"
+    },
+    "Transfers ": {
+        "en": "Transfer ",
+        "it": "Trasferisci "
+    },
     "Transfers [2]": {
         "en": "Transfers",
         "it": "Trasferimenti"
@@ -1694,9 +2516,12 @@
     "Trash is empty.": "Il cestino è vuoto.",
     "Trial": "In prova",
     "Trial days · from plan": "Giorni di prova · da piano",
-    "Try again the gearbox": "Riprova il cambio in attesa",
+    "Try again the gearbox": {
+        "en": "Retry the pending change",
+        "it": "Riprova il cambio in attesa"
+    },
     "Type": {
-        "en": "Type",
+        "en": "Type:",
         "id": "adminPanel.type",
         "it": "Digita"
     },
@@ -1709,39 +2534,81 @@
         "it": "Non assegnata"
     },
     "Unavailable": "Non disponibile",
-    "Unavailable connections. Check the store delivery and reload the page.": "Collegamenti non disponibili. Verifica la consegna del negozio e ricarica la pagina.",
+    "Unavailable connections. Check the store delivery and reload the page.": {
+        "en": "Connections unavailable. Check the store handover and reload the page.",
+        "it": "Collegamenti non disponibili. Verifica la consegna del negozio e ricarica la pagina."
+    },
     "Unconfirmed operation.": "Operazione non confermata.",
     "Underline": "Sottolineato",
-    "Undetected consumption": "Consumi non rilevati",
+    "Undetected consumption": {
+        "en": "Consumption not detected",
+        "it": "Consumi non rilevati"
+    },
     "Undo": "Annulla",
-    "Unenforceable version": "Versione non applicabile",
-    "Unexpected elimination": "Eliminazione in sospeso",
+    "Unenforceable version": {
+        "en": "Version not applicable",
+        "it": "Versione non applicabile"
+    },
+    "Unexpected elimination": {
+        "en": "Pending deletion",
+        "it": "Eliminazione in sospeso"
+    },
     "Unique code": "Codice univoco",
     "Unit price": "Prezzo unitario",
     "Unit price (€)": "Prezzo unitario (€)",
-    "Unitary amount": "Importo unitario",
+    "Unitary amount": {
+        "en": "Unit amount",
+        "it": "Importo unitario"
+    },
     "Unknown State": "Stato sconosciuto",
     "Unlimited": "Illimitato",
     "Unreachable": "Irraggiungibile",
     "Unsaved draft": "Bozza non salvata",
-    "Unsuccessful access. Return to the list of shops and try again. The code is unused and expires after 5 minutes.": "Accesso non riuscito. Torna all’elenco dei negozi e riprova. Il codice è monouso e scade dopo 5 minuti.",
-    "Unsuccessful operation": "Operazione non riuscita",
-    "Unsuccessful verification": "Verifica non riuscita",
-    "Unsuccessful verification.": "Verifica non riuscita.",
-    "Unsuccessful verification. The results of the last completed verification are visible.": "Verifica non riuscita. Sono visibili i risultati dell’ultima verifica completata.",
+    "Unsuccessful access. Return to the list of shops and try again. The code is unused and expires after 5 minutes.": {
+        "en": "Access failed. Return to the list of shops and try again. The code is single-use and expires after 5 minutes.",
+        "it": "Accesso non riuscito. Torna all’elenco dei negozi e riprova. Il codice è monouso e scade dopo 5 minuti."
+    },
+    "Unsuccessful operation": {
+        "en": "Operation failed",
+        "it": "Operazione non riuscita"
+    },
+    "Unsuccessful verification": {
+        "en": "Verification failed",
+        "it": "Verifica non riuscita"
+    },
+    "Unsuccessful verification.": {
+        "en": "Verification failed.",
+        "it": "Verifica non riuscita."
+    },
+    "Unsuccessful verification. The results of the last completed verification are visible.": {
+        "en": "Verification failed. The results of the last completed verification are shown.",
+        "it": "Verifica non riuscita. Sono visibili i risultati dell’ultima verifica completata."
+    },
     "Update": "Aggiorna",
     "Update Credentials or Change Account": "Aggiorna credenziali o cambia conto",
     "Update PayPal Credentials": "Aggiorna credenziali PayPal",
-    "Update list": "Aggiorna listino",
+    "Update list": {
+        "en": "Update price list",
+        "it": "Aggiorna listino"
+    },
     "Update list of shops": "Aggiorna elenco negozi",
     "Update the same account credentials": "Aggiorna credenziali dello stesso account",
-    "Update the status to check the trucks involved.": "Aggiorna lo stato per verificare i carrelli coinvolti.",
+    "Update the status to check the trucks involved.": {
+        "en": "Refresh the status to check the carts involved.",
+        "it": "Aggiorna lo stato per verificare i carrelli coinvolti."
+    },
     "Updated": "Aggiornato",
-    "Updated consumption": "Aggiorna consumi",
+    "Updated consumption": {
+        "en": "Refresh consumption",
+        "it": "Aggiorna consumi"
+    },
     "Updated release": "Release aggiornata",
     "Updates": "Aggiornamenti",
     "Update…": "Aggiornamento…",
-    "Upload a package signed up to 128 MB. You can verify version and signatories before confirming.": "Carica un pacchetto firmato fino a 128 MB. Potrai verificare versione e firmatario prima di confermare.",
+    "Upload a package signed up to 128 MB. You can verify version and signatories before confirming.": {
+        "en": "Upload a signed package up to 128 MB. You can check the version and signer before confirming.",
+        "it": "Carica un pacchetto firmato fino a 128 MB. Potrai verificare versione e firmatario prima di confermare."
+    },
     "Upload file": "Carica file",
     "Upload files": "Carica file",
     "Upload images": "Carica immagini",
@@ -1749,16 +2616,28 @@
     "Usage": "Utilizzo",
     "Use Restore to cancel.": ". Usa Ripristina per annullare.",
     "Use a recovery code": "Usa un codice di recupero",
-    "Use a unique code with tiny letters, numbers and strokes.": "Usa un codice univoco con lettere minuscole, numeri e trattini.",
-    "Use an REST app dedicated to this store. In PayPal Developer, you can register the webhook with the approval, cashout and refund events. After activation, you enable PayPal in Payments.": "Usa un’app REST dedicata a questo negozio. In PayPal Developer registra il webhook con gli eventi di approvazione, incasso e rimborso. Dopo l’attivazione abilita PayPal in Pagamenti.",
+    "Use a unique code with tiny letters, numbers and strokes.": {
+        "en": "Use a unique code with lowercase letters, numbers and hyphens.",
+        "it": "Usa un codice univoco con lettere minuscole, numeri e trattini."
+    },
+    "Use an REST app dedicated to this store. In PayPal Developer, you can register the webhook with the approval, cashout and refund events. After activation, you enable PayPal in Payments.": {
+        "en": "Use a REST app dedicated to this store. In PayPal Developer, register the webhook with the approval, capture and refund events. After activation, enable PayPal in Payments.",
+        "it": "Usa un’app REST dedicata a questo negozio. In PayPal Developer registra il webhook con gli eventi di approvazione, incasso e rimborso. Dopo l’attivazione abilita PayPal in Pagamenti."
+    },
     "Use an account dedicated to the store. After saving, you can consult the values with your password.": "Usa un conto dedicato al negozio. Dopo il salvataggio potrai consultare i valori con la tua password.",
     "Use an account dedicated to this store. Set up the webhook on": "Usa un account dedicato a questo negozio. Configura il webhook su",
     "Use an account that can read the Koala image folder files.": "Usa un account che possa leggere i file della cartella immagini Koala.",
     "Use as primary": "Usa come principale",
     "Use at least 12 characters.": "Usa almeno 12 caratteri.",
-    "Use for variant": "Usa per la variante",
+    "Use for variant": {
+        "en": "Use for the variant",
+        "it": "Usa per la variante"
+    },
     "Use image": "Usa immagine",
-    "Use model": "Usa modello",
+    "Use model": {
+        "en": "Use template",
+        "it": "Usa modello"
+    },
     "Use new values": "Usa i nuovi valori",
     "Use the code generated by admin:setup-code in the terminal.": "Usa il codice generato nel terminale con admin:setup-code.",
     "Use the one-time code provided by the server operator. It is valid for 30 minutes.": "Usa il codice monouso fornito dal gestore del server. È valido per 30 minuti.",
@@ -1767,30 +2646,72 @@
     "Username": "Nome utente",
     "Users": "Utenti",
     "Uses": "Utilizzi",
-    "Using the processor": "Utilizzo del processore",
+    "Using the processor": {
+        "en": "Processor usage",
+        "it": "Utilizzo del processore"
+    },
     "VAT Preferences": "Preferenze IVA",
-    "VAT calculation": "Calcola IVA",
-    "VAT calculation on costs": "Calcola IVA sui costi",
-    "VAT calculator": "Calcola IVA prodotto",
+    "VAT calculation": {
+        "en": "Calculate VAT",
+        "it": "Calcola IVA"
+    },
+    "VAT calculation on costs": {
+        "en": "Calculate VAT on costs",
+        "it": "Calcola IVA sui costi"
+    },
+    "VAT calculator": {
+        "en": "Calculate product VAT",
+        "it": "Calcola IVA prodotto"
+    },
     "VAT class of new products": "Classe IVA dei nuovi prodotti",
     "VAT class of the commission": "Classe IVA della commissione",
-    "VAT rates included": "Prezzi IVA inclusa",
+    "VAT rates included": {
+        "en": "Prices including VAT",
+        "it": "Prezzi IVA inclusa"
+    },
     "VAT simulator": "Simulatore IVA",
     "Value": "Valore",
     "Value in English": "Valore in inglese",
-    "Values by range": "Valori per intervallo",
+    "Values by range": {
+        "en": "Values by interval",
+        "it": "Valori per intervallo"
+    },
     "Variables available": "Variabili disponibili",
     "Variants": "Varianti",
-    "Variants to be removed from the rescue:": "Varianti da eliminare al salvataggio:",
-    "Verification and correction": "Verifica e correggi",
-    "Verification and public": "Verifica e pubblica",
-    "Verification of modules and works in progress to be repeated.": "Verifica di moduli e lavori in corso da ripetere.",
-    "Verification of services": "Verifica servizi",
-    "Verification request": "Verifica richiesta",
+    "Variants to be removed from the rescue:": {
+        "en": "Variants to be deleted when saving:",
+        "it": "Varianti da eliminare al salvataggio:"
+    },
+    "Verification and correction": {
+        "en": "Check and correct",
+        "it": "Verifica e correggi"
+    },
+    "Verification and public": {
+        "en": "Check and publish",
+        "it": "Verifica e pubblica"
+    },
+    "Verification of modules and works in progress to be repeated.": {
+        "en": "Check of modules and running jobs must be repeated.",
+        "it": "Verifica di moduli e lavori in corso da ripetere."
+    },
+    "Verification of services": {
+        "en": "Check services",
+        "it": "Verifica servizi"
+    },
+    "Verification request": {
+        "en": "Verification requested",
+        "it": "Verifica richiesta"
+    },
     "Verified": "Verificato",
     "Verified backup ·": "Backup verificato ·",
-    "Verified configuration, interrupted rescue.": "Configurazione verificata, salvataggio interrotto.",
-    "Verified credentials and webhooks. The beneficiary will be checked on the PayPal order before the cashout.": "Credenziali e webhook verificati. Il beneficiario verrà controllato sull’ordine PayPal prima dell’incasso.",
+    "Verified configuration, interrupted rescue.": {
+        "en": "Configuration verified, saving interrupted.",
+        "it": "Configurazione verificata, salvataggio interrotto."
+    },
+    "Verified credentials and webhooks. The beneficiary will be checked on the PayPal order before the cashout.": {
+        "en": "Credentials and webhook verified. The payee will be checked on the PayPal order before capture.",
+        "it": "Credenziali e webhook verificati. Il beneficiario verrà controllato sull’ordine PayPal prima dell’incasso."
+    },
     "Verify connection": "Verifica connessione",
     "Version": "Versione",
     "Version in the catalogue": "Versione nel catalogo",
@@ -1802,26 +2723,47 @@
     "View store": "Vai al sito",
     "Visibility of the showcase": "Visibilità della vetrina",
     "Visibility on search engines and metadata of the catalog.": "Visibilità sui motori di ricerca e metadati del catalogo.",
-    "Visible on the site to the publication": "Visibile sul sito alla pubblicazione",
+    "Visible on the site to the publication": {
+        "en": "Visible on the site once published",
+        "it": "Visibile sul sito alla pubblicazione"
+    },
     "Visible to customer": "Visibile al cliente",
     "Visual": "Visuale",
     "Waiting for the supervisor's status…": "In attesa dello stato del supervisore…",
     "Waiting for verification": "In attesa di verifica",
-    "Waiting given": "Dato in attesa",
+    "Waiting given": {
+        "en": "Data pending",
+        "it": "Dato in attesa"
+    },
     "Wait…": "Attendi…",
-    "Watch the roles": "Guarda i ruoli",
+    "Watch the roles": {
+        "en": "View roles",
+        "it": "Guarda i ruoli"
+    },
     "We for the customer": "Noi per il cliente",
     "Welcome to your new store!": "Benvenuto nel tuo nuovo negozio!",
     "What payments do you accept?": "Quali pagamenti accettate?",
     "When do shipments leave?": "Quando partono le spedizioni?",
-    "When suspended or maintained, the window will block new requests. Panel, queues and Stripe and PayPal notifications remain operational.": "Durante la sospensione o la manutenzione la vetrina blocca le nuove richieste. Pannello, code e notifiche Stripe e PayPal restano operativi.",
-    "When the module is enabled, it must respond because the store is ready.": "Quando il modulo è abilitato, deve rispondere perché il negozio risulti pronto.",
-    "Where do I find the keys and what events do they select?": "Dove trovo le chiavi e quali eventi seleziono?",
+    "When suspended or maintained, the window will block new requests. Panel, queues and Stripe and PayPal notifications remain operational.": {
+        "en": "While suspended or under maintenance, the storefront blocks new requests. The panel, queues and Stripe and PayPal notifications remain operational.",
+        "it": "Durante la sospensione o la manutenzione la vetrina blocca le nuove richieste. Pannello, code e notifiche Stripe e PayPal restano operativi."
+    },
+    "When the module is enabled, it must respond because the store is ready.": {
+        "en": "When the module is enabled, it must respond for the store to be reported as ready.",
+        "it": "Quando il modulo è abilitato, deve rispondere perché il negozio risulti pronto."
+    },
+    "Where do I find the keys and what events do they select?": {
+        "en": "Where do I find the keys and which events do I select?",
+        "it": "Dove trovo le chiavi e quali eventi seleziono?"
+    },
     "White": "Bianco",
     "Who configures the store?": "Chi configura il negozio?",
     "With draft": "Con bozza",
     "With errors": "Con errori",
-    "Without a dedicated logo is used that of the store or, if absent, the name.": "Senza un logo dedicato viene usato quello del negozio o, se assente, il nome.",
+    "Without a dedicated logo is used that of the store or, if absent, the name.": {
+        "en": "Without a dedicated logo, the store logo is used or, if missing, the name.",
+        "it": "Senza un logo dedicato viene usato quello del negozio o, se assente, il nome."
+    },
     "Without limit": "Senza limite",
     "Without photos": "Senza foto",
     "Without plan · manual management": "Senza piano · gestione manuale",
@@ -1833,11 +2775,17 @@
     "a year": "all’anno",
     "active": "attive",
     "and choose the REST app of the seller in the correct environment. Copy Client ID and Client Secret, register the URL and retrieve the Webhook ID. Use the Merchant ID of the seller.": "e scegli l’app REST del venditore nell’ambiente corretto. Copia Client ID e Client Secret, registra l’URL e recupera il Webhook ID. Usa il Merchant ID del venditore.",
-    "and use the same environment of the account. Record the URL in Webhook and copy the signature secret of the endpoint.": "e usa lo stesso ambiente del conto. Registra l’URL in Webhook e copia il segreto di firma dell’endpoint. Per il checkout ospitato lascia vuota la chiave pubblicabile.",
+    "and use the same environment of the account. Record the URL in Webhook and copy the signature secret of the endpoint.": {
+        "en": "and use the same environment as the account. Register the URL in Webhook and copy the endpoint signing secret. For hosted checkout, leave the publishable key empty.",
+        "it": "e usa lo stesso ambiente del conto. Registra l’URL in Webhook e copia il segreto di firma dell’endpoint. Per il checkout ospitato lascia vuota la chiave pubblicabile."
+    },
     "archived": "archiviati",
     "configure the store": "configurare il negozio",
     "configured credentials": "credenziali configurate",
-    "connections connections": "connessioni",
+    "connections connections": {
+        "en": "connections",
+        "it": "connessioni"
+    },
     "credentials to configure": "credenziali da configurare",
     "e.g. pro": "es. pro",
     "e.g. space-10gb": "es. spazio-10gb",
@@ -1850,11 +2798,20 @@
     "for neutral information.": "per informazioni neutre.",
     "for subsections.": "per le sottosezioni.",
     "has saved your setup progress. First steps shows what’s done and what’s left.": "conserva i progressi della configurazione. In Primi passi trovi le attività completate e quelle ancora da fare.",
-    "host": "ospita",
+    "host": {
+        "en": "hosts",
+        "it": "ospita"
+    },
     "imports": "importazioni",
-    "in the tail ·": "in coda ·",
+    "in the tail ·": {
+        "en": "queued ·",
+        "it": "in coda ·"
+    },
     "is ready to personalize. Start with your business details and the contact information customers will see.": "è pronto per essere personalizzato. Inizia dai dati della tua attività e dai recapiti che vedranno i clienti.",
-    "is the color of the window.": "è il colore della vetrina.",
+    "is the color of the window.": {
+        "en": "is the storefront color.",
+        "it": "è il colore della vetrina."
+    },
     "migration": "migrazioni",
     "minutes · last interval in progress": "minuti · ultimo intervallo in corso",
     "nodes · Registered fees": "nodi · Canoni registrati",
@@ -1869,16 +2826,25 @@
     "per month. The annual minimum applied will be": "al mese. Il minimo annuo applicato sarà",
     "periods, then": "periodi, poi",
     "phases completed": "fasi concluse",
-    "planned migration": "migrazioni previste",
+    "planned migration": {
+        "en": "planned migrations",
+        "it": "migrazioni previste"
+    },
     "plans": "piani",
     "promotion": "promozione",
     "published products": "prodotti pubblicati",
     "published,": "pubblicati,",
     "px or reduce the display width.": "px o riduci la larghezza di visualizzazione.",
-    "px. For a sharp performance on high density screens, choose a wide logo at least": "px. Per una resa nitida sugli schermi ad alta densità, scegli un logo largo almeno",
+    "px. For a sharp performance on high density screens, choose a wide logo at least": {
+        "en": "px. For a sharp result on high-density screens, choose a logo at least this wide:",
+        "it": "px. Per una resa nitida sugli schermi ad alta densità, scegli un logo largo almeno"
+    },
     "registered customers": "clienti registrati",
     "selected permissions": "permessi selezionati",
-    "service indisposable": "servizio indisponibile",
+    "service indisposable": {
+        "en": "service unavailable",
+        "it": "servizio indisponibile"
+    },
     "set the password": "impostare la password",
     "shop.example.it": "negozio.esempio.it",
     "stores": "negozi",
@@ -1886,7 +2852,10 @@
     "the link to": "il link per",
     "to": "al",
     "to confirm": "per confermare",
-    "to disable or draft,": "per disattivato o bozza,",
+    "to disable or draft,": {
+        "en": "for disabled or draft,",
+        "it": "per disattivato o bozza,"
+    },
     "to save": "da salvare",
     "to simulate the VAT of a product.": "per simulare l’IVA di un prodotto.",
     "total orders": "ordini totali",
@@ -1894,27 +2863,54 @@
     "variants": "varianti",
     "variants ·": "varianti ·",
     "with VAT": "con IVA",
-    "with alerts": "con avvisi",
+    "with alerts": {
+        "en": "with warnings",
+        "it": "con avvisi"
+    },
     "with draft": "con bozza",
     "with errors,": "con errori,",
-    "year": "annuo",
-    "{name} – {negotiation}": "{nome} – {negozio}",
-    "·": "Disponibilità ·",
-    "· 24 hour disposable link. Uncheck for manual code. Each new code replaces the previous one.": "· Link monouso di 24 ore. Deseleziona per il codice manuale. Ogni nuovo codice sostituisce il precedente.",
+    "year": {
+        "en": "yearly",
+        "it": "annuo"
+    },
+    "{name} – {negotiation}": {
+        "en": "{nome} – {negozio}",
+        "it": "{nome} – {negozio}"
+    },
+    "·": {
+        "en": "Availability ·",
+        "it": "Disponibilità ·"
+    },
+    "· 24 hour disposable link. Uncheck for manual code. Each new code replaces the previous one.": {
+        "en": "· Single-use link valid for 24 hours. Uncheck for a manual code. Each new code replaces the previous one.",
+        "it": "· Link monouso di 24 ore. Deseleziona per il codice manuale. Ogni nuovo codice sostituisce il precedente."
+    },
     "· All countries enabled": "· Tutti i paesi abilitati",
     "· Calculated": "· Calcolato",
     "· Configurations": "· Configurazioni",
     "· Contractual Fee": "· Canone contrattuale",
-    "· Deadline": "· Scadenza",
+    "· Deadline": {
+        "en": "· Expiry",
+        "it": "· Scadenza"
+    },
     "· Disabled": {
         "en": "· Disabled",
         "id": "adminPanel.inline_disabled",
         "it": "· Disattivata"
     },
-    "· Disposable Link valid 24 hours": "· Link monouso valido 24 ore",
-    "· End display detected the": "· Fine allestimento rilevata il",
+    "· Disposable Link valid 24 hours": {
+        "en": "· Single-use link valid for 24 hours",
+        "it": "· Link monouso valido 24 ore"
+    },
+    "· End display detected the": {
+        "en": "· End of setup detected on",
+        "it": "· Fine allestimento rilevata il"
+    },
     "· Generation": "· Generazione",
-    "· Information": "· Informativo",
+    "· Information": {
+        "en": "· Informational",
+        "it": "· Informativo"
+    },
     "· Manual assignment": "· assegnazione manuale",
     "· Not available": "· Non disponibile",
     "· Notice": "· Avviso",
@@ -1925,7 +2921,10 @@
     "· Suspended": "· Sospeso",
     "· You can leave the page and check the outcome in Stores.": "· Puoi lasciare la pagina e controllare l’esito in Negozi.",
     "· about": "· circa",
-    "· delivered the": "· consegnato il",
+    "· delivered the": {
+        "en": "· delivered on",
+        "it": "· consegnato il"
+    },
     "· from plan": "· da piano",
     "· included ·": "· incluso ·",
     "↑ Back to search": "↑ Torna alla ricerca"

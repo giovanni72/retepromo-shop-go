@@ -53,10 +53,17 @@ def catalogs(source):
     return result
 
 
+literal = r'("(?:[^"\\]|\\.)*"|`[^`]*`)'
+# A sentence, not a header, a field name or a route: it needs a space between words.
+sentence = r'("[^"\n]*[A-Za-zÀ-ÿ’\']{2,},? (?:[^"\\]|\\.)*")'
+
 # Match literal error arguments, including formatted messages and multiline calls.
 direct_message = re.compile(
-    r'\b(?:(?:web|catalog)\.Invalid\(\s*[^,]+,|inertia\.Flash\(\s*[^,]+,\s*"toast",)'
-    r'\s*(?:fmt\.Sprintf\(\s*)?("(?:[^"\\]|\\.)*"|`[^`]*`)'
+    r'(?:(?<!func )\bInvalid\(\s*[^,()]+(?:\([^()]*\))?,|\binertia\.Flash\(\s*[^,]+,\s*"toast",)'
+    r'\s*(?:fmt\.Sprintf\(\s*)?' + literal
+    + r'|\.Add\(\s*(?:"[^"]*"|[a-z]\w*),\s*(?:fmt\.Sprintf\(\s*)?' + sentence
+    + r'|"message":\s*(?:fmt\.Sprintf\(\s*)?' + sentence
+    + r'|\.With\(\s*"[a-z_]*(?:notice|message|error|success)",\s*(?:fmt\.Sprintf\(\s*)?' + literal
 )
 
 
@@ -66,7 +73,7 @@ def direct_messages():
             if path.name.endswith("_test.go"):
                 continue
             for match in direct_message.finditer(path.read_text(encoding="utf8")):
-                yield f"{path.relative_to(ROOT)} {match[1]}"
+                yield f"{path.relative_to(ROOT)} {next(filter(None, match.groups()))}"
 
 
 def check_direct_messages():
@@ -75,17 +82,80 @@ def check_direct_messages():
         raise ValueError("Messaggi da tradurre con lang.Get o texts.Get:\n" + "\n".join(messages))
 
 
+def missing_keys(source, constants, messages):
+    """Return keys used by Go code that have no Italian source text."""
+    lookup = r'\b(?:lang\.Get|texts\.Get|mailText)\(\s*[^,]+,\s*'
+    for match in re.finditer(lookup + r'("(?:[^"\\]|\\.)*")', source):
+        if json.loads(match[1]) not in messages:
+            yield json.loads(match[1])
+    for match in re.finditer(lookup + r'(?:[a-z]\w*\.)?([A-Za-z]\w*)\)', source):
+        for value in constants.get(match[1], ()):
+            if value not in messages:
+                yield value
+
+
 def check_handlers(messages):
-    # Direct literal calls in HTTP handlers are the application translation boundary.
-    lookup = re.compile(r'\b(?:lang\.Get|texts\.Get|mailText)\(\s*[^,]+,\s*("(?:[^"\\]|\\.)*")')
-    for folder in ("bootstrap", "handlers", "support", "mails"):
-        for path in (ROOT / folder).rglob("*.go"):
-            if path.name.endswith("_test.go"):
-                continue
-            for match in lookup.finditer(path.read_text(encoding="utf8")):
-                key = json.loads(match[1])
-                if key not in messages:
-                    raise ValueError(f"{path}: traduzione assente: {key}")
+    # Literal and constant keys in HTTP handlers are the application translation boundary.
+    sources = {
+        path: path.read_text(encoding="utf8")
+        for folder in ("bootstrap", "handlers", "support", "mails")
+        for path in (ROOT / folder).rglob("*.go")
+        if not path.name.endswith("_test.go")
+    }
+    constants = {}
+    declaration = re.compile(r'^(?:const\s+|\t)([A-Za-z]\w*)\s*=\s*("(?:[^"\\]|\\.)*")$', re.M)
+    for source in sources.values():
+        for name, value in declaration.findall(source):
+            constants.setdefault(name, set()).add(json.loads(value))
+    for path, source in sources.items():
+        for key in missing_keys(source, constants, messages):
+            raise ValueError(f"{path}: traduzione assente: {key}")
+
+
+def check_pairs(pairs):
+    # Bilingual calls show Italian or English in every other language unless the pair is registered.
+    call = re.compile(r"""\b(?:t|tr|text)\(\s*'((?:[^'\\\n]|\\.)+)',\s*'((?:[^'\\\n]|\\.)+)',?\s*[,)]""")
+    for path in sorted((ROOT / "resources/js").rglob("*")):
+        if path.suffix not in (".vue", ".ts"):
+            continue
+        for italian, english in call.findall(path.read_text(encoding="utf8")):
+            if italian != english and pairs.get(english) != italian:
+                raise ValueError(f"{path}: coppia assente in pairs.json: {italian} / {english}")
+
+
+interface_attribute = re.compile(
+    r'''\s(?:[a-z]+-)*(?:label|title|placeholder|description|hint|alt|caption|empty|message|error)="([^"]+)"''')
+interface_property = re.compile(
+    r"""\b(?:label|title|text|hint|detail|description|placeholder)\s*[:=]\s*(?:[^,;'\n]*\?\s*)?'([^'\n]+)'""")
+interface_node = re.compile(r"(?:>|\}\})([^<>{}]+)(?=<|\{\{)")
+# The guide has its own dictionaries. The component gallery shows sample data.
+interface_exceptions = {"shopGuide.ts", "ShopGuide.vue", "firstSteps.ts", "FirstStepGuide.vue", "Components.vue"}
+
+
+def direct_labels(source, italian, template=True):
+    script, start, body = source.partition("<template") if template else (source, "", "")
+    found = interface_property.findall(source) + interface_attribute.findall(start + body) + interface_node.findall(body)
+    return [text for text in (" ".join(value.split()) for value in found)
+            if len(text) > 2 and text in italian]
+
+
+def check_interface(pairs, messages):
+    italian = {text for text in pairs.values()} | {text for text in messages.values() if isinstance(text, str)}
+    english = set(pairs) | set(messages)
+    for path in (ROOT / "resources/translations/ui").glob("*.json"):
+        for key, entry in json.loads(path.read_text(encoding="utf8")).items():
+            text = entry.get("it") if isinstance(entry, dict) else entry
+            english.add(key)
+            if isinstance(text, str):
+                italian.add(text)
+    failures = []
+    for path in sorted((ROOT / "resources/js").rglob("*")):
+        if path.suffix not in (".vue", ".ts") or path.name in interface_exceptions:
+            continue
+        labels = direct_labels(path.read_text(encoding="utf8"), italian - english, path.suffix == ".vue")
+        failures += [f"{path.relative_to(ROOT)}: {text}" for text in labels]
+    if failures:
+        raise ValueError("Etichette italiane da tradurre con tr o text:\n" + "\n".join(failures))
 
 
 def check_ui(source):
@@ -146,6 +216,8 @@ def main():
     folder = ROOT / "resources/translations/locales"
     glossary = json.loads((folder / "glossary.json").read_text(), object_pairs_hook=unique)
     pairs = json.loads((folder / "pairs.json").read_text(), object_pairs_hook=unique)
+    check_pairs(pairs)
+    check_interface(pairs, messages["it"])
     for code in json.loads((folder / "registry.json").read_text(), object_pairs_hook=unique):
         if not re.fullmatch("[a-z]{2}", code):
             raise ValueError(f"Codice lingua non valido {code}")

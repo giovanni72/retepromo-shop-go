@@ -38,7 +38,7 @@ const benefits = computed<{ icon: IconName; label: string }[]>(() => [
         >
             <FormInput
                 id="email"
-                label="Email"
+                :label="text('Email', 'Email')"
                 name="email"
                 :value="oldEmail"
                 type="email"

@@ -31,7 +31,7 @@ defineProps<{ csrfToken: string; oldEmail: string }>();
         >
             <FormInput
                 id="email"
-                label="Email"
+                :label="tr('Email', 'Email')"
                 name="email"
                 :value="oldEmail"
                 type="email"

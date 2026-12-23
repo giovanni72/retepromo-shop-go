@@ -141,9 +141,9 @@ func save(r *web.Request, id int64) *web.Response {
 	}
 	input.Name, input.NameEN = strings.TrimSpace(input.Name), strings.TrimSpace(input.NameEN)
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "name", input.Name, 80, true, false)
-	catalog.CheckText(&invalid, "name_en", input.NameEN, 80, false, false)
-	catalog.CheckOptionPosition(&invalid, "sort_order", input.SortOrder)
+	catalog.CheckText(r, &invalid, "name", input.Name, 80, true, false)
+	catalog.CheckText(r, &invalid, "name_en", input.NameEN, 80, false, false)
+	catalog.CheckOptionPosition(r, &invalid, "sort_order", input.SortOrder)
 	if input.Kind == "" {
 		input.Kind = catalog.OptionKind(input.Name)
 	}
@@ -156,7 +156,7 @@ func save(r *web.Request, id int64) *web.Response {
 		}
 		for i, value := range input.Values {
 			input.Values[i] = strings.TrimSpace(value)
-			catalog.CheckText(&invalid, "values", input.Values[i], 80, true, false)
+			catalog.CheckText(r, &invalid, "values", input.Values[i], 80, true, false)
 		}
 	}
 	if len(invalid) != 0 {

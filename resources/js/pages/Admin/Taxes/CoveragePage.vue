@@ -65,7 +65,12 @@ const columns = [
                 tr('Reset')
             }}</Link>
         </form>
-        <DataTable :columns="[...columns]" :rows="rows.data" row-key="country" caption="Copertura fiscale per paese">
+        <DataTable
+            :columns="[...columns]"
+            :rows="rows.data"
+            row-key="country"
+            :caption="tr('Copertura fiscale per paese', 'Tax coverage by country')"
+        >
             <template #cell-country_name="{ row }">{{ row.country_name }} · {{ row.country }}</template>
             <template #cell-enabled="{ row }">
                 <Badge :variant="row.enabled ? 'cielo' : 'sabbia'">{{

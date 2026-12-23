@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -66,16 +67,25 @@ func ValidImage(value string) bool {
 	return (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != ""
 }
 
-func CheckText(errors *validation.Errors, field, value string, max int, required, multiline bool) {
+func CheckText(ctx context.Context, errors *validation.Errors, field, value string, max int, required, multiline bool) {
 	if required && value == "" {
-		errors.Add(field, "Compila questo campo.")
+		errors.Add(field, lang.Get(ctx, "Fill in this field."))
 	} else if utf8.RuneCountInString(value) > max {
-		errors.Add(field, fmt.Sprintf("Usa al massimo %d caratteri.", max))
-	} else if strings.ContainsFunc(value, func(r rune) bool {
-		return unicode.IsControl(r) && !(multiline && (r == '\n' || r == '\r' || r == '\t'))
-	}) {
-		errors.Add(field, "Rimuovi i caratteri non validi.")
+		errors.Add(field, fmt.Sprintf(lang.Get(ctx, "Use at most %d characters."), max))
+	} else if hasControls(value, multiline) {
+		errors.Add(field, lang.Get(ctx, "Remove invalid characters."))
 	}
+}
+
+// ValidText applies the CheckText limits when no message is needed.
+func ValidText(value string, max int, required, multiline bool) bool {
+	return !(required && value == "") && utf8.RuneCountInString(value) <= max && !hasControls(value, multiline)
+}
+
+func hasControls(value string, multiline bool) bool {
+	return strings.ContainsFunc(value, func(r rune) bool {
+		return unicode.IsControl(r) && !(multiline && (r == '\n' || r == '\r' || r == '\t'))
+	})
 }
 
 func Invalid(field, message string) error {
@@ -84,7 +94,7 @@ func Invalid(field, message string) error {
 	return &web.InputError{Fields: invalid}
 }
 
-const ProductLimitMessage = "Limite prodotti del piano raggiunto. Elimina una scheda o richiedi più spazio per il catalogo."
+const ProductLimitMessage = "Plan product limit reached. Delete a product or request more catalog space."
 
 func Constraint(err error) string {
 	if failure, ok := errors.AsType[*pgconn.PgError](err); ok {

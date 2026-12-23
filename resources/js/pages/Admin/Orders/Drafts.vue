@@ -24,7 +24,7 @@ const regionalDate = useRegionalDate();
     <PageHeader
         :title="tr('Order drafts')"
         back-href="/admin/orders"
-        back-label="Ordini"
+        :back-label="tr('Ordini', 'Orders')"
         :description="tr('Manual orders and revisions not yet confirmed.')"
     >
         <template #actions>
@@ -43,7 +43,11 @@ const regionalDate = useRegionalDate();
                         :href="'/admin/orders/drafts/' + draft.id"
                         class="font-semibold text-mare-800 hover:underline"
                     >
-                        {{ draft.order_id ? 'Revisione ordine #' + draft.order_id : 'Bozza #' + draft.id }}
+                        {{
+                            draft.order_id
+                                ? tr('Revisione ordine', 'Order revision') + ' #' + draft.order_id
+                                : tr('Bozza', 'Draft') + ' #' + draft.id
+                        }}
                     </Link>
                     <p v-if="draft.email">{{ draft.email }}</p>
                 </div>

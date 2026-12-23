@@ -14,21 +14,20 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/storage"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
-
-	"app/support/adminlocale"
 )
 
 const maxFileName = 180
 
 func CheckFileName(ctx context.Context, name string) error {
 	if name == "" || strings.ContainsAny(name, "/\\") || name == "." || name == ".." {
-		return invalidFile(ctx, "name", "Inserisci un nome valido.", "Enter a valid filename.")
+		return invalidFile("name", lang.Get(ctx, "Enter a valid filename."))
 	}
 	if utf8.RuneCountInString(name) > maxFileName || strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || r == 127 }) {
-		return invalidFile(ctx, "name", "Usa fino a 180 caratteri senza caratteri di controllo.", "Use up to 180 characters without control characters.")
+		return invalidFile("name", lang.Get(ctx, "Use up to 180 characters without control characters."))
 	}
 	return nil
 }
@@ -47,14 +46,14 @@ func CopyFile(ctx context.Context, id, folderID int64, name string, authorize fu
 			return err
 		}
 		if source.TrashedAt != nil {
-			return invalidFile(ctx, "file", "Ripristina il file prima di copiarlo.", "Restore the file before copying it.")
+			return invalidFile("file", lang.Get(ctx, "Restore the file before copying it."))
 		}
 		if !strings.EqualFold(path.Ext(source.Name), path.Ext(name)) {
-			return invalidFile(ctx, "name", "Mantieni l’estensione del file originale.", "Keep the original file extension.")
+			return invalidFile("name", lang.Get(ctx, "Keep the original file extension."))
 		}
 		if _, err := LibraryFolders(ctx).LockForUpdate().Find[Folder](ctx, folderID); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
-				return invalidFile(ctx, "folder_id", "Seleziona una cartella esistente.", "Choose an existing folder.")
+				return invalidFile("folder_id", lang.Get(ctx, "Choose an existing folder."))
 			}
 			return err
 		}
@@ -64,7 +63,7 @@ func CopyFile(ctx context.Context, id, folderID int64, name string, authorize fu
 		}
 		original, err := storage.Use(Disk).ReadStream(ctx, source.Original())
 		if errors.Is(err, fs.ErrNotExist) {
-			return invalidFile(ctx, "file", "Il file originale non è disponibile.", "The original file is unavailable.")
+			return invalidFile("file", lang.Get(ctx, "The original file is unavailable."))
 		}
 		if err != nil {
 			return err
@@ -85,7 +84,7 @@ func CopyFile(ctx context.Context, id, folderID int64, name string, authorize fu
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			return invalidFile(ctx, "file", "Impossibile leggere il file originale.", "The original file could not be read.")
+			return invalidFile("file", lang.Get(ctx, "The original file could not be read."))
 		}
 		if _, err := original.Seek(0, io.SeekStart); err != nil {
 			return err
@@ -110,7 +109,7 @@ func availableCopyName(ctx context.Context, folderID int64, name string) (string
 	stem := []rune(strings.TrimSuffix(name, extension))
 	maxStem := maxFileName - utf8.RuneCountInString(extension) - len("-10000")
 	if maxStem < 1 {
-		return "", invalidFile(ctx, "name", "Scegli un nome diverso per la copia.", "Choose a different name for the copy.")
+		return "", invalidFile("name", lang.Get(ctx, "Choose a different name for the copy."))
 	}
 	prefix := string(stem[:min(len(stem), maxStem)]) + "-"
 	names, err := siblings.WhereRaw("strpos(lower(name), lower(?)) = 1", prefix).Pluck[string](ctx, "name")
@@ -127,11 +126,11 @@ func availableCopyName(ctx context.Context, folderID int64, name string) (string
 			return candidate, nil
 		}
 	}
-	return "", invalidFile(ctx, "name", "Scegli un nome diverso per la copia.", "Choose a different name for the copy.")
+	return "", invalidFile("name", lang.Get(ctx, "Choose a different name for the copy."))
 }
 
-func invalidFile(ctx context.Context, field, italian, english string) error {
+func invalidFile(field, message string) error {
 	var invalid validation.Errors
-	invalid.Add(field, adminlocale.Text(ctx, italian, english))
+	invalid.Add(field, message)
 	return &web.InputError{Fields: invalid}
 }

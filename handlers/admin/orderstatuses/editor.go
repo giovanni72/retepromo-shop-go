@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -52,7 +53,7 @@ func DestroyFromEditor(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect(path).WithStatus(http.StatusSeeOther).With("order_status_notice", "Stato ordine eliminato.")
+	return web.Redirect(path).WithStatus(http.StatusSeeOther).With("order_status_notice", lang.Get(r, "Order status deleted."))
 }
 
 func submit(r *web.Request, id int64) *web.Response {
@@ -68,7 +69,7 @@ func submit(r *web.Request, id int64) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect(editorPath(savedID)).WithStatus(http.StatusSeeOther).With("order_status_notice", "Stato ordine salvato.")
+	return web.Redirect(editorPath(savedID)).WithStatus(http.StatusSeeOther).With("order_status_notice", lang.Get(r, "Order status saved."))
 }
 
 func render(r *web.Request, id int64, draft *settingsInput, issues validation.Errors) *web.Response {

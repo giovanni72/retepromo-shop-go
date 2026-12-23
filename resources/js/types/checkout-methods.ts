@@ -1,3 +1,4 @@
+import { interfaceLocale, interfaceText as t } from '../composables/interfaceText.ts';
 import { freeShippingKind } from './cart';
 import { moneyInput } from './catalog';
 
@@ -26,11 +27,36 @@ export type MethodRevisions = { shipping_revision: number; payment_revision: num
 export type MethodSettings = { currency: string; price_mode: string; revision: number };
 
 export const methodKinds = [
-    { value: 'courier', label: 'Corriere' },
-    { value: 'pickup', label: 'Ritiro' },
-    { value: freeShippingKind, label: 'Spedizione gratuita' },
-    { value: 'bank_transfer', label: 'Bonifico bancario' },
-    { value: 'cash_on_delivery', label: 'Contrassegno' },
+    {
+        value: 'courier',
+        get label() {
+            return t('Corriere', 'Carrier');
+        },
+    },
+    {
+        value: 'pickup',
+        get label() {
+            return t('Ritiro', 'Pickup');
+        },
+    },
+    {
+        value: freeShippingKind,
+        get label() {
+            return t('Spedizione gratuita', 'Free shipping');
+        },
+    },
+    {
+        value: 'bank_transfer',
+        get label() {
+            return t('Bonifico bancario', 'Bank transfer');
+        },
+    },
+    {
+        value: 'cash_on_delivery',
+        get label() {
+            return t('Contrassegno', 'Cash on delivery payment');
+        },
+    },
 ];
 
 const base = {
@@ -83,7 +109,9 @@ export function methodSnapshot(settings: MethodSettings, revisions: MethodRevisi
 
 export type MethodDraft = ReturnType<typeof methodSnapshot>;
 
-const countryNames = new Intl.DisplayNames('it', { type: 'region' });
-export const countryLabel = (code: string) => countryNames.of(code) ?? code;
+export const countryLabel = (code: string) =>
+    new Intl.DisplayNames(interfaceLocale(), { type: 'region' }).of(code) ?? code;
 export const countryOptions = (codes: string[]) =>
-    codes.map((value) => ({ value, label: countryLabel(value) })).sort((a, b) => a.label.localeCompare(b.label, 'it'));
+    codes
+        .map((value) => ({ value, label: countryLabel(value) }))
+        .sort((a, b) => a.label.localeCompare(b.label, interfaceLocale()));

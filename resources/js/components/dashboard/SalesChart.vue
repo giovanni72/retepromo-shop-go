@@ -19,7 +19,9 @@ const dateLabel = (value: string) =>
 const valueLabel = (value: bigint) =>
     props.currency ? formats.money(value.toString(), props.currency) : integer.format(value);
 const chartTitle = computed(() =>
-    props.currency ? `Importo degli ordini · ${props.currency}` : tr('Number of orders'),
+    props.currency
+        ? tr('Importo degli ordini · :a', 'Order amount · :a', { a: props.currency })
+        : tr('Number of orders'),
 );
 const plot = ref<HTMLElement>();
 const plotWidth = ref(0);

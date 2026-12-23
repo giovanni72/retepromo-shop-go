@@ -181,7 +181,7 @@ type StatusChange struct {
 
 func SetOrderStatus(ctx context.Context, id, statusID int64, revision, commercial *int64, actor EventActor, change StatusChange) error {
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "comment", change.Comment, 1500, false, true)
+	catalog.CheckText(ctx, &invalid, "comment", change.Comment, 1500, false, true)
 	if len(invalid) > 0 {
 		return &web.InputError{Fields: invalid}
 	}

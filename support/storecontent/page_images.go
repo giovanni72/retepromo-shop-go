@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 	"golang.org/x/net/html"
@@ -23,7 +24,7 @@ type PageImage struct {
 	Locale  string
 }
 
-func (page *Page) PrepareBodies() ([]PageImage, error) {
+func (page *Page) PrepareBodies(ctx context.Context) ([]PageImage, error) {
 	var images []PageImage
 	for _, entry := range []struct {
 		locale string
@@ -38,13 +39,13 @@ func (page *Page) PrepareBodies() ([]PageImage, error) {
 		}
 		document, err := cleanDocument(*entry.value, true)
 		if err != nil {
-			return nil, invalidBody(entry.locale, "Il contenuto HTML non è valido.")
+			return nil, invalidBody(entry.locale, lang.Get(ctx, "The HTML content is not valid."))
 		}
 		seen := map[int64]bool{}
 		for _, node := range pageImageNodes(document) {
 			id := pageImageID(node)
 			if id == 0 {
-				return nil, invalidBody(entry.locale, "Seleziona un’immagine valida dalla libreria.")
+				return nil, invalidBody(entry.locale, lang.Get(ctx, "Select a valid image from the library."))
 			}
 			if !seen[id] {
 				seen[id] = true
@@ -53,7 +54,7 @@ func (page *Page) PrepareBodies() ([]PageImage, error) {
 		}
 		*entry.value, err = renderDocument(document)
 		if err != nil {
-			return nil, invalidBody(entry.locale, "Il contenuto HTML non è valido.")
+			return nil, invalidBody(entry.locale, lang.Get(ctx, "The HTML content is not valid."))
 		}
 	}
 	return images, nil
@@ -84,7 +85,7 @@ func CheckPageImages(ctx context.Context, pageID int64, images []PageImage, mayA
 	}
 	for _, image := range images {
 		if !slices.Contains(available, image.MediaID) {
-			return invalidBody(image.Locale, "Un’immagine non è più disponibile. Rimuovila o scegline un’altra dalla libreria.")
+			return invalidBody(image.Locale, lang.Get(ctx, "An image is no longer available. Remove it or choose another from the library."))
 		}
 	}
 	return nil

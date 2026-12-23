@@ -1,3 +1,4 @@
+import { interfaceText as t } from './interfaceText.ts';
 import type { Store } from './shopProvisioning';
 import type { FleetRow } from './fleetDirectory';
 
@@ -22,19 +23,19 @@ export type Backup = { kind: string; finished: string | null; verified: string |
 type NodeLike = { id: string; name: string; online: boolean; status: string; alerts: string[]; backups?: Backup[] };
 
 export function fleetStatus(row: Pick<FleetRow, 'moving' | 'stale' | 'storefront' | 'status'>) {
-    if (row.moving) return 'Trasferimento';
-    if (row.stale) return 'Da verificare';
-    if (row.storefront === 'suspended') return 'Sospeso';
-    if (row.storefront === 'maintenance') return 'Manutenzione';
+    if (row.moving) return t('Trasferimento', 'Transfer');
+    if (row.stale) return t('Da verificare', 'To check');
+    if (row.storefront === 'suspended') return t('Sospeso', 'Store suspended');
+    if (row.storefront === 'maintenance') return t('Manutenzione', 'Maintenance');
     return (
         (
             {
-                active: 'Attivo',
-                setup: 'Da configurare',
-                assisted: 'Assistenza',
-                unavailable: 'Indisponibile',
+                active: t('Attivo', 'Active'),
+                setup: t('Da configurare', 'To set up'),
+                assisted: t('Assistenza', 'Support'),
+                unavailable: t('Indisponibile', 'Not available'),
             } as Record<string, string>
-        )[row.status] || 'Da verificare'
+        )[row.status] || t('Da verificare', 'To check')
     );
 }
 
@@ -43,10 +44,18 @@ export type ShopTab = (typeof shopTabs)[number];
 export type ShopView = { id: ShopTab; label: string; error?: boolean; disabled?: boolean };
 
 const statuses: Record<Store['status'], string> = {
-    setup: 'Da configurare',
-    assisted: 'Da consegnare',
-    active: 'Configurato',
-    unavailable: 'Non disponibile',
+    get setup() {
+        return t('Da configurare', 'To set up');
+    },
+    get assisted() {
+        return t('Da consegnare', 'To hand over');
+    },
+    get active() {
+        return t('Configurato', 'Configured');
+    },
+    get unavailable() {
+        return t('Non disponibile', 'Unavailable');
+    },
 };
 
 export type ShopsView = { tab: ShopTab; shop: string; section: string; node: string };
@@ -83,59 +92,74 @@ export function backupOutcome(backup: Backup): 'ok' | 'running' | 'error' {
 }
 
 function contractIssue(commercial: string): Issue[] {
-    if (commercial === 'Scaduto') return [{ tone: 'error', text: 'Contratto scaduto' }];
-    if (commercial === 'In scadenza') return [{ tone: 'warning', text: 'Contratto in scadenza' }];
+    if (commercial === 'Scaduto') return [{ tone: 'error', text: t('Contratto scaduto', 'Contract expired') }];
+    if (commercial === 'In scadenza')
+        return [{ tone: 'warning', text: t('Contratto in scadenza', 'Contract expiring soon') }];
     return [];
 }
 
 function storefrontIssue(storefront: string): Issue[] {
-    if (storefront === 'suspended') return [{ tone: 'info', text: 'Vetrina sospesa' }];
-    if (storefront === 'maintenance') return [{ tone: 'info', text: 'Vetrina in manutenzione' }];
+    if (storefront === 'suspended') return [{ tone: 'info', text: t('Vetrina sospesa', 'Storefront suspended') }];
+    if (storefront === 'maintenance')
+        return [{ tone: 'info', text: t('Vetrina in manutenzione', 'Storefront under maintenance') }];
     return [];
 }
 
 export function storeIssues(store: Store): Issue[] {
-    if (store.removal) return [{ tone: 'warning', text: 'Eliminazione da completare' }];
+    if (store.removal) return [{ tone: 'warning', text: t('Eliminazione da completare', 'Deletion to be completed') }];
     const issues: Issue[] = [];
-    if (store.status === 'unavailable') issues.push({ tone: 'error', text: 'Negozio non disponibile' });
-    if (store.database.failure) issues.push({ tone: 'error', text: 'Aggiornamento database non riuscito' });
+    if (store.status === 'unavailable')
+        issues.push({ tone: 'error', text: t('Negozio non disponibile', 'Store unavailable') });
+    if (store.database.failure)
+        issues.push({ tone: 'error', text: t('Aggiornamento database non riuscito', 'Database update failed') });
     if (store.paypalPackageBlocked || store.paypalUnavailable)
-        issues.push({ tone: 'error', text: 'PayPal non operativo' });
+        issues.push({ tone: 'error', text: t('PayPal non operativo', 'PayPal not operational') });
     if (store.stripePackageBlocked || store.stripeUnavailable)
-        issues.push({ tone: 'error', text: 'Stripe non operativo' });
+        issues.push({ tone: 'error', text: t('Stripe non operativo', 'Stripe not operational') });
     issues.push(...contractIssue(store.commercial));
     if (store.planAnomaly) issues.push({ tone: 'warning', text: store.planAnomaly });
-    if (store.overLimit) issues.push({ tone: 'warning', text: 'Limite contrattuale superato' });
+    if (store.overLimit)
+        issues.push({ tone: 'warning', text: t('Limite contrattuale superato', 'Contract limit exceeded') });
     if (['active', 'assisted'].includes(store.status) && store.healthAt && !store.smtpReady)
-        issues.push({ tone: 'warning', text: 'Invio email da configurare' });
-    if (store.status === 'assisted') issues.push({ tone: 'info', text: 'Da consegnare al cliente' });
-    if (store.status === 'setup') issues.push({ tone: 'info', text: 'In attesa del setup del cliente' });
+        issues.push({ tone: 'warning', text: t('Invio email da configurare', 'Email sending to set up') });
+    if (store.status === 'assisted')
+        issues.push({ tone: 'info', text: t('Da consegnare al cliente', 'To hand over to the customer') });
+    if (store.status === 'setup')
+        issues.push({ tone: 'info', text: t('In attesa del setup del cliente', 'Waiting for customer setup') });
     issues.push(...storefrontIssue(store.storefront));
     return issues;
 }
 
 export function rowIssues(row: FleetRow): Issue[] {
     const issues: Issue[] = [];
-    if (row.moving) issues.push({ tone: 'info', text: 'Trasferimento in corso' });
-    else if (row.stale) issues.push({ tone: 'warning', text: 'Dati del nodo non aggiornati' });
-    if (row.status === 'unavailable') issues.push({ tone: 'error', text: 'Negozio non disponibile' });
+    if (row.moving) issues.push({ tone: 'info', text: t('Trasferimento in corso', 'Transfer in progress') });
+    else if (row.stale)
+        issues.push({ tone: 'warning', text: t('Dati del nodo non aggiornati', 'Node data out of date') });
+    if (row.status === 'unavailable')
+        issues.push({ tone: 'error', text: t('Negozio non disponibile', 'Store unavailable') });
     issues.push(...contractIssue(row.commercial));
     if (row.planAnomaly) issues.push({ tone: 'warning', text: row.planAnomaly });
-    if (row.overLimit) issues.push({ tone: 'warning', text: 'Limite contrattuale superato' });
+    if (row.overLimit)
+        issues.push({ tone: 'warning', text: t('Limite contrattuale superato', 'Contract limit exceeded') });
     if (row.space?.limit && row.space.used >= row.space.limit)
-        issues.push({ tone: 'warning', text: 'Quota media esaurita' });
-    if (row.status === 'assisted') issues.push({ tone: 'info', text: 'Assistenza in corso' });
-    if (row.status === 'setup') issues.push({ tone: 'info', text: 'In attesa del setup del cliente' });
+        issues.push({ tone: 'warning', text: t('Quota media esaurita', 'Media quota used up') });
+    if (row.status === 'assisted') issues.push({ tone: 'info', text: t('Assistenza in corso', 'Support in progress') });
+    if (row.status === 'setup')
+        issues.push({ tone: 'info', text: t('In attesa del setup del cliente', 'Waiting for customer setup') });
     issues.push(...storefrontIssue(row.storefront));
     return issues;
 }
 
 export function nodeIssues(node: NodeLike): Issue[] {
-    if (!node.online) return [{ tone: 'error', text: node.name + ' irraggiungibile' }];
+    if (!node.online) return [{ tone: 'error', text: node.name + ' ' + t('irraggiungibile', 'unreachable') }];
     const issues: Issue[] = node.alerts.map((alert) => ({ tone: 'warning' as const, text: node.name + ' · ' + alert }));
-    if (node.status !== 'active') issues.push({ tone: 'info', text: node.name + ' in svuotamento' });
+    if (node.status !== 'active')
+        issues.push({ tone: 'info', text: node.name + ' ' + t('in svuotamento', 'being drained') });
     if ((node.backups ?? []).some((backup) => backupOutcome(backup) === 'error'))
-        issues.push({ tone: 'error', text: node.name + ' · backup programmato non riuscito' });
+        issues.push({
+            tone: 'error',
+            text: node.name + ' · ' + t('backup programmato non riuscito', 'scheduled backup failed'),
+        });
     return issues;
 }
 
@@ -151,7 +175,7 @@ function fromStore(store: Store): ShopEntry {
         domain: store.domain,
         name: store.name,
         node: store.nodeId,
-        status: store.removal ? 'Eliminazione in sospeso' : statuses[store.status],
+        status: store.removal ? t('Eliminazione in sospeso', 'Deletion pending') : statuses[store.status],
         tone: worst(issues),
         email: store.email,
         plan: store.contract.plan,
@@ -205,7 +229,7 @@ export function filterEntries(entries: ShopEntry[], filter: string, search: stri
         if (filter.startsWith('revision:') && planVersion(entry) !== filter) return false;
         if (filter === 'attention' && !entry.issues.some((issue) => issue.tone !== 'info')) return false;
         if (filter === 'errors' && entry.tone !== 'error') return false;
-        if (filter === 'due' && !['Scaduto', 'In scadenza'].includes(entry.commercial)) return false;
+        if (filter === 'due' && ![t('Scaduto', 'Has expired'), 'In scadenza'].includes(entry.commercial)) return false;
         if (filter.startsWith('status:') && entry.status !== filter.slice(7)) return false;
         return [
             entry.domain,
@@ -229,7 +253,7 @@ export function groupByNode(entries: ShopEntry[], nodes: { id: string; name: str
         const id = entry.node || 'local';
         let group = groups.find((item) => item.id === id);
         if (!group) {
-            group = { id, name: id === 'local' ? 'Nodo locale' : id, known: false, entries: [] };
+            group = { id, name: id === 'local' ? t('Nodo locale', 'Local node') : id, known: false, entries: [] };
             groups.push(group);
         }
         group.entries.push(entry);
@@ -251,4 +275,17 @@ export function latestBackup(backups: (Backup & { domain: string })[], domain: s
     return backups
         .filter((backup) => backup.domain === domain && backup.finished && backupOutcome(backup) === 'ok')
         .reduce<string>((last, { finished }) => (finished && finished > last ? finished : last), '');
+}
+
+/** Lo stato del contratto arriva dal server in italiano e resta la chiave dei filtri. */
+export function commercialLabel(state: string) {
+    const labels: Record<string, string> = {
+        'Da assegnare': t('Da assegnare', 'To be assigned'),
+        'In prova': t('In prova', 'On trial'),
+        Programmato: t('Programmato', 'Scheduled'),
+        Attivo: t('Attivo', 'Active'),
+        'In scadenza': t('In scadenza', 'Expiring soon'),
+        Scaduto: t('Scaduto', 'Has expired'),
+    };
+    return labels[state] ?? state;
 }

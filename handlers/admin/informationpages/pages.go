@@ -22,7 +22,7 @@ import (
 
 const path = "/admin/content/pages"
 const pageBodyLimit = 60000
-const stalePageMessage = "La pagina è cambiata. Riapri la scheda prima di continuare."
+const stalePageMessage = "The page changed. Reopen the form before continuing."
 
 func Index(r *web.Request) *web.Response {
 	page, err := storecontent.Pages.Select("id", "slug", "name", "published", "header_menu", "footer_menu", "sort_order").
@@ -70,10 +70,10 @@ func save(r *web.Request, id int64, input storecontent.Page) (int64, error) {
 	if input.Slug == "" {
 		input.Slug = str.Slug(input.Name)
 	}
-	if err := validate(input); err != nil {
+	if err := validate(r, input); err != nil {
 		return 0, err
 	}
-	images, err := input.PrepareBodies()
+	images, err := input.PrepareBodies(r)
 	if err != nil {
 		return 0, err
 	}
@@ -91,7 +91,7 @@ func save(r *web.Request, id int64, input storecontent.Page) (int64, error) {
 				return err
 			}
 			if input.Revision == nil || *input.Revision != revision {
-				return stalePage()
+				return stalePage(ctx)
 			}
 		}
 		reserved, err := storecontent.Slugs.WhereEq("slug", input.Slug).Where("page_id", "<>", id).Exists(ctx)
@@ -156,21 +156,21 @@ func checkPublicBody(ctx context.Context, input storecontent.Page) error {
 	return catalog.Invalid(field, lang.Get(ctx, "Enter the page content before publishing."))
 }
 
-func validate(input storecontent.Page) error {
+func validate(ctx context.Context, input storecontent.Page) error {
 	var invalid validation.Errors
 	for field, value := range map[string]string{"name": input.Name, "name_en": input.NameEN, "seo_title": input.SEOTitle, "seo_title_en": input.SEOTitleEN} {
-		catalog.CheckText(&invalid, field, value, 120, field == "name", false)
+		catalog.CheckText(ctx, &invalid, field, value, 120, field == "name", false)
 	}
 	for field, value := range map[string]string{"seo_description": input.SEODescription, "seo_description_en": input.SEODescriptionEN} {
-		catalog.CheckText(&invalid, field, value, 320, false, false)
+		catalog.CheckText(ctx, &invalid, field, value, 320, false, false)
 	}
-	catalog.CheckText(&invalid, "body", input.Body, pageBodyLimit, false, true)
-	catalog.CheckText(&invalid, "body_en", input.BodyEN, pageBodyLimit, false, true)
+	catalog.CheckText(ctx, &invalid, "body", input.Body, pageBodyLimit, false, true)
+	catalog.CheckText(ctx, &invalid, "body_en", input.BodyEN, pageBodyLimit, false, true)
 	if !catalog.ValidSlug(input.Slug) {
-		invalid.Add("slug", "Usa lettere minuscole, numeri e trattini.")
+		invalid.Add("slug", lang.Get(ctx, "Use tiny letters, numbers and hyphens."))
 	}
 	if input.SortOrder < -catalog.MaxQuantity || input.SortOrder > catalog.MaxQuantity {
-		invalid.Add("sort_order", fmt.Sprintf("Inserisci una posizione da -%d a %d.", catalog.MaxQuantity, catalog.MaxQuantity))
+		invalid.Add("sort_order", fmt.Sprintf(lang.Get(ctx, "Enter a position from -%d to %d."), catalog.MaxQuantity, catalog.MaxQuantity))
 	}
 	if len(invalid) > 0 {
 		return &web.InputError{Fields: invalid}
@@ -220,7 +220,7 @@ func removePage(r *web.Request, id int64, input deleteInput) error {
 		}
 		count, err := storecontent.Pages.WhereEq("id", id).WhereEq("revision", *input.Revision).Delete(ctx)
 		if err == nil && count == 0 {
-			return stalePage()
+			return stalePage(ctx)
 		}
 		return err
 	})
@@ -231,6 +231,6 @@ func pageID(r *web.Request) (int64, bool) {
 	return id, err == nil && id > 0
 }
 
-func stalePage() error {
-	return catalog.Invalid("revision", stalePageMessage)
+func stalePage(ctx context.Context) error {
+	return catalog.Invalid("revision", lang.Get(ctx, stalePageMessage))
 }

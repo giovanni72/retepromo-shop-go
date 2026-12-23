@@ -275,14 +275,14 @@ const advancedOpen = ref(advancedCount.value > 0);
                 id="status"
                 v-model="filters.status"
                 :label="tr('Status')"
-                :options="[{ value: '', label: 'Tutti' }, ...statuses]"
+                :options="[{ value: '', label: tr('Tutti', 'All items') }, ...statuses]"
             />
             <FormSelect id="type" v-model="filters.type" :label="tr('Type')" :options="types" />
             <FormSelect
                 id="category"
                 :label="tr('Category')"
                 :model-value="String(filters.category_id || '')"
-                :options="choiceOptions(references.categories, 'Tutte')"
+                :options="choiceOptions(references.categories, tr('Tutte', 'All'))"
                 @update:model-value="filters.category_id = Number($event ?? 0)"
             />
         </div>
@@ -293,7 +293,7 @@ const advancedOpen = ref(advancedCount.value > 0);
                 id="brand"
                 :label="tr('Brand')"
                 :model-value="String(filters.brand_id || '')"
-                :options="choiceOptions(references.brands, 'Tutti')"
+                :options="choiceOptions(references.brands, tr('Tutti', 'All items'))"
                 @update:model-value="filters.brand_id = Number($event ?? 0)"
             />
             <FormSelect id="sort" v-model="filters.sort" :label="tr('Sort by')" :options="sorts" />
@@ -330,7 +330,10 @@ const advancedOpen = ref(advancedCount.value > 0);
                 id="print-code-filter"
                 :label="tr('Print code')"
                 :model-value="String(filters.print_code_id || '')"
-                :options="[...choiceOptions(references.printCodes, 'Tutti'), { value: '-1', label: 'Senza codice' }]"
+                :options="[
+                    ...choiceOptions(references.printCodes, tr('Tutti', 'All items')),
+                    { value: '-1', label: tr('Senza codice', 'No code') },
+                ]"
                 @update:model-value="filters.print_code_id = Number($event ?? 0)"
             />
             <ModelInput
@@ -414,7 +417,7 @@ const advancedOpen = ref(advancedCount.value > 0);
         :columns="tableColumns"
         :rows="products.data"
         row-key="id"
-        caption="Prodotti del catalogo"
+        :caption="tr('Prodotti del catalogo', 'Catalogue products')"
         :empty="tr('No product matches the filters.')"
     >
         <template #header-selection>
@@ -428,7 +431,7 @@ const advancedOpen = ref(advancedCount.value > 0);
             />
         </template>
         <template #cell-selection="{ row }">
-            <FormCheckbox v-model="selected" :value="row.id" :aria-label="'Seleziona ' + row.name" />
+            <FormCheckbox v-model="selected" :value="row.id" :aria-label="tr('Seleziona', 'Select') + ' ' + row.name" />
         </template>
         <template #cell-image_key="{ row }">
             <ProductThumbnail large :src="previewUrl(imageRef(row.media_id, row.image_key))" :name="row.name" />
@@ -449,7 +452,7 @@ const advancedOpen = ref(advancedCount.value > 0);
             <Link
                 v-if="row.has_options"
                 :href="`${path}/${row.id}?section=variants`"
-                :aria-label="`Varianti di ${row.name}`"
+                :aria-label="tr('Varianti di :a', 'Variants of :a', { a: row.name })"
                 class="font-semibold text-mare-800 hover:underline"
                 >{{ row.variant_count }}</Link
             >
@@ -489,7 +492,7 @@ const advancedOpen = ref(advancedCount.value > 0);
         <template #actions="{ row }">
             <Link
                 :href="`${path}/${row.id}`"
-                :aria-label="`Apri ${row.name}`"
+                :aria-label="tr('Apri :a', 'Open :a', { a: row.name })"
                 class="font-semibold text-mare-800 hover:underline"
             >
                 {{ tr('Open') }}

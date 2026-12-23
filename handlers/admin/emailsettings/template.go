@@ -39,7 +39,7 @@ type templateInput struct {
 
 var hexColor = regexp.MustCompile(`^#[a-fA-F0-9]{6}$`)
 
-func (i *templateInput) validate() error {
+func (i *templateInput) validate(ctx context.Context) error {
 	var errors validation.Errors
 	if i.Design.ArtStyle == "" {
 		i.Design.ArtStyle = mails.DefaultDesign().ArtStyle
@@ -49,16 +49,16 @@ func (i *templateInput) validate() error {
 	}
 	d := i.Design
 	if !mails.ValidArtStyle(d.ArtStyle) {
-		errors.Add("design", "Scegli uno stile di illustrazione disponibile.")
+		errors.Add("design", lang.Get(ctx, "Choose an available illustration style."))
 	}
 	if i.Revision == nil || *i.Revision < 0 {
-		errors.Add("revision", "Ricarica il template.")
+		errors.Add("revision", lang.Get(ctx, "Reload the template."))
 	}
 	if !hexColor.MatchString(d.OuterBackground) || !hexColor.MatchString(d.Accent) || d.Width < 90 || d.Width > 240 || (d.Align != "left" && d.Align != "center" && d.Align != "right") {
-		errors.Add("design", "Controlla colori, dimensione e allineamento del logo.")
+		errors.Add("design", lang.Get(ctx, "Check the colors and the logo size and alignment."))
 	}
 	if utf8.RuneCountInString(d.Name) > 100 || utf8.RuneCountInString(d.Legal) > 500 || utf8.RuneCountInString(d.Phone) > 50 || (d.Contact != "" && !mailboxAddress(d.Contact)) {
-		errors.Add("design", "Controlla i dati del negozio e l’indirizzo email.")
+		errors.Add("design", lang.Get(ctx, "Check the store details and email address."))
 	}
 	for _, link := range []string{d.Instagram, d.Facebook, d.LinkedIn, d.Privacy} {
 		if link == "" {
@@ -66,7 +66,7 @@ func (i *templateInput) validate() error {
 		}
 		u, err := url.Parse(link)
 		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || len(link) > 500 {
-			errors.Add("design", "Inserisci collegamenti HTTPS completi per social e privacy.")
+			errors.Add("design", lang.Get(ctx, "Enter full HTTPS links for social media and privacy."))
 			break
 		}
 	}
@@ -92,7 +92,7 @@ func (Template) Update(r *web.Request) *web.Response {
 	if err := r.BindInto(&i); err != nil {
 		return web.Fail(err)
 	}
-	if err := i.validate(); err != nil {
+	if err := i.validate(r); err != nil {
 		return web.Fail(err)
 	}
 	err := operationlog.Transaction(r, func(ctx context.Context) error {
@@ -130,7 +130,7 @@ func (Preview) Store(r *web.Request) *web.Response {
 	if err := r.BindInto(&i); err != nil {
 		return web.Fail(err)
 	}
-	if err := i.validate(); err != nil {
+	if err := i.validate(r); err != nil {
 		return web.Fail(err)
 	}
 	if !validTemplate(i.Kind) || (!validLanguage(r, i.Locale)) {

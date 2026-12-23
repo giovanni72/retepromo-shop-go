@@ -67,7 +67,12 @@ watch(pages, (count) => (page.value = Math.min(page.value, count)));
                 <FormCheckbox v-model="all" /> {{ tr('Show all countries') }}
             </label>
         </div>
-        <DataTable :columns="[...columns]" :rows="rows" row-key="country" caption="Copertura fiscale per paese">
+        <DataTable
+            :columns="[...columns]"
+            :rows="rows"
+            row-key="country"
+            :caption="tr('Copertura fiscale per paese', 'Tax coverage by country')"
+        >
             <template #cell-country="{ row }">{{ countryName(row.country) }} · {{ row.country }}</template>
             <template #cell-enabled="{ row }">
                 <Badge :variant="row.enabled ? 'primary' : 'sabbia'">{{

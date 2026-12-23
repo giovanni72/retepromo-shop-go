@@ -43,7 +43,9 @@ async function save() {
             archive: restore.value ? archive.value.split('/').pop() : undefined,
             password: password.value,
         });
-        notice.value = restore.value ? tr('Store restored.') : 'Copia completata in deleted-backups/' + result.archive;
+        notice.value = restore.value
+            ? tr('Store restored.')
+            : tr('Copia completata in deleted-backups/', 'Copy completed in deleted-backups/') + result.archive;
         logLine('ok', notice.value);
         if (restore.value) router.visit(window.location.pathname + window.location.search);
     } catch (e) {

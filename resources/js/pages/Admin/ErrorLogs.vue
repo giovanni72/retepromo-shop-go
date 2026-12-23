@@ -21,7 +21,7 @@ const props = defineProps<{
         skipped: boolean;
     };
 }>();
-const title = 'Registro errori';
+const title = tr('Registro errori', 'Error log');
 const path = '/admin/error-logs';
 const date = useRegionalDate();
 const selectedDay = ref(props.journal.date);
@@ -63,7 +63,7 @@ watch(
                     <summary class="w-fit cursor-pointer font-medium text-mare-800">{{ tr('Details') }}</summary>
                     <pre
                         tabindex="0"
-                        aria-label="Dettagli diagnostici"
+                        :aria-label="tr('Dettagli diagnostici', 'Diagnostic details')"
                         class="mt-2 max-h-80 max-w-full overflow-auto whitespace-pre-wrap rounded-lg bg-zinc-100 p-3 break-words text-xs text-zinc-800"
                         >{{ entry.details }}</pre>
                 </details>

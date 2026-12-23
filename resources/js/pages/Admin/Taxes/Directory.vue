@@ -36,9 +36,9 @@ const props = defineProps<{
     notice: string | null;
 }>();
 const titles = {
-    rates: { plural: 'Aliquote', create: 'Nuova aliquota' },
-    classes: { plural: 'Classi fiscali', create: 'Nuova classe fiscale' },
-    zones: { plural: 'Zone fiscali', create: 'Nuova zona fiscale' },
+    rates: { plural: tr('Aliquote', 'Tax rates'), create: tr('Nuova aliquota', 'New tax rate') },
+    classes: { plural: tr('Classi fiscali', 'Tax classes'), create: tr('Nuova classe fiscale', 'New tax class') },
+    zones: { plural: tr('Zone fiscali', 'Tax zones'), create: tr('Nuova zona fiscale', 'New tax zone') },
 };
 const title = titles[props.directory];
 const can = useAdminPermissions();
@@ -81,9 +81,9 @@ const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
                 v-model="status"
                 :label="tr('Status')"
                 :options="[
-                    { value: '', label: 'Tutti' },
-                    { value: 'active', label: 'Attive' },
-                    { value: 'inactive', label: 'Disattivate' },
+                    { value: '', label: tr('Tutti', 'All items') },
+                    { value: 'active', label: tr('Attive', 'Active items') },
+                    { value: 'inactive', label: tr('Disattivate', 'Inactive items') },
                 ]"
             />
             <div class="flex min-h-11 items-center gap-3">
@@ -126,7 +126,7 @@ const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
         <CatalogPager
             v-if="rows.last_page > 1"
             :page="rows"
-            :label="'Pagine ' + title.plural.toLowerCase()"
+            :label="tr('Pagine', 'Pages') + ' ' + title.plural.toLowerCase()"
             :preserve-scroll="false"
         />
     </Card>

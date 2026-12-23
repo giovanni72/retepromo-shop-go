@@ -1,3 +1,4 @@
+import { interfaceText as t } from '../../composables/interfaceText.ts';
 import type { IconName } from '../icons';
 
 type ModuleInfo = {
@@ -10,37 +11,68 @@ type ModuleInfo = {
 
 const modules: Record<string, ModuleInfo> = {
     'payment-paypal': {
-        description: 'Incassi tramite PayPal, verifica dei pagamenti e rimborsi totali.',
+        get description() {
+            return t(
+                'Incassi tramite PayPal, verifica dei pagamenti e rimborsi totali.',
+                'PayPal payments, payment checks and full refunds.',
+            );
+        },
         href: '/admin/settings/payments',
-        action: 'Pagamenti',
+        get action() {
+            return t('Pagamenti', 'Payments');
+        },
         icon: 'card',
         tone: 'from-sky-50 to-sky-100 text-sky-800 ring-sky-600/15',
     },
     stripe: {
-        description: 'Pagamenti con carta, verifica degli incassi e rimborsi.',
+        get description() {
+            return t(
+                'Pagamenti con carta, verifica degli incassi e rimborsi.',
+                'Card payments, payment checks and refunds.',
+            );
+        },
         href: '/admin/settings/payments',
-        action: 'Pagamenti',
+        get action() {
+            return t('Pagamenti', 'Payments');
+        },
         icon: 'card',
         tone: 'from-indigo-50 to-indigo-100 text-indigo-700 ring-indigo-600/15',
     },
     'product-configurator': {
-        description: 'Preventivi per prodotti con varianti, codici stampa e listini.',
+        get description() {
+            return t(
+                'Preventivi per prodotti con varianti, codici stampa e listini.',
+                'Quotes for products with variants, print codes and price lists.',
+            );
+        },
         href: '',
         action: '',
         icon: 'sliders',
         tone: 'from-mare-500/5 to-mare-500/15 text-mare-800 ring-mare-600/15',
     },
     'central-catalog': {
-        description: 'Importazione e sincronizzazione per i negozi abilitati, anche senza configuratore.',
+        get description() {
+            return t(
+                'Importazione e sincronizzazione per i negozi abilitati, anche senza configuratore.',
+                'Import and synchronization for enabled stores, even without the configurator.',
+            );
+        },
         href: '',
         action: '',
         icon: 'box',
         tone: 'from-mare-500/5 to-mare-500/15 text-mare-800 ring-mare-600/15',
     },
     'koala-import': {
-        description: 'Prodotti, categorie, marchi e immagini dalla sorgente Koala.',
+        get description() {
+            return t(
+                'Prodotti, categorie, marchi e immagini dalla sorgente Koala.',
+                'Products, categories, brands and images from the Koala source.',
+            );
+        },
         href: '/admin/settings/koala',
-        action: 'Impostazioni sorgente',
+        get action() {
+            return t('Impostazioni sorgente', 'Source settings');
+        },
         icon: 'box',
         tone: 'from-amber-50 to-amber-100 text-amber-800 ring-amber-600/15',
     },
@@ -51,14 +83,20 @@ export function describeModule(id: string, labels: Record<string, string>) {
         modules[id] ??
         (id.startsWith('payment-')
             ? {
-                  description: 'Modulo di pagamento online.',
+                  get description() {
+                      return t('Modulo di pagamento online.', 'Online payment module.');
+                  },
                   href: '/admin/settings/payments',
-                  action: 'Pagamenti',
+                  get action() {
+                      return t('Pagamenti', 'Payments');
+                  },
                   icon: 'card',
                   tone: 'from-zinc-50 to-zinc-100 text-zinc-700 ring-zinc-600/15',
               }
             : {
-                  description: 'Modulo opzionale.',
+                  get description() {
+                      return t('Modulo opzionale.', 'Optional module.');
+                  },
                   href: '',
                   action: '',
                   icon: 'box',

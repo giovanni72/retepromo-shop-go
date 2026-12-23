@@ -53,11 +53,11 @@ func RecoverSession(r *web.Request) *web.Response {
 }
 
 func Cancel(r *web.Request) *web.Response {
-	return storeAction(r, checkout.RequestOnlineCancellation, "Annullamento del pagamento registrato.")
+	return storeAction(r, checkout.RequestOnlineCancellation, lang.Get(r, "Payment cancellation recorded."))
 }
 
 func Refund(r *web.Request) *web.Response {
-	return storeAction(r, checkout.RequestOnlineRefund, "Richiesta di rimborso registrata.")
+	return storeAction(r, checkout.RequestOnlineRefund, lang.Get(r, "Refund request recorded."))
 }
 
 func storeAction(r *web.Request, action func(context.Context, int64, int64, int64, string) error, notice string) *web.Response {
@@ -74,7 +74,7 @@ func storeAction(r *web.Request, action func(context.Context, int64, int64, int6
 		return web.Fail(err)
 	}
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "reason", input.Reason, 1000, true, true)
+	catalog.CheckText(r, &invalid, "reason", input.Reason, 1000, true, true)
 	if !input.Confirm {
 		invalid.Add("confirm", lang.Get(r, "Confirm the payment transaction."))
 	}

@@ -55,7 +55,7 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if !found {
-			return web.Invalid("products", expiredSelection)
+			return web.Invalid("products", lang.Get(r, expiredSelection))
 		}
 		form.Products, returnTo = preview.Products, preview.ReturnTo
 	}
@@ -179,7 +179,7 @@ func applyBulkChange(ctx context.Context, form bulkForm, row models.CatalogProdu
 			if err := catalog.ValidatePublicationVariants(ctx, row.ID); err != nil {
 				var invalid *web.InputError
 				if errors.As(err, &invalid) {
-					return catalog.Invalid("action", row.Model+" · Serve almeno una variante attiva.")
+					return catalog.Invalid("action", row.Model+" · "+lang.Get(ctx, "At least one active variant is required."))
 				}
 				return err
 			}

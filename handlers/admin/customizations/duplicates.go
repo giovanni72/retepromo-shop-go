@@ -104,7 +104,7 @@ func MergeLists(r *web.Request) *web.Response {
 					return err
 				}
 				if n != 1 {
-					return catalog.Invalid("rows", stale)
+					return catalog.Invalid("rows", lang.Get(ctx, stale))
 				}
 			}
 			_, err = db.Exec(ctx, "UPDATE print_lists SET revision=revision+1 WHERE id=?", id)

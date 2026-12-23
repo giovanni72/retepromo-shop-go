@@ -41,9 +41,10 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	areas, actions := adminaccess.Labels(r)
 	return inertia.Render("Admin/Access/Roles", inertia.Props{
 		"templates": templates,
-		"roles":     roles, "areas": adminaccess.Areas, "actions": adminaccess.Actions, "grantable": actor.Keys(),
+		"roles":     roles, "areas": areas, "actions": actions, "grantable": actor.Keys(),
 	})
 }
 
@@ -67,7 +68,7 @@ func save(r *web.Request, id int64) *web.Response {
 		return web.Fail(err)
 	}
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "name", input.Name, 100, true, false)
+	catalog.CheckText(r, &invalid, "name", input.Name, 100, true, false)
 	if len(invalid) != 0 {
 		return web.InvalidErrors(invalid)
 	}
@@ -82,7 +83,7 @@ func save(r *web.Request, id int64) *web.Response {
 		}
 		next := adminaccess.Role{ID: id, Name: input.Name, Permissions: db.NewJSON(permissions)}
 		if !actor.MayGrant(next) {
-			return web.Errorf(403, "Il ruolo include permessi che non puoi assegnare.")
+			return web.Errorf(403, "%s", lang.Get(r, "The role includes permissions you cannot grant."))
 		}
 		values := db.Values{"name": next.Name, "permissions": next.Permissions}
 		if id == 0 {
@@ -154,7 +155,7 @@ func editable(ctx context.Context, actor adminaccess.Role, id int64, revision *i
 		return role, err
 	}
 	if role.Owner() || !actor.MayGrant(role) {
-		return role, web.Errorf(403, "Questo ruolo è protetto.")
+		return role, web.Errorf(403, "%s", lang.Get(ctx, "This role is protected."))
 	}
 	if revision == nil || *revision != role.Revision {
 		return role, catalog.Invalid("revision", lang.Get(ctx, "The role has changed. Reopen the change and try again."))

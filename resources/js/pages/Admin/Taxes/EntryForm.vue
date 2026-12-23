@@ -48,9 +48,21 @@ const props = defineProps<{
     notice: string | null;
 }>();
 const labels = {
-    rates: { back: 'Aliquote', create: 'Nuova aliquota', remove: 'Elimina aliquota' },
-    classes: { back: 'Classi fiscali', create: 'Nuova classe fiscale', remove: 'Elimina classe fiscale' },
-    zones: { back: 'Zone fiscali', create: 'Nuova zona fiscale', remove: 'Elimina zona fiscale' },
+    rates: {
+        back: tr('Aliquote', 'Tax rates'),
+        create: tr('Nuova aliquota', 'New tax rate'),
+        remove: tr('Elimina aliquota', 'Delete tax rate'),
+    },
+    classes: {
+        back: tr('Classi fiscali', 'Tax classes'),
+        create: tr('Nuova classe fiscale', 'New tax class'),
+        remove: tr('Elimina classe fiscale', 'Delete tax class'),
+    },
+    zones: {
+        back: tr('Zone fiscali', 'Tax zones'),
+        create: tr('Nuova zona fiscale', 'New tax zone'),
+        remove: tr('Elimina zona fiscale', 'Delete tax zone'),
+    },
 };
 const text = labels[props.directory];
 const title = props.savedName || text.create;
@@ -73,7 +85,11 @@ const rateChoices = [
     ...(props.rates ?? []).map((rate) => ({
         value: String(rate.id),
         label:
-            rate.name + ' · ' + percent.format(rate.basis_points / 100) + '%' + (rate.active ? '' : ' · Disattivata'),
+            rate.name +
+            ' · ' +
+            percent.format(rate.basis_points / 100) +
+            '%' +
+            (rate.active ? '' : ' · ' + tr('Disattivata', 'Deactivated')),
     })),
 ];
 const error = (key: string) => props.issues?.[key]?.[0];
@@ -89,7 +105,7 @@ const stale = computed(() => error('fiscal_revision') || error('revision'));
         :reload-href="editorPath"
         :error="
             issues && Object.keys(issues).some((field) => field !== 'confirm' && field !== 'reference')
-                ? 'Controlla i campi evidenziati e riprova.'
+                ? tr('Controlla i campi evidenziati e riprova.', 'Check the highlighted fields and try again.')
                 : null
         "
     />

@@ -233,7 +233,7 @@ func save(r *web.Request, id int64, family Family, newKind string) *web.Response
 		if input.InitialStatus.Present || !checkout.IsCheckoutPayment(input.Kind) {
 			values["initial_status_id"] = input.InitialStatus.Value
 		}
-		bank, err := input.bankDetails(current)
+		bank, err := input.bankDetails(ctx, current)
 		if err != nil {
 			return err
 		}
@@ -270,12 +270,12 @@ func save(r *web.Request, id int64, family Family, newKind string) *web.Response
 		return methodFailure(r, family, id, newKind, &input, err)
 	}
 	if family != "" {
-		return web.Redirect(family.editorPath(savedID, "")).With("checkout_notice", "Metodo salvato.")
+		return web.Redirect(family.editorPath(savedID, "")).With("checkout_notice", lang.Get(r, "Method saved."))
 	}
 	return saved(r, nil)
 }
 
-func (input methodInput) bankDetails(current checkout.Method) (checkout.BankDetails, error) {
+func (input methodInput) bankDetails(ctx context.Context, current checkout.Method) (checkout.BankDetails, error) {
 	var bank checkout.BankDetails
 	if input.Kind != checkout.BankTransfer {
 		return bank, nil
@@ -291,12 +291,12 @@ func (input methodInput) bankDetails(current checkout.Method) (checkout.BankDeta
 		bank.BIC = checkout.NormalizeBankCode(optionalText(input.BIC.Value))
 	}
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "bank_beneficiary", bank.Beneficiary, 160, input.Active, false)
+	catalog.CheckText(ctx, &invalid, "bank_beneficiary", bank.Beneficiary, 160, input.Active, false)
 	if (input.Active || bank.IBAN != "") && !checkout.ValidIBAN(bank.IBAN) {
-		invalid.Add("bank_iban", "Inserisci un IBAN con formato e cifre di controllo validi.")
+		invalid.Add("bank_iban", lang.Get(ctx, "Enter an IBAN with a valid format and check digits."))
 	}
 	if bank.BIC != "" && !checkout.ValidBIC(bank.BIC) {
-		invalid.Add("bank_bic", "Inserisci un BIC/SWIFT valido di 8 o 11 caratteri.")
+		invalid.Add("bank_bic", lang.Get(ctx, "Enter a valid BIC/SWIFT code of 8 or 11 characters."))
 	}
 	if len(invalid) > 0 {
 		return checkout.BankDetails{}, &web.InputError{Fields: invalid}
@@ -306,41 +306,41 @@ func (input methodInput) bankDetails(current checkout.Method) (checkout.BankDeta
 
 func (input *methodInput) validate(ctx context.Context) error {
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "name", input.Name, 100, true, false)
-	catalog.CheckText(&invalid, "instructions", input.Instructions, 2000, false, true)
-	catalog.CheckText(&invalid, "name_en", optionalText(input.EnglishName.Value), 100, false, false)
-	catalog.CheckText(&invalid, "instructions_en", optionalText(input.EnglishInstructions.Value), 2000, false, true)
+	catalog.CheckText(ctx, &invalid, "name", input.Name, 100, true, false)
+	catalog.CheckText(ctx, &invalid, "instructions", input.Instructions, 2000, false, true)
+	catalog.CheckText(ctx, &invalid, "name_en", optionalText(input.EnglishName.Value), 100, false, false)
+	catalog.CheckText(ctx, &invalid, "instructions_en", optionalText(input.EnglishInstructions.Value), 2000, false, true)
 	var valid bool
 	input.FeeValue, valid = catalog.PriceCents(input.Fee)
 	if !valid || (input.FeeKind != checkout.Fixed && input.FeeKind != checkout.Percent) || (input.FeeKind == checkout.Percent && input.FeeValue > 10000) {
-		invalid.Add("fee", "Inserisci un importo valido o una percentuale da 0 a 100.")
+		invalid.Add("fee", lang.Get(ctx, "Enter a valid amount or a percentage from 0 to 100."))
 	} else if input.Kind == checkout.FreeShipping && (input.FeeKind != checkout.Fixed || input.FeeValue != 0) {
-		invalid.Add("fee", "La spedizione gratuita richiede un costo fisso pari a zero.")
+		invalid.Add("fee", lang.Get(ctx, "Free shipping requires a fixed cost of zero."))
 	}
 	input.ThresholdCents, valid = catalog.PriceCents(input.Threshold)
 	if !valid {
-		invalid.Add("threshold", "Inserisci una soglia valida. Usa 0 per nessuna soglia.")
+		invalid.Add("threshold", lang.Get(ctx, "Enter a valid threshold. Use 0 for no threshold."))
 	} else if input.Kind == checkout.FreeShipping && input.ThresholdCents != 0 {
-		invalid.Add("threshold", "La spedizione gratuita è disponibile senza soglia.")
+		invalid.Add("threshold", lang.Get(ctx, "Free shipping is available without a threshold."))
 	}
 	if input.Kind == checkout.FreeShipping && input.TaxClassID != nil {
-		invalid.Add("tax_class_id", "La spedizione gratuita non prevede una classe IVA.")
+		invalid.Add("tax_class_id", lang.Get(ctx, "Free shipping does not use a VAT class."))
 	}
 	if !checkout.IsShipping(input.Kind) && !checkout.IsCheckoutPayment(input.Kind) {
-		invalid.Add("kind", "Scegli un tipo di metodo.")
+		invalid.Add("kind", lang.Get(ctx, "Choose a method type."))
 	}
 	if input.SortOrder < 0 || input.SortOrder > catalog.MaxQuantity {
-		invalid.Add("sort_order", "Inserisci una posizione valida.")
+		invalid.Add("sort_order", lang.Get(ctx, "Enter a valid position."))
 	}
 	if input.DeliveryDays != nil && (!checkout.IsShipping(input.Kind) || *input.DeliveryDays < 0 || *input.DeliveryDays > 365) {
-		invalid.Add("delivery_days", "Inserisci da 0 a 365 giorni per un metodo di consegna.")
+		invalid.Add("delivery_days", lang.Get(ctx, "Enter 0 to 365 days for a delivery method."))
 	}
 	if input.Active && checkout.IsShipping(input.Kind) && len(input.Countries) == 0 {
-		invalid.Add("countries", "Scegli almeno un paese servito.")
+		invalid.Add("countries", lang.Get(ctx, "Choose at least one country served."))
 	}
 	countries, err := validCountries(ctx, input.Countries)
 	if err != nil {
-		invalid.Add("countries", "Scegli paesi validi.")
+		invalid.Add("countries", lang.Get(ctx, "Select valid countries."))
 	} else {
 		input.Countries = countries
 	}
@@ -408,7 +408,7 @@ func destroy(r *web.Request, family Family) *web.Response {
 		return methodFailure(r, family, id, "", nil, err)
 	}
 	if family != "" {
-		return web.Redirect(family.Path()).With("checkout_notice", "Metodo eliminato.")
+		return web.Redirect(family.Path()).With("checkout_notice", lang.Get(r, "Method deleted."))
 	}
 	return saved(r, nil)
 }

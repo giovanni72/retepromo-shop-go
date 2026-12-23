@@ -122,7 +122,7 @@ func SaveCountries(r *web.Request) *web.Response {
 		}
 		return web.Fail(err)
 	}
-	return web.Redirect(countriesPath).With("checkout_notice", "Paesi abilitati aggiornati.")
+	return web.Redirect(countriesPath).With("checkout_notice", lang.Get(r, "Enabled countries updated."))
 }
 
 func StoreCountries(ctx context.Context, selected []string) error {

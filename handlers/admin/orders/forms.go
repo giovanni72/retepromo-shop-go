@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/adminaccess"
@@ -81,7 +82,7 @@ func formsForOrder(r *web.Request, order checkout.Order) *orderForms {
 	forms.Stale = forms.Stale || forms.Errors["request_key"] != ""
 	if forms.Stale && forms.Errors["status_revision"] == "" && forms.Errors["tracking_revision"] == "" &&
 		forms.Errors["commercial_revision"] == "" && forms.Errors["request_key"] == "" {
-		forms.Errors["revision"] = "L’ordine è cambiato mentre compilavi il modulo."
+		forms.Errors["revision"] = lang.Get(r, "The order changed while you were filling in the form.")
 	}
 	return forms
 }

@@ -39,10 +39,22 @@ const can = useAdminPermissions();
             <PageNav
                 :label="tr('Imports')"
                 :items="[
-                    { label: 'Importa prodotti', href: '/admin/catalog/products/import', exact: true },
-                    { label: 'Storico importazioni', href: '/admin/catalog/products/import/jobs' },
+                    {
+                        label: tr('Importa prodotti', 'Import products'),
+                        href: '/admin/catalog/products/import',
+                        exact: true,
+                    },
+                    {
+                        label: tr('Storico importazioni', 'Import history'),
+                        href: '/admin/catalog/products/import/jobs',
+                    },
                     ...($page.props.koalaEnabled
-                        ? [{ label: 'Importa da Koala', href: '/admin/catalog/products/import/koala' }]
+                        ? [
+                              {
+                                  label: tr('Importa da Koala', 'Import from Koala'),
+                                  href: '/admin/catalog/products/import/koala',
+                              },
+                          ]
                         : []),
                 ]"
             />

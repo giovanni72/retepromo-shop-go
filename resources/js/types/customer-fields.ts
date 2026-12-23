@@ -1,3 +1,4 @@
+import { interfaceText as t } from '../composables/interfaceText.ts';
 export type CustomerType = 'private' | 'business';
 
 export type CustomerField = {
@@ -21,6 +22,16 @@ export type CustomerFieldSettings = {
 };
 
 export const customerTypes: { value: CustomerType; label: string }[] = [
-    { value: 'private', label: 'Privato' },
-    { value: 'business', label: 'Azienda' },
+    {
+        value: 'private',
+        get label() {
+            return t('Privato', 'Private');
+        },
+    },
+    {
+        value: 'business',
+        get label() {
+            return t('Azienda', 'Company');
+        },
+    },
 ];

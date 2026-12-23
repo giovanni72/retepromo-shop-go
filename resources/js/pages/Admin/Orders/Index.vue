@@ -25,6 +25,7 @@ import { type Page } from '../../../types/catalog';
 import {
     adminPaymentLabel,
     fulfillmentStatus,
+    englishOrderStatus,
     orderStatus,
     paymentStatus,
     type Order,
@@ -115,10 +116,12 @@ const queues = [
 ];
 const paymentStates = [
     all,
-    ...Object.entries({ ...paymentStatus, not_due: 'Nessun importo dovuto' }).map(([value, label]) => ({
-        value,
-        label,
-    })),
+    ...Object.entries({ ...paymentStatus, not_due: tr('Nessun importo dovuto', 'Nothing to pay') }).map(
+        ([value, label]) => ({
+            value,
+            label,
+        }),
+    ),
 ];
 const fulfillmentStates = [
     all,
@@ -142,13 +145,13 @@ function sortableColumn(key: keyof Entry, label: string, sort: Sort): DataTableC
 
 const showMockups = computed(() => props.mockupEnabled && !!modulePage.props.configuratorViews);
 const tableColumns = computed<DataTableColumn<Entry>[]>(() => [
-    sortableColumn('reference', 'Riferimento', 'reference'),
-    sortableColumn('created_at', 'Data', 'created'),
-    sortableColumn('customer_name', 'Cliente', 'customer'),
-    sortableColumn('status', 'Stato ordine', 'state'),
-    sortableColumn('payment_status', 'Pagamento', 'payment'),
+    sortableColumn('reference', tr('Riferimento', 'Reference'), 'reference'),
+    sortableColumn('created_at', tr('Data', 'Date'), 'created'),
+    sortableColumn('customer_name', tr('Cliente', 'Customer'), 'customer'),
+    sortableColumn('status', tr('Stato ordine', 'Order status'), 'state'),
+    sortableColumn('payment_status', tr('Pagamento', 'Payment'), 'payment'),
     ...(showMockups.value ? [{ key: 'mockup_state' as const, label: tr('State of Mockup') }] : []),
-    sortableColumn('gross_cents', 'Totale', 'total'),
+    sortableColumn('gross_cents', tr('Totale', 'Total'), 'total'),
 ]);
 
 function applyFilters(event: SubmitEvent) {
@@ -173,7 +176,7 @@ function sortDirection(column: Sort) {
     if (props.filters.sort !== column) return undefined;
     return props.filters.dir === 'asc' ? 'ascending' : 'descending';
 }
-const mockupStatusLabels = { ...mockupLabels, none: 'Nessun mockup' };
+const mockupStatusLabels = { ...mockupLabels, none: tr('Nessun mockup', 'No mockup') };
 const mockupTones: Record<Mockup['state'], string> = {
     none: 'bg-zinc-100 text-zinc-700 ring-zinc-500/20',
     to_prepare: 'bg-red-100 text-red-900 ring-red-600/20',
@@ -338,7 +341,13 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
     <p v-if="!orders.data.length && !Object.keys(filterIssues).length" class="text-sm text-zinc-600">
         {{ tr('No order found.') }}
     </p>
-    <DataTable v-if="orders.data.length" :rows="orders.data" row-key="id" :columns="tableColumns" caption="Ordini">
+    <DataTable
+        v-if="orders.data.length"
+        :rows="orders.data"
+        row-key="id"
+        :columns="tableColumns"
+        :caption="tr('Ordini', 'Orders')"
+    >
         <template #cell-reference="{ row: order }">
             <Link :href="'/admin/orders/' + order.id" class="font-semibold text-mare-800 hover:underline">
                 {{ order.reference }}
@@ -363,7 +372,9 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
                 @click="dialog?.open(order)"
             >
                 <StatusLabel
-                    :name="order.display_status?.name_it ?? orderStatus[order.status]"
+                    :name="
+                        order.display_status?.name_it ?? tr(orderStatus[order.status], englishOrderStatus[order.status])
+                    "
                     :color="order.display_status?.color"
                 /><span v-if="canChange">▾</span>
             </button>

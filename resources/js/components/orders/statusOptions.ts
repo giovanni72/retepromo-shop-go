@@ -1,3 +1,4 @@
+import { interfaceText as t } from '../../composables/interfaceText.ts';
 import type { Order, OrderStatus } from '@/types/orders';
 import type { Mockup } from '@/types/mockups';
 
@@ -45,40 +46,49 @@ export function statusOptions(
     const early = ['pending', 'preparing'].includes(order.fulfillment_status);
     const mockup = order.mockup_state && !['none', 'confirmed'].includes(order.mockup_state);
     function reason(s: OrderStatus) {
-        if (s.id === order.display_status.id) return 'Stato attuale';
-        if (order.status === 'cancelled' || order.display_status.role === 'completed') return 'Ordine chiuso';
+        if (s.id === order.display_status.id) return t('Stato attuale', 'Current status');
+        if (order.status === 'cancelled' || order.display_status.role === 'completed')
+            return t('Ordine chiuso', 'Order closed');
         if (s.role === 'refunded') {
-            if (pending) return 'Nessun incasso';
-            if (!online) return 'Incasso manuale';
-            if (!early || order.can_refund === false || order.refund_hold) return 'Rimborso non disponibile';
-            return allowed('payments.refund') ? '' : 'Permesso rimborsi richiesto';
+            if (pending) return t('Nessun incasso', 'No payment received');
+            if (!online) return t('Incasso manuale', 'Manual payment');
+            if (!early || order.can_refund === false || order.refund_hold)
+                return t('Rimborso non disponibile', 'Refund unavailable');
+            return allowed('payments.refund') ? '' : t('Permesso rimborsi richiesto', 'Refund permission required');
         }
         if (s.role === 'cancelled') {
-            if (!early) return 'Già spedito';
-            if (!pending) return 'Pagamento già registrato';
-            if (online && order.can_cancel_online === false) return 'Verifica il pagamento';
-            return allowed(online ? 'payments.manage' : 'orders.write') ? '' : 'Permesso di annullamento richiesto';
+            if (!early) return t('Già spedito', 'Already shipped');
+            if (!pending) return t('Pagamento già registrato', 'Payment already recorded');
+            if (online && order.can_cancel_online === false) return t('Verifica il pagamento', 'Check the payment');
+            return allowed(online ? 'payments.manage' : 'orders.write')
+                ? ''
+                : t('Permesso di annullamento richiesto', 'Cancellation permission required');
         }
-        if (!allowed('orders.status')) return 'Permesso di modifica richiesto';
+        if (!allowed('orders.status')) return t('Permesso di modifica richiesto', 'Edit permission required');
         if (s.role === 'completed') {
-            if (order.fulfillment_status !== 'delivered') return 'Prima registra la consegna';
-            return due ? 'Prima registra l’incasso' : '';
+            if (order.fulfillment_status !== 'delivered')
+                return t('Prima registra la consegna', 'Record the delivery first');
+            return due ? t('Prima registra l’incasso', 'Record the payment first') : '';
         }
-        if (s.role === 'delivered') return order.fulfillment_status === 'shipped' ? '' : 'Prima registra la spedizione';
-        if (!early) return 'Già spedito';
-        if (s.role === 'awaiting' && !pending) return 'Incasso registrato';
+        if (s.role === 'delivered')
+            return order.fulfillment_status === 'shipped'
+                ? ''
+                : t('Prima registra la spedizione', 'Record the shipment first');
+        if (!early) return t('Già spedito', 'Already shipped');
+        if (s.role === 'awaiting' && !pending) return t('Incasso registrato', 'Payment recorded');
         if (s.role === 'shipped') {
-            if (order.fulfillment_status !== 'preparing') return 'Prima avvia la lavorazione';
-            if (online && pending) return 'Pagamento online in attesa';
-            if (order.refund_hold) return 'Rimborso in verifica';
+            if (order.fulfillment_status !== 'preparing')
+                return t('Prima avvia la lavorazione', 'Start processing first');
+            if (online && pending) return t('Pagamento online in attesa', 'Online payment pending');
+            if (order.refund_hold) return t('Rimborso in verifica', 'Refund under review');
             if (!canOverride) {
-                if (mockup && rules.mockup_shipping) return 'Mockup da confermare';
+                if (mockup && rules.mockup_shipping) return t('Mockup da confermare', 'Mockup awaiting approval');
                 if (due && (order.payment_kind === 'bank_transfer' ? rules.bank_shipping : rules.cod_shipping))
-                    return 'Prima registra l’incasso';
+                    return t('Prima registra l’incasso', 'Record the payment first');
             }
         }
         if (s.production && !canOverride) {
-            if (mockup && rules.mockup_production) return 'Mockup da confermare';
+            if (mockup && rules.mockup_production) return t('Mockup da confermare', 'Mockup awaiting approval');
             if (
                 due &&
                 (online
@@ -87,7 +97,7 @@ export function statusOptions(
                       ? rules.bank_production
                       : rules.cod_production)
             )
-                return 'Prima registra l’incasso';
+                return t('Prima registra l’incasso', 'Record the payment first');
         }
         return '';
     }

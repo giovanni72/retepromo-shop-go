@@ -14,6 +14,7 @@
     "Check the quantities of the selected variants.": "Controlla le quantità delle varianti selezionate.",
     "Check the quote quantities.": "Controlla le quantità del preventivo.",
     "Check the quote variants.": "Controlla le varianti del preventivo.",
+    "Check the selected variants.": "Controlla le varianti selezionate.",
     "Choose a valid PDF, PNG or JPEG file.": "Scegli un file PDF, PNG o JPEG valido.",
     "Choose an enabled language.": "Scegli una lingua abilitata.",
     "Choose valid shipping and payment methods.": "Scegli metodi di consegna e pagamento validi.",
@@ -120,6 +121,7 @@
     "VAT excluded": "IVA esclusa",
     "VAT included": "IVA inclusa",
     "Variants changed. Check quantities.": "Varianti cambiate. Ricontrolla le quantità.",
+    "You can add up to %d more pieces.": "Puoi aggiungere ancora %d pezzi.",
     "Your cart is empty.": "Il carrello è vuoto.",
     "Your data has changed. Reload the page before retrying.": "I tuoi dati sono cambiati. Ricarica la pagina prima di riprovare.",
     "Your quote has changed or expired. Update the total before confirming.": "Il preventivo è cambiato o è scaduto. Ricalcola il totale prima di confermare."

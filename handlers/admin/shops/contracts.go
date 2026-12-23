@@ -14,6 +14,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/support/adminaccess"
+	"app/support/catalogimport"
 )
 
 type Contracts struct{}
@@ -69,7 +70,7 @@ func (Contracts) Store(r *web.Request) *web.Response {
 		return offerError(err)
 	}
 	if errors.Is(err, mediaquota.ErrPolicy) {
-		return web.Invalid("contract", mediaquota.ErrPolicy.Error())
+		return web.Invalid("contract", catalogimport.Problem(r, mediaquota.ErrPolicy.Error()))
 	}
 	if errors.Is(err, shops.ErrContract) {
 		return web.Invalid("contract", err.Error())

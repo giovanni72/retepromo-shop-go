@@ -60,7 +60,7 @@ func Save(ctx context.Context, input storecontent.Identity) error {
 		{"name", input.Name, 80}, {"legal_name", input.LegalName, 160}, {"phone", input.Phone, 40}, {"address", input.Address, 160},
 		{"postal_code", input.PostalCode, 20}, {"city", input.City, 80}, {"region", input.Region, 80}, {"contact_email", input.ContactEmail, 254},
 	} {
-		catalog.CheckText(&invalid, entry.field, entry.value, entry.limit, false, false)
+		catalog.CheckText(ctx, &invalid, entry.field, entry.value, entry.limit, false, false)
 	}
 	if input.ContactEmail != "" {
 		address, err := mail.ParseAddress(input.ContactEmail)

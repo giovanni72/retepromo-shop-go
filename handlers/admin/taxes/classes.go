@@ -39,8 +39,8 @@ func saveClass(r *web.Request, id int64, editor *entryEditor) *web.Response {
 		return web.Fail(err)
 	}
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "name", input.Name, 80, true, false)
-	catalog.CheckText(&invalid, "description", input.Description, 1000, false, true)
+	catalog.CheckText(r, &invalid, "name", input.Name, 80, true, false)
+	catalog.CheckText(r, &invalid, "description", input.Description, 1000, false, true)
 	if len(invalid) > 0 {
 		return editor.failed(r, input, &web.InputError{Fields: invalid})
 	}

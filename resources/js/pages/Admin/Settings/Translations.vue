@@ -36,6 +36,8 @@ const props = defineProps<{
     missingPage?: number;
 }>();
 import messages from '../../../../translations/ui/adminPanel.json';
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+const tr = useInterfaceLanguage({});
 const { t } = useAdminLanguage(messages);
 const title = t('Lingue e traduzioni', 'Languages and translations');
 const can = useAdminPermissions();
@@ -274,7 +276,7 @@ async function load(e: Event) {
                 <option value="unused">{{ t('No references') }}</option>
                 <option value="selected">{{ t('Selected entries') }}</option>
                 <option value="all">{{ t('Tutte', 'All') }}</option>
-                <option value="missing">{{ t('Mancanti', 'Missing') }}</option>
+                <option value="missing">{{ t('Mancanti', 'Missing texts') }}</option>
                 <option value="custom">{{ t('Personalizzate', 'Custom') }}</option>
             </select>
             <select v-model="source" :aria-label="t('Page or component')" class="max-w-full rounded-lg border p-2">
@@ -381,7 +383,7 @@ async function load(e: Event) {
                     {{ t('Published text') }} · {{ published[k] || original(k) }}
                 </p>
                 <details v-if="catalog[k]!.sources?.length">
-                    <summary class="cursor-pointer text-xs">Riferimenti</summary>
+                    <summary class="cursor-pointer text-xs">{{ tr('Riferimenti', 'References') }}</summary>
                     {{ catalog[k]!.sources?.join(', ') }}
                 </details>
                 <div class="mb-1 text-xs text-zinc-500">{{ k }} {{ catalog[k]!.legacy }}</div>

@@ -184,7 +184,7 @@ const canWrite = () => allowed('products.write');
     <PageHeader
         :title="product.name"
         :back-href="editor ? withFilters(path) : productUrl + '?section=variants'"
-        :back-label="editor ? 'Varianti' : 'Scheda prodotto'"
+        :back-label="editor ? tr('Varianti', 'Variants') : tr('Scheda prodotto', 'Product form')"
         :description="`${title} · ${product.model}`"
     >
         <template #badges>
@@ -239,7 +239,7 @@ const canWrite = () => allowed('products.write');
                         :label="axis.name"
                         :model-value="String(form.value_ids[index] || '')"
                         :options="[
-                            { value: '', label: 'Seleziona' },
+                            { value: '', label: tr('Seleziona', 'Select') },
                             ...(axis.values ?? []).map((value) => ({ value: String(value.id), label: value.name })),
                         ]"
                         required
@@ -421,7 +421,7 @@ const canWrite = () => allowed('products.write');
             :columns="columns"
             :rows="variants.data"
             row-key="id"
-            caption="Varianti del prodotto"
+            :caption="tr('Varianti del prodotto', 'Product variants')"
             :empty="tr('No variant to show.')"
         >
             <template #cell-image_key="{ row }">
@@ -447,7 +447,7 @@ const canWrite = () => allowed('products.write');
                     v-if="enhanced && canWrite()"
                     size="sm"
                     variant="secondary"
-                    :aria-label="'Modifica variante ' + row.sku"
+                    :aria-label="tr('Modifica variante', 'Edit variant') + ' ' + row.sku"
                     @click="open(row)"
                     >{{ tr('Edit') }}</Button
                 >

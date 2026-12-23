@@ -83,7 +83,7 @@ func Index(r *web.Request) *web.Response {
 	}
 	page, err := svc.Offers(r, f.Search, f.Status, f.Brand, f.After, f.PerPage)
 	if errors.Is(err, services.ErrCatalogBusy) {
-		return catalogBusy()
+		return catalogBusy(r)
 	}
 	if err != nil {
 		return web.Fail(err)
@@ -114,7 +114,7 @@ func Show(r *web.Request) *web.Response {
 	}
 	data, err := svc.Central.Thumbnail(r, id)
 	if errors.Is(err, services.ErrCatalogBusy) {
-		return catalogBusy()
+		return catalogBusy(r)
 	}
 	if err != nil {
 		return web.Abort(404)
@@ -147,7 +147,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	p, err := svc.Offer(r, f.ID, f.Markup, sync)
 	if errors.Is(err, services.ErrCatalogBusy) {
-		return catalogBusy()
+		return catalogBusy(r)
 	}
 	if err != nil {
 		return web.Invalid("id", lang.Get(r, "Product not available. Check images and percentage."))
@@ -181,14 +181,14 @@ func Store(r *web.Request) *web.Response {
 		return e
 	})
 	if errors.Is(err, catalogimport.ErrProductLimit) {
-		return web.Invalid("id", catalogimport.ErrProductLimit.Error())
+		return web.Invalid("id", lang.Get(r, catalog.ProductLimitMessage))
 	}
 	if errors.Is(err, catalogimport.ErrTaxClassMatch) {
-		return web.Invalid("tax_class_id", p.TaxClass.ImportWarning())
+		return web.Invalid("tax_class_id", p.TaxClass.ImportWarning(r))
 	}
 	for _, problem := range []error{catalogimport.ErrBrandConflict, catalogimport.ErrBrandPermission} {
 		if errors.Is(err, problem) {
-			return web.Invalid("id", problem.Error())
+			return web.Invalid("id", catalogimport.Problem(r, problem.Error()))
 		}
 	}
 	if err != nil {
@@ -201,8 +201,8 @@ func Store(r *web.Request) *web.Response {
 	return web.JSON(map[string]any{"created": created, "missing_colors": missing, "translation_conflicts": conflicts}).WithHeader("Cache-Control", "no-store")
 }
 
-func catalogBusy() *web.Response {
-	return web.Abortf(http.StatusServiceUnavailable, "Catalogo centrale occupato. Riprova tra poco.").
+func catalogBusy(ctx context.Context) *web.Response {
+	return web.Abortf(http.StatusServiceUnavailable, "%s", lang.Get(ctx, "The central catalog is busy. Try again shortly.")).
 		WithHeader("Retry-After", "1").
 		WithHeader("Cache-Control", "no-store")
 }

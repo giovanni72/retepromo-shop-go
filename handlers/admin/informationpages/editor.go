@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -51,7 +52,7 @@ func DestroyFromEditor(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect(path).WithStatus(http.StatusSeeOther).With("page_notice", "Pagina eliminata.")
+	return web.Redirect(path).WithStatus(http.StatusSeeOther).With("page_notice", lang.Get(r, "Deleted page."))
 }
 
 func submit(r *web.Request, id int64) *web.Response {
@@ -74,7 +75,7 @@ func submit(r *web.Request, id int64) *web.Response {
 	if input.ActiveLanguage == "en" {
 		target += "?language=en"
 	}
-	return web.Redirect(target).WithStatus(http.StatusSeeOther).With("page_notice", "Pagina salvata.")
+	return web.Redirect(target).WithStatus(http.StatusSeeOther).With("page_notice", lang.Get(r, "Page saved."))
 }
 
 func renderEditor(r *web.Request, id int64, draft *editorInput, issues validation.Errors) *web.Response {
@@ -111,7 +112,7 @@ func renderEditor(r *web.Request, id int64, draft *editorInput, issues validatio
 		}
 		stale := id != 0 && (draft.Revision == nil || *draft.Revision != *current.Revision)
 		if stale && len(issues.Messages("revision")) == 0 {
-			issues.Add("revision", stalePageMessage)
+			issues.Add("revision", lang.Get(r, stalePageMessage))
 		}
 		if draft.PickerAction != "" && len(issues) == 0 {
 			picker, err := draft.applyPicker(r)

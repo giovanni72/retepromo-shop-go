@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 )
 
 var ProductCategories = db.Table("catalog_product_categories")
@@ -21,7 +22,7 @@ func SaveSecondaryCategories(ctx context.Context, id int64, primary *int64, sele
 		return err
 	}
 	if len(*selected) > 50 {
-		return Invalid("category_ids", "Puoi assegnare fino a 50 categorie aggiuntive.")
+		return Invalid("category_ids", lang.Get(ctx, "You can assign up to 50 additional categories."))
 	}
 	unique := map[int64]bool{}
 	ids := []int64{}
@@ -37,7 +38,7 @@ func SaveSecondaryCategories(ctx context.Context, id int64, primary *int64, sele
 		return err
 	}
 	if len(found) != len(ids) {
-		return Invalid("category_ids", "Una categoria selezionata non esiste più.")
+		return Invalid("category_ids", lang.Get(ctx, "A selected category no longer exists."))
 	}
 	if _, err := ProductCategories.WhereEq("product_id", id).Delete(ctx); err != nil {
 		return err

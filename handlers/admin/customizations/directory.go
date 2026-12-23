@@ -17,7 +17,7 @@ import (
 )
 
 const base = "/admin/catalog/customizations"
-const stale = "La scheda è cambiata. Ricarica la pagina per vedere le modifiche."
+const stale = "The record changed. Reload the page to see the changes."
 
 type Directory string
 
@@ -219,7 +219,7 @@ func (d Directory) save(r *web.Request, id int64) *web.Response {
 			var n int64
 			n, err = row.Update(ctx, values)
 			if err == nil && n == 0 {
-				return catalog.Invalid("revision", stale)
+				return catalog.Invalid("revision", lang.Get(ctx, stale))
 			}
 		}
 		if err != nil || d != Codes {

@@ -23,7 +23,7 @@ import (
 	"app/support/fiscal"
 )
 
-const invalidEmailMessage = "Inserisci un indirizzo email valido."
+const invalidEmailMessage = "Enter a valid email address."
 
 func validEmail(email string) bool {
 	address, err := mail.ParseAddress(email)
@@ -137,7 +137,7 @@ func validateProfile(ctx context.Context, kind models.CustomerType, input map[st
 	}
 	email := strings.ToLower(strings.TrimSpace(input["email"]))
 	if !validEmail(email) {
-		return nil, catalog.Invalid("email", invalidEmailMessage)
+		return nil, catalog.Invalid("email", lang.Get(ctx, invalidEmailMessage))
 	}
 	input["email"] = email
 	policy, err := (customerrecords.Editor{Administrative: true}).Policy(ctx)

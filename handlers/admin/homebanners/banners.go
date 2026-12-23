@@ -82,13 +82,13 @@ func saveLegacy(r *web.Request, id int64) *web.Response {
 
 func save(r *web.Request, id int64, input BannerInput) (int64, error) {
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "label", input.Label, 120, true, false)
-	catalog.CheckText(&invalid, "alt", input.Alt, 250, true, false)
-	catalog.CheckText(&invalid, "alt_en", input.AltEN, 250, false, false)
+	catalog.CheckText(r, &invalid, "label", input.Label, 120, true, false)
+	catalog.CheckText(r, &invalid, "alt", input.Alt, 250, true, false)
+	catalog.CheckText(r, &invalid, "alt_en", input.AltEN, 250, false, false)
 	hrefEN := optionalLink(input.HrefEN.Value)
 	for _, link := range []struct{ field, value string }{{"href", input.Href}, {"href_en", hrefEN}} {
 		if len(link.value) > 2048 || !storecontent.ValidBannerLink(link.value) {
-			invalid.Add(link.field, "Inserisci un percorso del negozio o un indirizzo HTTP(S).")
+			invalid.Add(link.field, lang.Get(r, "Enter a store path or an HTTP(S) address."))
 		}
 	}
 	if input.SortOrder < 0 || input.SortOrder > 9999 {

@@ -91,7 +91,7 @@ func Update(r *web.Request) *web.Response {
 		}
 		var invalid validation.Errors
 		input.ImageQuery = strings.TrimSpace(input.ImageQuery)
-		catalog.CheckText(&invalid, "identity.image_query", input.ImageQuery, 180, false, false)
+		catalog.CheckText(r, &invalid, "identity.image_query", input.ImageQuery, 180, false, false)
 		if len(invalid) != 0 {
 			input.ImageQuery = ""
 		}
@@ -111,7 +111,7 @@ func Update(r *web.Request) *web.Response {
 	if input.Section != "" {
 		path += "?" + url.Values{"section": {input.Section}}.Encode()
 	}
-	return web.Redirect(path).With("settings_notice", "Impostazioni del negozio salvate.")
+	return web.Redirect(path).With("settings_notice", lang.Get(r, "Store settings saved."))
 }
 
 func (input settingsForm) save(r *web.Request) error {

@@ -96,7 +96,7 @@ func CheckReferences(ctx context.Context, fields map[string]Reference) error {
 	var invalid validation.Errors
 	for field, ref := range fields {
 		if ref.MediaID != nil && !slices.Contains(available, *ref.MediaID) {
-			invalid.Add(field, "L’immagine non è più disponibile. Scegline un’altra dalla libreria.")
+			invalid.Add(field, lang.Get(ctx, "The image is no longer available. Choose another from the library."))
 		}
 	}
 	if len(invalid) != 0 {

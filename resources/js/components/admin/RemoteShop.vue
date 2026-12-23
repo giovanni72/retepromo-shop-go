@@ -52,17 +52,17 @@ const props = defineProps<{ shop: Shop; labels: Record<string, string>; availabl
 const emit = defineEmits<{ changed: []; close: [] }>();
 const action = defineModel<RemoteAction>('action', { required: true });
 const actions: Record<RemoteAction, string> = {
-    check: 'Verifica servizi',
-    history: 'Storico e migrazioni',
-    support: 'Assistenza in nuova scheda',
-    revoke: 'Revoca assistenza',
-    ssr: 'Rendering SSR',
-    storefront: 'Stato vetrina',
-    modules: 'Gestisci moduli',
-    restart: 'Riavvia negozio',
-    backup: 'Backup locale con fermo',
-    setup: 'Invito o codice di configurazione',
-    handover: 'Consegna al cliente',
+    check: tr('Verifica servizi', 'Check services'),
+    history: tr('Storico e migrazioni', 'History and migrations'),
+    support: tr('Assistenza in nuova scheda', 'Support in a new tab'),
+    revoke: tr('Revoca assistenza', 'Revoke support access'),
+    ssr: tr('Rendering SSR', 'SSR rendering'),
+    storefront: tr('Stato vetrina', 'Storefront status'),
+    modules: tr('Gestisci moduli', 'Manage modules'),
+    restart: tr('Riavvia negozio', 'Restart store'),
+    backup: tr('Backup locale con fermo', 'Local backup with downtime'),
+    setup: tr('Invito o codice di configurazione', 'Invitation or setup code'),
+    handover: tr('Consegna al cliente', 'Handover to customer'),
 };
 const password = ref(''),
     reason = ref(''),

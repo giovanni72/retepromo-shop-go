@@ -24,10 +24,10 @@ const title = useId();
 const processed = computed(() => props.batch.completed + props.batch.skipped + props.batch.failures.length);
 const percentage = computed(() => Math.floor((processed.value * 100) / props.batch.total));
 const heading = computed(() => {
-    const operation = props.batch.sync ? 'Sincronizzazione' : 'Importazione';
+    const operation = props.batch.sync ? tr('Sincronizzazione', 'Synchronization') : tr('Importazione', 'Import run');
     if (props.batch.current) return operation + ' in corso';
-    if (props.batch.failures.length) return operation + ' con errori';
-    if (props.batch.warnings.length) return operation + ' con avvisi';
+    if (props.batch.failures.length) return operation + ' ' + tr('con errori', 'with errors');
+    if (props.batch.warnings.length) return operation + ' ' + tr('con avvisi', 'with warnings');
     return operation + ' completata';
 });
 

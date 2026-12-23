@@ -37,22 +37,45 @@ const entryLabel = computed(
 );
 const mediaLabel = computed(() => (props.job.kind === 'brands' ? tr('Trademark logos') : tr('Images for product')));
 const mediaStates: Record<MediaState, string> = {
-    pending: 'In attesa',
-    completed: 'Completati',
-    warning: 'Parziali',
-    failed: 'Errori',
+    pending: tr('In attesa', 'Pending'),
+    completed: tr('Completati', 'Completed items'),
+    warning: tr('Parziali', 'Partial'),
+    failed: tr('Errori', 'Errors'),
 };
 const pauseMessages: Record<string, string> = {
-    product_limit:
+    product_limit: tr(
         'Limite prodotti raggiunto. Libera un posto o aumenta la quota e riprendi questo lotto. La riga in attesa è stata conservata.',
-    pricing: 'Le impostazioni fiscali del lotto sono cambiate.',
-    permission: 'L’operatore che ha avviato il lotto ha perso l’accesso all’importazione.',
-    source: 'La sorgente è cambiata. Ripristina la configurazione usata per il lotto.',
-    source_read: 'Il database della sorgente non è raggiungibile. Verifica la connessione e riprendi il lotto.',
-    source_language: 'La lingua configurata non è disponibile nella sorgente.',
-    ftp_source: 'La sorgente immagini è cambiata. Ripristina la configurazione FTPS usata per il lotto.',
-    ftp_read: 'Il trasferimento delle immagini è interrotto. Verifica la connessione FTPS e riprendi il lotto.',
-    target_brand: 'Il marchio locale del lotto non è più attivo.',
+        'Product limit reached. Free up a place or raise the quota, then resume this batch. The pending row has been kept.',
+    ),
+    pricing: tr('Le impostazioni fiscali del lotto sono cambiate.', 'The tax settings of the batch have changed.'),
+    permission: tr(
+        'L’operatore che ha avviato il lotto ha perso l’accesso all’importazione.',
+        'The operator who started the batch no longer has access to imports.',
+    ),
+    source: tr(
+        'La sorgente è cambiata. Ripristina la configurazione usata per il lotto.',
+        'The source has changed. Restore the configuration used for the batch.',
+    ),
+    source_read: tr(
+        'Il database della sorgente non è raggiungibile. Verifica la connessione e riprendi il lotto.',
+        'The source database is unreachable. Check the connection and resume the batch.',
+    ),
+    source_language: tr(
+        'La lingua configurata non è disponibile nella sorgente.',
+        'The configured language is not available in the source.',
+    ),
+    ftp_source: tr(
+        'La sorgente immagini è cambiata. Ripristina la configurazione FTPS usata per il lotto.',
+        'The image source has changed. Restore the FTPS configuration used for the batch.',
+    ),
+    ftp_read: tr(
+        'Il trasferimento delle immagini è interrotto. Verifica la connessione FTPS e riprendi il lotto.',
+        'Image transfer is interrupted. Check the FTPS connection and resume the batch.',
+    ),
+    target_brand: tr(
+        'Il marchio locale del lotto non è più attivo.',
+        'The local brand of the batch is no longer active.',
+    ),
 };
 const form = useForm({ generation: props.job.generation, paused: false });
 const poll = usePoll(2500, { only: ['job', 'totals', 'mediaTotals', 'itemMedia', 'items'] }, { autoStart: false });
@@ -66,11 +89,11 @@ function changeState(paused: boolean) {
 </script>
 
 <template>
-    <Head :title="`Lotto ${job.id}`" />
+    <Head :title="tr('Lotto :a', 'Batch :a', { a: job.id })" />
     <PageHeader
-        :title="`Lotto ${job.id}`"
+        :title="tr('Lotto :a', 'Batch :a', { a: job.id })"
         :back-href="path"
-        back-label="Storico importazioni"
+        :back-label="tr('Storico importazioni', 'Import history')"
         :description="job.source_label || job.source"
     >
         <template #badges>
@@ -125,7 +148,7 @@ function changeState(paused: boolean) {
             </div>
         </dl>
     </Card>
-    <Card :title="`Esito per ${entryLabel}`" icon="list">
+    <Card :title="tr('Esito per :a', 'Outcome by :a', { a: entryLabel })" icon="list">
         <ul class="divide-y divide-zinc-100">
             <li
                 v-for="item in items.data"

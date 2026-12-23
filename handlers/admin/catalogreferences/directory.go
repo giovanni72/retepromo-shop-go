@@ -34,7 +34,7 @@ func readDirectoryFilters(r *web.Request) (directoryFilters, bool) {
 	filters, err := r.Query[directoryFilters]()
 	filters.Search = strings.TrimSpace(filters.Search)
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "q", filters.Search, 120, false, false)
+	catalog.CheckText(r, &invalid, "q", filters.Search, 120, false, false)
 	valid := err == nil && len(invalid) == 0 && filters.Page >= 0 &&
 		(filters.Status == "" || filters.Status == "active" || filters.Status == "inactive")
 	return filters, valid

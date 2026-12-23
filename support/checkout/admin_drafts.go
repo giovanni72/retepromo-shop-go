@@ -228,19 +228,19 @@ func (d *DraftDetails) check(ctx context.Context) error {
 		line := &d.Lines[i]
 		key := cart.ConfiguredKey{ItemKey: line.ItemKey, ConfigurationID: line.ConfigurationID}
 		if line.ProductID <= 0 || line.VariantID < 0 || line.Quantity < 1 || line.Quantity > catalog.MaxQuantity || seen[key] {
-			invalid.Add("details.lines", "Controlla quantità, articoli e varianti duplicate.")
+			invalid.Add("details.lines", lang.Get(ctx, "Check quantities, items and duplicate variants."))
 		}
 		seen[key] = true
-		catalog.CheckText(&invalid, "details.lines", line.Name, 200, false, false)
-		catalog.CheckText(&invalid, "details.lines", line.Code, 100, false, false)
-		checkPrice(&invalid, fmt.Sprintf("details.lines.%d.price", i), &line.Price)
+		catalog.CheckText(ctx, &invalid, "details.lines", line.Name, 200, false, false)
+		catalog.CheckText(ctx, &invalid, "details.lines", line.Code, 100, false, false)
+		checkPrice(ctx, &invalid, fmt.Sprintf("details.lines.%d.price", i), &line.Price)
 	}
-	checkPrice(&invalid, "details.shipping_fee", &d.ShippingFee)
-	checkPrice(&invalid, "details.payment_fee", &d.PaymentFee)
+	checkPrice(ctx, &invalid, "details.shipping_fee", &d.ShippingFee)
+	checkPrice(ctx, &invalid, "details.payment_fee", &d.PaymentFee)
 	if d.CouponCode != "" {
 		code, valid := coupons.Normalize(d.CouponCode)
 		if !valid {
-			invalid.Add("details.coupon_code", "Inserisci un codice coupon valido.")
+			invalid.Add("details.coupon_code", lang.Get(ctx, "Enter a valid coupon code."))
 		}
 		d.CouponCode = code
 	}
@@ -253,7 +253,7 @@ func (d *DraftDetails) check(ctx context.Context) error {
 		allowed := map[string]bool{}
 		for _, field := range customerfields.Fields(fields.scope) {
 			allowed[field.Name] = true
-			catalog.CheckText(&invalid, "details.customer."+fields.name+"."+field.Name, fields.data[field.Name], field.MaxLength, false, field.Name == "delivery_notes")
+			catalog.CheckText(ctx, &invalid, "details.customer."+fields.name+"."+field.Name, fields.data[field.Name], field.MaxLength, false, field.Name == "delivery_notes")
 		}
 		for key := range fields.data {
 			if !allowed[key] {
@@ -267,11 +267,11 @@ func (d *DraftDetails) check(ctx context.Context) error {
 	return nil
 }
 
-func checkPrice(invalid *validation.Errors, field string, price *string) {
+func checkPrice(ctx context.Context, invalid *validation.Errors, field string, price *string) {
 	*price = strings.TrimSpace(*price)
 	if *price != "" {
 		if _, ok := catalog.PriceCents(*price); !ok {
-			invalid.Add(field, "Inserisci un importo valido.")
+			invalid.Add(field, lang.Get(ctx, "Enter a valid amount."))
 		}
 	}
 }

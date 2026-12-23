@@ -37,26 +37,33 @@ function moduleInfo(id: string) {
     return describeModule(id, props.labels);
 }
 
-const coreFeatures = ['Catalogo', 'Clienti', 'Carrello', 'Ordini', 'Fiscalità', 'Contenuti'];
+const coreFeatures = [
+    tr('Catalogo', 'Catalogue'),
+    tr('Clienti', 'Customers'),
+    tr('Carrello', 'Cart'),
+    tr('Ordini', 'Orders'),
+    tr('Fiscalità', 'Taxes'),
+    tr('Contenuti', 'Content'),
+];
 
 const actions = {
-    enable: 'Abilita',
-    disable: 'Disabilita',
-    restart: 'Riavvia',
-    remove: 'Rimuovi',
-    install: 'Installa',
-    update: 'Aggiorna',
+    enable: tr('Abilita', 'Enable'),
+    disable: tr('Disabilita', 'Disable'),
+    restart: tr('Riavvia', 'Restart'),
+    remove: tr('Rimuovi', 'Remove'),
+    install: tr('Installa', 'Install'),
+    update: tr('Aggiorna', 'Update'),
 } as const;
 
 const phases = {
-    queued: 'Richiesta in coda',
-    preparing: 'Verifica in corso',
-    stopping: 'Arresto dei servizi',
-    activating: 'Modifica del modulo',
-    starting: 'Verifica dopo il riavvio',
-    succeeded: 'Operazione completata',
-    failed: 'Operazione non riuscita',
-    recovery: 'Serve il ripristino sul server',
+    queued: tr('Richiesta in coda', 'Request queued'),
+    preparing: tr('Verifica in corso', 'Check in progress'),
+    stopping: tr('Arresto dei servizi', 'Stopping services'),
+    activating: tr('Modifica del modulo', 'Changing the module'),
+    starting: tr('Verifica dopo il riavvio', 'Check after restart'),
+    succeeded: tr('Operazione completata', 'Operation completed'),
+    failed: tr('Operazione non riuscita', 'Operation failed'),
+    recovery: tr('Serve il ripristino sul server', 'Recovery on the server is required'),
 } as const;
 
 const steps = ['queued', 'preparing', 'stopping', 'activating', 'starting'] as const;
@@ -425,7 +432,7 @@ async function refresh() {
                                             <span
                                                 v-if="module.version"
                                                 class="rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] leading-4 text-zinc-600 tabular-nums"
-                                                :aria-label="`Versione ${module.version}`"
+                                                :aria-label="tr('Versione :a', 'Version :a', { a: module.version })"
                                                 >v{{ module.version }}</span
                                             >
                                         </div>

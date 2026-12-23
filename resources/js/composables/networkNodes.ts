@@ -1,7 +1,8 @@
+import { interfaceText as t } from './interfaceText.ts';
 import { ref, watch } from 'vue';
 
 export function shopCount(count: number) {
-    return count + (count === 1 ? ' negozio' : ' negozi');
+    return count + (count === 1 ? ' ' + t('negozio', 'store') : ' ' + t('negozi', 'stores'));
 }
 
 export function useArchiveRefresh(

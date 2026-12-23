@@ -41,13 +41,16 @@ function refresh() {
         onSuccess: () => {
             const updated = plans.value.find((p) => p.id === plan.value?.id);
             if (!updated) {
-                conflict.value = 'Piano archiviato. Scegli un altro piano.';
+                conflict.value = tr('Piano archiviato. Scegli un altro piano.', 'Plan archived. Choose another plan.');
                 return;
             }
             if (updated.published !== plan.value?.published) {
                 target.value = updated.id;
                 conflict.value =
-                    'Nuova revisione ' + updated.published + '. Confronta le condizioni prima di continuare.';
+                    tr('Nuova revisione', 'New revision') +
+                    ' ' +
+                    updated.published +
+                    '. Confronta le condizioni prima di continuare.';
             } else if (offer.value) offer.value = copy(offer.value);
         },
     });
@@ -65,9 +68,9 @@ const periodPrices: Partial<
     Record<Period, Pick<Offer['selection'], 'baseCents' | 'totalCents' | 'modulePrices' | 'packPrices'>>
 > = {};
 const limitNames: Record<string, string> = {
-    products: 'Prodotti',
-    admins: 'Amministratori',
-    mediaMiB: 'Spazio privato (MiB)',
+    products: tr('Prodotti', 'Products'),
+    admins: tr('Amministratori', 'Administrators'),
+    mediaMiB: tr('Spazio privato (MiB)', 'Private storage (MiB)'),
 };
 const unlimited: Limit = { value: null, blocking: false, warningPercent: 90 };
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -133,7 +136,7 @@ function select(id: number, keep = false) {
         if (!t.packs?.[key]) {
             delete s.value.packs[key];
             delete s.value.packPrices[key];
-            conflict.value += 'Pacchetto incompatibile rimosso: ' + key + ' ';
+            conflict.value += tr('Pacchetto incompatibile rimosso:', 'Incompatible package removed:') + ' ' + key + ' ';
         }
     for (const id of Object.keys(s.value.modulePrices)) if (!included(id)) delete s.value.modulePrices[id];
     for (const id of Object.keys(s.value.modules))

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 )
@@ -15,18 +16,18 @@ type ImageChoice struct {
 }
 
 func ImageChoices(ctx context.Context, term string) ([]ImageChoice, error) {
-	query, err := SearchImages(term)
+	query, err := SearchImages(ctx, term)
 	if err != nil {
 		return nil, err
 	}
 	return query.Select("id", "name").OrderByDesc("id").Limit(24).Get[ImageChoice](ctx)
 }
 
-func SearchImages(term string) (*db.Query, error) {
+func SearchImages(ctx context.Context, term string) (*db.Query, error) {
 	term = strings.TrimSpace(term)
 	if len([]rune(term)) > 120 || strings.ContainsRune(term, 0) {
 		var invalid validation.Errors
-		invalid.Add("image_key", "Inserisci un nome file valido.")
+		invalid.Add("image_key", lang.Get(ctx, "Enter a valid file name."))
 		return nil, &web.InputError{Fields: invalid}
 	}
 	query := Images.WhereNull("trashed_at").WhereEq("purging", false)

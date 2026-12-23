@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -29,7 +30,7 @@ func savedPreferences(r *web.Request, dedicated bool, draft any, err error) *web
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect(SettingsPath).With("fiscal_notice", "Configurazione fiscale salvata.")
+	return web.Redirect(SettingsPath).With("fiscal_notice", lang.Get(r, "Saved tax configuration."))
 }
 
 func renderPreferences(r *web.Request, draft any, issues validation.Errors) *web.Response {

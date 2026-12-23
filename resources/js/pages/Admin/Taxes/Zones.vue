@@ -100,7 +100,7 @@ function save() {
 }
 
 function remove(item: TaxZone) {
-    if (!window.confirm(`Eliminare la zona «${item.name}»?`)) return;
+    if (!window.confirm(tr('Eliminare la zona «:a»?', 'Delete zone “:a”?', { a: item.name }))) return;
     removal.revision = item.revision;
     removal.fiscal_revision = props.fiscalRevision;
     removal.delete(`${props.path}/zones/${item.id}`, {
@@ -176,7 +176,10 @@ const canWrite = () => allowed('taxes.write');
                             v-model="country"
                             class="min-w-0 flex-1"
                             :label="tr('Country to be added')"
-                            :options="[{ value: '', label: 'Seleziona un paese' }, ...available]"
+                            :options="[
+                                { value: '', label: tr('Seleziona un paese', 'Select a country') },
+                                ...available,
+                            ]"
                             :error="zoneForm.errors.countries"
                         />
                         <Button variant="secondary" :disabled="!country" @click="addCountry">{{
@@ -192,7 +195,7 @@ const canWrite = () => allowed('taxes.write');
                             <Button
                                 size="sm"
                                 variant="secondary"
-                                :aria-label="`Rimuovi ${countryLabels.get(code) ?? code}`"
+                                :aria-label="tr('Rimuovi :a', 'Remove :a', { a: countryLabels.get(code) ?? code })"
                                 @click="zoneForm.countries = zoneForm.countries.filter((value) => value !== code)"
                                 >{{ countryLabels.get(code) ?? code }} ×</Button
                             >

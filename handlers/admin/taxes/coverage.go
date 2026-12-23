@@ -27,7 +27,7 @@ func Coverage(r *web.Request) *web.Response {
 	}]()
 	input.Search = strings.TrimSpace(input.Search)
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "q", input.Search, 80, false, false)
+	catalog.CheckText(r, &invalid, "q", input.Search, 80, false, false)
 	if err != nil || len(invalid) != 0 {
 		return web.Abort(400)
 	}

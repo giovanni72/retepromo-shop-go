@@ -77,7 +77,7 @@ func chargePreview(r *web.Request, props inertia.Props) error {
 	shipping, validShipping := catalog.PriceCents(input.Shipping)
 	payment, validPayment := catalog.PriceCents(input.Payment)
 	if !validShipping || !validPayment {
-		props["chargeError"] = "Inserisci due importi validi. Usa 0 per una voce gratuita."
+		props["chargeError"] = lang.Get(r, "Enter two valid amounts. Use 0 for a free item.")
 		return nil
 	}
 	quote, err := fiscal.QuoteCharges(r, input.Country, shipping, payment)

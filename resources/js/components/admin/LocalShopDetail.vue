@@ -5,7 +5,7 @@ import messagesIT from '../../../translations/ui/adminPanel.json';
 
 import { computed } from 'vue';
 import type { Store } from '../../composables/shopProvisioning';
-import { storeIssues } from '../../composables/shopNetwork';
+import { commercialLabel, storeIssues } from '../../composables/shopNetwork';
 import ShopContract from './ShopContract.vue';
 import ShopDatabaseHistory from './ShopDatabaseHistory.vue';
 import ShopHeader from './ShopHeader.vue';
@@ -49,12 +49,16 @@ const live = computed(() => !props.store.removal && ['active', 'assisted'].inclu
 const pending = computed(() => ['setup', 'assisted'].includes(props.store.status));
 const issues = computed(() => storeIssues(props.store));
 const statuses = {
-    setup: 'Da configurare',
-    assisted: 'Da consegnare',
-    active: 'Configurato',
-    unavailable: 'Non disponibile',
+    setup: tr('Da configurare', 'To set up'),
+    assisted: tr('Da consegnare', 'To hand over'),
+    active: tr('Configurato', 'Configured'),
+    unavailable: tr('Non disponibile', 'Unavailable'),
 };
-const storefronts = { '': 'Aperta', maintenance: 'In manutenzione', suspended: 'Sospesa' };
+const storefronts = {
+    '': tr('Aperta', 'Open storefront'),
+    maintenance: tr('In manutenzione', 'Under maintenance'),
+    suspended: tr('Sospesa', 'Suspended'),
+};
 const mail = computed(() => {
     if (!props.store.healthAt) return tr('In Verification');
     return props.store.smtpReady ? 'SMTP configurato' : tr('To set up');
@@ -79,7 +83,7 @@ function dateTime(value?: string) {
         :id="'shop-' + store.reference"
         tabindex="-1"
         class="scroll-mt-24 pb-6 outline-none"
-        :aria-label="'Dettaglio di ' + store.name"
+        :aria-label="tr('Dettaglio di', 'Details of') + ' ' + store.name"
     >
         <ShopHeader :name="store.name" :domain="store.domain" :url="store.url" :issues="issues">
             <template v-if="!store.removal">
@@ -100,7 +104,14 @@ function dateTime(value?: string) {
                 icon="external"
                 size="sm"
                 :disabled="busy"
-                :aria-label="'Entra in assistenza in ' + store.name + ' (nuova scheda)'"
+                :aria-label="
+                    tr('Entra in assistenza in', 'Open support session in') +
+                    ' ' +
+                    store.name +
+                    ' (' +
+                    tr('nuova scheda', 'new tab') +
+                    ')'
+                "
                 @click="emit('action', 'assist-open')"
                 >{{ tr('Get in assistance') }}</Button
             >
@@ -141,7 +152,8 @@ function dateTime(value?: string) {
                 <template #panel><ShopInvitations :domain="store.domain" :revision="invitationRevision" /></template>
             </PropertyRow>
             <PropertyRow :label="tr('Plan')" :open="section === 'contratto' && !store.removal">
-                {{ store.contract.plan || 'Nessun piano' }} · {{ store.commercial || 'Da assegnare' }}
+                {{ store.contract.plan || tr('Nessun piano', 'No plan') }} ·
+                {{ commercialLabel(store.commercial || 'Da assegnare') }}
                 {{ store.contract.ends }}
                 <template v-if="!store.removal" #actions>
                     <Button
@@ -210,9 +222,9 @@ function dateTime(value?: string) {
                     />
                 </template>
             </PropertyRow>
-            <PropertyRow label="Rendering SSR" :open="section === 'ssr' && !store.removal">
+            <PropertyRow :label="tr('Rendering SSR', 'SSR rendering')" :open="section === 'ssr' && !store.removal">
                 {{ store.ssrMode === 'on' ? tr('Active') : store.ssrMode === 'off' ? tr('Inactive') : tr('Inherit') }} ·
-                {{ store.rendering?.state ?? 'Stato sconosciuto' }}
+                {{ store.rendering?.state ?? tr('Stato sconosciuto', 'Unknown status') }}
                 <span v-if="store.rendering">
                     · Media {{ store.rendering.meanMS }} ms · Fallback {{ store.rendering.fallbacks }}</span
                 >
@@ -228,7 +240,10 @@ function dateTime(value?: string) {
                         @changed="emit('assigned', $event)" /></template
             ></PropertyRow>
             <PropertyRow :label="tr('Modules')" :open="section === 'gestione' && !store.removal">
-                {{ store.modules.map((id) => labels[id] ?? id).join(', ') || 'Solo funzioni base' }}
+                {{
+                    store.modules.map((id) => labels[id] ?? id).join(', ') ||
+                    tr('Solo funzioni base', 'Core features only')
+                }}
                 <template v-if="!store.removal" #actions>
                     <Button
                         size="sm"

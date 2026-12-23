@@ -35,10 +35,10 @@ const securityOptions = [
     { value: 'local', label: tr('Loopback without TLS') },
 ];
 const sourceLabels: Record<SMTPSettings['source'], string> = {
-    panel: 'Impostazioni del pannello',
-    environment: 'Impostazioni del server',
-    log: 'Registro di sviluppo',
-    other: 'Trasporto configurato dal server',
+    panel: tr('Impostazioni del pannello', 'Panel settings'),
+    environment: tr('Impostazioni del server', 'Server settings'),
+    log: tr('Registro di sviluppo', 'Development log'),
+    other: tr('Trasporto configurato dal server', 'Transport configured by the server'),
 };
 
 function formValues(settings: SMTPSettings) {
@@ -152,7 +152,7 @@ function checkConnection() {
                             id="smtp-password"
                             v-model="form.password"
                             type="password"
-                            label="Password SMTP"
+                            :label="tr('Password SMTP', 'SMTP password')"
                             maxlength="1024"
                             autocomplete="new-password"
                             :disabled="form.clear_password"

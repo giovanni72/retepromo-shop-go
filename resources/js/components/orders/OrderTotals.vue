@@ -14,7 +14,7 @@ const money = (value: string | number) => formats.money(value, props.snapshot.cu
 <template>
     <dl class="grid gap-2 text-sm tabular-nums">
         <div v-if="snapshot.coupon" class="flex justify-between gap-3">
-            <dt>Coupon {{ snapshot.coupon.code }}</dt>
+            <dt>{{ tr('Coupon', 'Coupon') }} {{ snapshot.coupon.code }}</dt>
             <dd>−{{ money(snapshot.coupon.discount) }}</dd>
         </div>
         <div class="flex justify-between gap-3">

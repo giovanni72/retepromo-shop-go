@@ -34,7 +34,7 @@ defineProps<{ csrfToken: string; oldEmail: string }>();
                 name="email"
                 :value="oldEmail"
                 type="email"
-                label="Email"
+                :label="tr('Email', 'Email')"
                 autocomplete="email"
                 maxlength="254"
                 required

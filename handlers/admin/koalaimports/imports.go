@@ -13,6 +13,7 @@ import (
 	"app/services"
 	"app/support/adminaccess"
 	"app/support/catalog"
+	"app/support/catalogimport"
 	"app/support/fiscal"
 	"app/support/koalaimport"
 	"app/support/koalasource"
@@ -117,7 +118,7 @@ func Store(r *web.Request) *web.Response {
 func sourceFailure(r *web.Request, err error) *web.Response {
 	switch {
 	case errors.Is(err, koalasource.ErrModuleDisabled), errors.Is(err, koalasource.ErrUnavailable), errors.Is(err, koalasource.ErrLanguages), errors.Is(err, koalasource.ErrBrandLimit):
-		return web.Invalid("brand_id", err.Error())
+		return web.Invalid("brand_id", catalogimport.Problem(r, err.Error()))
 	case errors.Is(err, koalasource.ErrNotConfigured), errors.Is(err, koalasource.ErrKey):
 		return web.Invalid("brand_id", lang.Get(r, "Configure the Koala source and reload the brands."))
 	default:

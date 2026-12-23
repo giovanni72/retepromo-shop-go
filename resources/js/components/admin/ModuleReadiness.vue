@@ -76,7 +76,7 @@ async function submit() {
                 }}
             </p>
             <Button v-if="change && !showing" type="button" size="sm" variant="secondary" @click="showing = true">
-                {{ required ? 'Rendi accessorio' : tr('Make it necessary') }}
+                {{ required ? tr('Rendi accessorio', 'Make optional') : tr('Make it necessary') }}
             </Button>
 
             <form v-if="change && showing" class="grid gap-3" @submit.prevent="submit">

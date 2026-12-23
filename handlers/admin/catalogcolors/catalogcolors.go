@@ -37,9 +37,7 @@ type filter struct {
 
 func (f *filter) valid() bool {
 	f.Search = strings.TrimSpace(f.Search)
-	var invalid validation.Errors
-	catalog.CheckText(&invalid, "q", f.Search, 80, false, false)
-	return len(invalid) == 0 && f.Brand >= 0 && f.Page >= 0
+	return catalog.ValidText(f.Search, 80, false, false) && f.Brand >= 0 && f.Page >= 0
 }
 
 func (f filter) url() string {
@@ -187,7 +185,7 @@ func Update(r *web.Request) *web.Response {
 	}
 	input.Code = strings.TrimSpace(input.Code)
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "code", input.Code, 40, false, false)
+	catalog.CheckText(r, &invalid, "code", input.Code, 40, false, false)
 	// An imported image may only be retained on the same swatch.
 	image, validImage := media.ParseReference(&input.Image, catalog.ValidImage)
 	if !validImage {

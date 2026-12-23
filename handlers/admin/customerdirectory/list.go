@@ -2,7 +2,6 @@ package customerdirectory
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -126,12 +125,7 @@ func (f *directoryFilters) validate(ctx context.Context, savedSize string) valid
 		key, value string
 		max        int
 	}{{"q", f.Search, 254}, {"name", f.Name, 120}, {"email", f.Email, 120}} {
-		var invalid validation.Errors
-		catalog.CheckText(&invalid, field.key, field.value, field.max, false, false)
-		if len(invalid) != 0 {
-			issues.Add(field.key, adminaccess.Text(ctx, invalid.Messages(field.key)[0],
-				fmt.Sprintf("Use up to %d characters without control characters.", field.max)))
-		}
+		catalog.CheckText(ctx, &issues, field.key, field.value, field.max, false, false)
 	}
 	f.Search, f.Name, f.Email = strings.TrimSpace(f.Search), strings.TrimSpace(f.Name), strings.TrimSpace(f.Email)
 	if f.Group != "" {

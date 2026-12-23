@@ -63,7 +63,7 @@ func DestroyFromEditor(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect(path).WithStatus(http.StatusSeeOther).With("banner_notice", "Banner eliminato.")
+	return web.Redirect(path).WithStatus(http.StatusSeeOther).With("banner_notice", lang.Get(r, "Banner cleared."))
 }
 
 func submit(r *web.Request, id int64) *web.Response {
@@ -83,7 +83,7 @@ func submit(r *web.Request, id int64) *web.Response {
 	if err != nil {
 		return editorFailure(r, id, input, err)
 	}
-	return web.Redirect(editorPath(saved)).WithStatus(http.StatusSeeOther).With("banner_notice", "Banner salvato.")
+	return web.Redirect(editorPath(saved)).WithStatus(http.StatusSeeOther).With("banner_notice", lang.Get(r, "Banner saved."))
 }
 
 func editorFailure(r *web.Request, id int64, input editorInput, err error) *web.Response {
@@ -110,7 +110,7 @@ func render(r *web.Request, id int64, draft *editorInput, issues validation.Erro
 		form = draft.Banner
 		form.HrefEN = optionalLink(draft.HrefEN.Value)
 		if id != 0 && !sameRevision(form.Revision, current.Revision) && len(issues.Messages("revision")) == 0 {
-			issues.Add("revision", "Il banner è cambiato. Riapri la scheda prima di continuare.")
+			issues.Add("revision", lang.Get(r, "The banner changed. Reopen the form before continuing."))
 		}
 		if showPicker && len(issues.Messages("revision")) == 0 {
 			if err := draft.pickImage(r, props); err != nil {
@@ -160,7 +160,7 @@ func (input *editorInput) pickImage(r *web.Request, props inertia.Props) error {
 	}
 	props["pickerOpen"], props["folders"] = true, folders
 	props["imageSearch"], props["imageFolder"] = input.ImageSearch, input.ImageFolder
-	query, err := media.SearchImages(input.ImageSearch)
+	query, err := media.SearchImages(r, input.ImageSearch)
 	if err != nil {
 		return catalog.Invalid("image_search", lang.Get(r, "Enter a valid file name."))
 	}

@@ -275,7 +275,10 @@
     "The customer can upload their own logo.": "Il cliente può caricare il proprio logo.",
     "The lowest numbers appear first.": "I numeri più bassi compaiono per primi.",
     "The position indicates where to print, for example on the front. The technique indicates how to print, for example in silkscreen printing.": "Un codice stampa raggruppa prodotti che offrono le stesse possibilità di personalizzazione. La posizione indica dove stampare, per esempio sul fronte. La tecnica indica come stampare, per esempio in serigrafia.",
-    "The rescue will remove the exclusions of the previous code.": "Al salvataggio verranno rimosse le esclusioni del codice precedente.",
+    "The rescue will remove the exclusions of the previous code.": {
+        "en": "Saving will remove the exclusions of the previous code.",
+        "it": "Al salvataggio verranno rimosse le esclusioni del codice precedente."
+    },
     "The square color is always used on furniture.": "Su mobile si usano sempre i quadrati colore.",
     "This tier applies from this quantity upwards.": "Lo scaglione vale da questa quantità in su.",
     "Threshold:": "Soglia:",

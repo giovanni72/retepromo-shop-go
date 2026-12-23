@@ -1,9 +1,20 @@
+import { interfaceText as t } from '../composables/interfaceText.ts';
 export const mockupLabels = {
-    none: 'Non necessario',
-    to_prepare: 'Da preparare',
-    awaiting_confirmation: 'In attesa di conferma',
-    revision: 'Revisione richiesta',
-    confirmed: 'Confermato',
+    get none() {
+        return t('Non necessario', 'Not required');
+    },
+    get to_prepare() {
+        return t('Da preparare', 'To prepare');
+    },
+    get awaiting_confirmation() {
+        return t('In attesa di conferma', 'Awaiting approval');
+    },
+    get revision() {
+        return t('Revisione richiesta', 'Revision requested');
+    },
+    get confirmed() {
+        return t('Confermato', 'Confirmed');
+    },
 };
 
 export type Mockup = {

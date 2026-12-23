@@ -83,17 +83,17 @@ const tabs = [
     { id: 'log', label: tr('Register sends') },
 ];
 const labels: Record<State | Outcome, string> = {
-    accepted: 'Accettata dal server',
-    obsolete: 'Superata',
+    accepted: tr('Accettata dal server', 'Accepted by the server'),
+    obsolete: tr('Superata', 'Superseded'),
     sending: 'In invio',
-    failed: 'Invio non riuscito',
-    queued: 'In coda',
-    unknown: 'Esito sconosciuto',
-    paused: 'Invio sospeso',
-    permanent: 'Rifiuto definitivo del server',
-    transient: 'Errore temporaneo',
-    timeout: 'Tempo di attesa superato',
-    invalid: 'Messaggio non valido',
+    failed: tr('Invio non riuscito', 'Sending failed'),
+    queued: tr('In coda', 'Queued'),
+    unknown: tr('Esito sconosciuto', 'Unknown outcome'),
+    paused: tr('Invio sospeso', 'Sending suspended'),
+    permanent: tr('Rifiuto definitivo del server', 'Permanently rejected by the server'),
+    transient: tr('Errore temporaneo', 'Temporary error'),
+    timeout: tr('Tempo di attesa superato', 'Timed out'),
+    invalid: tr('Messaggio non valido', 'Invalid message'),
 };
 const tab = ref(props.view || 'settings');
 const kind = ref(props.preview.kind);
@@ -151,9 +151,9 @@ function templateName(value: string) {
 </script>
 
 <template>
-    <Head title="Email" />
+    <Head :title="tr('Email', 'Email')" />
     <PageHeader
-        title="Email"
+        :title="tr('Email', 'Email')"
         :description="tr('Notifications sent to customers and administrators, sending servers, previews and logs.')"
     />
     <Tabs :label="tr('Email the store')" :items="tabs" :model-value="tab" @update:model-value="navigate">
@@ -300,14 +300,14 @@ function templateName(value: string) {
                 <p v-if="!log.data.length" class="text-sm text-zinc-600">{{ tr('No sending for this search.') }}</p>
                 <DataTable
                     v-else
-                    caption="Registro invii"
+                    :caption="tr('Registro invii', 'Sending log')"
                     row-key="id"
                     :rows="log.data"
                     :columns="[
-                        { key: 'kind', label: 'Messaggio' },
-                        { key: 'recipient', label: 'Destinatario' },
-                        { key: 'state', label: 'Esito' },
-                        { key: 'created_at', label: 'Data' },
+                        { key: 'kind', label: tr('Messaggio', 'Message') },
+                        { key: 'recipient', label: tr('Destinatario', 'Recipient') },
+                        { key: 'state', label: tr('Esito', 'Outcome') },
+                        { key: 'created_at', label: tr('Data', 'Date') },
                     ]"
                 >
                     <template #cell-kind="{ row: item }">

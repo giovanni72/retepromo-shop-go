@@ -6,7 +6,6 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/lang"
-	"go.laravel.com/validation"
 
 	"app/support/catalog"
 )
@@ -64,9 +63,7 @@ func resolveNamedOptions(ctx context.Context, product *Product, kinds []string) 
 }
 
 func checkAxisLabel(ctx context.Context, name string) error {
-	var errors validation.Errors
-	catalog.CheckText(&errors, "value_ids", name, 80, true, false)
-	if len(errors) != 0 {
+	if !catalog.ValidText(name, 80, true, false) {
 		return catalog.Invalid("value_ids", lang.Get(ctx, "A source option or value is invalid."))
 	}
 	return nil

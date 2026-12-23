@@ -22,7 +22,7 @@ type Entry = {
     created_at: string;
 };
 const props = defineProps<{ orderID: number; history: Page<Entry> }>();
-const title = 'Cronologia stati · Ordine #' + props.orderID;
+const title = tr('Cronologia stati · Ordine', 'Status history · Order') + ' #' + props.orderID;
 const regionalDate = useRegionalDate();
 </script>
 <template>
@@ -30,7 +30,7 @@ const regionalDate = useRegionalDate();
     <PageHeader
         :title="tr('Country history')"
         :back-href="'/admin/orders/' + orderID"
-        :back-label="'Ordine #' + orderID"
+        :back-label="tr('Ordine', 'Order') + ' #' + orderID"
         :description="tr('Every change of status of the order, with date and operator.')"
     />
     <Card :title="tr('Chronology of states')" icon="list">

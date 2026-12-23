@@ -44,7 +44,7 @@ func stageBrands(ctx context.Context, job catalogimport.Job, source []koalasourc
 		brand := brandRow{ID: from.ID, Name: plainName(from.Name), Logo: from.Logo, Colors: colors[from.ID]}
 		values := db.Values{"job_id": job.ID, "source_id": strconv.FormatInt(brand.ID, 10), "name": brand.Name,
 			"model": "", "state": "failed", "problem": "Il marchio sorgente contiene campi non validi.", "processed_at": now, "payload": nil}
-		if brand.ID > 0 && (catalog.ReferenceText{Name: brand.Name}).Validate("") == nil {
+		if brand.ID > 0 && (catalog.ReferenceText{Name: brand.Name}).Valid() {
 			values["state"], values["problem"], values["processed_at"], values["payload"] = "pending", "", nil, db.NewJSON(brand)
 			state = "running"
 		}

@@ -141,7 +141,7 @@ func CreateReviewed(ctx context.Context, rows []ReviewRow) error {
 	for _, row := range rows {
 		if _, err := createProduct(ctx, row.plan); err != nil {
 			if errors.Is(err, ErrProductLimit) {
-				return catalog.Invalid("payload", catalog.ProductLimitMessage)
+				return catalog.Invalid("payload", lang.Get(ctx, catalog.ProductLimitMessage))
 			}
 			return err
 		}

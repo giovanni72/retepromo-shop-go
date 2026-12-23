@@ -56,7 +56,7 @@ function append() {
                 :label="tr('Attribute')"
                 :model-value="String(row.attribute_id || '')"
                 :options="[
-                    { value: '', label: 'Scegli' },
+                    { value: '', label: tr('Scegli', 'Choose') },
                     ...definitions
                         .filter(
                             (d) => d.id === row.attribute_id || !values.some((value) => value.attribute_id === d.id),

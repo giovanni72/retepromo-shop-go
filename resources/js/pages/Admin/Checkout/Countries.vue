@@ -37,13 +37,13 @@ const error = computed(() => props.issues?.fiscal_revision?.[0] ?? props.issues?
         :title="tr('Enabled countries')"
         :description="tr('Countries in which the store accepts orders and sends.')"
         back-href="/admin/settings?section=checkout"
-        back-label="Impostazioni checkout"
+        :back-label="tr('Impostazioni checkout', 'Checkout settings')"
     />
     <PageNotices
         :notice="notice"
         :stale="issues?.fiscal_revision ? error : null"
         :reload-href="path"
-        reload-label="Riapri i paesi abilitati"
+        :reload-label="tr('Riapri i paesi abilitati', 'Reopen enabled countries')"
         :error="issues?.fiscal_revision ? null : error"
     />
     <Card :title="tr('Destinations for orders')" icon="layers">

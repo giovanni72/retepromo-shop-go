@@ -83,7 +83,7 @@ function save() {
     else form.post(path, options);
 }
 function remove(type: Kind, entry: Entry) {
-    if (!window.confirm(`Eliminare «${entry.name}»?`)) return;
+    if (!window.confirm(tr('Eliminare «:a»?', 'Delete “:a”?', { a: entry.name }))) return;
     removal.delete(`/admin/catalog/references/${type}/${entry.id}`, {
         preserveScroll: true,
         onSuccess: () => {
@@ -102,7 +102,7 @@ function parents() {
     }
     return choiceOptions(
         props.references.categories.filter((entry) => !excluded.has(entry.id)),
-        'Nessuna',
+        tr('Nessuna', 'No selection'),
     );
 }
 </script>

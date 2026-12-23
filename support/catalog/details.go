@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -62,11 +63,11 @@ func ProductAttributeValues(productID int64) *db.Query {
 	return productAttributes.WhereEq("product_id", productID)
 }
 
-func CheckAttributeValue(issues *validation.Errors, prefix string, value AttributeValue) {
-	CheckText(issues, prefix+"value", value.Value, 500, true, false)
-	CheckText(issues, prefix+"value_en", value.ValueEN, 500, false, false)
+func CheckAttributeValue(ctx context.Context, issues *validation.Errors, prefix string, value AttributeValue) {
+	CheckText(ctx, issues, prefix+"value", value.Value, 500, true, false)
+	CheckText(ctx, issues, prefix+"value_en", value.ValueEN, 500, false, false)
 	if value.SortOrder != nil && (*value.SortOrder < 0 || *value.SortOrder > MaxQuantity) {
-		issues.Add(prefix+"sort_order", "Inserisci una posizione da 0 a 999999.")
+		issues.Add(prefix+"sort_order", lang.Get(ctx, "Enter a position from 0 to 999999."))
 	}
 }
 
@@ -138,7 +139,7 @@ func SaveProductDetails(ctx context.Context, id int64, attributes *[]AttributeVa
 
 func saveSpecifications(ctx context.Context, id int64, values []AttributeValue) error {
 	if len(values) > MaxProductAttributes {
-		return Invalid("attributes", "Puoi assegnare fino a 100 attributi.")
+		return Invalid("attributes", lang.Get(ctx, "You can assign up to 100 attributes."))
 	}
 	ids := make([]int64, 0, len(values))
 	for _, entry := range values {
@@ -157,10 +158,10 @@ func saveSpecifications(ctx context.Context, id int64, values []AttributeValue) 
 	for i, value := range values {
 		field := fmt.Sprintf("attributes.%d", i)
 		if !available[value.AttributeID] {
-			invalid.Add(field+".attribute_id", "Scegli un attributo esistente e diverso dagli altri.")
+			invalid.Add(field+".attribute_id", lang.Get(ctx, "Choose an existing attribute that is not already used."))
 		}
 		delete(available, value.AttributeID)
-		CheckAttributeValue(&invalid, field+".", value)
+		CheckAttributeValue(ctx, &invalid, field+".", value)
 		position := i + 1
 		if value.SortOrder != nil {
 			position = *value.SortOrder
@@ -182,14 +183,14 @@ func saveSpecifications(ctx context.Context, id int64, values []AttributeValue) 
 
 func saveRelated(ctx context.Context, id int64, targets []int64) error {
 	if len(targets) > 12 {
-		return Invalid("related_ids", "Puoi collegare fino a 12 prodotti.")
+		return Invalid("related_ids", lang.Get(ctx, "You can link up to 12 products."))
 	}
 	count, err := db.Table("catalog_products").Where("id", "<>", id).WhereIn("id", targets).Count(ctx)
 	if err != nil {
 		return err
 	}
 	if count != len(targets) {
-		return Invalid("related_ids", "Scegli prodotti esistenti, distinti e diversi da quello corrente.")
+		return Invalid("related_ids", lang.Get(ctx, "Choose existing, distinct products other than the current one."))
 	}
 	if _, err := relatedProducts.WhereEq("product_id", id).Delete(ctx); err != nil {
 		return err

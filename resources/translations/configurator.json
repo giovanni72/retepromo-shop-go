@@ -2,9 +2,19 @@
     "Changes requested": "Revisione richiesta",
     "Confirm that you checked the proof.": "Conferma di aver verificato la bozza.",
     "Describe changes in %d–%d characters.": "Descrivi le modifiche in %d–%d caratteri.",
+    "Describe the changes using between %d and %d characters.": "Descrivi le modifiche con un testo da %d a %d caratteri.",
+    "Download all the files and check text, colours and print position before approving.": "Scarica tutti i file e controlla testi, colori e posizione della stampa prima di confermare.",
     "Download and review the mockup files. You have 7 days to approve the proposal or request changes.": "Scarica e controlla i file del mockup. Puoi confermare la proposta o chiedere modifiche entro 7 giorni.",
+    "Download file": "Scarica",
+    "I approve the mockup": "Confermo il mockup",
     "Mockup approved": "Mockup confermato",
+    "Mockup approved. Thank you, we have recorded your response.": "Mockup confermato. Grazie, abbiamo registrato la tua risposta.",
+    "Mockup for order": "Mockup ordine",
     "Order mockup ": "Mockup ordine ",
     "Proof expired or changed. Reload the order.": "Bozza scaduta o modificata. Ricarica l’ordine.",
-    "View mockup": "Apri il mockup"
+    "Proposal unavailable. The link may have been suspended, expired, replaced or already used. Contact the store for help.": "Proposta non disponibile. Il link potrebbe essere sospeso, scaduto, sostituito o già utilizzato. Contatta il negozio per assistenza.",
+    "Request a revision": "Chiedi una revisione",
+    "Revision requested. Thank you, we have recorded your response.": "Revisione richiesta. Grazie, abbiamo registrato la tua risposta.",
+    "View mockup": "Apri il mockup",
+    "Would you like to change something? Describe the changes.": "Vuoi cambiare qualcosa? Descrivi le modifiche."
 }

@@ -26,8 +26,8 @@ const sections = computed(() => [
 ]);
 const outcomes = {
     ok: { text: 'OK', variant: 'cielo' },
-    attention: { text: 'Da verificare', variant: 'sabbia' },
-    error: { text: 'Errore', variant: 'secondary' },
+    attention: { text: tr('Da verificare', 'To check'), variant: 'sabbia' },
+    error: { text: tr('Errore', 'Error'), variant: 'secondary' },
 } as const;
 
 function refresh() {
@@ -89,10 +89,7 @@ function refresh() {
                     </dd>
                 </div>
             </dl>
-            <p
-                v-if="section.title === 'Configurazione di vendita' && section.checks.length"
-                class="text-xs text-zinc-500"
-            >
+            <p v-if="section.checks === report.commerce && section.checks.length" class="text-xs text-zinc-500">
                 {{ tr('Checkout checks thresholds, costs and limits of providers on the individual cart.') }}
             </p>
         </Card>

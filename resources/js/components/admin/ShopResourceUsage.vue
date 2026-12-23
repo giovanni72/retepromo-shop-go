@@ -26,7 +26,11 @@ type Usage = {
 };
 const data = ref<Usage>();
 const loading = ref(false);
-const labels = { products: 'Prodotti', admins: 'Amministratori', mediaMiB: 'Media privati (MiB)' };
+const labels = {
+    products: tr('Prodotti', 'Products'),
+    admins: tr('Amministratori', 'Administrators'),
+    mediaMiB: tr('Media privati (MiB)', 'Private media (MiB)'),
+};
 const number = (n: number) =>
     n > 0 && n < 0.01
         ? '< ' + (0.01).toLocaleString(formats.locale.value)
@@ -119,10 +123,10 @@ onMounted(refresh);
                 >
                     {{
                         r.remaining < 0
-                            ? 'Eccedenza ' + number(-r.remaining)
+                            ? tr('Eccedenza', 'Excess') + ' ' + number(-r.remaining)
                             : r.remaining === 0
                               ? tr('Limit reached')
-                              : 'Residuo ' + number(r.remaining)
+                              : tr('Residuo', 'Remaining') + ' ' + number(r.remaining)
                     }}
                     <span v-if="r.warning && r.remaining > 0">
                         {{ tr('· Notice') }} {{ r.original.warningPercent }}%</span

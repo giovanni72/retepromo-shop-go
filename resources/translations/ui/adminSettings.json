@@ -4,15 +4,27 @@
     "Address": "Indirizzo",
     "Allow indexing": "Consenti l’indicizzazione",
     "Allow orders without accounts": "Consenti ordini senza account",
-    "Allows the motivated deductible holder for production and shipping": "Consenti al titolare deroghe motivate per produzione e spedizione",
-    "Allows you to register an external confirmation of the mockup": "Consenti di registrare una conferma esterna del mockup",
+    "Allows the motivated deductible holder for production and shipping": {
+        "en": "Allow the owner to override production and shipping rules with a reason",
+        "it": "Consenti al titolare deroghe motivate per produzione e spedizione"
+    },
+    "Allows you to register an external confirmation of the mockup": {
+        "en": "Allow an external mockup confirmation to be recorded",
+        "it": "Consenti di registrare una conferma esterna del mockup"
+    },
     "An address per line.": "Un indirizzo per riga.",
     "Appearance": "Aspetto",
-    "Appearance of the window": "Aspetto della vetrina",
+    "Appearance of the window": {
+        "en": "Storefront appearance",
+        "it": "Aspetto della vetrina"
+    },
     "Attempt": "Tentativo",
     "Banners": "Banner",
     "Brand": "Marchio",
-    "Cashed mark before shipment": "Contrassegno incassato prima della spedizione",
+    "Cashed mark before shipment": {
+        "en": "Cash on delivery collected before shipment",
+        "it": "Contrassegno incassato prima della spedizione"
+    },
     "Changing mode requires the conversion of catalogue or print prices already saved.": "Cambiare modalità richiede la conversione dei prezzi di catalogo o di stampa già salvati.",
     "City": "Comune",
     "Comfortable": "Comoda",
@@ -20,7 +32,10 @@
     "Configured": "Configurata",
     "Connection without TLS": "Connessione senza TLS",
     "Contact Email": "Email di contatto",
-    "Content of the home": "Contenuti della home",
+    "Content of the home": {
+        "en": "Homepage content",
+        "it": "Contenuti della home"
+    },
     "Country in contact details": "Paese nei recapiti",
     "Currency": "Valuta",
     "Current password of the owner": "Password attuale del proprietario",
@@ -29,12 +44,21 @@
     "Date and time": "Data e ora",
     "Date format": "Formato data",
     "Day/month/year": "Giorno/mese/anno",
-    "E-mail confirmation": "Accoda email di prova",
+    "E-mail confirmation": {
+        "en": "Queue test email",
+        "it": "Accoda email di prova"
+    },
     "Editorial": "Editoriale",
-    "Email the store": "Email del negozio",
+    "Email the store": {
+        "en": "Store email",
+        "it": "Email del negozio"
+    },
     "English": "Inglese",
     "Essential": "Essenziale",
-    "Featured Maintenance": "Manutenzione vetrina",
+    "Featured Maintenance": {
+        "en": "Storefront maintenance",
+        "it": "Manutenzione vetrina"
+    },
     "Filter": "Filtra",
     "First steps": "Primi passi",
     "Fiscal country of the store": "Paese fiscale del negozio",
@@ -48,10 +72,19 @@
     "Identity, appearance, catalog, orders and communication of the store, divided by section.": "Identità, aspetto, catalogo, ordini e comunicazioni del negozio, divisi per sezione.",
     "Installation mode": "Modalità di installazione",
     "Installation of modules": "Installazione dei moduli",
-    "Internal addresses": "Destinatari interni",
+    "Internal addresses": {
+        "en": "Internal recipients",
+        "it": "Destinatari interni"
+    },
     "Introduction": "Introduzione",
-    "It has been won by the amounts already saved.": "Vincolata dagli importi già salvati.",
-    "It's for a change of mode.": "Serve per cambiare modalità.",
+    "It has been won by the amounts already saved.": {
+        "en": "Locked by amounts already saved.",
+        "it": "Vincolata dagli importi già salvati."
+    },
+    "It's for a change of mode.": {
+        "en": "Needed to change mode.",
+        "it": "Serve per cambiare modalità."
+    },
     "Koala import": "Importazione Koala",
     "Language": "Lingua",
     "Language ID in Koala": "ID lingua in Koala",
@@ -62,7 +95,10 @@
     "Modern": "Moderno",
     "Modules": "Moduli",
     "Month/day/year": "Mese/giorno/anno",
-    "MySQL": "Password MySQL",
+    "MySQL": {
+        "en": "MySQL password",
+        "it": "Password MySQL"
+    },
     "MySQL connection": "Connessione MySQL",
     "New order": "Nuovo ordine",
     "No country": "Nessun paese",
@@ -71,14 +107,20 @@
     "No images": "Nessuna immagine",
     "No sending for this search.": "Nessun invio per questa ricerca.",
     "Notifications": "Notifiche",
-    "Notifications for event": "Notifiche per evento",
+    "Notifications for event": {
+        "en": "Notifications by event",
+        "it": "Notifiche per evento"
+    },
     "Notifications sent to customers and administrators, sending servers, previews and logs.": "Notifiche inviate a clienti e amministratori, server di invio, anteprime e registro.",
     "Ocean": "Oceano",
     "Online payment confirmed before production": "Pagamento online confermato prima della produzione",
     "Only from terminal": "Solo da terminale",
     "Open Module Management": "Apri gestione moduli",
     "Open Tax Management": "Apri la gestione fiscale",
-    "Open the window": "Apri la vetrina",
+    "Open the window": {
+        "en": "Open the storefront",
+        "it": "Apri la vetrina"
+    },
     "Order #": "Ordine #",
     "Order cancelled": "Ordine annullato",
     "Order delivered": "Ordine consegnato",
@@ -95,27 +137,57 @@
     "Preview messages": "Anteprima dei messaggi",
     "Previews": "Anteprime",
     "Price (excluding VAT)": {
-        "it": "Prezzi IVA esclusa",
         "en": "Price (excluding VAT)",
-        "id": "adminSettings.price_excluding_vat"
+        "id": "adminSettings.price_excluding_vat",
+        "it": "Prezzi IVA esclusa"
     },
-    "Price insert": "Inserimento prezzi",
+    "Price insert": {
+        "en": "Price entry",
+        "it": "Inserimento prezzi"
+    },
     "Prices visible in the store": "Prezzi visibili nel negozio",
     "Primary language": "Lingua principale",
-    "Production starts from the states marked as production. Preparation of the draft remains free. To send an online order always serves the confirmed payment.": "La produzione parte dagli stati contrassegnati come produzione. La preparazione della bozza resta libera. Per spedire un ordine online serve sempre il pagamento confermato.",
+    "Production starts from the states marked as production. Preparation of the draft remains free. To send an online order always serves the confirmed payment.": {
+        "en": "Production starts from statuses marked as production. Draft preparation remains unrestricted. Shipping an online order always requires a confirmed payment.",
+        "it": "La produzione parte dagli stati contrassegnati come produzione. La preparazione della bozza resta libera. Per spedire un ordine online serve sempre il pagamento confermato."
+    },
     "Province or region": "Provincia o regione",
     "Public Address": "Indirizzo pubblico",
-    "Rate of source": "Valuta della sorgente",
+    "Rate of source": {
+        "en": "Source currency",
+        "it": "Valuta della sorgente"
+    },
     "Read-only connection to the Koala database and FTP access to images.": "Connessione in sola lettura al database Koala e accesso FTP alle immagini.",
-    "Recessed mark before production": "Contrassegno incassato prima della produzione",
-    "Recessed pipeline before production": "Bonifico incassato prima della produzione",
+    "Recessed mark before production": {
+        "en": "Cash on delivery collected before production",
+        "it": "Contrassegno incassato prima della produzione"
+    },
+    "Recessed pipeline before production": {
+        "en": "Bank transfer received before production",
+        "it": "Bonifico incassato prima della produzione"
+    },
     "Recipient of the test": "Destinatario della prova",
     "Refund confirmed": "Rimborso confermato",
-    "Register pages send": "Pagine del registro invii",
-    "Register sends": "Registro invii",
-    "Request confirmation mockup before production": "Richiedi conferma mockup prima della produzione",
-    "Request confirmation mockup before shipment": "Richiedi conferma mockup prima della spedizione",
-    "Request tracking code to ship": "Richiedi codice di tracking per spedire",
+    "Register pages send": {
+        "en": "Sending log pages",
+        "it": "Pagine del registro invii"
+    },
+    "Register sends": {
+        "en": "Sending log",
+        "it": "Registro invii"
+    },
+    "Request confirmation mockup before production": {
+        "en": "Require mockup confirmation before production",
+        "it": "Richiedi conferma mockup prima della produzione"
+    },
+    "Request confirmation mockup before shipment": {
+        "en": "Require mockup confirmation before shipment",
+        "it": "Richiedi conferma mockup prima della spedizione"
+    },
+    "Request tracking code to ship": {
+        "en": "Require tracking code to ship",
+        "it": "Richiedi codice di tracking per spedire"
+    },
     "Retry": "Riprova",
     "SEO description": "Descrizione SEO",
     "SEO title": "Titolo SEO",
@@ -124,21 +196,39 @@
     "Save Notifications": "Salva notifiche",
     "Save Settings": "Salva impostazioni",
     "Save Source": "Salva sorgente",
-    "Save the window": "Salva vetrina",
+    "Save the window": {
+        "en": "Save storefront",
+        "it": "Salva vetrina"
+    },
     "Search images": "Cerca immagini",
     "Search images by name": "Cerca immagini per nome",
     "Security of connection": "Sicurezza della connessione",
     "Send this preview": "Invia questa anteprima",
-    "Sending Tents": "Tentativi di invio",
+    "Sending Tents": {
+        "en": "Sending attempts",
+        "it": "Tentativi di invio"
+    },
     "Shop date and time": "Data e ora del negozio",
     "Show banners in home": "Mostra i banner in home",
     "Show preview": "Mostra anteprima",
     "Show the first eight products of the catalogue": "Mostra i primi otto prodotti del catalogo",
     "Show the introduction": "Mostra l’introduzione",
-    "Show the products listed": "Mostra i prodotti in evidenza",
-    "Showcase Languages": "Lingue della vetrina",
-    "Sign in for another attempt to send this email?": "Accodare un altro tentativo di invio per questa email?",
-    "Social reasons": "Ragione sociale",
+    "Show the products listed": {
+        "en": "Show featured products",
+        "it": "Mostra i prodotti in evidenza"
+    },
+    "Showcase Languages": {
+        "en": "Storefront languages",
+        "it": "Lingue della vetrina"
+    },
+    "Sign in for another attempt to send this email?": {
+        "en": "Queue another attempt to send this email?",
+        "it": "Accodare un altro tentativo di invio per questa email?"
+    },
+    "Social reasons": {
+        "en": "Company name",
+        "it": "Ragione sociale"
+    },
     "Source Koala": "Sorgente Koala",
     "Spacing": "Spaziatura",
     "Staff": "Personale",
@@ -149,18 +239,39 @@
     "TLS with server verification": "TLS con verifica del server",
     "TLS without server verification": "TLS senza verifica del server",
     "Taxes": "Fiscalità",
-    "Tentatives (": "Tentativi (",
-    "Testing SMTP": "Prova SMTP",
+    "Tentatives (": {
+        "en": "Attempts (",
+        "it": "Tentativi ("
+    },
+    "Testing SMTP": {
+        "en": "SMTP test",
+        "it": "Prova SMTP"
+    },
     "Text version": "Versione testo",
-    "The panel accepts signed packages when the supervisor is configured. The terminal mode reserves the installation and updates to the server.": "Il pannello accetta pacchetti firmati quando il supervisore è configurato. La modalità terminale riserva al server l’installazione e gli aggiornamenti.",
-    "The saved prices and the total to be paid remain unchanged.": "Cambia solo la visualizzazione. I prezzi salvati e il totale da pagare restano invariati.",
+    "The panel accepts signed packages when the supervisor is configured. The terminal mode reserves the installation and updates to the server.": {
+        "en": "The panel accepts signed packages when the supervisor is configured. Terminal mode reserves installation and updates for the server.",
+        "it": "Il pannello accetta pacchetti firmati quando il supervisore è configurato. La modalità terminale riserva al server l’installazione e gli aggiornamenti."
+    },
+    "The saved prices and the total to be paid remain unchanged.": {
+        "en": "Only the display changes. Saved prices and the total to pay remain unchanged.",
+        "it": "Cambia solo la visualizzazione. I prezzi salvati e il totale da pagare restano invariati."
+    },
     "Theme": "Tema",
     "Time zone": "Fuso orario",
     "Time zone and date format used throughout the store.": "Fuso orario e formato delle date usati in tutto il negozio.",
-    "Title of the home": "Titolo della home",
+    "Title of the home": {
+        "en": "Homepage title",
+        "it": "Titolo della home"
+    },
     "To set up": "Da configurare",
-    "Transfer cashed before shipment": "Bonifico incassato prima della spedizione",
-    "Type of titles": "Tipografia dei titoli",
+    "Transfer cashed before shipment": {
+        "en": "Bank transfer received before shipment",
+        "it": "Bonifico incassato prima della spedizione"
+    },
+    "Type of titles": {
+        "en": "Heading typography",
+        "it": "Tipografia dei titoli"
+    },
     "Updated Tracking": "Tracciamento aggiornato",
     "Use a MySQL user with read-only permissions on the Koala database.": "Usa un utente MySQL con permessi di sola lettura sul database Koala.",
     "Use an Italian or English ID present in Koala.": "Usa un ID italiano o inglese presente in Koala.",
@@ -168,8 +279,14 @@
     "User MySQL": "Utente MySQL",
     "VAT Preferences": "Preferenze IVA",
     "VAT class of new products": "Classe IVA dei nuovi prodotti",
-    "VAT rates included": "Prezzi IVA inclusa",
-    "Visibility and sections of the home": "Visibilità e sezioni della home",
+    "VAT rates included": {
+        "en": "Prices including VAT",
+        "it": "Prezzi IVA inclusa"
+    },
+    "Visibility and sections of the home": {
+        "en": "Homepage visibility and sections",
+        "it": "Visibilità e sezioni della home"
+    },
     "Year-month-day": "Anno-mese-giorno",
     "Yes": "Sì"
 }

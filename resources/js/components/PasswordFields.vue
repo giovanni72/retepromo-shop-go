@@ -5,13 +5,13 @@ import messagesIT from '../../translations/ui/shop.json';
 import FormInput from './FormInput.vue';
 
 const tr = useInterfaceLanguage(messagesIT);
-withDefaults(defineProps<{ label?: string; error?: string }>(), { label: 'Password' });
+defineProps<{ label?: string; error?: string }>();
 </script>
 
 <template>
     <FormInput
         id="password"
-        :label="label"
+        :label="label ?? tr('Password', 'Password')"
         name="password"
         type="password"
         autocomplete="new-password"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { commercialLabel } from '../../composables/shopNetwork';
 import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
@@ -113,7 +114,7 @@ async function save(event: SubmitEvent) {
             },
             renew: renew.value,
         });
-        logLine('ok', domain + ': contratto salvato');
+        logLine('ok', domain + ': ' + tr('contratto salvato', 'contract saved'));
         router.visit(window.location.pathname + window.location.search, { preserveScroll: true });
     } catch (e) {
         retry.value = false;
@@ -129,7 +130,8 @@ async function save(event: SubmitEvent) {
 <template>
     <div class="grid gap-3">
         <p class="font-medium text-zinc-900">
-            {{ store.contract.plan || 'Nessun piano' }} · {{ store.commercial || 'Da assegnare' }}
+            {{ store.contract.plan || tr('Nessun piano', 'No plan') }} ·
+            {{ commercialLabel(store.commercial || 'Da assegnare') }}
             {{ store.contract.ends }}
         </p>
         <p class="text-xs text-zinc-600">
@@ -164,7 +166,7 @@ async function save(event: SubmitEvent) {
             </p>
             <p>
                 {{ store.contract.included?.map((id) => labels[id]).join(' · ') }} ·
-                {{ store.contract.quotaMiB || 'Illimitato' }} MiB
+                {{ store.contract.quotaMiB || tr('Illimitato', 'Unlimited') }} MiB
             </p>
             <p>{{ sub.offer.support }} · {{ sub.offer.reason }}</p>
         </div>
@@ -220,7 +222,7 @@ async function save(event: SubmitEvent) {
                     </p>
                     <p>
                         {{ tr('Required modules ·') }}
-                        {{ recovery.target.included?.map((id) => labels[id]).join(' · ') || 'Nessuno' }}
+                        {{ recovery.target.included?.map((id) => labels[id]).join(' · ') || tr('Nessuno', 'None') }}
                     </p>
                     <label><FormCheckbox v-model="retry" /> {{ tr('Recognize the same intervention') }}</label>
                 </div>

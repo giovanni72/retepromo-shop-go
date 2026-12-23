@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 
 	"app/database/migrations"
 )
@@ -38,16 +39,16 @@ func Infrastructure(ctx context.Context) []Check {
 	defer cancel()
 	writer := db.From(ctx).Writer()
 	if _, err := writer.Exec(ctx, "SELECT 1"); err != nil {
-		return []Check{{"Database", Error, "Connessione al database non disponibile."}}
+		return []Check{{"Database", Error, lang.Get(ctx, "Database connection unavailable.")}}
 	}
-	return []Check{{"Database", OK, "Connessione riuscita."}, schema(ctx, writer)}
+	return []Check{{"Database", OK, lang.Get(ctx, "Connection successful.")}, schema(ctx, writer)}
 }
 
 func schema(ctx context.Context, writer *db.DB) Check {
-	const label = "Schema database"
+	label := lang.Get(ctx, "Database schema")
 	status, err := (db.Migrator{DB: writer, Migrations: migrations.All}).Status(ctx)
 	if err != nil {
-		return Check{label, Error, "Impossibile leggere lo stato delle migrazioni."}
+		return Check{label, Error, lang.Get(ctx, "The migration status could not be read.")}
 	}
 	pending := 0
 	lastRegistered := ""
@@ -60,19 +61,19 @@ func schema(ctx context.Context, writer *db.DB) Check {
 		}
 	}
 	if len(status) > 0 && status[len(status)-1].Name > lastRegistered {
-		return Check{label, Error, "Il database contiene migrazioni successive a quelle note a questa build."}
+		return Check{label, Error, lang.Get(ctx, "The database contains migrations newer than those known to this build.")}
 	}
 	if pending > 0 {
-		return Check{label, Error, fmt.Sprintf("Migrazioni da applicare: %d. Esegui laravel migrate:status per i dettagli.", pending)}
+		return Check{label, Error, fmt.Sprintf(lang.Get(ctx, "Migrations to apply: %d. Run laravel migrate:status for details."), pending)}
 	}
 	for _, table := range []string{"store_identity", "customer_field_policy", "shop_orders"} {
 		present, err := writer.Schema().HasTable(ctx, table)
 		if err != nil {
-			return Check{label, Error, "Impossibile verificare le tabelle essenziali."}
+			return Check{label, Error, lang.Get(ctx, "The essential tables could not be checked.")}
 		}
 		if !present {
-			return Check{label, Error, "Tabella essenziale mancante: " + table + "."}
+			return Check{label, Error, fmt.Sprintf(lang.Get(ctx, "Essential table missing: %s."), table)}
 		}
 	}
-	return Check{label, OK, "Migrazioni applicate e tabelle essenziali presenti."}
+	return Check{label, OK, lang.Get(ctx, "Migrations applied and essential tables present.")}
 }

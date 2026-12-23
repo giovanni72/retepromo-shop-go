@@ -234,7 +234,7 @@ func price(r *web.Request, input quoteInput, page *NativeQuote, draft *checkout.
 		return web.Abort(503)
 	}
 	if issue := result.Issue; issue != nil {
-		return reject(issue.SKU + " · " + shoplocale.Text(r, issue.Message, issue.English))
+		return reject(issue.SKU + " · " + issueMessage(r, issue))
 	}
 	if len(result.Goods) != len(in.Variants) || result.Quantity != total || result.MerchandiseQuantity != existing+int64(total) {
 		return web.Abort(503)
@@ -289,4 +289,16 @@ func price(r *web.Request, input quoteInput, page *NativeQuote, draft *checkout.
 		return renderNative(r, page)
 	}
 	return web.JSON(map[string]any{"revision": customization.Revision(snapshot, quantities, in.Variants), "rules_version": result.Version, "artwork_required": snapshot.ArtworkRequired, "quantity": total, "goods_net": fmt.Sprint(goodsNet), "goods_gross": fmt.Sprint(goods), "currency": tariff.Currency, "options": options})
+}
+
+// Module messages arrive in Italian and English. The English text is also the translation key.
+func issueMessage(r *web.Request, issue *protocol.Issue) string {
+	var available int
+	if _, err := fmt.Sscanf(issue.English, "You can add up to %d more pieces.", &available); err == nil {
+		return fmt.Sprintf(texts.Get(r, "You can add up to %d more pieces."), available)
+	}
+	if message := texts.Get(r, issue.English); message != issue.English {
+		return message
+	}
+	return shoplocale.Text(r, issue.Message, issue.English)
 }

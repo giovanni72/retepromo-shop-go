@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="Row extends Record<string, unknown>">
 import { Link } from '@inertiajs/vue3';
+import { useInterfaceLanguage } from '../composables/interfaceLanguage';
 import Icon from './Icon.vue';
 
 export interface DataTableColumn<Row> {
@@ -10,16 +11,14 @@ export interface DataTableColumn<Row> {
     sort?: { href: string; direction?: 'ascending' | 'descending' };
 }
 
-withDefaults(
-    defineProps<{
-        columns: DataTableColumn<Row>[];
-        rows: Row[];
-        rowKey: keyof Row & string;
-        caption?: string;
-        empty?: string;
-    }>(),
-    { empty: 'Nessun elemento da mostrare.' },
-);
+defineProps<{
+    columns: DataTableColumn<Row>[];
+    rows: Row[];
+    rowKey: keyof Row & string;
+    caption?: string;
+    empty?: string;
+}>();
+const t = useInterfaceLanguage({});
 
 defineSlots<
     {
@@ -75,7 +74,7 @@ const alignments = { left: 'text-left', center: 'text-center', right: 'text-righ
                             scope="col"
                             class="border-b border-zinc-200 px-4 py-2.5 text-right text-xs font-medium"
                         >
-                            <span class="sr-only">Azioni</span>
+                            <span class="sr-only">{{ t('Azioni', 'Actions') }}</span>
                         </th>
                     </tr>
                 </thead>
@@ -107,7 +106,9 @@ const alignments = { left: 'text-left', center: 'text-center', right: 'text-righ
                             :colspan="columns.length + ($slots.actions ? 1 : 0)"
                             class="px-4 py-10 text-center text-zinc-500"
                         >
-                            <slot name="empty">{{ empty }}</slot>
+                            <slot name="empty">{{
+                                empty ?? t('Nessun elemento da mostrare.', 'No items to show.')
+                            }}</slot>
                         </td>
                     </tr>
                 </tbody>

@@ -22,9 +22,9 @@ func Store(r *web.Request) *web.Response {
 	case err == nil:
 		inertia.Flash(r, "toast", lang.Get(r, "Request for installation accepted."))
 	case errors.Is(err, appupdates.ErrStale), errors.Is(err, releaseagent.ErrConflict):
-		inertia.Flash(r, "toast", map[string]string{"type": "error", "message": "Il candidato o lo stato è cambiato. Controlla di nuovo gli aggiornamenti."})
+		inertia.Flash(r, "toast", map[string]string{"type": "error", "message": lang.Get(r, "The candidate or its status changed. Check for updates again.")})
 	case errors.Is(err, releaseagent.ErrOffline):
-		inertia.Flash(r, "toast", map[string]string{"type": "error", "message": "Il supervisore degli aggiornamenti non è raggiungibile."})
+		inertia.Flash(r, "toast", map[string]string{"type": "error", "message": lang.Get(r, "The update supervisor is unreachable.")})
 	default:
 		return web.Fail(err)
 	}

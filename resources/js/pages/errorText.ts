@@ -1,7 +1,8 @@
-import { translator } from '../composables/translator';
-import messages from '../../translations/ui/errors.json';
-export function errorText(status: number, english: boolean, admin: boolean) {
-    const { text: t } = translator(() => (english ? 'en' : 'it'), messages);
+import type { translator } from '../composables/translator.ts';
+import type messages from '../../translations/ui/errors.json';
+
+export type ErrorTranslator = ReturnType<typeof translator<typeof messages>>['text'];
+export function errorText(status: number, t: ErrorTranslator, admin: boolean) {
     const titles: Record<number, string> = {
         400: t('Invalid request'),
         401: t('Sign in required'),

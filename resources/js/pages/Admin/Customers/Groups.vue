@@ -37,7 +37,7 @@ const path = '/admin/catalog/customer-groups';
     <PageHeader
         :title="tr('Customer groups')"
         back-href="/admin/catalog/customers"
-        back-label="Clienti"
+        :back-label="tr('Clienti', 'Customers')"
         :description="tr('Groups assigned to customers, with the default group and prices per quantity of each.')"
     >
         <template #actions>
@@ -49,11 +49,11 @@ const path = '/admin/catalog/customer-groups';
         :rows="groups.data"
         row-key="id"
         :columns="[
-            { key: 'name_it', label: 'Gruppo', rowHeader: true },
-            { key: 'id', label: 'Assegnazione' },
-            { key: 'tier_count', label: 'Prezzi per quantità' },
+            { key: 'name_it', label: tr('Gruppo', 'Group'), rowHeader: true },
+            { key: 'id', label: tr('Assegnazione', 'Assignment') },
+            { key: 'tier_count', label: tr('Prezzi per quantità', 'Prices by quantity') },
         ]"
-        caption="Gruppi clienti"
+        :caption="tr('Gruppi clienti', 'Customer groups')"
         :empty="tr('No customer group.')"
     >
         <template #cell-name_it="{ row: group }">

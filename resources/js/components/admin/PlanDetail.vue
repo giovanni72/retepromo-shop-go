@@ -42,7 +42,7 @@ function toggle(id: 'history' | 'archive') {
 </script>
 
 <template>
-    <article class="pb-6" :aria-label="'Dettaglio di ' + shownDraft(plan).terms.name">
+    <article class="pb-6" :aria-label="tr('Dettaglio di', 'Details of') + ' ' + shownDraft(plan).terms.name">
         <ShopHeader
             :name="shownDraft(plan).terms.name"
             :domain="plan.code"
@@ -63,7 +63,7 @@ function toggle(id: 'history' | 'archive') {
 
         <PropertyGroup :title="tr('Publication')">
             <PropertyRow :label="tr('Version')" :open="section === 'history'">
-                {{ plan.published ? 'Versione ' + plan.published : tr('Never published') }}
+                {{ plan.published ? tr('Versione', 'Version') + ' ' + plan.published : tr('Never published') }}
                 <template v-if="plan.published" #actions>
                     <Button
                         size="sm"

@@ -20,20 +20,38 @@
         "it": "Attivi"
     },
     "Active account": "Account attivo",
-    "Active phase": "Fasce attive",
-    "Add a band to change the price when the customer orders multiple pieces of the same product.": "Aggiungi una fascia per variare il prezzo quando il cliente ordina più pezzi dello stesso prodotto.",
+    "Active phase": {
+        "en": "Active tiers",
+        "it": "Fasce attive"
+    },
+    "Add a band to change the price when the customer orders multiple pieces of the same product.": {
+        "en": "Add a tier to change the price when the customer orders several pieces of the same product.",
+        "it": "Aggiungi una fascia per variare il prezzo quando il cliente ordina più pezzi dello stesso prodotto."
+    },
     "Add band": "Aggiungi fascia",
     "Add the first band": "Aggiungi la prima fascia",
     "Address book": "Rubrica indirizzi",
     "Addresses": "Indirizzi",
     "All": "Tutti",
-    "Anagrams, group and access of the new customer.": "Anagrafica, gruppo e accesso del nuovo cliente.",
-    "Analyst customer": "Anagrafica cliente",
-    "As the group appears in the panel and customers.": "Come il gruppo appare nel pannello e ai clienti.",
+    "Anagrams, group and access of the new customer.": {
+        "en": "Details, group and access of the new customer.",
+        "it": "Anagrafica, gruppo e accesso del nuovo cliente."
+    },
+    "Analyst customer": {
+        "en": "Customer details",
+        "it": "Anagrafica cliente"
+    },
+    "As the group appears in the panel and customers.": {
+        "en": "How the group appears in the panel and to customers.",
+        "it": "Come il gruppo appare nel pannello e ai clienti."
+    },
     "Assigned to new customers and used for guest prices.": "Assegnato ai nuovi clienti e usato per i prezzi degli ospiti.",
     "Assignment": "Assegnazione",
     "Assisted recovery": "Recupero assistito",
-    "Back to the chart": "Torna all’anagrafica",
+    "Back to the chart": {
+        "en": "Back to details",
+        "it": "Torna all’anagrafica"
+    },
     "Basic group": "Gruppo base",
     "Billing": "Fatturazione",
     "Billing details": "Dati di fatturazione",
@@ -72,9 +90,15 @@
     "Email to check": "Email da verificare",
     "Email verified": "Email verificata",
     "English name": "Nome inglese",
-    "Fill out the bands to see the preview.": "Compila le fasce per vedere l’anteprima.",
+    "Fill out the bands to see the preview.": {
+        "en": "Fill in the tiers to see the preview.",
+        "it": "Compila le fasce per vedere l’anteprima."
+    },
     "Filter customers": "Filtra clienti",
-    "For each product the quantities of its variants are added and the highest range is applied. Percentages of 0.01% with maximum two decimals.": "Per ogni prodotto si sommano le quantità delle sue varianti e si applica la fascia più alta raggiunta. Percentuali da 0,01% con massimo due decimali.",
+    "For each product the quantities of its variants are added and the highest range is applied. Percentages of 0.01% with maximum two decimals.": {
+        "en": "For each product, the quantities of its variants are added up and the highest tier reached applies. Percentages from 0.01%, with up to two decimals.",
+        "it": "Per ogni prodotto si sommano le quantità delle sue varianti e si applica la fascia più alta raggiunta. Percentuali da 0,01% con massimo due decimali."
+    },
     "From quantity": "Da quantità",
     "Give the code to the verified customer. It is valid for 30 minutes and can be used once.": "Consegna il codice al cliente verificato. Il codice vale 30 minuti e si usa una sola volta.",
     "Group": "Gruppo",
@@ -82,9 +106,18 @@
     "Group name, assignment to new customers and prices per quantity applied to its customers.": "Nome del gruppo, assegnazione ai nuovi clienti e prezzi per quantità applicati ai suoi clienti.",
     "Groups assigned to customers, with the default group and prices per quantity of each.": "Gruppi assegnati ai clienti, con il gruppo predefinito e i prezzi per quantità di ciascuno.",
     "Guests": "Ospiti",
-    "Historical orders": "Storico ordini",
-    "Historical page orders": "Pagine storico ordini",
-    "I confirm the elimination of the group": "Confermo l’eliminazione del gruppo",
+    "Historical orders": {
+        "en": "Order history",
+        "it": "Storico ordini"
+    },
+    "Historical page orders": {
+        "en": "Order history pages",
+        "it": "Pagine storico ordini"
+    },
+    "I confirm the elimination of the group": {
+        "en": "I confirm the deletion of the group",
+        "it": "Confermo l’eliminazione del gruppo"
+    },
     "I verified the customer’s identity": "Ho verificato l’identità del cliente",
     "Immediate access": "Accesso immediato",
     "Inactive": "Disattivato",
@@ -111,20 +144,36 @@
     "No customer group.": "Nessun gruppo clienti.",
     "No customers found.": "Nessun cliente trovato.",
     "No order registered.": "Nessun ordine registrato.",
-    "No quantity band": "Nessuna fascia di quantità",
+    "No quantity band": {
+        "en": "No quantity tier",
+        "it": "Nessuna fascia di quantità"
+    },
     "One-time code to help a verified customer reset their password.": "Codice monouso per aiutare un cliente verificato a reimpostare la password.",
     "Orders": "Ordini",
-    "Pages group customer": "Pagine gruppi cliente",
+    "Pages group customer": {
+        "en": "Customer group pages",
+        "it": "Pagine gruppi cliente"
+    },
     "Per page": "Per pagina",
     "Percentage change according to the pieces ordered by product.": "Variazione percentuale in base ai pezzi ordinati per prodotto.",
     "Preview prices": "Anteprima prezzi",
-    "Price list": "Prezzo di listino",
+    "Price list": {
+        "en": "List price",
+        "id": "adminCustomers.price_list",
+        "it": "Prezzo di listino"
+    },
     "Prices per quantity": "Prezzi per quantità",
     "Reactivate the account before creating a code.": "Riattiva l’account prima di generare un codice.",
     "Recovery code": "Codice di recupero",
     "Recovery code created": "Codice generato",
-    "Reduces price list": "Riduce il prezzo di listino",
-    "Reloading also applies to promotional prices.": "Il ricarico si applica anche ai prezzi promozionali.",
+    "Reduces price list": {
+        "en": "Reduces the list price",
+        "it": "Riduce il prezzo di listino"
+    },
+    "Reloading also applies to promotional prices.": {
+        "en": "The markup also applies to promotional prices.",
+        "it": "Il ricarico si applica anche ai prezzi promozionali."
+    },
     "Remove Data": "Rimuovi dati",
     "Remove customer billing data?": "Rimuovere i dati di fatturazione del cliente?",
     "Reopen the form": "Riapri la scheda",
@@ -133,18 +182,33 @@
         "it": "Revoca sessioni"
     },
     "Save Invoicing": "Salva fatturazione",
-    "Save analyst": "Salva anagrafica",
+    "Save analyst": {
+        "en": "Save customer details",
+        "it": "Salva anagrafica"
+    },
     "Save group": "Salva gruppo",
     "Search": "Cerca",
     "Select the code to copy it.": "Seleziona il codice per copiarlo.",
     "Status": "Stato",
     "Summary": "Riepilogo",
-    "The bands remain saved but are not applied.": "Le fasce restano salvate ma non vengono applicate.",
-    "The customer will have to access the already connected devices again.": "Il cliente dovrà accedere di nuovo sui dispositivi già collegati.",
-    "The elimination is definitive and cannot be canceled.": "L’eliminazione è definitiva e non può essere annullata.",
+    "The bands remain saved but are not applied.": {
+        "en": "The tiers remain saved but are not applied.",
+        "it": "Le fasce restano salvate ma non vengono applicate."
+    },
+    "The customer will have to access the already connected devices again.": {
+        "en": "The customer will have to sign in again on devices already connected.",
+        "it": "Il cliente dovrà accedere di nuovo sui dispositivi già collegati."
+    },
+    "The elimination is definitive and cannot be canceled.": {
+        "en": "Deletion is permanent and cannot be undone.",
+        "it": "L’eliminazione è definitiva e non può essere annullata."
+    },
     "The maximum discount is 100%.": "Lo sconto massimo è del 100%.",
     "Tiers": "Fasce",
-    "Turn off": "Fasce disattivate",
+    "Turn off": {
+        "en": "Tiers disabled",
+        "it": "Fasce disattivate"
+    },
     "Type": {
         "en": "Type",
         "id": "adminCustomers.type",

@@ -91,7 +91,7 @@ func save(r *web.Request, remove bool) *web.Response {
 		if path.attribute == 0 && input.AttributeID < 1 {
 			invalid.Add("attribute_id", lang.Get(r, "Choose an attribute to be assigned."))
 		}
-		catalog.CheckAttributeValue(&invalid, "", input.AttributeValue)
+		catalog.CheckAttributeValue(r, &invalid, "", input.AttributeValue)
 	}
 	if len(invalid) != 0 {
 		if remove {
@@ -149,7 +149,7 @@ func save(r *web.Request, remove bool) *web.Response {
 	if path.attribute == 0 {
 		path.attribute = input.AttributeID
 	}
-	return web.Redirect(path.editorURL()).With("attribute_notice", "Modifiche salvate.")
+	return web.Redirect(path.editorURL()).With("attribute_notice", lang.Get(r, "Changes saved."))
 }
 
 func writeValue(ctx context.Context, path assignmentPath, rows *db.Query, input catalog.AttributeValue) error {

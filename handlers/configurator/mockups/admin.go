@@ -61,7 +61,7 @@ func Store(r *web.Request) *web.Response {
 	if input.Action == "upload" {
 		input.Caption = strings.TrimSpace(input.Caption)
 		var invalid validation.Errors
-		catalog.CheckText(&invalid, "mockup", input.Caption, 500, false, false)
+		catalog.CheckText(r, &invalid, "mockup", input.Caption, 500, false, false)
 		if len(invalid) > 0 {
 			return web.InvalidErrors(invalid)
 		}
@@ -116,7 +116,7 @@ func Store(r *web.Request) *web.Response {
 			}
 			notes := strings.TrimSpace(input.Notes)
 			var invalid validation.Errors
-			catalog.CheckText(&invalid, "mockup", notes, 1500, true, true)
+			catalog.CheckText(ctx, &invalid, "mockup", notes, 1500, true, true)
 			if len(invalid) > 0 {
 				return catalog.Invalid("mockup", lang.Get(r, "Enter a valid note of up to 1500 characters."))
 			}

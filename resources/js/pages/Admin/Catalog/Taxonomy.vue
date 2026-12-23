@@ -27,7 +27,7 @@ const props = defineProps<{
     notice: string | null;
 }>();
 const category = computed(() => props.kind === 'categories');
-const title = computed(() => (category.value ? 'Categorie' : 'Marchi'));
+const title = computed(() => (category.value ? tr('Categorie', 'Categories') : tr('Marchi', 'Brands')));
 const can = useAdminPermissions();
 const status = ref(props.filters.status);
 const children = computed(() => {
@@ -85,9 +85,9 @@ const children = computed(() => {
                 name="status"
                 :label="tr('Status')"
                 :options="[
-                    { value: '', label: 'Tutti' },
-                    { value: 'active', label: 'Attivi' },
-                    { value: 'inactive', label: 'Disattivati' },
+                    { value: '', label: tr('Tutti', 'All items') },
+                    { value: 'active', label: tr('Attivi', 'Active entries') },
+                    { value: 'inactive', label: tr('Disattivati', 'Inactive entries') },
                 ]"
             />
             <div class="flex min-h-11 items-center gap-3">
@@ -119,7 +119,7 @@ const children = computed(() => {
         <CatalogPager
             v-if="rows.last_page > 1"
             :page="rows"
-            :label="'Pagine ' + title.toLowerCase()"
+            :label="tr('Pagine', 'Pages') + ' ' + title.toLowerCase()"
             :preserve-scroll="false"
         />
     </Card>

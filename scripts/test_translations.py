@@ -56,9 +56,46 @@ class InventoryTest(unittest.TestCase):
         from translations import direct_message, placeholders
         for call in ['web.Invalid("key", "Testo")', 'catalog.Invalid(field, fmt.Sprintf("Errore %d", n))', 'inertia.Flash(r, "toast", "Salvato.")']:
             self.assertIsNotNone(direct_message.search(call))
-        self.assertIsNone(direct_message.search('web.Invalid("key", lang.Get(r, "Error"))'))
+        for call in [
+            'return Invalid("key", "Testo")',
+            'issues.Add("revision", "Riapri la scheda.")',
+            'inertia.Flash(r, "toast", inertia.Props{"message": "Lotto in coda."})',
+            'web.Redirect(path).With("attribute_notice", "Salvato.")',
+        ]:
+            self.assertIsNotNone(direct_message.search(call), call)
+        for call in [
+            'web.Invalid("key", lang.Get(r, "Error"))',
+            'func Invalid(field, message string) error {',
+            'cache.Add(r, "customer-access:"+grant, true, life)',
+            'issues.Add("revision", lang.Get(r, "Reopen the form."))',
+            'web.Redirect(path).With("attribute_notice", lang.Get(r, "Saved."))',
+        ]:
+            self.assertIsNone(direct_message.search(call), call)
         self.assertNotEqual(placeholders("%s %d"), placeholders("%d %s"))
         self.assertEqual(placeholders(":a :b"), placeholders(":b :a"))
+
+    def test_direct_interface_labels(self):
+        from translations import direct_labels
+        italian = {"Prodotti", "Riapri il metodo", "Attivo"}
+        for source in [
+            '<template><Page back-label="Prodotti" /></template>',
+            '<template><p>\n  Attivo\n</p></template>',
+            "const options = [{ value: '', label: 'Prodotti' }];",
+        ]:
+            self.assertEqual(len(direct_labels(source, italian)), 1, source)
+        for source in [
+            """<template><Page :back-label="tr('Prodotti', 'Products')" /></template>""",
+            "<template><p>{{ tr('Attivo', 'Active') }}</p></template>",
+            "const channel = { value: 'Prodotti', label: tr('Prodotti', 'Products') };",
+        ]:
+            self.assertEqual(direct_labels(source, italian), [], source)
+
+    def test_constant_keys(self):
+        from translations import missing_keys
+        source = 'return lang.Get(r, catalog.LimitMessage) + lang.Get(ctx, "Saved.") + lang.Get(ctx, key)'
+        constants = {"LimitMessage": {"Limite raggiunto."}}
+        self.assertEqual(list(missing_keys(source, constants, {"Saved.": "Salvato."})), ["Limite raggiunto."])
+        self.assertEqual(list(missing_keys(source, constants, {"Saved.": "", "Limite raggiunto.": ""})), [])
 
 
 if __name__ == "__main__":

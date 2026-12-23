@@ -90,7 +90,7 @@ func save(r *web.Request, id int64, form input, native bool) (int64, error) {
 	if form.Enabled != nil {
 		enabled = *form.Enabled
 	}
-	rows, err := validate(form, enabled)
+	rows, err := validate(r, form, enabled)
 	if err != nil {
 		return 0, err
 	}
@@ -162,18 +162,18 @@ func percentagePoints(value string) (int64, bool) {
 	return points, err == nil
 }
 
-func validate(form input, enabled bool) ([]db.Values, error) {
+func validate(ctx context.Context, form input, enabled bool) ([]db.Values, error) {
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "name_it", form.NameIT, 120, true, false)
-	catalog.CheckText(&invalid, "name_en", form.NameEN, 120, true, false)
+	catalog.CheckText(ctx, &invalid, "name_it", form.NameIT, 120, true, false)
+	catalog.CheckText(ctx, &invalid, "name_en", form.NameEN, 120, true, false)
 	switch {
 	case len(form.Tiers) > maxTiers:
-		invalid.Add("tiers", "Puoi configurare fino a 30 fasce.")
+		invalid.Add("tiers", lang.Get(ctx, "You can configure up to 30 tiers."))
 	case enabled && len(form.Tiers) == 0:
 		if form.Markup {
-			invalid.Add("tiers", "Aggiungi almeno una fascia per attivare i ricarichi.")
+			invalid.Add("tiers", lang.Get(ctx, "Add at least one tier to enable markups."))
 		} else {
-			invalid.Add("tiers", "Aggiungi almeno una fascia per attivare gli sconti.")
+			invalid.Add("tiers", lang.Get(ctx, "Add at least one tier to enable discounts."))
 		}
 	}
 	seen := map[int]bool{}
@@ -181,15 +181,15 @@ func validate(form input, enabled bool) ([]db.Values, error) {
 	for _, tier := range form.Tiers {
 		rate, valid := percentagePoints(tier.Percentage)
 		if !valid || rate < 1 {
-			invalid.Add("tiers", "Inserisci una percentuale positiva con al massimo due decimali.")
+			invalid.Add("tiers", lang.Get(ctx, "Enter a positive percentage with up to two decimals."))
 			break
 		}
 		if !form.Markup && rate > 10000 {
-			invalid.Add("tiers", "Inserisci percentuali da 0,01% a 100%.")
+			invalid.Add("tiers", lang.Get(ctx, "Enter percentages from 0.01% to 100%."))
 			break
 		}
 		if tier.MinimumQuantity < 1 || tier.MinimumQuantity > catalog.MaxQuantity || seen[tier.MinimumQuantity] {
-			invalid.Add("tiers", "Usa quantità distinte da 1 a 999999.")
+			invalid.Add("tiers", lang.Get(ctx, "Use distinct quantities from 1 to 999999."))
 			break
 		}
 		seen[tier.MinimumQuantity] = true
@@ -215,7 +215,7 @@ func checkNames(ctx context.Context, group customergroups.Group, form input) err
 			return err
 		}
 		if exists {
-			invalid.Add(name.field, "Esiste già un gruppo con questo nome.")
+			invalid.Add(name.field, lang.Get(ctx, "A group with this name already exists."))
 		}
 	}
 	if len(invalid) > 0 {

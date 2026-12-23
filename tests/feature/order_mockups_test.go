@@ -316,6 +316,18 @@ func TestOrderMockupReview(t *testing.T) {
 	shop.Post(link, confirm).AssertStatus(410)
 
 	link = invite(3)
+	for _, tc := range []struct{ locale, button string }{
+		{"en", "I approve the mockup"},
+		{"fr", "Je confirme la maquette"},
+		{"de", "Entwurf freigeben"},
+		{"es", "Confirmo la maqueta"},
+		{"it", "Confermo il mockup"},
+	} {
+		if _, err := db.Exec(ctx, `UPDATE shop_orders SET snapshot=jsonb_set(snapshot,'{locale}',to_jsonb(?::text)) WHERE cart_id=5`, tc.locale); err != nil {
+			t.Fatal(err)
+		}
+		shop.Get(link).AssertOK().AssertSee(tc.button).AssertSee(`lang="` + tc.locale + `"`)
+	}
 	shop.Post(link, confirm).AssertOK().AssertSee("Mockup confermato")
 	guest.Get(url).AssertProp("order.customer_proof", "confirmed").AssertPropMissing("proof.notes")
 	response["version"] = 4

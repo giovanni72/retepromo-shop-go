@@ -26,7 +26,12 @@ const importTypes = computed(() => {
         },
         {
             available: categories || brands,
-            title: categories && brands ? tr('Categories and brands') : categories ? 'Categorie' : 'Marchi',
+            title:
+                categories && brands
+                    ? tr('Categories and brands')
+                    : categories
+                      ? tr('Categorie', 'Categories')
+                      : tr('Marchi', 'Brands'),
             description:
                 categories && brands
                     ? tr('Import the tree of categories or brands with its logos, if available.')
@@ -55,13 +60,23 @@ const importTypes = computed(() => {
                 <PageNav
                     :label="tr('Koala import')"
                     :items="[
-                        { label: 'Panoramica', href: koalaImportRoutes.index, exact: true },
-                        { label: 'Prodotti', href: koalaImportRoutes.products },
+                        { label: tr('Panoramica', 'Overview'), href: koalaImportRoutes.index, exact: true },
+                        { label: tr('Prodotti', 'Products'), href: koalaImportRoutes.products },
                         ...(can('categories.write', 'brands.write')
-                            ? [{ label: 'Categorie e marchi', href: koalaImportRoutes.taxonomy }]
+                            ? [
+                                  {
+                                      label: tr('Categorie e marchi', 'Categories and brands'),
+                                      href: koalaImportRoutes.taxonomy,
+                                  },
+                              ]
                             : []),
                         ...(can('integrations.read')
-                            ? [{ label: 'Impostazioni sorgente', href: koalaImportRoutes.settings }]
+                            ? [
+                                  {
+                                      label: tr('Impostazioni sorgente', 'Source settings'),
+                                      href: koalaImportRoutes.settings,
+                                  },
+                              ]
                             : []),
                     ]"
                 />

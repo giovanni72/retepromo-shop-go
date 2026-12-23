@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../composables/interfaceLanguage';
 import { usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref, toRaw, watch } from 'vue';
 
 import Toast from './Toast.vue';
 import { dismissToast, showToast, toast, toasts } from './toast';
+const tr = useInterfaceLanguage({});
 
 const page = usePage();
 
@@ -48,7 +50,7 @@ onMounted(() => {
 
 <template>
     <section
-        aria-label="Notifiche"
+        :aria-label="tr('Notifiche', 'Notifications')"
         aria-live="polite"
         :class="
             mounted

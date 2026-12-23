@@ -34,7 +34,7 @@ func Store(r *web.Request) *web.Response {
 	}
 	body := strings.TrimSpace(input.Body)
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "body", body, 2000, true, true)
+	catalog.CheckText(r, &invalid, "body", body, 2000, true, true)
 	if len(invalid) > 0 {
 		return web.InvalidErrors(invalid)
 	}

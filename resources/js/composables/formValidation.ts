@@ -41,19 +41,25 @@ export function addressLabelError(value: string, text: Translate = italian) {
     if (/\p{Cc}/u.test(label)) return text('Rimuovi i caratteri non validi.', 'Remove invalid characters.');
 }
 
-export function couponCodeError(value: string) {
+export function couponCodeError(value: string, text: Translate = italian) {
     if (!/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(value.trim().toUpperCase()))
-        return 'Usa fino a 40 lettere, numeri, trattini o underscore, iniziando con una lettera o un numero.';
+        return text(
+            'Usa fino a 40 lettere, numeri, trattini o underscore, iniziando con una lettera o un numero.',
+            'Use up to 40 letters, numbers, hyphens or underscores, starting with a letter or number.',
+        );
 }
 
-export function discountError(raw: string, kind: string) {
+export function discountError(raw: string, kind: string, text: Translate = italian) {
     const value = raw.trim().replace(',', '.');
     if (
         !/^[0-9]{1,10}(\.[0-9]{1,2})?$/.test(value) ||
         Number(value) <= 0 ||
         (kind === 'percent' && Number(value) > 100)
     )
-        return 'Inserisci un importo positivo o una percentuale fino al 100%.';
+        return text(
+            'Inserisci un importo positivo o una percentuale fino al 100%.',
+            'Enter a positive amount or a percentage up to 100%.',
+        );
 }
 
 export function productIdentity(field: 'model' | 'slug', raw: string) {
@@ -61,11 +67,14 @@ export function productIdentity(field: 'model' | 'slug', raw: string) {
     return field === 'model' ? value.toUpperCase() : value.toLowerCase();
 }
 
-export function productIdentityError(field: 'model' | 'slug', raw: string) {
+export function productIdentityError(field: 'model' | 'slug', raw: string, text: Translate = italian) {
     const value = productIdentity(field, raw);
     if (field === 'model') {
         if (!/^[A-Z0-9][A-Z0-9._/+-]{0,63}$/.test(value))
-            return 'Inserisci un codice modello valido, fino a 64 caratteri.';
+            return text(
+                'Inserisci un codice modello valido, fino a 64 caratteri.',
+                'Enter a valid model code of up to 64 characters.',
+            );
     } else if (value.length > 160 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(value))
-        return 'Usa lettere minuscole, numeri e trattini.';
+        return text('Usa lettere minuscole, numeri e trattini.', 'Use lowercase letters, numbers and hyphens only.');
 }

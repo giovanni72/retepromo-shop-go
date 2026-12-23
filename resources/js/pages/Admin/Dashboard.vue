@@ -18,7 +18,7 @@ import type { Space } from '../../components/dashboard/mediaSpace';
 import SalesHistory, { type SalesHistory as SalesData } from '../../components/dashboard/SalesHistory.vue';
 import type { IconName } from '../../components/icons';
 import StatusLabel from '../../components/orders/StatusLabel.vue';
-import { orderStatus, type Order } from '../../types/orders';
+import { englishOrderStatus, orderStatus, type Order } from '../../types/orders';
 const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
@@ -285,7 +285,10 @@ const regionalDate = useRegionalDate();
                         </div>
                         <div class="flex flex-wrap items-center gap-3">
                             <StatusLabel
-                                :name="order.display_status?.name_it ?? orderStatus[order.status]"
+                                :name="
+                                    order.display_status?.name_it ??
+                                    tr(orderStatus[order.status], englishOrderStatus[order.status])
+                                "
                                 :color="order.display_status?.color"
                             />
                             <span class="font-semibold tabular-nums text-zinc-950 sm:min-w-20 sm:text-right">{{

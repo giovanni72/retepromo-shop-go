@@ -322,7 +322,7 @@ function checkAvailability(field: IdentityField) {
     }
 }
 function identityError(field: IdentityField) {
-    const local = productIdentityError(field, form[field]);
+    const local = productIdentityError(field, form[field], tr);
     if (local) return local;
     if (productIdentity(field, form[field]) !== rejected.value[field]) return;
     return field === 'model' ? modelCheck.errors.model : slugCheck.errors.slug;
@@ -432,7 +432,16 @@ function save() {
     )
         return;
     const removals = form.variants.filter((row) => row.remove).length;
-    if (removals && !window.confirm(`Confermi il salvataggio del prodotto e l’eliminazione di ${removals} varianti?`))
+    if (
+        removals &&
+        !window.confirm(
+            tr(
+                'Confermi il salvataggio del prodotto e l’eliminazione di :a varianti?',
+                'Save the product and delete :a variants?',
+                { a: removals },
+            ),
+        )
+    )
         return;
     form.clearErrors();
     submittedVariants.value = form.variants
@@ -467,7 +476,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
 <template>
     <Head :title="title" />
     <div class="flex w-full min-w-0 flex-col gap-6">
-        <PageHeader :title="editing ? product.name : title" :back-href="path" back-label="Prodotti">
+        <PageHeader :title="editing ? product.name : title" :back-href="path" :back-label="tr('Prodotti', 'Products')">
             <template v-if="editing" #badges>
                 <Badge :variant="product.status === 'published' ? 'cielo' : 'sabbia'" dot>
                     {{ product.status === 'published' ? tr('Published') : tr('Draft') }}
@@ -619,10 +628,27 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             :label="tr('Type of promotion')"
                                             :error="errors['promotion.mode']"
                                             :options="[
-                                                { value: 'fixed', label: 'Prezzo speciale fisso' },
-                                                { value: 'percent', label: 'Sconto percentuale' },
+                                                {
+                                                    value: 'fixed',
+                                                    label: tr('Prezzo speciale fisso', 'Fixed special price'),
+                                                },
+                                                {
+                                                    value: 'percent',
+                                                    label: tr('Sconto percentuale', 'Percentage discount'),
+                                                },
                                                 ...(hasOptions || form.promotion.mode === 'variant'
-                                                    ? [{ value: 'variant', label: 'Prezzo per singola variante' }]
+                                                    ? [
+                                                          {
+                                                              value: 'variant',
+                                                              label: tr(
+                                                                  tr(
+                                                                      'Prezzo per singola variante',
+                                                                      'Price per variant',
+                                                                  ),
+                                                                  'Price per variant',
+                                                              ),
+                                                          },
+                                                      ]
                                                     : []),
                                             ]"
                                         />
@@ -636,7 +662,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                                     ? tr('Fixed price or percentage')
                                                     : form.promotion.mode === 'percent'
                                                       ? tr('Discount (%)')
-                                                      : 'Prezzo speciale (' + currency + ')'
+                                                      : tr('Prezzo speciale', 'Special price') + ' (' + currency + ')'
                                             "
                                             inputmode="decimal"
                                             :error="errors['promotion.value']"
@@ -728,7 +754,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                 name="tax_class_id"
                                 :label="tr('Tax class')"
                                 :model-value="String(form.tax_class_id ?? '')"
-                                :options="choiceOptions(references.taxClasses, 'Nessuna')"
+                                :options="choiceOptions(references.taxClasses, tr('Nessuna', 'No selection'))"
                                 :error="errors.tax_class_id"
                                 @update:model-value="form.tax_class_id = Number($event ?? 0) || null"
                             />
@@ -786,8 +812,12 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     name="price"
                                     :label="
                                         priceMode === 'inclusive'
-                                            ? `Prezzo unitario IVA inclusa (${currency})`
-                                            : `Prezzo unitario IVA esclusa (${currency})`
+                                            ? tr('Prezzo unitario IVA inclusa (:a)', 'Unit price including VAT (:a)', {
+                                                  a: currency,
+                                              })
+                                            : tr('Prezzo unitario IVA esclusa (:a)', 'Unit price excluding VAT (:a)', {
+                                                  a: currency,
+                                              })
                                     "
                                     inputmode="decimal"
                                     :error="errors.price"
@@ -905,7 +935,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     name="category_id"
                                     :label="tr('Primary category')"
                                     :model-value="String(form.category_id ?? '')"
-                                    :options="choiceOptions(references.categories, 'Nessuna')"
+                                    :options="choiceOptions(references.categories, tr('Nessuna', 'No selection'))"
                                     :error="errors.category_id"
                                     @update:model-value="changePrimaryCategory"
                                 />
@@ -964,7 +994,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                                             c.id !== form.category_id &&
                                                             (c.id === id || !form.category_ids.includes(c.id)),
                                                     ),
-                                                    'Scegli',
+                                                    tr('Scegli', 'Choose'),
                                                 )
                                             "
                                             @update:model-value="form.category_ids[index] = Number($event)"
@@ -1023,7 +1053,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     <input type="hidden" name="gallery[]" :value="image" />
                                     <img
                                         :src="previewUrl(image)"
-                                        :alt="`Immagine galleria ${index + 1}`"
+                                        :alt="tr('Immagine galleria :a', 'Gallery image :a', { a: index + 1 })"
                                         class="aspect-[4/3] w-full bg-sabbia-100 object-contain"
                                     />
                                     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 py-2 text-sm">
@@ -1045,7 +1075,11 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             name="editor_action"
                                             formnovalidate
                                             variant="text"
-                                            :aria-label="`Sposta prima l’immagine ${index + 1}`"
+                                            :aria-label="
+                                                tr('Sposta prima l’immagine :a', 'Move image :a before', {
+                                                    a: index + 1,
+                                                })
+                                            "
                                             :disabled="index === 0"
                                             :value="'gallery-before:' + index"
                                             @click="enhanced && moveImage(index, -1)"
@@ -1057,7 +1091,9 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             name="editor_action"
                                             formnovalidate
                                             variant="text"
-                                            :aria-label="`Sposta dopo l’immagine ${index + 1}`"
+                                            :aria-label="
+                                                tr('Sposta dopo l’immagine :a', 'Move image :a after', { a: index + 1 })
+                                            "
                                             :disabled="index === form.gallery.length - 1"
                                             :value="'gallery-after:' + index"
                                             @click="enhanced && moveImage(index, 1)"
@@ -1069,7 +1105,9 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                             name="editor_action"
                                             formnovalidate
                                             variant="danger-text"
-                                            :aria-label="`Rimuovi l’immagine ${index + 1}`"
+                                            :aria-label="
+                                                tr('Rimuovi l’immagine :a', 'Remove image :a', { a: index + 1 })
+                                            "
                                             :value="'gallery-remove:' + index"
                                             @click="enhanced && form.gallery.splice(index, 1)"
                                         >
@@ -1126,7 +1164,7 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     :id="`option-${index}`"
                                     :name="`option_ids[${index}]`"
                                     :key="index"
-                                    :label="`Opzione ${index + 1}`"
+                                    :label="tr('Opzione :a', 'Option :a', { a: index + 1 })"
                                     :model-value="String(selected || 0)"
                                     :options="optionChoices"
                                     :disabled="variantCount > 0 || form.variants.length > 0"

@@ -141,7 +141,7 @@ defineExpose({ open });
                     <ModelInput
                         id="quick-url"
                         v-model="quick.tracking_url"
-                        label="Link tracking HTTPS"
+                        :label="tr('Link tracking HTTPS', 'HTTPS tracking link')"
                         maxlength="2048"
                     />
                 </template>

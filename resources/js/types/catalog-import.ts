@@ -1,3 +1,4 @@
+import { interfaceText as t } from '../composables/interfaceText.ts';
 export const koalaImportRoutes = {
     index: '/admin/catalog/import/koala',
     products: '/admin/catalog/products/import/koala',
@@ -37,15 +38,31 @@ export type ImportItem = {
 };
 
 export const jobStates: Record<JobState, string> = {
-    queued: 'In coda',
-    running: 'In lavorazione',
-    paused: 'Sospesa',
-    completed: 'Terminata',
+    get queued() {
+        return t('In coda', 'Queued');
+    },
+    get running() {
+        return t('In lavorazione', 'In progress');
+    },
+    get paused() {
+        return t('Sospesa', 'Suspended');
+    },
+    get completed() {
+        return t('Terminata', 'Finished');
+    },
 };
 
 export const itemStates: Record<ItemState, string> = {
-    pending: 'In attesa',
-    imported: 'Importati',
-    skipped: 'Già ricevuti',
-    failed: 'Errori',
+    get pending() {
+        return t('In attesa', 'Pending');
+    },
+    get imported() {
+        return t('Importati', 'Imported');
+    },
+    get skipped() {
+        return t('Già ricevuti', 'Already received');
+    },
+    get failed() {
+        return t('Errori', 'Errors');
+    },
 };

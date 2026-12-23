@@ -40,7 +40,13 @@ const props = defineProps<{
     settings: PlanSettings;
     floor: number;
 }>();
-const tabs = ['Generale', 'Prezzi e prova', 'Limiti', 'Moduli ed extra', 'Anteprima'];
+const tabs = [
+    tr('Generale', 'General'),
+    tr('Prezzi e prova', 'Prices and trial'),
+    tr('Limiti', 'Limits'),
+    tr('Moduli ed extra', 'Modules and extras'),
+    tr('Anteprima', 'Preview'),
+];
 const tab = ref(0),
     search = ref(''),
     filter = ref<PlanFilter>('active'),
@@ -208,7 +214,10 @@ function valid() {
     const invalid = form.value?.querySelector<HTMLInputElement>(':invalid');
     if (invalid) {
         tab.value = Number(invalid.closest('[data-tab]')?.getAttribute('data-tab') ?? 0);
-        error.value = 'Verifica il campo ' + (invalid.labels?.[0]?.textContent?.trim() ?? 'evidenziato');
+        error.value =
+            tr('Verifica il campo', 'Check the field') +
+            ' ' +
+            (invalid.labels?.[0]?.textContent?.trim() ?? 'evidenziato');
         requestAnimationFrame(() => invalid.reportValidity());
         return false;
     }
@@ -224,15 +233,24 @@ function valid() {
             if (rate.mode === 'fixed' && rate.cents <= 0) {
                 tab.value = 1;
                 error.value =
-                    'Per il canone ' +
+                    tr('Per il canone', 'For the fee') +
+                    ' ' +
                     periods[k].toLowerCase() +
-                    ' inserisci un importo positivo o seleziona Gratuito.';
+                    ' ' +
+                    tr(
+                        'inserisci un importo positivo o seleziona Gratuito.',
+                        'enter a positive amount or select Free.',
+                    );
                 return false;
             }
             if (promo && (promo.until < promo.from || promo.cents >= rate.cents)) {
                 tab.value = 1;
                 error.value =
-                    'Verifica le date e inserisci un prezzo promozionale inferiore al canone ' +
+                    tr(
+                        'Verifica le date e inserisci un prezzo promozionale inferiore al canone',
+                        'Check the dates and enter a promotional price lower than the fee',
+                    ) +
+                    ' ' +
                     periods[k].toLowerCase() +
                     '.';
                 return false;
@@ -241,7 +259,15 @@ function valid() {
         for (const [id, b] of Object.entries(terms.value.packs)) {
             if (terms.value.limits[b.resource].value === null) {
                 tab.value = 3;
-                error.value = 'Il pacchetto ' + id + ' richiede un limite finito per ' + resources[b.resource] + '.';
+                error.value =
+                    tr('Il pacchetto', 'The package') +
+                    ' ' +
+                    id +
+                    ' ' +
+                    tr('richiede un limite finito per', 'requires a finite limit for') +
+                    ' ' +
+                    resources[b.resource] +
+                    '.';
                 return false;
             }
         }
@@ -264,10 +290,10 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
             settings: action === 'settings' ? settings.value : undefined,
         });
         const outcome = {
-            draft: 'Bozza salvata.',
-            publish: 'Versione pubblicata.',
-            archive: 'Piano archiviato.',
-            settings: 'Impostazioni salvate.',
+            draft: tr('Bozza salvata.', 'Draft saved.'),
+            publish: tr('Versione pubblicata.', 'Version published.'),
+            archive: tr('Piano archiviato.', 'Plan archived.'),
+            settings: tr('Impostazioni salvate.', 'Settings saved.'),
         }[action];
         router.reload({
             only: ['plans', 'settings', 'available'],
@@ -279,7 +305,11 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                 notice.value = outcome;
                 if (result?.publicPending)
                     notice.value +=
-                        ' Aggiornamento del sito pubblico in attesa. Il centrale riproverà automaticamente.';
+                        ' ' +
+                        tr(
+                            'Aggiornamento del sito pubblico in attesa. Il centrale riproverà automaticamente.',
+                            'Public site update pending. The central system will retry automatically.',
+                        );
             },
             onFinish: () => {
                 busy.value = false;
@@ -388,7 +418,7 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                         </PlanDetail>
                         <section v-if="screen === 'edit' && draft">
                             <h2 class="border-b border-zinc-300 px-4 py-3">
-                                {{ editing ? 'Modifica ' + editing.code : tr('New draft') }}
+                                {{ editing ? tr('Modifica', 'Edit') + ' ' + editing.code : tr('New draft') }}
                             </h2>
                             <nav
                                 class="flex flex-wrap gap-x-5 border-b border-zinc-300 bg-zinc-50 px-4"
@@ -467,7 +497,7 @@ async function submit(action: 'draft' | 'publish' | 'archive' | 'settings') {
                                     <template v-if="terms.rates[k]?.mode === 'fixed'">
                                         <PlanPrice
                                             v-model="terms.rates[k]!.cents"
-                                            :label="'Canone ' + name.toLowerCase()" />
+                                            :label="tr('Canone', 'Plan fee') + ' ' + name.toLowerCase()" />
                                         <Button
                                             variant="secondary"
                                             @click="

@@ -54,13 +54,13 @@ onUnmounted(() => controller?.abort());
 watch(references, load);
 
 const labels = {
-    over: 'Quota superata',
-    full: 'Spazio esaurito',
+    over: tr('Quota superata', 'Quota exceeded'),
+    full: tr('Spazio esaurito', 'No space left'),
     warning: 'In esaurimento',
-    normal: 'Regolare',
-    unlimited: 'Senza limite',
-    missing: 'Non disponibile',
-    pending: 'In attesa',
+    normal: tr('Regolare', 'Normal'),
+    unlimited: tr('Senza limite', 'No limit'),
+    missing: tr('Non disponibile', 'Unavailable'),
+    pending: tr('In attesa', 'Pending'),
 };
 const rank = { over: 0, full: 1, warning: 2, missing: 3, normal: 4, unlimited: 5, pending: 6 };
 const rows = computed(() =>

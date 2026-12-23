@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/cookie"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/pagination"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
@@ -105,7 +106,7 @@ func Index(r *web.Request) *web.Response {
 	if !filters.mockupEnabled {
 		filters.Mockup = ""
 	}
-	issues := filters.validate(savedSize)
+	issues := filters.validate(r, savedSize)
 	page := pagination.New([]orderRow{}, 0, r.Page(filters.pageSize))
 	if len(issues) == 0 {
 		page, err = readOrderArchive(r, filters, r.Page(filters.pageSize))
@@ -132,65 +133,65 @@ func Index(r *web.Request) *web.Response {
 	return response
 }
 
-func (f *orderFilters) validate(savedSize string) validation.Errors {
+func (f *orderFilters) validate(ctx context.Context, savedSize string) validation.Errors {
 	issues := validation.Errors{}
-	catalog.CheckText(&issues, "q", f.Search, 40, false, false)
-	catalog.CheckText(&issues, "reference", f.Reference, 120, false, false)
-	catalog.CheckText(&issues, "customer", f.Customer, 120, false, false)
+	catalog.CheckText(ctx, &issues, "q", f.Search, 40, false, false)
+	catalog.CheckText(ctx, &issues, "reference", f.Reference, 120, false, false)
+	catalog.CheckText(ctx, &issues, "customer", f.Customer, 120, false, false)
 	f.Search, f.Reference, f.Customer = strings.TrimSpace(f.Search), strings.TrimSpace(f.Reference), strings.TrimSpace(f.Customer)
 	if f.Date != "" {
 		if day, err := time.Parse(time.DateOnly, f.Date); err != nil || day.Year() <= 0 {
-			issues.Add("date", "Scegli una data valida.")
+			issues.Add("date", lang.Get(ctx, "Choose a valid date."))
 		}
 	}
 	if f.Status != "" && f.Status != "placed" && f.Status != "cancelled" {
-		issues.Add("status", "Scegli uno stato commerciale valido.")
+		issues.Add("status", lang.Get(ctx, "Choose a valid commercial status."))
 	}
 	if f.StatusID != "" {
 		var err error
 		f.statusID, err = strconv.ParseInt(f.StatusID, 10, 64)
 		if err != nil || f.statusID < 1 {
-			issues.Add("status_id", "Scegli uno stato visibile valido.")
+			issues.Add("status_id", lang.Get(ctx, "Choose a valid visible status."))
 		}
 	}
 	if f.Mockup != "" && !slices.Contains([]string{"none", "to_prepare", "awaiting_confirmation", "revision", "confirmed"}, f.Mockup) {
-		issues.Add("mockup", "Scegli uno stato mockup valido.")
+		issues.Add("mockup", lang.Get(ctx, "Choose a valid mockup status."))
 	}
 	if f.Payment != "" && !slices.Contains([]string{"pending", "paid", "refunded", "not_due"}, f.Payment) {
-		issues.Add("payment", "Scegli uno stato del pagamento valido.")
+		issues.Add("payment", lang.Get(ctx, "Choose a valid payment status."))
 	}
 	if f.Fulfillment != "" && !slices.Contains([]string{"pending", "preparing", "shipped", "delivered", "unshipped"}, f.Fulfillment) {
-		issues.Add("fulfillment", "Scegli uno stato dell’evasione valido.")
+		issues.Add("fulfillment", lang.Get(ctx, "Choose a valid fulfillment status."))
 	}
 	if f.Work != "" && f.Work != checkout.PaymentWork && f.Work != checkout.ShipmentWork {
-		issues.Add("work", "Scegli una coda operativa valida.")
+		issues.Add("work", lang.Get(ctx, "Choose a valid work queue."))
 	}
 	if f.Comparison == "" {
 		f.Comparison = "eq"
 	}
 	if _, ok := orderComparisons[f.Comparison]; !ok {
-		issues.Add("total_op", "Scegli un confronto valido per il totale.")
+		issues.Add("total_op", lang.Get(ctx, "Choose a valid comparison for the total."))
 	}
 	f.Total = strings.TrimSpace(f.Total)
 	if f.Total != "" {
 		var ok bool
 		f.totalCents, ok = parseOrderTotal(f.Total)
 		if !ok {
-			issues.Add("total", "Inserisci un importo valido con al massimo due decimali.")
+			issues.Add("total", lang.Get(ctx, "Enter a valid amount with up to two decimals."))
 		}
 	}
 	if f.Sort == "" {
 		f.Sort = "created"
 	}
 	if _, ok := orderSorts[f.Sort]; !ok {
-		issues.Add("sort", "Scegli una colonna valida per l’ordinamento.")
+		issues.Add("sort", lang.Get(ctx, "Choose a valid sort column."))
 		f.Sort = "created"
 	}
 	if f.Direction == "" {
 		f.Direction = "desc"
 	}
 	if f.Direction != "asc" && f.Direction != "desc" {
-		issues.Add("dir", "Scegli un verso di ordinamento valido.")
+		issues.Add("dir", lang.Get(ctx, "Choose a valid sort direction."))
 		f.Direction = "desc"
 	}
 	size := f.PerPage
@@ -200,7 +201,7 @@ func (f *orderFilters) validate(savedSize string) validation.Errors {
 	f.pageSize, _ = strconv.Atoi(size)
 	if !slices.Contains(orderPageSizes, f.pageSize) {
 		if f.PerPage != "" {
-			issues.Add("per_page", "Scegli un numero di ordini per pagina disponibile.")
+			issues.Add("per_page", lang.Get(ctx, "Choose an available number of orders per page."))
 		}
 		f.pageSize = 25
 	}

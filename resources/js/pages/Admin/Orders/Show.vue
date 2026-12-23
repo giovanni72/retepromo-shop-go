@@ -37,6 +37,8 @@ import OrderTotals from '../../../components/orders/OrderTotals.vue';
 import StatusLabel from '../../../components/orders/StatusLabel.vue';
 import { type Page } from '../../../types/catalog';
 import {
+    englishOnlinePaymentStatus,
+    englishOnlineRefundStatus,
     onlinePaymentStatus,
     onlineRefundStatus,
     adminPaymentLabel,
@@ -66,12 +68,12 @@ type ManualPayment = {
     recorded_at: string;
 };
 const stockSources = {
-    legacy: 'Ordine precedente alla registrazione dei movimenti',
-    confirmation: 'Conferma ordine',
-    revision: 'Modifica ordine',
-    cancellation: 'Annullamento',
-    refund: 'Rimborso',
-    expiry: 'Chiusura pagamento',
+    legacy: tr('Ordine precedente alla registrazione dei movimenti', 'Order placed before movements were recorded'),
+    confirmation: tr('Conferma ordine', 'Order confirmation'),
+    revision: tr('Modifica ordine', 'Order edit'),
+    cancellation: tr('Annullamento', 'Cancellation'),
+    refund: tr('Rimborso', 'Refund'),
+    expiry: tr('Chiusura pagamento', 'Payment closed'),
 };
 type StockMovement = {
     id: number;
@@ -126,7 +128,13 @@ const props = defineProps<{
 const path = '/admin/orders/' + props.order.id;
 const mockupView = ref<InstanceType<typeof ModuleView>>();
 const approval = useForm(() => ({ channel: '', notes: '', confirm: false, mockup: '' }));
-const channels = ['Email', 'WhatsApp', 'Telefono', 'Di persona', 'Altro'].map((value) => ({ value, label: value }));
+const channels = [
+    { value: 'Email', label: tr('Email', 'Email') },
+    { value: 'WhatsApp', label: 'WhatsApp' },
+    { value: tr('Telefono', 'Phone'), label: tr('Telefono', 'Phone') },
+    { value: tr('Di persona', 'In person'), label: tr('Di persona', 'In person') },
+    { value: tr('Altro', 'Other'), label: tr('Altro', 'Other') },
+];
 watch(
     () => [props.mockup?.revision, props.mockup?.version] as const,
     ([r, v], [oldR, oldV]) => {
@@ -161,14 +169,14 @@ onMounted(() => {
 const { oldInput, errors, blocked, scopeFor } = useOrderForms(props);
 const restoredAction = props.orderForms?.operation ?? '';
 const labels = {
-    preparation: 'Preparazione avviata',
-    payment: 'Pagamento registrato',
-    shipment: 'Spedizione registrata',
-    delivery: 'Consegna registrata',
-    cancel: 'Ordine annullato',
-    refund: 'Rimborso confermato',
-    tracking: 'Tracciamento aggiornato',
-    note: 'Nota interna',
+    preparation: tr('Preparazione avviata', 'Processing started'),
+    payment: tr('Pagamento registrato', 'Payment registered'),
+    shipment: tr('Spedizione registrata', 'Shipment recorded'),
+    delivery: tr('Consegna registrata', 'Delivery recorded'),
+    cancel: tr('Ordine annullato', 'Order cancelled'),
+    refund: tr('Rimborso confermato', 'Refund confirmed'),
+    tracking: tr('Tracciamento aggiornato', 'Tracking updated'),
+    note: tr('Nota interna', 'Internal note'),
 };
 const form = useForm({
     override: false,
@@ -328,13 +336,13 @@ function actionStyle(action: string, index: number): ButtonStyle {
 }
 const operationLost = computed(() => props.orderForms?.failed === 'event' && !selectedAvailable.value);
 const submittedFields = {
-    reason: 'Nota o motivo',
-    tracking_carrier: 'Corriere',
-    tracking: 'Codice di tracciamento',
-    tracking_url: 'Link di tracciamento',
-    payment_reference: 'Riferimento incasso',
-    session_id: 'ID sessione del provider',
-    body: 'Nota interna',
+    reason: tr('Nota o motivo', 'Note or reason'),
+    tracking_carrier: tr('Corriere', 'Carrier'),
+    tracking: tr('Codice di tracciamento', 'Tracking code'),
+    tracking_url: tr('Link di tracciamento', 'Tracking link'),
+    payment_reference: tr('Riferimento incasso', 'Payment reference'),
+    session_id: tr('ID sessione del provider', 'Provider session ID'),
+    body: tr('Nota interna', 'Internal note'),
 };
 const submittedDetails = computed(() =>
     Object.entries(submittedFields)
@@ -429,7 +437,7 @@ const canWrite = () => allowed('orders.write');
 </script>
 <template>
     <Head :title="order.reference" />
-    <PageHeader :title="order.reference" back-href="/admin/orders" back-label="Ordini">
+    <PageHeader :title="order.reference" back-href="/admin/orders" :back-label="tr('Ordini', 'Orders')">
         <template #description>
             {{ tr('Copy that') }} {{ regionalDate(order.created_at) }} · {{ order.snapshot.name }}
         </template>
@@ -531,7 +539,7 @@ const canWrite = () => allowed('orders.write');
             @click="reveal('order-mockup')"
         >
             <span class="flex justify-between text-sm font-medium text-zinc-600"
-                >Mockup <span v-if="mockup.state !== 'none'">{{ tr('Manage →') }}</span></span
+                >{{ tr('Mockup', 'Mockup') }} <span v-if="mockup.state !== 'none'">{{ tr('Manage →') }}</span></span
             >
             <span class="font-semibold">{{ mockupLabels[mockup.state] }}</span>
             <span v-if="mockup.state !== 'none'" class="text-xs text-zinc-600"
@@ -597,7 +605,7 @@ const canWrite = () => allowed('orders.write');
                     id="approval-channel"
                     :label="tr('Confirmation channel')"
                     v-model="approval.channel"
-                    :options="[{ value: '', label: 'Scegli il canale' }, ...channels]"
+                    :options="[{ value: '', label: tr('Scegli il canale', 'Choose the channel') }, ...channels]"
                     required
                 />
                 <FormTextarea
@@ -722,9 +730,11 @@ const canWrite = () => allowed('orders.write');
                     {{ onlinePayment.provider_id === 'payment-paypal' ? tr('PayPal Payment') : tr('Online payment') }}
                 </h3>
                 <p v-if="onlineRefund?.state !== 'succeeded'" class="text-sm">
-                    {{ onlinePaymentStatus[onlinePayment.state] }}
+                    {{ tr(onlinePaymentStatus[onlinePayment.state], englishOnlinePaymentStatus[onlinePayment.state]) }}
                 </p>
-                <p v-if="onlineRefund" class="text-sm">{{ onlineRefundStatus[onlineRefund.state] }}</p>
+                <p v-if="onlineRefund" class="text-sm">
+                    {{ tr(onlineRefundStatus[onlineRefund.state], englishOnlineRefundStatus[onlineRefund.state]) }}
+                </p>
                 <p v-if="refundIssue === 'original-account'" class="text-sm text-amber-800">
                     {{
                         tr(
@@ -972,7 +982,9 @@ const canWrite = () => allowed('orders.write');
                         :href="'/admin/orders/' + order.id + '/history/' + entry.revision"
                         class="w-fit font-semibold text-mare-800 hover:underline"
                     >
-                        {{ entry.revision ? 'Revisione ' + entry.revision : tr('Manual creation') }}
+                        {{
+                            entry.revision ? tr('Revisione', 'Revision') + ' ' + entry.revision : tr('Manual creation')
+                        }}
                     </Link>
                     <p>
                         {{ regionalDate(entry.created_at) }}

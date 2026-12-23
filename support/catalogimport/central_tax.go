@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 )
 
 var activeTaxClasses = db.Table("catalog_tax_classes AS c").
@@ -32,6 +33,6 @@ func (tax CentralTaxClass) localID(ctx context.Context) (*int64, error) {
 	return &ids[0], nil
 }
 
-func (tax CentralTaxClass) ImportWarning() string {
-	return fmt.Sprintf("Prodotto non importato. In Impostazioni → Fiscalità verifica che ci sia una sola classe attiva «%s» con aliquota attiva del %d,%02d%%. Configurala e riprova.", tax.Name, tax.BasisPoints/100, tax.BasisPoints%100)
+func (tax CentralTaxClass) ImportWarning(ctx context.Context) string {
+	return fmt.Sprintf(lang.Get(ctx, "Product not imported. In Settings → Taxes, check that there is only one active class “%s” with an active rate of %d.%02d%%. Set it up and try again."), tax.Name, tax.BasisPoints/100, tax.BasisPoints%100)
 }

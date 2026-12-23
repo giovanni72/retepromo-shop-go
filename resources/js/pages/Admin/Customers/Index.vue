@@ -74,7 +74,7 @@ function sortLink(key: Sort) {
 
 const columns = computed<DataTableColumn<Customer>[]>(() => [
     { key: 'name', label: tr('Name'), sort: sortLink('name') },
-    { key: 'email', label: 'Email', sort: sortLink('email') },
+    { key: 'email', label: tr('Email', 'Email'), sort: sortLink('email') },
     { key: 'group', label: tr('Group'), sort: sortLink('group') },
     { key: 'kind', label: tr('Type'), sort: sortLink('kind') },
     { key: 'active', label: tr('Status'), sort: sortLink('state') },
@@ -160,7 +160,7 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
             <ModelInput
                 id="customer-email"
                 name="email"
-                label="Email"
+                :label="tr('Email', 'Email')"
                 type="search"
                 maxlength="120"
                 v-model="advanced.email"

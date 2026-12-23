@@ -1,15 +1,20 @@
+import { interfaceText as t } from './interfaceText.ts';
 import { onMounted, onBeforeUnmount, watch, type Ref } from 'vue';
 import type { TabItem } from '../components/tabs';
 export const sections: (TabItem & { fields: string[] })[] = [
     {
         id: 'general',
-        label: 'Generale',
+        get label() {
+            return t('Generale', 'General');
+        },
         icon: 'box',
         fields: ['name', 'description', 'model', 'ean', 'weight', 'location', 'slug', 'seo_title', 'seo_description'],
     },
     {
         id: 'commerce',
-        label: 'Prezzo e disponibilità',
+        get label() {
+            return t('Prezzo e disponibilità', 'Price and availability');
+        },
         icon: 'tag',
         fields: [
             'price',
@@ -26,17 +31,65 @@ export const sections: (TabItem & { fields: string[] })[] = [
     },
     {
         id: 'organization',
-        label: 'Organizzazione',
+        get label() {
+            return t('Organizzazione', 'Organization');
+        },
         icon: 'settings',
         fields: ['sort_order', 'best_seller', 'promo', 'status', 'category_id', 'category_ids', 'brand_id'],
     },
-    { id: 'image', label: 'Immagini', icon: 'image', fields: ['image_key', 'gallery'] },
-    { id: 'options', label: 'Opzioni', icon: 'sliders', fields: ['option_ids'] },
-    { id: 'variants', label: 'Varianti', icon: 'cart', fields: ['variants'] },
-    { id: 'attributes', label: 'Specifiche', fields: ['attributes'] },
-    { id: 'related', label: 'Correlati', fields: ['related_mode', 'related_ids'] },
-    { id: 'english', label: 'Traduzioni', icon: 'pencil', fields: ['english', 'translations'] },
-    { id: 'delete', label: 'Eliminazione', fields: [] },
+    {
+        id: 'image',
+        get label() {
+            return t('Immagini', 'Images');
+        },
+        icon: 'image',
+        fields: ['image_key', 'gallery'],
+    },
+    {
+        id: 'options',
+        get label() {
+            return t('Opzioni', 'Options');
+        },
+        icon: 'sliders',
+        fields: ['option_ids'],
+    },
+    {
+        id: 'variants',
+        get label() {
+            return t('Varianti', 'Variants');
+        },
+        icon: 'cart',
+        fields: ['variants'],
+    },
+    {
+        id: 'attributes',
+        get label() {
+            return t('Specifiche', 'Specifications');
+        },
+        fields: ['attributes'],
+    },
+    {
+        id: 'related',
+        get label() {
+            return t('Correlati', 'Related');
+        },
+        fields: ['related_mode', 'related_ids'],
+    },
+    {
+        id: 'english',
+        get label() {
+            return t('Traduzioni', 'Translations');
+        },
+        icon: 'pencil',
+        fields: ['english', 'translations'],
+    },
+    {
+        id: 'delete',
+        get label() {
+            return t('Eliminazione', 'Deletion');
+        },
+        fields: [],
+    },
 ];
 
 export function fieldBelongsTo(field: string, name: string) {

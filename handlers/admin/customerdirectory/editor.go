@@ -53,10 +53,10 @@ type createInput struct {
 
 func (input *createInput) Rules() validation.Rules {
 	return validation.For(input, rule.Field(&input.Password,
-		rule.Required.Message("Inserisci la password iniziale."),
-		rule.Min(12).Message("Usa almeno 12 caratteri."),
-		rule.Message(hash.Password, "La password non può superare :max byte."),
-		rule.Confirmed.Message("Le password non coincidono."),
+		rule.Required.Message("Enter the initial password."),
+		rule.Min(12).Message("Use at least 12 characters."),
+		rule.Message(hash.Password, "The password cannot exceed :max bytes."),
+		rule.Confirmed.Message("The passwords do not match."),
 	))
 }
 
@@ -94,7 +94,7 @@ func Store(r *web.Request) *web.Response {
 	if db.IsUniqueViolation(err) {
 		return web.Invalid("email", lang.Get(r, "An account with this email address already exists."))
 	}
-	return saved(r, id, "", "Cliente creato.", err)
+	return saved(r, id, "", lang.Get(r, "Customer created."), err)
 }
 
 func renderEditor(r *web.Request, customer models.Customer) *web.Response {

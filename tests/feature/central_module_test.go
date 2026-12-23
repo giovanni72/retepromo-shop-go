@@ -174,7 +174,7 @@ func TestCentralImportStandaloneModule(t *testing.T) {
 		t.Fatal(err)
 	}
 	admin.PostJSON(centralPath, data).AssertOK().AssertJSONPath("created", false)
-	admin.PostJSON(centralPath, map[string]any{"id": second, "action": "import"}).AssertUnprocessable().AssertJSONPath("errors.id.0", catalog.ProductLimitMessage)
+	admin.PostJSON(centralPath, map[string]any{"id": second, "action": "import"}).AssertUnprocessable().AssertJSONPath("errors.id.0", "Limite prodotti del piano raggiunto. Elimina una scheda o richiedi più spazio per il catalogo.")
 	if _, err = db.Exec(admin.Context(), "UPDATE shop_resource_limits SET capacity=NULL WHERE resource='products'"); err != nil {
 		t.Fatal(err)
 	}

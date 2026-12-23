@@ -2,6 +2,8 @@
 import * as vue from 'vue';
 import * as inertia from '@inertiajs/vue3';
 import { onMounted, provide, ref, shallowRef, useTemplateRef, watch, type Component } from 'vue';
+import { translator } from '../composables/translator';
+import messages from '../../translations/ui/errors.json';
 import type { ModuleExtension } from './ModuleMount.vue';
 const props = defineProps<{
     extension: ModuleExtension;
@@ -18,7 +20,12 @@ const failed = ref(false);
 const missing = ref(false);
 const slots = vue.useSlots();
 const page = inertia.usePage();
-const english = vue.computed(() => (props.admin ? page.props.adminLocale : page.props.storeLocale) === 'en');
+const { text: t } = translator(
+    () => (props.admin ? page.props.adminLocale : page.props.storeLocale) ?? 'it',
+    messages,
+    () => page.props.phrases?.[props.admin ? 'admin' : 'shop'],
+    () => page.props.languageFallback,
+);
 const initial = props.extension.digest;
 const base = (props.admin ? '/admin' : '') + '/module-assets/product-configurator/' + initial;
 const invalidate = () => {
@@ -83,12 +90,8 @@ onMounted(async () => {
 <template>
     <div class="min-w-0">
         <div v-if="expired || failed" role="alert" class="rounded-md border p-3 text-sm">
-            {{
-                english
-                    ? 'Reload the page to use the current module.'
-                    : 'Ricarica la pagina per usare la versione aggiornata del modulo.'
-            }}
-            <button type="button" class="underline" @click="reload">{{ english ? 'Reload' : 'Ricarica' }}</button>
+            {{ t('Reload the page to use the current module.') }}
+            <button type="button" class="underline" @click="reload">{{ t('Reload') }}</button>
         </div>
         <slot v-else-if="missing" name="fallback" />
         <noscript v-if="nativeHtml" v-html="nativeHtml"></noscript>

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 
-withDefaults(defineProps<{ message?: string; cancelHref?: string; cancelLabel?: string }>(), {
-    cancelLabel: 'Annulla',
-});
+import { useInterfaceLanguage } from '../composables/interfaceLanguage';
+
+defineProps<{ message?: string; cancelHref?: string; cancelLabel?: string }>();
+const t = useInterfaceLanguage({});
 </script>
 
 <template>
@@ -19,7 +20,7 @@ withDefaults(defineProps<{ message?: string; cancelHref?: string; cancelLabel?: 
                 :href="cancelHref"
                 class="px-3 text-sm font-medium text-zinc-600 hover:text-zinc-900"
             >
-                {{ cancelLabel }}
+                {{ cancelLabel ?? t('Annulla', 'Cancel') }}
             </Link>
             <slot />
         </div>

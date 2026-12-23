@@ -31,7 +31,7 @@ const props = defineProps<{
     notice: string | null;
 }>();
 const shipping = props.family === 'shipping';
-const title = shipping ? 'Spedizioni' : 'Pagamenti';
+const title = shipping ? tr('Spedizioni', 'Shipping methods') : tr('Pagamenti', 'Payments');
 const can = useAdminPermissions();
 const creatable = methodKinds.filter((kind) => shippingKinds.includes(kind.value) === shipping);
 const price = (cents: number) => formats.money(cents, props.currency);
@@ -61,7 +61,10 @@ const price = (cents: number) => formats.money(cents, props.currency);
                         method.name
                     }}</Link>
                     <p class="text-sm text-zinc-600">
-                        {{ methodKinds.find((kind) => kind.value === method.kind)?.label ?? 'Pagamento online' }}
+                        {{
+                            methodKinds.find((kind) => kind.value === method.kind)?.label ??
+                            tr('Pagamento online', 'Online payment')
+                        }}
                         <span v-if="method.countries?.length">
                             · {{ method.countries.map(countryLabel).join(', ') }}</span
                         >

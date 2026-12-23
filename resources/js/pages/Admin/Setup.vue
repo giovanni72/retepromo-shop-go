@@ -122,7 +122,7 @@ watch(languageOptions, (options) => {
                         id="email"
                         name="email"
                         :value="ownerEmail"
-                        label="Email"
+                        :label="tr('Email', 'Email')"
                         type="email"
                         autocomplete="username"
                         autocapitalize="none"
@@ -132,7 +132,7 @@ watch(languageOptions, (options) => {
                     <FormInput
                         id="password"
                         name="password"
-                        label="Password"
+                        :label="tr('Password', 'Password')"
                         type="password"
                         autocomplete="new-password"
                         minlength="12"

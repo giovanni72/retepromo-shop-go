@@ -36,7 +36,7 @@ defineProps<{ email?: string; token?: string; csrfToken: string }>();
             <input name="token" type="hidden" :value="token" />
             <FormInput
                 id="email"
-                label="Email"
+                :label="tr('Email', 'Email')"
                 name="email"
                 type="email"
                 autocomplete="username"

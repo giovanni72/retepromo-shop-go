@@ -11,7 +11,11 @@ import Button from '../Button.vue';
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ store: Store }>();
 const emit = defineEmits<{ changed: [Store['storefront']] }>();
-const labels = { '': 'Aperta', maintenance: 'In manutenzione', suspended: 'Sospesa' };
+const labels = {
+    '': tr('Aperta', 'Open storefront'),
+    maintenance: tr('In manutenzione', 'Under maintenance'),
+    suspended: tr('Sospesa', 'Suspended'),
+};
 const next = ref(props.store.storefront);
 const password = ref('');
 const busy = ref(false);
@@ -29,7 +33,7 @@ async function save() {
             next: next.value || 'online',
             password: password.value,
         });
-        logLine('ok', domain + ': vetrina ' + labels[result.storefront].toLowerCase());
+        logLine('ok', domain + ': ' + tr('vetrina', 'storefront') + ' ' + labels[result.storefront].toLowerCase());
         emit('changed', result.storefront);
     } catch (e) {
         error.value = e instanceof Error ? e.message : tr('The operation failed.');

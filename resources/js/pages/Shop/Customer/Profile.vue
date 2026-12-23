@@ -95,7 +95,8 @@ function save(event: SubmitEvent) {
                 <CustomerFields v-model="values" :fields="editable" :modes="choices[kind]" :errors="errors" />
                 <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-zinc-50 px-4 py-3 text-sm">
                     <p class="min-w-0 wrap-anywhere">
-                        Email <strong class="font-semibold text-zinc-900">{{ profile.email }}</strong>
+                        {{ tr('Email', 'Email') }}
+                        <strong class="font-semibold text-zinc-900">{{ profile.email }}</strong>
                     </p>
                     <Link
                         v-if="!$page.props.assistance"

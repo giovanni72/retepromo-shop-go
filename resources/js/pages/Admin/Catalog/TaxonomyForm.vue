@@ -65,13 +65,13 @@ const error = (name: string) => props.issues?.[name]?.[0];
     <PageHeader
         :title="title"
         :back-href="directoryPath + querySuffix"
-        :back-label="category ? 'Categorie' : 'Marchi'"
+        :back-label="category ? tr('Categorie', 'Categories') : tr('Marchi', 'Brands')"
     />
     <PageNotices
         :notice="notice"
         :error="
             issues && Object.keys(issues).some((field) => field !== 'confirm')
-                ? 'Controlla i campi evidenziati e riprova.'
+                ? tr('Controlla i campi evidenziati e riprova.', 'Check the highlighted fields and try again.')
                 : null
         "
     />
@@ -134,8 +134,8 @@ const error = (name: string) => props.issues?.[name]?.[0];
                     name="active"
                     :label="tr('Status')"
                     :options="[
-                        { value: 'true', label: 'Attivo' },
-                        { value: 'false', label: 'Disattivato' },
+                        { value: 'true', label: tr('Attivo', 'Active') },
+                        { value: 'false', label: tr('Disattivato', 'Disabled') },
                     ]"
                 />
             </fieldset>
@@ -199,7 +199,7 @@ const error = (name: string) => props.issues?.[name]?.[0];
                             :search="imageSearch"
                             :candidates="imageCandidates"
                             :primary="logo"
-                            choose-label="Usa come logo"
+                            :choose-label="tr('Usa come logo', 'Use as logo')"
                         />
                     </template>
                 </ImagePickerButton>

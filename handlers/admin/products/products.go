@@ -30,9 +30,9 @@ import (
 	"app/support/operationlog"
 )
 
-const duplicateModel = "Questo codice modello è già presente."
+const duplicateModel = "This model code already exists."
 
-const duplicateSlug = "Questo indirizzo è già associato a un prodotto."
+const duplicateSlug = "This address is already assigned to a product."
 
 var products = db.Table("catalog_products")
 
@@ -448,11 +448,11 @@ func save(r *web.Request, id int64) *web.Response {
 	if err != nil {
 		switch catalog.Constraint(err) {
 		case "shop_limit_products":
-			err = catalog.Invalid("model", catalog.ProductLimitMessage)
+			err = catalog.Invalid("model", lang.Get(r, catalog.ProductLimitMessage))
 		case "catalog_products_model_unique":
-			err = catalog.Invalid("model", duplicateModel)
+			err = catalog.Invalid("model", lang.Get(r, duplicateModel))
 		case "catalog_products_slug_unique":
-			err = catalog.Invalid("slug", duplicateSlug)
+			err = catalog.Invalid("slug", lang.Get(r, duplicateSlug))
 		}
 		var invalid *web.InputError
 		if input.Native && errors.As(err, &invalid) {

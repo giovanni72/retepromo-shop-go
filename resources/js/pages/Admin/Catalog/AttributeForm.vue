@@ -64,7 +64,13 @@ const error = (field: string) => props.issues?.[field]?.[0];
     <PageHeader
         :title="title"
         :back-href="backURL"
-        :back-label="onProduct ? 'Specifiche prodotto' : isGroup ? 'Gruppi di attributi' : 'Attributi'"
+        :back-label="
+            onProduct
+                ? tr('Specifiche prodotto', 'Product specifications')
+                : isGroup
+                  ? tr('Gruppi di attributi', 'Attribute groups')
+                  : tr('Attributi', 'Attributes')
+        "
     />
     <PageNotices :notice="notice" :stale="error('revision')" :reload-href="editorURL" />
     <Card :title="title" icon="box">

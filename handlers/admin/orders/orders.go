@@ -46,13 +46,13 @@ func Show(r *web.Request) *web.Response {
 	if err == nil {
 		switch {
 		case receipt.SentAt != nil:
-			receiptStatus = "Inviato"
+			receiptStatus = lang.Get(r, "Summary sent")
 		case receipt.DiscardedAt != nil:
-			receiptStatus = "Riepilogo superato"
+			receiptStatus = lang.Get(r, "Summary superseded")
 		case receipt.Attempts >= receipt.AttemptLimit:
-			receiptStatus = "Invio non riuscito"
+			receiptStatus = lang.Get(r, "Sending failed")
 		default:
-			receiptStatus = "In attesa di invio"
+			receiptStatus = lang.Get(r, "Waiting to be sent")
 		}
 	}
 	history, err := checkout.CommercialHistory.WhereEq("order_id", id).Select("revision", "admin_id", "reason", "created_at").
@@ -226,12 +226,12 @@ func StoreEvent(r *web.Request) *web.Response {
 	}
 	if input.Action == checkout.RecordPayment {
 		input.PaymentReference = strings.TrimSpace(input.PaymentReference)
-		catalog.CheckText(&invalid, "payment_reference", input.PaymentReference, 160, true, false)
+		catalog.CheckText(r, &invalid, "payment_reference", input.PaymentReference, 160, true, false)
 	}
 	if input.Action == checkout.RecordShipment || input.Action == checkout.UpdateTracking {
-		catalog.CheckText(&invalid, "tracking", input.Code, 120, false, false)
-		catalog.CheckText(&invalid, "tracking_carrier", input.Carrier, 100, true, false)
-		catalog.CheckText(&invalid, "tracking_url", input.URL, 2048, false, false)
+		catalog.CheckText(r, &invalid, "tracking", input.Code, 120, false, false)
+		catalog.CheckText(r, &invalid, "tracking_carrier", input.Carrier, 100, true, false)
+		catalog.CheckText(r, &invalid, "tracking_url", input.URL, 2048, false, false)
 		if input.URL != "" {
 			link, err := url.Parse(input.URL)
 			if err != nil || link.Scheme != "https" || link.Hostname() == "" || link.User != nil || input.Code == "" {
@@ -239,7 +239,7 @@ func StoreEvent(r *web.Request) *web.Response {
 			}
 		}
 	}
-	catalog.CheckText(&invalid, "reason", input.Reason, 1000, input.Action == checkout.CancelOrder, true)
+	catalog.CheckText(r, &invalid, "reason", input.Reason, 1000, input.Action == checkout.CancelOrder, true)
 	if !input.Confirm {
 		invalid.Add("confirm", lang.Get(r, "Confirm the operation."))
 	}

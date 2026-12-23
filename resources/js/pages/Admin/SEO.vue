@@ -34,9 +34,9 @@ const can = useAdminPermissions();
 const url = '/admin/marketing/seo';
 const form = useForm({ ...props.selection, ...props.record, target: props.target });
 const kinds = [
-    ['products', 'Prodotti'],
-    ['catalog', 'Categorie'],
-    ['brands', 'Marchi'],
+    ['products', tr('Prodotti', 'Products')],
+    ['catalog', tr('Categorie', 'Categories')],
+    ['brands', tr('Marchi', 'Brands')],
 ] as const;
 const variables = computed(() => [
     '{nome}',
@@ -48,12 +48,19 @@ const variables = computed(() => [
           : ['{marchio}']),
 ]);
 const example = computed(
-    () => form.slug || ({ products: 'Borsa in cotone', catalog: 'Borse', brands: 'Linea Verde' }[form.kind] ?? ''),
+    () =>
+        form.slug ||
+        ({
+            products: tr('Borsa in cotone', 'Cotton bag'),
+            catalog: tr('Borse', 'Bags'),
+            brands: tr('Linea Verde', 'Green Line'),
+        }[form.kind] ??
+            ''),
 );
 function preview(value: string) {
     return value.replace(/\{(nome|categoria|prodotto|negozio|marchio)\}/g, (_, key) =>
         key === 'negozio'
-            ? props.store || 'Negozio'
+            ? props.store || tr('Negozio', 'Store')
             : key === 'marchio' && form.kind === 'products'
               ? tr('Green Line')
               : example.value,
@@ -77,15 +84,20 @@ async function inspect() {
             });
             if (path === '/sitemap.xml') {
                 if (!props.indexing && response.status === 404) {
-                    checks.value.push('Sitemap disabilitata come previsto.');
+                    checks.value.push(tr('Sitemap disabilitata come previsto.', 'Sitemap disabled as expected.'));
                     continue;
                 }
                 const xml = new DOMParser().parseFromString(await response.text(), 'application/xml');
                 const maps = Array.from(xml.getElementsByTagName('loc'));
                 checks.value.push(
                     response.ok && maps.length && !xml.querySelector('parsererror')
-                        ? 'Indice sitemap valido · ' + maps.length + ' mappe'
-                        : 'Indice sitemap non disponibile o non valido · HTTP ' + response.status,
+                        ? tr('Indice sitemap valido', 'Valid sitemap index') + ' · ' + maps.length + ' mappe'
+                        : tr(
+                              'Indice sitemap non disponibile o non valido · HTTP',
+                              'Sitemap index unavailable or invalid · HTTP',
+                          ) +
+                              ' ' +
+                              response.status,
                 );
                 continue;
             }
@@ -99,14 +111,18 @@ async function inspect() {
             checks.value.push(
                 [
                     path,
-                    response.headers.get('X-Robots-Tag') ?? 'Direttiva robots assente',
-                    rendered ? 'SSR attivo' : 'HTML senza contenuto SSR',
+                    response.headers.get('X-Robots-Tag') ?? tr('Direttiva robots assente', 'Robots directive missing'),
+                    rendered
+                        ? tr('SSR attivo', 'SSR active')
+                        : tr('HTML senza contenuto SSR', 'HTML without SSR content'),
                     doc.querySelector('link[rel="canonical"]') ? tr('Canonical present') : tr('Canonical absent'),
-                    ...(rendered ? ['Immagini con alt vuoto o assente ' + missing] : []),
+                    ...(rendered
+                        ? [tr('Immagini con alt vuoto o assente', 'Images with empty or missing alt') + ' ' + missing]
+                        : []),
                 ].join(' · '),
             );
         } catch {
-            checks.value.push(path + ' · Verifica non riuscita');
+            checks.value.push(path + ' · ' + tr('Verifica non riuscita', 'Check failed'));
         }
     }
     busy.value = false;
@@ -125,16 +141,16 @@ async function inspect() {
             <p>
                 {{ indexing ? tr('Allowed indexing') : tr('Deactivated indexing') }} ·
                 {{ maintenance ? tr('Maintenance [2]') : tr('Deactivated maintenance') }} ·
-                {{ origin || 'Indirizzo pubblico mancante' }}
+                {{ origin || tr('Indirizzo pubblico mancante', 'Public address missing') }}
             </p>
             <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
                 <div
                     v-for="[label, count] in [
-                        ['Prodotti pubblici', diagnostics.products],
-                        ['Senza descrizione SEO', diagnostics.missing],
-                        ['Con titolo duplicato', diagnostics.duplicates],
-                        ['Senza foto principale', diagnostics.images],
-                        ['Prodotti non pubblici', diagnostics.hidden],
+                        [tr('Prodotti pubblici', 'Public products'), diagnostics.products],
+                        [tr('Senza descrizione SEO', 'Without SEO description'), diagnostics.missing],
+                        [tr('Con titolo duplicato', 'With duplicate title'), diagnostics.duplicates],
+                        [tr('Senza foto principale', 'Without main photo'), diagnostics.images],
+                        [tr('Prodotti non pubblici', 'Non-public products'), diagnostics.hidden],
                     ]"
                     :key="String(label)"
                     class="rounded-lg bg-zinc-50 p-3"
@@ -197,7 +213,7 @@ async function inspect() {
             >
                 <h2 class="font-semibold">
                     {{ kinds.find(([id]) => id === form.kind)?.[1] }} · {{ form.locale.toUpperCase() }} ·
-                    {{ form.slug || 'Modello generale' }}
+                    {{ form.slug || tr('Modello generale', 'General template') }}
                 </h2>
                 <p class="text-sm">
                     {{
@@ -248,7 +264,12 @@ async function inspect() {
                         {{ origin }}/{{ form.kind }}/{{ form.local_slug || form.slug || 'esempio' }}
                     </p>
                     <p class="text-lg text-mare-800">{{ preview(form.title) || example }}</p>
-                    <p class="text-sm">{{ preview(form.description) || 'Nessuna descrizione impostata qui.' }}</p>
+                    <p class="text-sm">
+                        {{
+                            preview(form.description) ||
+                            tr('Nessuna descrizione impostata qui.', 'No description set here.')
+                        }}
+                    </p>
                 </div>
                 <Alert v-for="error in form.errors" :key="error" tone="error">{{ error }}</Alert>
                 <div v-if="can('settings.write')">

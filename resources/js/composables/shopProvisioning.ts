@@ -1,3 +1,4 @@
+import { interfaceText as t } from './interfaceText.ts';
 import { ref, onUnmounted } from 'vue';
 import { jsonRequest } from '../types/requests';
 import type { Subscription } from '../types/subscription';
@@ -74,10 +75,21 @@ export type Store = {
     };
 };
 export const creationLabels = {
-    queued: 'In coda',
-    running: 'Creazione in corso',
-    failed: 'Creazione non riuscita',
-    interrupted: 'Creazione interrotta. Verifica le risorse prima di riprovare.',
+    get queued() {
+        return t('In coda', 'Queued');
+    },
+    get running() {
+        return t('Creazione in corso', 'Creation in progress');
+    },
+    get failed() {
+        return t('Creazione non riuscita', 'Creation failed');
+    },
+    get interrupted() {
+        return t(
+            'Creazione interrotta. Verifica le risorse prima di riprovare.',
+            'Creation interrupted. Check the resources before retrying.',
+        );
+    },
 };
 type Provision = {
     state: keyof typeof creationLabels | 'completed';
@@ -95,14 +107,19 @@ export function useShopProvisioning() {
             const res = await jsonRequest<Provision>('/admin/shops/progress', 'post', { token }, abort.signal);
             if (res.state === 'completed') {
                 if (!res.store || !(res.code || res.initialPassword || res.invitation))
-                    throw new Error('Negozio creato. Aggiorna l’elenco per recuperare l’accesso.');
+                    throw new Error(
+                        t(
+                            'Negozio creato. Aggiorna l’elenco per recuperare l’accesso.',
+                            'Store created. Refresh the list to retrieve the access details.',
+                        ),
+                    );
                 return { ...res, store: res.store, code: res.initialPassword || res.code || '' };
             }
             if (res.state === 'failed' || res.state === 'interrupted') throw new Error(creationLabels[res.state]);
             progress.value = creationLabels[res.state];
             await new Promise((resolve) => setTimeout(resolve, 1500));
         }
-        throw new Error('Verifica interrotta.');
+        throw new Error(t('Verifica interrotta.', 'Check interrupted.'));
     }
     return { progress, waitForStore };
 }

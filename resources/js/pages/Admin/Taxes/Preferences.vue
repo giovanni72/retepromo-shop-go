@@ -79,8 +79,13 @@ const readOnly = !props.canWrite || Boolean(stale);
         :notice="notice"
         :stale="stale"
         :reload-href="path"
-        reload-label="Riapri le preferenze IVA"
-        :error="issues ? error('reference') || 'Controlla i campi evidenziati e riprova.' : null"
+        :reload-label="tr('Riapri le preferenze IVA', 'Reopen VAT preferences')"
+        :error="
+            issues
+                ? error('reference') ||
+                  tr('Controlla i campi evidenziati e riprova.', 'Check the highlighted fields and try again.')
+                : null
+        "
     />
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card :title="tr('Shop and prices')" icon="tag">

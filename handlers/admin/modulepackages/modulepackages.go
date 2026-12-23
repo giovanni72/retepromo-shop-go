@@ -24,7 +24,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := installation.RequirePanel(); err != nil {
+	if err := installation.RequirePanel(r); err != nil {
 		return web.Fail(err)
 	}
 	var input struct {
@@ -58,7 +58,7 @@ func Store(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		if err := current.RequirePanel(); err != nil {
+		if err := current.RequirePanel(r); err != nil {
 			return web.Fail(err)
 		}
 		if current.Revision != installation.Revision {

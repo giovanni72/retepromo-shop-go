@@ -75,7 +75,7 @@ func saveCombination(r *web.Request, id int64) *web.Response {
 				var n int64
 				n, err = db.Table("print_combinations").WhereEq("id", id).WhereEq("code_id", f.CodeID).WhereEq("type_id", f.TypeID).WhereEq("position_id", f.PositionID).WhereEq("revision", f.Revision).WhereNull("list_id").Update(ctx, values)
 				if err == nil && n == 0 {
-					return catalog.Invalid("revision", stale)
+					return catalog.Invalid("revision", lang.Get(ctx, stale))
 				}
 			}
 			if err != nil {
@@ -137,7 +137,7 @@ func updateCodeLinks(ctx context.Context, code int64, changes []codeLinkChange) 
 			}
 			err := table.Insert(ctx, db.Values{"code_id": code, "position_id": link.PositionID, "type_id": link.TypeID, "active": true})
 			if db.IsUniqueViolation(err) {
-				return catalog.Invalid("changes", stale)
+				return catalog.Invalid("changes", lang.Get(ctx, stale))
 			}
 			if err != nil {
 				return err
@@ -145,7 +145,7 @@ func updateCodeLinks(ctx context.Context, code int64, changes []codeLinkChange) 
 			continue
 		}
 		if link.Revision == nil || *link.Revision < 0 {
-			return catalog.Invalid("changes", stale)
+			return catalog.Invalid("changes", lang.Get(ctx, stale))
 		}
 		n, err := table.WhereEq("code_id", code).WhereEq("id", link.ID).
 			WhereEq("position_id", link.PositionID).WhereEq("type_id", link.TypeID).
@@ -154,7 +154,7 @@ func updateCodeLinks(ctx context.Context, code int64, changes []codeLinkChange) 
 			return err
 		}
 		if n == 0 {
-			return catalog.Invalid("changes", stale)
+			return catalog.Invalid("changes", lang.Get(ctx, stale))
 		}
 	}
 	return nil

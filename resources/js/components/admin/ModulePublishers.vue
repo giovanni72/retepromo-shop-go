@@ -74,7 +74,7 @@ async function submit() {
                     type="button"
                     size="sm"
                     variant="secondary"
-                    :aria-label="`Revoca firmatario ${fingerprint}`"
+                    :aria-label="tr('Revoca firmatario :a', 'Revoke signer :a', { a: fingerprint })"
                     :disabled="saving"
                     @click="choose(fingerprint)"
                 >

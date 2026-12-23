@@ -266,7 +266,7 @@ const textFields = [
     { key: 'seo_description', label: tr('SEO description'), max: 320 },
 ] as const;
 const textLanguages = [
-    { label: 'Italiano', suffix: '' },
+    { label: tr('Italiano', 'Italian'), suffix: '' },
     { label: tr('English'), suffix: '_en' },
 ] as const;
 const style = reactive({
@@ -302,12 +302,12 @@ const imageOpts = computed(() => {
         (props.images ?? []).map(({ id, name }) => [String(id), { value: String(id), label: name }]),
     );
     for (const id of Object.values(selectedImages)) {
-        if (id && !choices.has(id)) choices.set(id, { value: id, label: 'Immagine #' + id });
+        if (id && !choices.has(id)) choices.set(id, { value: id, label: tr('Immagine', 'Image') + ' #' + id });
     }
     return [{ value: '', label: tr('No images') }, ...choices.values()];
 });
 const imageFields = [
-    { key: 'logo_media_id', label: storeLogoLabel },
+    { key: 'logo_media_id', label: storeLogoLabel() },
     { key: 'favicon_media_id', label: tr('Icon of the card') },
 ] as const;
 const imageRef = (id: string) => (id ? mediaRef(Number(id)) : '');
@@ -342,7 +342,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
         :notice="notice"
         :stale="stale ? Object.values(issues ?? {})[0]?.[0] : null"
         :reload-href="base + '?section=' + selectedTab"
-        reload-label="Riapri le impostazioni"
+        :reload-label="tr('Riapri le impostazioni', 'Reopen the settings')"
         :error="stale ? null : Object.values(issues ?? {}).map((messages) => messages[0])"
     />
 
@@ -551,7 +551,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                                 id="settings-italian"
                                 v-model="selections.italian"
                                 name="languages[italian]"
-                                label="Italiano"
+                                :label="tr('Italiano', 'Italian')"
                                 :options="yesNo"
                             />
                             <FormSelect
@@ -574,7 +574,7 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                     <Card
                         v-for="language in textLanguages"
                         :key="language.suffix"
-                        :title="'Contenuti home · ' + language.label"
+                        :title="tr('Contenuti home', 'Home content') + ' · ' + language.label"
                         icon="home"
                     >
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
@@ -614,7 +614,13 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             v-model="selections.taxCountry"
                             name="taxes[country]"
                             :label="tr('Fiscal country of the store')"
-                            :options="[{ value: '', label: 'Nessun paese · usa l’aliquota base' }, ...countries]"
+                            :options="[
+                                {
+                                    value: '',
+                                    label: tr('Nessun paese · usa l’aliquota base', 'No country · use the base rate'),
+                                },
+                                ...countries,
+                            ]"
                             :error="error('taxes.country')"
                         />
                         <FormSelect

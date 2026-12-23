@@ -160,7 +160,7 @@ function save() {
                             id="admin-email"
                             v-model="creation.email"
                             type="email"
-                            label="Email"
+                            :label="tr('Email', 'Email')"
                             :error="creation.errors.email"
                             maxlength="255"
                             autocomplete="off"
@@ -261,7 +261,9 @@ function save() {
                         : tr('After saving the account will no longer be able to enter the panel.')
                 }}</Alert>
             </div>
-            <FormActionBar :message="current ? undefined : 'Tutti i campi sono obbligatori.'">
+            <FormActionBar
+                :message="current ? undefined : tr('Tutti i campi sono obbligatori.', 'All fields are required.')"
+            >
                 <Button variant="secondary" :disabled="saving" @click="close">{{ tr('Cancel') }}</Button>
                 <Button type="submit" :disabled="saving">{{
                     current ? tr('Save access') : tr('Create administrator')
@@ -325,7 +327,7 @@ function save() {
                         variant="secondary"
                         icon="pencil"
                         class="justify-self-start max-md:col-start-2 md:justify-self-end"
-                        :aria-label="`Modifica accesso di ${item.name}`"
+                        :aria-label="tr('Modifica accesso di :a', 'Edit access for :a', { a: item.name })"
                         @click="open(item)"
                         >{{ tr('Change of access') }}</Button
                     >

@@ -7,6 +7,8 @@ import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import { useRegistry } from '../../../composables/storeLanguage';
 import { useAdminLanguage } from '../../../composables/adminLanguage';
+import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+const tr = useInterfaceLanguage({});
 type Row = {
     rich: boolean;
     subject: string;
@@ -47,7 +49,7 @@ const labels: Record<string, string> = {
     options: t('Opzioni', 'Options'),
     values: t('Valori opzione', 'Option values'),
     attributes: t('Attributi', 'Attributes'),
-    groups: t('Gruppi attributi', 'Attribute groups'),
+    groups: t('Gruppi di attributi', 'Attribute groups'),
     specifications: t('Specifiche prodotto', 'Product specifications'),
 };
 const title = t('Catalogo e contenuti', 'Catalog and content');
@@ -142,7 +144,12 @@ function save() {
                         v-model="form.subject"
                         :lang="filters.locale" /> <small v-text="'{ordine} · {stato} · {cliente}'"
                 /></label>
-                <input v-model="form.name" aria-label="Traduzione" class="rounded border p-2" :lang="filters.locale" />
+                <input
+                    v-model="form.name"
+                    :aria-label="tr('Traduzione', 'Translation')"
+                    class="rounded border p-2"
+                    :lang="filters.locale"
+                />
                 <textarea
                     v-if="
                         [
@@ -158,18 +165,22 @@ function save() {
                         ].includes(filters.kind)
                     "
                     v-model="form.description"
-                    :placeholder="filters.kind === 'banners' ? 'URL' : 'Testo'"
-                    aria-label="Descrizione"
+                    :placeholder="filters.kind === 'banners' ? 'URL' : tr('Testo', 'Text')"
+                    :aria-label="tr('Descrizione', 'Description')"
                     class="rounded border p-2"
                     rows="5"
                     :lang="filters.locale"
                 />
                 <template v-if="filters.kind === 'pages' || filters.kind === 'home'"
                     ><label v-if="filters.kind === 'pages'"><input type="checkbox" v-model="form.rich" /> HTML</label
-                    ><input v-model="form.seoTitle" class="rounded border p-2" placeholder="Titolo SEO" /><textarea
+                    ><input
+                        v-model="form.seoTitle"
+                        class="rounded border p-2"
+                        :placeholder="tr('Titolo SEO', 'SEO title')"
+                    /><textarea
                         v-model="form.seoDescription"
                         class="rounded border p-2"
-                        placeholder="Descrizione SEO"
+                        :placeholder="tr('Descrizione SEO', 'SEO description')"
                     />
                 </template>
                 <Alert v-if="form.errors.name || form.errors.description" tone="error">{{

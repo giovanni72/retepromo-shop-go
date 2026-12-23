@@ -41,8 +41,8 @@ type filters struct {
 	Status string `json:"status"`
 }
 
-const invalidCodeMessage = "Usa fino a 40 lettere, numeri, trattini o underscore, iniziando con una lettera o un numero."
-const invalidValueMessage = "Inserisci un importo positivo o una percentuale fino al 100%."
+const invalidCodeMessage = "Use up to 40 letters, numbers, hyphens or underscores, starting with a letter or number."
+const invalidValueMessage = "Enter a positive amount or a percentage up to 100%."
 
 func readFilters(r *web.Request) (filters, error) {
 	var filter filters
@@ -51,7 +51,7 @@ func readFilters(r *web.Request) (filters, error) {
 	}
 	filter.Search = strings.TrimSpace(filter.Search)
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "q", filter.Search, 40, false, false)
+	catalog.CheckText(r, &invalid, "q", filter.Search, 40, false, false)
 	if filter.Status != "" && filter.Status != "active" && filter.Status != "inactive" {
 		filter.Status = ""
 	}
@@ -122,7 +122,7 @@ func saveLegacy(r *web.Request, id int64) *web.Response {
 }
 
 func save(r *web.Request, id int64, form input, native bool) (int64, error) {
-	code, value, expires, err := form.validated()
+	code, value, expires, err := form.validated(r)
 	if err != nil {
 		return 0, err
 	}
@@ -180,28 +180,28 @@ func checkDiscount(r *web.Request) *web.Response {
 		livevalidation.Text(&form.Value, invalidValueMessage, func(value string) bool { _, ok := discountValue(form.Kind, value); return ok })))
 }
 
-func (form input) validated() (string, int64, *string, error) {
+func (form input) validated(ctx context.Context) (string, int64, *string, error) {
 	var invalid validation.Errors
 	code, validCode := coupons.Normalize(form.Code)
 	if !validCode {
-		invalid.Add("code", invalidCodeMessage)
+		invalid.Add("code", lang.Get(ctx, invalidCodeMessage))
 	}
 	if form.Kind != "fixed" && form.Kind != "percent" {
-		invalid.Add("kind", "Scegli un tipo di sconto.")
+		invalid.Add("kind", lang.Get(ctx, "Choose a discount type."))
 	}
 	value, valid := discountValue(form.Kind, form.Value)
 	if !valid {
-		invalid.Add("value", invalidValueMessage)
+		invalid.Add("value", lang.Get(ctx, invalidValueMessage))
 	}
 	var expires *string
 	if form.ExpiresOn != "" {
 		if expiration, err := time.Parse(time.DateOnly, form.ExpiresOn); err != nil || expiration.Year() == 0 {
-			invalid.Add("expires_on", "Inserisci una data valida.")
+			invalid.Add("expires_on", lang.Get(ctx, "Enter a valid date."))
 		}
 		expires = &form.ExpiresOn
 	}
 	if form.UsageLimit != nil && (*form.UsageLimit <= 0 || *form.UsageLimit > maxUsageLimit) {
-		invalid.Add("usage_limit", "Inserisci un limite da 1 a 1.000.000.000.")
+		invalid.Add("usage_limit", lang.Get(ctx, "Enter a limit from 1 to 1,000,000,000."))
 	}
 	if len(invalid) != 0 {
 		return "", 0, nil, &web.InputError{Fields: invalid}

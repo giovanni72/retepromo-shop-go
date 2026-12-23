@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -48,7 +49,7 @@ func (editor Editor) SaveBilling(ctx context.Context, form BillingForm) error {
 			return err
 		}
 		if (creating && form.Revision != nil) || (!creating && (form.Revision == nil || *form.Revision != revision)) {
-			return staleBilling()
+			return staleBilling(ctx)
 		}
 		policy, err := editor.Policy(ctx)
 		if err != nil {
@@ -81,7 +82,7 @@ func (editor Editor) DeleteBilling(ctx context.Context, expected *int64) error {
 			return err
 		}
 		if errors.Is(err, sql.ErrNoRows) || expected == nil || *expected != revision {
-			return staleBilling()
+			return staleBilling(ctx)
 		}
 		if _, err := owned.Delete(ctx); err != nil {
 			return err
@@ -93,6 +94,6 @@ func (editor Editor) DeleteBilling(ctx context.Context, expected *int64) error {
 	})
 }
 
-func staleBilling() error {
-	return invalid("revision", "I dati di fatturazione sono cambiati. Ricarica la pagina prima di riprovare.")
+func staleBilling(ctx context.Context) error {
+	return invalid("revision", lang.Get(ctx, "The billing details changed. Reload the page before trying again."))
 }

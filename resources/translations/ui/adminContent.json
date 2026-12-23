@@ -1,9 +1,12 @@
 {
-    "Activate window maintenance. Backoffice remains accessible.": "Attiva la manutenzione della vetrina. Il backoffice resta accessibile.",
+    "Activate window maintenance. Backoffice remains accessible.": {
+        "en": "Activate storefront maintenance. The back office remains accessible.",
+        "it": "Attiva la manutenzione della vetrina. Il backoffice resta accessibile."
+    },
     "Active": {
-        "it": "Attivo",
         "en": "Active",
-        "id": "adminContent.active"
+        "id": "adminContent.active",
+        "it": "Attivo"
     },
     "Active banner": "Banner attivo",
     "Add to the end of the content": "Aggiungi in fondo al testo",
@@ -34,20 +37,23 @@
     "Delete banner": "Elimina banner",
     "Delete page": "Elimina pagina",
     "Destination": {
-        "it": "Collegamento",
         "en": "Destination",
-        "id": "adminContent.destination"
+        "id": "adminContent.destination",
+        "it": "Collegamento"
     },
-    "Destination in English": "Collegamento in inglese",
+    "Destination in English": {
+        "en": "Link in English",
+        "it": "Collegamento in inglese"
+    },
     "Details": {
-        "it": "Dettagli",
         "en": "Details",
-        "id": "adminContent.details"
+        "id": "adminContent.details",
+        "it": "Dettagli"
     },
     "Disabled": {
-        "it": "Disattivato",
         "en": "Disabled",
-        "id": "adminContent.disabled"
+        "id": "adminContent.disabled",
+        "it": "Disattivato"
     },
     "Dismissible banner": "Banner chiudibile",
     "Draft": "Bozza",
@@ -55,9 +61,9 @@
     "Edit message": "Modifica messaggio",
     "Edit page": "Modifica pagina",
     "Enabled": {
-        "it": "Attivato",
         "en": "Enabled",
-        "id": "adminContent.enabled"
+        "id": "adminContent.enabled",
+        "it": "Attivato"
     },
     "Enabled [2]": {
         "en": "Enabled",
@@ -79,7 +85,10 @@
     "Icon of the card": "Icona della scheda",
     "Identity of the store": "Identità del negozio",
     "If empty, it is generated from the Italian title.": "Se vuoto viene generato dal titolo italiano.",
-    "If empty, the Italian destination is used.": "Se vuoto, usa il collegamento italiano.",
+    "If empty, the Italian destination is used.": {
+        "en": "If empty, the Italian link is used.",
+        "it": "Se vuoto, usa il collegamento italiano."
+    },
     "Image": "Immagine",
     "Image assigned.": "Immagine assegnata.",
     "Image for English content": "Immagine per il testo inglese",
@@ -89,9 +98,15 @@
     "Leave blank for the whole store. Enter one path per line, e.g. / for home, /cart for cart or /products/* for product pages.": "Lascia vuoto per tutto il negozio. Un percorso per riga, ad esempio / per la home, /cart per il carrello o /products/* per le schede prodotto.",
     "Leave empty for a decorative image.": "Lascia vuoto per un’immagine decorativa.",
     "Main menu": "Menu principale",
-    "Menu position": "Ordine nei menu",
+    "Menu position": {
+        "en": "Menu order",
+        "it": "Ordine nei menu"
+    },
     "Message": "Messaggio",
-    "Midnight": "Blu notte",
+    "Midnight": {
+        "en": "Midnight blue",
+        "it": "Blu notte"
+    },
     "Modal": "Finestra",
     "Name, logo, icon and public contacts displayed in the showcase, in emails and documents.": "Nome, logo, icona e contatti pubblici mostrati in vetrina, nelle email e nei documenti.",
     "New banner": "Nuovo banner",
@@ -109,7 +124,10 @@
     "Optional English translation": "Traduzione inglese facoltativa",
     "Optional image": "Immagine facoltativa",
     "Page address": "Indirizzo pagina",
-    "Permanent banner": "Banner fisso",
+    "Permanent banner": {
+        "en": "Fixed banner",
+        "it": "Banner fisso"
+    },
     "Permanently delete this message?": "Eliminare definitivamente questo messaggio?",
     "Phone": "Telefono",
     "Popups and messages": "Popup e messaggi",
@@ -117,18 +135,18 @@
     "Preview": "Anteprima",
     "Previous": "Precedente",
     "Priority": {
-        "it": "Priorità",
         "en": "Priority",
-        "id": "adminContent.priority"
+        "id": "adminContent.priority",
+        "it": "Priorità"
     },
     "Promotions": "Promozioni",
     "Province or region": "Provincia o regione",
     "Public contacts": "Contatti pubblici",
     "Publication": "Pubblicazione",
     "Published": {
-        "it": "Pubblicata",
         "en": "Published",
-        "id": "adminContent.published"
+        "id": "adminContent.published",
+        "it": "Pubblicata"
     },
     "Red": "Rosso",
     "Removal": "Eliminazione",
@@ -145,10 +163,16 @@
     "Show in Promotions": "Mostra in Promozioni",
     "Slide-in": "Avviso laterale",
     "Slides at the top of the homepage and the promotions page.": "Immagini a scorrimento in cima alla home e nella pagina Promozioni.",
-    "Social reasons": "Ragione sociale",
+    "Social reasons": {
+        "en": "Company name",
+        "it": "Ragione sociale"
+    },
     "Start": "Inizio",
     "Store name": "Nome del negozio",
-    "Store page pagination": "Paginazione pagine",
+    "Store page pagination": {
+        "en": "Page pagination",
+        "it": "Paginazione pagine"
+    },
     "Store pages": "Pagine del negozio",
     "Storefront information pages, such as About us or Terms of sale.": "Pagine informative della vetrina, come Chi siamo o Condizioni di vendita.",
     "Target pages": "Pagine di destinazione",

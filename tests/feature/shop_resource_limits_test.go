@@ -6,7 +6,6 @@ import (
 
 	"app/database/factories"
 	"app/models"
-	"app/support/catalog"
 	"app/support/catalogimport"
 	"app/tests"
 	"go.laravel.com/db"
@@ -30,7 +29,7 @@ func TestShopLimitPausesAndResumesSameImport(t *testing.T) {
 		t.Fatal(err)
 	}
 	admin.Get(path).AssertProp("job.state", "paused").AssertProp("job.pause_reason", "product_limit").AssertProp("totals.imported", 1).AssertProp("totals.pending", 1)
-	admin.PostJSON(productsPath, catalogProductData("quota-tre", "QUOTA-TRE")).AssertUnprocessable().AssertJSONPath("errors.model.0", catalog.ProductLimitMessage)
+	admin.PostJSON(productsPath, catalogProductData("quota-tre", "QUOTA-TRE")).AssertUnprocessable().AssertJSONPath("errors.model.0", "Limite prodotti del piano raggiunto. Elimina una scheda o richiedi più spazio per il catalogo.")
 	admin.AssertDatabaseCount("catalog_products", 1)
 	if _, err := db.Exec(ctx, "UPDATE shop_resource_limits SET capacity=2 WHERE resource='products'"); err != nil {
 		t.Fatal(err)

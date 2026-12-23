@@ -31,12 +31,17 @@ const label = (c: Connection) => (c.provider === 'stripe' ? 'Stripe' : 'PayPal')
 const paypal = computed(() => selected.value?.provider === 'payment-paypal');
 const fields = computed(() =>
     paypal.value
-        ? { merchant: 'Merchant ID', client: 'Client ID', secret: 'Client Secret', webhook: 'Webhook ID' }
+        ? {
+              merchant: 'Merchant ID',
+              client: 'Client ID',
+              secret: tr('Client Secret', 'Client Secret'),
+              webhook: 'Webhook ID',
+          }
         : {
-              account: 'ID conto Stripe',
-              secret: 'Chiave segreta',
-              webhook: 'Segreto di firma webhook',
-              publishable: 'Chiave pubblicabile',
+              account: tr('ID conto Stripe', 'Stripe account ID'),
+              secret: tr('Chiave segreta', 'Secret key'),
+              webhook: tr('Segreto di firma webhook', 'Webhook signing secret'),
+              publishable: tr('Chiave pubblicabile', 'Publishable key'),
           },
 );
 const shown = ref<{ field: string; value: string }>();
@@ -231,7 +236,13 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
             notice.value = '';
             if (result === 'saved') {
                 open();
-                notice.value = label(c) + ' collegato. Per incassare, apri Gestisci e attiva il metodo al checkout.';
+                notice.value =
+                    label(c) +
+                    ' ' +
+                    tr(
+                        'collegato. Per incassare, apri Gestisci e attiva il metodo al checkout.',
+                        'connected. To accept payments, open Manage and enable the method at checkout.',
+                    );
                 return;
             }
             if (result === 'verified') {
@@ -248,7 +259,12 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
             if (result === 'unknown' || result === 'failed') break;
             throw new Error(result);
         }
-        throw new Error('Esito non confermato. Ricarica la pagina e controlla il collegamento prima di riprovare.');
+        throw new Error(
+            tr(
+                'Esito non confermato. Ricarica la pagina e controlla il collegamento prima di riprovare.',
+                'Outcome not confirmed. Reload the page and check the connection before retrying.',
+            ),
+        );
     } catch (e) {
         notice.value = '';
         error.value = e instanceof Error ? e.message : tr('The operation failed.');
@@ -282,7 +298,8 @@ async function submit(action: 'verify' | 'save' | 'toggle') {
                 <p v-if="c.account" class="text-sm text-zinc-600">
                     {{
                         c.eventAt
-                            ? 'Ultimo evento firmato · ' +
+                            ? tr('Ultimo evento firmato', 'Last signed event') +
+                              ' · ' +
                               new Date(c.eventAt * 1000).toLocaleString(formats.locale.value, {
                                   timeZone: formats.zone.value,
                               })

@@ -200,7 +200,7 @@ func (Entries) Update(r *web.Request) *web.Response {
 		var images []storecontent.PageImage
 		if in.Kind == "pages" {
 			page := storecontent.Page{Body: in.Description, Rich: in.Rich}
-			images, err = page.PrepareBodies()
+			images, err = page.PrepareBodies(r)
 			if err != nil {
 				return catalog.Invalid("description", lang.Get(r, "Check the HTML and images."))
 			}

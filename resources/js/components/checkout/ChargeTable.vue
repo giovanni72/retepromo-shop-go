@@ -1,5 +1,7 @@
 <script setup lang="ts" generic="Line extends { net: string | number; tax: string | number; gross: string | number }">
 import { useRegionalFormat } from '../../composables/regionalFormat';
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+const tr = useInterfaceLanguage({});
 const formats = useRegionalFormat();
 
 defineProps<{
@@ -9,16 +11,16 @@ defineProps<{
     totalLabel: string;
 }>();
 const columns = [
-    { key: 'net', label: 'Imponibile' },
-    { key: 'tax', label: 'IVA' },
-    { key: 'gross', label: 'Totale' },
+    { key: 'net', label: tr('Imponibile', 'Taxable amount') },
+    { key: 'tax', label: tr('IVA', 'VAT amount') },
+    { key: 'gross', label: tr('Totale', 'Total') },
 ] as const;
 </script>
 <template>
     <table class="w-full text-right tabular-nums">
         <thead>
             <tr class="text-zinc-600">
-                <th scope="col" class="p-2 text-left">Voce</th>
+                <th scope="col" class="p-2 text-left">{{ tr('Voce', 'Cost item') }}</th>
                 <th v-for="column in columns" :key="column.key" scope="col" class="p-2">{{ column.label }}</th>
             </tr>
         </thead>

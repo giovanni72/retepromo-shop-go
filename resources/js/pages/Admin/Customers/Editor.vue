@@ -30,7 +30,7 @@ import type {
     CustomerFieldSettings,
     CustomerType,
 } from '../../../types/customer-fields';
-import { orderStatus, type Order } from '../../../types/orders';
+import { englishOrderStatus, orderStatus, type Order } from '../../../types/orders';
 const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
@@ -171,7 +171,7 @@ function deleteBilling() {
     <PageHeader
         :title="editing ? customer.email : title"
         :back-href="path"
-        back-label="Clienti"
+        :back-label="tr('Clienti', 'Customers')"
         :description="editing ? undefined : tr('Anagrams, group and access of the new customer.')"
     >
         <template v-if="editing" #badges>
@@ -345,7 +345,10 @@ function deleteBilling() {
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <StatusLabel
-                                :name="order.display_status?.name_it ?? orderStatus[order.status]"
+                                :name="
+                                    order.display_status?.name_it ??
+                                    tr(orderStatus[order.status], englishOrderStatus[order.status])
+                                "
                                 :color="order.display_status?.color"
                             />
                             <span class="font-semibold tabular-nums">{{

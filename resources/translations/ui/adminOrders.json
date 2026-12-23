@@ -10,17 +10,29 @@
     "Add": "Aggiungi",
     "Add an internal note": "Aggiungi una nota interna",
     "Add note": "Aggiungi nota",
-    "Add to catalogue": "Aggiungi dal catalogo",
+    "Add to catalogue": {
+        "en": "Add from catalogue",
+        "it": "Aggiungi dal catalogo"
+    },
     "Added": "Aggiunto",
     "Addresses": "Indirizzi",
     "After review": "Dopo la revisione",
     "All": "Tutti",
-    "Allows notification to manual change": "Consenti la notifica al cambio manuale",
+    "Allows notification to manual change": {
+        "en": "Allow notification on manual change",
+        "it": "Consenti la notifica al cambio manuale"
+    },
     "Amount": "Importo",
     "Amount to be recorded:": "Importo da registrare:",
-    "Annex": "allegati",
+    "Annex": {
+        "en": "attachments",
+        "it": "allegati"
+    },
     "Articles in draft": "Articoli in bozza",
-    "As the state appears in the panel and customers.": "Come lo stato appare nel pannello e ai clienti.",
+    "As the state appears in the panel and customers.": {
+        "en": "How the status appears in the panel and to customers.",
+        "it": "Come lo stato appare nel pannello e ai clienti."
+    },
     "Associate an account": "Associa un account",
     "Attempt": "Tentativo",
     "Awaiting fulfilment": "Da evadere",
@@ -49,28 +61,56 @@
     "Check the attempt in the provider's panel.": "Verifica il tentativo nel pannello del provider.",
     "Check the refund in the provider's panel.": "Controlla il rimborso nel pannello del provider.",
     "Check with the provider": "Verifica con il provider",
-    "Check your quote: order and deposit are only updated with confirmation.": "Controlla il preventivo: l’ordine e la giacenza si aggiornano solo con la conferma.",
-    "Chronology of states": "Cronologia degli stati",
+    "Check your quote: order and deposit are only updated with confirmation.": {
+        "en": "Check the quote: the order and stock are only updated on confirmation.",
+        "it": "Controlla il preventivo: l’ordine e la giacenza si aggiornano solo con la conferma."
+    },
+    "Chronology of states": {
+        "en": "Status history",
+        "it": "Cronologia degli stati"
+    },
     "Close": "Chiudi",
     "Code": "Codice",
     "Colour": "Colore",
-    "Commercial historical pages": "Pagine storico commerciale",
+    "Commercial historical pages": {
+        "en": "Commercial history pages",
+        "it": "Pagine storico commerciale"
+    },
     "Commercial history": "Storico commerciale",
     "Commercial status": "Stato commerciale",
     "Comparison of total": "Confronto sul totale",
     "Configure": "Configura",
     "Confirm order": "Conferma ordine",
-    "Confirm receipt outside the site": "Conferma ricevuta fuori dal sito",
+    "Confirm receipt outside the site": {
+        "en": "Confirmation received outside the site",
+        "it": "Conferma ricevuta fuori dal sito"
+    },
     "Confirmation channel": "Canale di conferma",
-    "Confirmed": "Confermati",
-    "Confirmed revision": "Conferma revisione",
-    "Contact order": "Contatto ordine",
+    "Confirmed": {
+        "en": "Confirmed",
+        "id": "adminOrders.confirmed",
+        "it": "Confermati"
+    },
+    "Confirmed revision": {
+        "en": "Confirm revision",
+        "it": "Conferma revisione"
+    },
+    "Contact order": {
+        "en": "Order contact",
+        "it": "Contatto ordine"
+    },
     "Contains errors": "Contiene errori",
     "Copy a registered customer's data.": "Copia i dati di un cliente registrato.",
-    "Copy that": "Ricevuto il",
+    "Copy that": {
+        "en": "Received on",
+        "it": "Ricevuto il"
+    },
     "Correct the filters indicated to see the orders.": "Correggi i filtri indicati per vedere gli ordini.",
     "Cost of delivery": "Costo di consegna",
-    "Country history": "Cronologia stati",
+    "Country history": {
+        "en": "Status history",
+        "it": "Cronologia stati"
+    },
     "Coupons": "Coupon",
     "Customer": "Cliente",
     "Customer email language": "Lingua delle email al cliente",
@@ -80,16 +120,34 @@
     "Customization files": "File di personalizzazione",
     "Data copy": "Copia dati",
     "Data sent": "Dati inviati",
-    "Date order": "Data ordine",
+    "Date order": {
+        "en": "Order date",
+        "it": "Data ordine"
+    },
     "Default email language": "Lingua predefinita delle email",
     "Delete draft": "Elimina bozza",
     "Delete permanently": "Elimina definitivamente",
-    "Delete state": "Elimina stato",
+    "Delete state": {
+        "en": "Delete status",
+        "it": "Elimina stato"
+    },
     "Delivery method": "Metodo di consegna",
-    "Derogate to production rules · motivates in the internal comment": "Deroga alle regole di produzione · motiva nel commento interno",
-    "Derogate to store rules · motivates in note": "Deroga alle regole del negozio · motiva nella nota",
-    "Description interna": "Descrizione interna",
-    "Destinatario and shipping address.": "Destinatario e indirizzo di spedizione.",
+    "Derogate to production rules · motivates in the internal comment": {
+        "en": "Override production rules · give the reason in the internal comment",
+        "it": "Deroga alle regole di produzione · motiva nel commento interno"
+    },
+    "Derogate to store rules · motivates in note": {
+        "en": "Override store rules · give the reason in the note",
+        "it": "Deroga alle regole del negozio · motiva nella nota"
+    },
+    "Description interna": {
+        "en": "Internal description",
+        "it": "Descrizione interna"
+    },
+    "Destinatario and shipping address.": {
+        "en": "Recipient and shipping address.",
+        "it": "Destinatario e indirizzo di spedizione."
+    },
     "Details": {
         "en": "Details",
         "id": "adminOrders.details",
@@ -103,7 +161,10 @@
     "Edit  ▾": "Modifica ▾",
     "Edit order": "Modifica ordine",
     "Edit order status": "Modifica stato ordine",
-    "Eliminate this draft?": "Eliminare questa bozza?",
+    "Eliminate this draft?": {
+        "en": "Delete this draft?",
+        "it": "Eliminare questa bozza?"
+    },
     "Equal to": "Uguale a",
     "Every change of status of the order, with date and operator.": "Ogni cambio di stato dell’ordine, con data e operatore.",
     "Fee": "Commissione",
@@ -111,17 +172,35 @@
     "From method": "Da metodo",
     "From price list": "Da listino",
     "Fulfilment": "Evasione",
-    "Giacenza after the operation": "Giacenza dopo l’operazione",
+    "Giacenza after the operation": {
+        "en": "Stock after the operation",
+        "it": "Giacenza dopo l’operazione"
+    },
     "Guest": "Ospite",
     "History and notes": "Cronologia e note",
     "I confirm the closure of the payment session": "Confermo la chiusura della sessione di pagamento",
-    "I confirm the elimination of the draft": "Confermo l’eliminazione della bozza",
-    "I confirm the elimination of the state": "Confermo l’eliminazione dello stato",
+    "I confirm the elimination of the draft": {
+        "en": "I confirm the deletion of the draft",
+        "it": "Confermo l’eliminazione della bozza"
+    },
+    "I confirm the elimination of the state": {
+        "en": "I confirm the deletion of the status",
+        "it": "Confermo l’eliminazione dello stato"
+    },
     "I confirm the full refund": "Confermo il rimborso integrale",
     "I confirm the operation": "Confermo l’operazione",
-    "I confirm the quote and update of the case": "Confermo il preventivo e l’aggiornamento della giacenza",
-    "Icon in the object (emoji)": "Icona nell’oggetto (emoji)",
-    "If you leave the empty price, the current price list and group discounts apply.": "Se lasci il prezzo vuoto, si applicano il listino attuale e gli sconti di gruppo.",
+    "I confirm the quote and update of the case": {
+        "en": "I confirm the quote and the stock update",
+        "it": "Confermo il preventivo e l’aggiornamento della giacenza"
+    },
+    "Icon in the object (emoji)": {
+        "en": "Icon in the subject (emoji)",
+        "it": "Icona nell’oggetto (emoji)"
+    },
+    "If you leave the empty price, the current price list and group discounts apply.": {
+        "en": "If you leave the price empty, the current price list and group discounts apply.",
+        "it": "Se lasci il prezzo vuoto, si applicano il listino attuale e gli sconti di gruppo."
+    },
     "Include comment in the email": "Includi il commento nell’email",
     "Include order summary": "Includi riepilogo ordine",
     "Include tracking links if available": "Includi link di tracking se disponibile",
@@ -129,12 +208,18 @@
     "Internal Note on Confirmation": "Nota interna sulla conferma",
     "Internal comment": "Commento interno",
     "Internal note": "Nota interna",
-    "Internal only · the customer will see In working": "Solo interno · il cliente vedrà In lavorazione",
+    "Internal only · the customer will see In working": {
+        "en": "Internal only · the customer will see Processing",
+        "it": "Solo interno · il cliente vedrà In lavorazione"
+    },
     "Item": "Articolo",
     "Items": "Articoli",
     "Items found": "Articoli trovati",
     "Less than": "Minore di",
-    "Livestock movements": "Movimenti di giacenza",
+    "Livestock movements": {
+        "en": "Stock movements",
+        "it": "Movimenti di giacenza"
+    },
     "Look for an article above and add it to your order.": "Cerca un articolo qui sopra e aggiungilo all’ordine.",
     "Major": {
         "en": "Major",
@@ -144,13 +229,19 @@
     "Manage →": "Gestisci →",
     "Manual creation": "Creazione manuale",
     "Manual orders and revisions not yet confirmed.": "Ordini manuali e revisioni non ancora confermati.",
-    "Mark": "Contrassegno",
+    "Mark": {
+        "en": "Cash on delivery",
+        "it": "Contrassegno"
+    },
     "Method": "Metodo",
     "Method of payment": "Metodo di pagamento",
     "Name in English": "Nome in inglese",
     "Name in Italian": "Nome in italiano",
     "Name or item code": "Nome o codice articolo",
-    "Name, color and location of the state shown in orders and customers.": "Nome, colore e posizione dello stato mostrato negli ordini e ai clienti.",
+    "Name, color and location of the state shown in orders and customers.": {
+        "en": "Name, colour and position of the status shown in orders and to customers.",
+        "it": "Nome, colore e posizione dello stato mostrato negli ordini e ai clienti."
+    },
     "New order": "Nuovo ordine",
     "New order status": "Nuovo stato ordine",
     "New state": "Nuovo stato",
@@ -160,16 +251,28 @@
     "No customers found.": "Nessun cliente trovato.",
     "No open draft.": "Nessuna bozza aperta.",
     "No order found.": "Nessun ordine trovato.",
-    "No posts": "Nessun articolo",
+    "No posts": {
+        "en": "No items",
+        "it": "Nessun articolo"
+    },
     "No registered operation.": "Nessuna operazione registrata.",
     "Not associated": "Non associato",
-    "Notification of the customer by email": "Notifica il cliente via email",
-    "Notification request": "Notifica richiesta",
+    "Notification of the customer by email": {
+        "en": "Notify the customer by email",
+        "it": "Notifica il cliente via email"
+    },
+    "Notification request": {
+        "en": "Notification requested",
+        "it": "Notifica richiesta"
+    },
     "Online payment": "Pagamento online",
     "Open drafts": "Bozze aperte",
     "Open your order": "Apri l’ordine",
     "Operation": "Operazione",
-    "Operational code": "Coda operativa",
+    "Operational code": {
+        "en": "Operational queue",
+        "it": "Coda operativa"
+    },
     "Order Management": "Gestione ordine",
     "Order Sections": "Sezioni dell’ordine",
     "Order cancelled · Payment:": "Ordine annullato · Pagamento:",
@@ -182,24 +285,42 @@
     "Order total": "Totale ordine",
     "Orders": "Ordini",
     "Orders received from the store, with status, payment and total.": "Ordini ricevuti dal negozio, con stato, pagamento e totale.",
-    "Pages": "Pagine bozze",
-    "Pages history states": "Pagine cronologia stati",
+    "Pages": {
+        "en": "Draft pages",
+        "it": "Pagine bozze"
+    },
+    "Pages history states": {
+        "en": "Status history pages",
+        "it": "Pagine cronologia stati"
+    },
     "Pages of stock movements": "Pagine movimenti di giacenza",
-    "Pages order history": "Pagine cronologia ordine",
-    "Pages states order": "Pagine stati ordine",
+    "Pages order history": {
+        "en": "Order history pages",
+        "it": "Pagine cronologia ordine"
+    },
+    "Pages states order": {
+        "en": "Order status pages",
+        "it": "Pagine stati ordine"
+    },
     "PayPal Payment": "Pagamento PayPal",
-    "PayPal has discarded the cashout. Check the transaction before proceeding.": "PayPal ha stornato l’incasso. Verifica la transazione prima di procedere.",
+    "PayPal has discarded the cashout. Check the transaction before proceeding.": {
+        "en": "PayPal has reversed the payment. Check the transaction before proceeding.",
+        "it": "PayPal ha stornato l’incasso. Verifica la transazione prima di procedere."
+    },
     "Payment": "Pagamento",
     "Payments": "Pagamenti",
     "Per page": "Per pagina",
     "Position": "Posizione",
     "Predefinite if the method does not specify an initial state": {
-        "en": "Default if the method has no initial status",
+        "en": "Default if the method does not specify an initial status",
         "it": "Predefinito se il metodo non specifica uno stato iniziale"
     },
     "Preview": "Anteprima",
     "Preview ·": "Anteprima ·",
-    "Prices other than the price list": "Prezzi diversi dal listino",
+    "Prices other than the price list": {
+        "en": "Prices differ from the price list",
+        "it": "Prezzi diversi dal listino"
+    },
     "Provider session ID": "ID sessione del provider",
     "Quantity": "Quantità",
     "Reason for annulment": {
@@ -209,18 +330,39 @@
     },
     "Reason for reimbursement": "Motivo del rimborso",
     "Reason or origin of the order": "Motivo o origine dell’ordine",
-    "Recessed record": "Registra incasso",
-    "Recessed reference": "Riferimento incasso",
-    "Recovers a session from the provider": "Recupera una sessione dal provider",
+    "Recessed record": {
+        "en": "Record payment received",
+        "it": "Registra incasso"
+    },
+    "Recessed reference": {
+        "en": "Payment receipt reference",
+        "it": "Riferimento incasso"
+    },
+    "Recovers a session from the provider": {
+        "en": "Recover a session from the provider",
+        "it": "Recupera una sessione dal provider"
+    },
     "Reference or order ID": "Riferimento o ID ordine",
-    "Reference provider": "Riferimento provider",
+    "Reference provider": {
+        "en": "Provider reference",
+        "it": "Riferimento provider"
+    },
     "Refresh status": "Aggiorna stato",
     "Refund": "Rimborso",
-    "Register Shipping": "Registra spedizione",
-    "Register confirmation": "Registra conferma",
+    "Register Shipping": {
+        "en": "Record shipment",
+        "it": "Registra spedizione"
+    },
+    "Register confirmation": {
+        "en": "Record confirmation",
+        "it": "Registra conferma"
+    },
     "Registered": "Registrato",
     "Registered by": "Registrato da",
-    "Registered income": "Incasso registrato",
+    "Registered income": {
+        "en": "Payment recorded",
+        "it": "Incasso registrato"
+    },
     "Reload your order": "Ricarica l’ordine",
     "Remove association": "Rimuovi associazione",
     "Reopen the draft": "Riapri la bozza",
@@ -247,18 +389,30 @@
         "id": "adminOrders.shipping_and_payment",
         "it": "Consegna e pagamento"
     },
-    "Sign up": "Registra pagamento",
+    "Sign up": {
+        "en": "Record payment",
+        "it": "Registra pagamento"
+    },
     "Sign up [2]": {
-        "en": "Sign up",
+        "en": "Record delivery",
         "it": "Registra consegna"
     },
     "Start production and apply store rules": "Avvia produzione e applica le regole del negozio",
-    "Starting preparation": "Avvia preparazione",
-    "State of Mockup": "Stato mockup",
+    "Starting preparation": {
+        "en": "Start preparation",
+        "it": "Avvia preparazione"
+    },
+    "State of Mockup": {
+        "en": "Mockup status",
+        "it": "Stato mockup"
+    },
     "States that accompany an order from confirmation to delivery.": "Stati che accompagnano un ordine dalla conferma alla consegna.",
     "Status": "Stato",
     "Status data": "Dati dello stato",
-    "Stay in the commercial history.": "Resta nello storico commerciale.",
+    "Stay in the commercial history.": {
+        "en": "Remains in the commercial history.",
+        "it": "Resta nello storico commerciale."
+    },
     "Summary": "Riepilogo",
     "Summary by email ·": "Riepilogo via email ·",
     "The account or environment used for this payment is not connected. Check the status and manage the refund from the original account to the provider.": "Il conto o l’ambiente usato per questo pagamento non è collegato. Verifica lo stato e gestisci il rimborso dal conto originale presso il provider. Lo stato dell’ordine potrebbe non aggiornarsi automaticamente.",
@@ -295,7 +449,10 @@
     "Unit price": "Prezzo unitario",
     "Update customer fields": "Aggiorna i campi cliente",
     "Update tracking": "Aggiorna tracciamento",
-    "Use and elimination": "Utilizzo ed eliminazione",
+    "Use and elimination": {
+        "en": "Usage and deletion",
+        "it": "Utilizzo ed eliminazione"
+    },
     "Use of the state": "Utilizzo dello stato",
     "Use {client}, {order} and {state} in the texts.": {
         "en": "Use {cliente}, {ordine} and {stato} in the text.",
@@ -303,7 +460,10 @@
     },
     "Variant": "Variante",
     "Variation": "Variazione",
-    "Verification and colleague session": "Verifica e collega sessione",
+    "Verification and colleague session": {
+        "en": "Verify and link session",
+        "it": "Verifica e collega sessione"
+    },
     "Visible state": "Stato visibile",
     "pcs": "pz",
     "· Disabled": {
@@ -321,5 +481,8 @@
         "it": "· Predefinito"
     },
     "· Revision Line": "· Riga della revisione",
-    "· list": "· listino"
+    "· list": {
+        "en": "· list price",
+        "it": "· listino"
+    }
 }

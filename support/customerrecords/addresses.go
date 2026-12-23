@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -41,11 +42,11 @@ type AddressForm struct {
 
 func (f *AddressForm) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Label,
-		rule.Required.Message("Inserisci un nome per l’indirizzo."),
-		rule.Max(80).Message("Usa al massimo 80 caratteri."),
+		rule.Required.Message("Enter a name for the address."),
+		rule.Max(80).Message("Use at most 80 characters."),
 		rule.Func(func(_ context.Context, field validation.Field) error {
 			if strings.ContainsFunc(field.String(), unicode.IsControl) {
-				return field.Fail("Rimuovi i caratteri non validi.")
+				return field.Fail("Remove invalid characters.")
 			}
 			return nil
 		}),
@@ -93,7 +94,7 @@ func (editor Editor) SaveAddress(ctx context.Context, id int64, form AddressForm
 				return err
 			}
 			if form.Revision == nil || *form.Revision != revision {
-				return staleAddress()
+				return staleAddress(ctx)
 			}
 		} else {
 			count, err := owned.Count(ctx)
@@ -142,13 +143,13 @@ func (editor Editor) DeleteAddress(ctx context.Context, id int64, expected *int6
 			return err
 		}
 		if expected == nil || *expected != revision {
-			return staleAddress()
+			return staleAddress(ctx)
 		}
 		_, err = owned.Delete(ctx)
 		return err
 	})
 }
 
-func staleAddress() error {
-	return invalid("revision", "L’indirizzo è cambiato. Ricarica la pagina prima di riprovare.")
+func staleAddress(ctx context.Context) error {
+	return invalid("revision", lang.Get(ctx, "The address changed. Reload the page before trying again."))
 }

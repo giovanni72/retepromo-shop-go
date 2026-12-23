@@ -86,27 +86,27 @@ type Area struct {
 }
 
 var Areas = []Area{
-	{"Gruppi clienti e ricarichi", GroupsRead, GroupsWrite},
-	{"Registrazione e campi clienti", RegistrationRead, RegistrationWrite},
-	{"Configurazione stati ordine", StatusesRead, StatusesWrite},
-	{"Integrazioni Koala", IntegrationsRead, IntegrationsWrite},
-	{"Metodi di pagamento", PaymentMethodsRead, PaymentMethodsWrite},
-	{"Metodi di spedizione", ShippingRead, ShippingWrite},
-	{"Coupon", PromotionsRead, PromotionsWrite},
-	{"Dashboard", OverviewRead, ""},
-	{"Strumenti amministrativi", OperationsRead, ""},
-	{"Impostazioni generali", SettingsRead, SettingsWrite},
-	{"Amministratori", UsersRead, UsersWrite},
-	{"Ruoli", RolesRead, RolesWrite},
-	{"Categorie", CategoriesRead, CategoriesWrite},
-	{"Marchi", BrandsRead, BrandsWrite},
-	{"Fiscalità", TaxesRead, TaxesWrite},
-	{"Prodotti e attributi", ProductsRead, ProductsWrite},
-	{"Libreria media", MediaRead, MediaWrite},
-	{"Pagine e banner", PagesRead, PagesWrite},
-	{"Clienti", CustomersRead, CustomersWrite},
-	{"Ordini", OrdersRead, OrdersWrite},
-	{"Email e registro invii", EmailRead, EmailWrite},
+	{"Customer groups and markups", GroupsRead, GroupsWrite},
+	{"Customer registration and fields", RegistrationRead, RegistrationWrite},
+	{"Order status setup", StatusesRead, StatusesWrite},
+	{"Koala integrations", IntegrationsRead, IntegrationsWrite},
+	{"Payment method settings", PaymentMethodsRead, PaymentMethodsWrite},
+	{"Shipping method settings", ShippingRead, ShippingWrite},
+	{"Coupon codes", PromotionsRead, PromotionsWrite},
+	{"Dashboard overview", OverviewRead, ""},
+	{"Administration tools", OperationsRead, ""},
+	{"General store settings", SettingsRead, SettingsWrite},
+	{"Administrator accounts", UsersRead, UsersWrite},
+	{"Administrator roles", RolesRead, RolesWrite},
+	{"Product category list", CategoriesRead, CategoriesWrite},
+	{"Product brand list", BrandsRead, BrandsWrite},
+	{"Tax configuration", TaxesRead, TaxesWrite},
+	{"Products and attributes", ProductsRead, ProductsWrite},
+	{"Media library access", MediaRead, MediaWrite},
+	{"Pages and banners", PagesRead, PagesWrite},
+	{"Customer records", CustomersRead, CustomersWrite},
+	{"Order records", OrdersRead, OrdersWrite},
+	{"Emails and sending log", EmailRead, EmailWrite},
 }
 
 type Action struct {
@@ -116,24 +116,36 @@ type Action struct {
 }
 
 var Actions = []Action{
-	{"Promozioni e prezzi speciali di prodotti e varianti", ProductsPromotions, ProductsRead},
-	{"Creazione varianti", VariantsCreate, ProductsRead},
-	{"Eliminazione varianti", VariantsDelete, ProductsWrite},
-	{"Manutenzione e cancellazione definitiva media", MediaPurge, MediaWrite},
-	{"Opera per conto del cliente", CustomersActAs, CustomersRead},
-	{"Recupero e revoca accesso clienti", CustomersRecovery, CustomersRead},
-	{"Creazione clienti", CustomersCreate, CustomersRead},
-	{"Eliminazione prodotti", ProductsDelete, ProductsWrite},
-	{"Modifiche massive prodotti", ProductsBulk, ProductsRead},
-	{"Importazione prodotti", ProductsImport, ProductsRead},
-	{"Creazione prodotti", ProductsCreate, ProductsRead},
-	{"Registrazione incassi", PaymentsCollect, PaymentsRead},
-	{"Rimborsi", PaymentsRefund, PaymentsRead},
-	{"Gestione pagamenti online", PaymentsManage, PaymentsRead},
-	{"Dettagli dei pagamenti", PaymentsRead, OrdersRead},
-	{"Stato e spedizione ordini", OrdersStatus, OrdersRead},
-	{"Gestione mockup", MockupsManage, OrdersRead},
-	{"Approvazione manuale mockup", MockupsApprove, OrdersRead},
+	{"Promotions and special prices for products and variants", ProductsPromotions, ProductsRead},
+	{"Create variants", VariantsCreate, ProductsRead},
+	{"Delete variants", VariantsDelete, ProductsWrite},
+	{"Media maintenance and permanent deletion", MediaPurge, MediaWrite},
+	{"Act on behalf of the customer", CustomersActAs, CustomersRead},
+	{"Recover and revoke customer access", CustomersRecovery, CustomersRead},
+	{"Create customers", CustomersCreate, CustomersRead},
+	{"Delete products", ProductsDelete, ProductsWrite},
+	{"Bulk product changes", ProductsBulk, ProductsRead},
+	{"Import catalogue products", ProductsImport, ProductsRead},
+	{"Create products", ProductsCreate, ProductsRead},
+	{"Record payments received", PaymentsCollect, PaymentsRead},
+	{"Issue refunds", PaymentsRefund, PaymentsRead},
+	{"Manage online payments", PaymentsManage, PaymentsRead},
+	{"View payment details", PaymentsRead, OrdersRead},
+	{"Order status and shipping", OrdersStatus, OrdersRead},
+	{"Manage mockups", MockupsManage, OrdersRead},
+	{"Approve mockups manually", MockupsApprove, OrdersRead},
+}
+
+// Labels returns the areas and actions in the reader's language.
+func Labels(ctx context.Context) ([]Area, []Action) {
+	areas, actions := slices.Clone(Areas), slices.Clone(Actions)
+	for i := range areas {
+		areas[i].Label = lang.Get(ctx, areas[i].Label)
+	}
+	for i := range actions {
+		actions[i].Label = lang.Get(ctx, actions[i].Label)
+	}
+	return areas, actions
 }
 
 var Roles = db.Table("admin_roles")

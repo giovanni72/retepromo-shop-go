@@ -34,7 +34,13 @@ const can = useAdminPermissions();
 
 <template>
     <ul
-        :aria-label="parent ? 'Sottocategorie di ' + parent.name : category ? tr('Categories') : tr('Brands')"
+        :aria-label="
+            parent
+                ? tr('Sottocategorie di', 'Subcategories of') + ' ' + parent.name
+                : category
+                  ? tr('Categories')
+                  : tr('Brands')
+        "
         class="grid gap-2"
         :class="
             parent

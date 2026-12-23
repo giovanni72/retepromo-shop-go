@@ -92,13 +92,15 @@ const draftLanguages = computed(() => [
                   label: props.draft.order_id ? tr('Order language') : tr('Default email language'),
               },
           ]),
-    { value: 'it', label: 'Italiano' },
+    { value: 'it', label: tr('Italiano', 'Italian') },
     { value: 'en', label: 'English' },
     ...[...new Set([...props.storeCodes, ...(props.draft.details.locale ? [props.draft.details.locale] : [])])]
         .filter((code) => code !== 'it' && code !== 'en')
         .map((code) => ({ value: code, label: languageNames[code] })),
 ]);
-const title = props.draft.order_id ? 'Revisione ordine #' + props.draft.order_id : 'Bozza ordine #' + props.draft.id;
+const title = props.draft.order_id
+    ? tr('Revisione ordine', 'Order revision') + ' #' + props.draft.order_id
+    : tr('Bozza ordine', 'Draft order') + ' #' + props.draft.id;
 const path = '/admin/orders/drafts/' + props.draft.id;
 const enhanced = ref(false);
 onMounted(() => {
@@ -352,7 +354,7 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
     <PageHeader
         :title="title"
         back-href="/admin/orders/drafts"
-        back-label="Bozze ordini"
+        :back-label="tr('Bozze ordini', 'Order drafts')"
         :description="
             review
                 ? tr('Check your quote: order and deposit are only updated with confirmation.')
@@ -679,8 +681,8 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
                                     :label="tr('Type of customer')"
                                     :model-value="form.details.customer.kind"
                                     :options="[
-                                        { value: 'private', label: 'Privato' },
-                                        { value: 'business', label: 'Azienda' },
+                                        { value: 'private', label: tr('Privato', 'Individual') },
+                                        { value: 'business', label: tr('Azienda', 'Business') },
                                     ]"
                                     @update:model-value="
                                         form.details.customer.kind = $event === 'business' ? 'business' : 'private'

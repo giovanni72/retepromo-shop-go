@@ -38,7 +38,7 @@ const items = computed<Item[]>(() => {
             key: 'central',
             tone: 'error',
             title: tr('Central database'),
-            text: 'Migrazioni del centrale da verificare',
+            text: tr('Migrazioni del centrale da verificare', 'Central migrations to check'),
         });
     for (const node of props.nodes)
         for (const issue of nodeIssues(node))
@@ -149,7 +149,7 @@ const names = { error: 'errore', warning: 'avviso', info: 'info' };
                 </li>
             </ul>
             <Button v-if="items.length > 8" size="sm" variant="text" class="mx-4 mt-2" @click="expanded = !expanded">{{
-                expanded ? tr('Show less') : 'Mostra tutti (' + items.length + ')'
+                expanded ? tr('Show less') : tr('Mostra tutti', 'Show all') + ' (' + items.length + ')'
             }}</Button>
         </section>
 

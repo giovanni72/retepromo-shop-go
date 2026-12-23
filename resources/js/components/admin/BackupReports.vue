@@ -23,10 +23,10 @@ const overdue = computed(() =>
 
 const decimal = new Intl.NumberFormat(formats.locale.value, { maximumFractionDigits: 2 });
 const kinds: Record<string, string> = {
-    repository: 'Deposito non raggiungibile',
-    full: 'Completo',
+    repository: tr('Deposito non raggiungibile', 'Repository unreachable'),
+    full: tr('Completo', 'Full'),
     database: 'Database',
-    registry: 'Registro SaaS',
+    registry: tr('Registro SaaS', 'SaaS registry'),
 };
 const outcomes = {
     ok: { label: tr('Verified'), class: 'bg-emerald-50 text-emerald-800' },
@@ -45,7 +45,7 @@ const when = (value: string) =>
     <Card
         v-for="node in nodes"
         :key="node.id"
-        :title="'Backup programmati · ' + node.name"
+        :title="tr('Backup programmati', 'Scheduled backups') + ' · ' + node.name"
         icon="layers"
         class="min-w-0 text-sm wrap-anywhere"
     >

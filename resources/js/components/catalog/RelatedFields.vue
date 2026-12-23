@@ -63,7 +63,8 @@ async function find() {
             searched.value = true;
         }
     } catch {
-        if (!controller.signal.aborted) status.value = 'La ricerca non è disponibile. Riprova.';
+        if (!controller.signal.aborted)
+            status.value = tr('La ricerca non è disponibile. Riprova.', 'Search is unavailable. Try again.');
     } finally {
         if (!controller.signal.aborted) loading.value = false;
     }
@@ -101,7 +102,7 @@ function move(index: number, direction: number) {
                         size="sm"
                         variant="sabbia"
                         :disabled="index === 0"
-                        :aria-label="'Sposta prima ' + item.name"
+                        :aria-label="tr('Sposta prima', 'Move before') + ' ' + item.name"
                         :type="native ? 'submit' : 'button'"
                         name="editor_action"
                         :value="'related-before:' + index"
@@ -113,7 +114,7 @@ function move(index: number, direction: number) {
                         size="sm"
                         variant="sabbia"
                         :disabled="index === selected.length - 1"
-                        :aria-label="'Sposta dopo ' + item.name"
+                        :aria-label="tr('Sposta dopo', 'Move after') + ' ' + item.name"
                         :type="native ? 'submit' : 'button'"
                         name="editor_action"
                         :value="'related-after:' + index"

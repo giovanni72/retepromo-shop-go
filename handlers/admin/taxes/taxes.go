@@ -79,9 +79,9 @@ func addQuote(ctx context.Context, props inertia.Props, input quoteInput) error 
 	if input.Preview || input.ClassID != 0 {
 		amount, valid := catalog.PriceCents(input.Amount)
 		if input.ClassID <= 0 {
-			props["quoteError"] = "Scegli una classe fiscale attiva."
+			props["quoteError"] = lang.Get(ctx, "Choose an active tax class.")
 		} else if !valid || input.Quantity < 1 || input.Quantity > catalog.MaxQuantity || (input.Country != "" && input.Country != basePreviewCountry && !fiscal.ValidCountry(input.Country)) {
-			props["quoteError"] = "Controlla importo, quantità e destinazione."
+			props["quoteError"] = lang.Get(ctx, "Check the amount, quantity and destination.")
 		} else {
 			var tariff fiscal.Tariff
 			var err error
@@ -91,7 +91,7 @@ func addQuote(ctx context.Context, props inertia.Props, input quoteInput) error 
 				tariff, err = fiscal.Resolve(ctx, input.ClassID, input.Country)
 			}
 			if errors.Is(err, sql.ErrNoRows) {
-				props["quoteError"] = "Scegli una classe fiscale attiva."
+				props["quoteError"] = lang.Get(ctx, "Choose an active tax class.")
 			} else if err != nil {
 				return err
 			} else {

@@ -39,7 +39,7 @@ const categories = computed(() => [
     { value: '', label: tr('Keep the category') },
     ...(props.categories ?? []).map((row) => ({
         value: String(row.id),
-        label: row.path + (row.active ? '' : ' (inattiva)'),
+        label: row.path + (row.active ? '' : ' (' + tr('inattiva', 'inactive category') + ')'),
     })),
 ]);
 const canApply = computed(() => Boolean(form.status || form.category_id || form.remove_products));
@@ -73,7 +73,7 @@ function apply() {
     <PageHeader
         :title="tr('Multiple Actions')"
         :back-href="returnTo"
-        back-label="Prodotti"
+        :back-label="tr('Prodotti', 'Products')"
         :description="tr('Change status and category, or delete, all products selected at once.')"
     />
     <PageNotices :error="error" />
@@ -89,7 +89,7 @@ function apply() {
                         id="batch-status"
                         v-model="form.status"
                         :label="tr('Setting up')"
-                        :options="[{ value: '', label: 'Mantieni lo stato' }, ...statuses]"
+                        :options="[{ value: '', label: tr('Mantieni lo stato', 'Keep the status') }, ...statuses]"
                     />
                     <FormSelect
                         id="batch-category"
@@ -121,7 +121,14 @@ function apply() {
                 </div>
             </form>
         </Card>
-        <Card :title="count === 1 ? tr('1 selected product') : `${count} prodotti selezionati`" icon="box">
+        <Card
+            :title="
+                count === 1
+                    ? tr('1 selected product')
+                    : tr(':a prodotti selezionati', ':a products selected', { a: count })
+            "
+            icon="box"
+        >
             <ul
                 class="max-h-96 divide-y divide-zinc-100 overflow-y-auto"
                 :aria-label="tr('Selected products')"

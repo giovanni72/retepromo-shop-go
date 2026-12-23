@@ -75,7 +75,7 @@ watch(
                 <FormInput
                     id="account-email"
                     name="email"
-                    label="Email"
+                    :label="tr('Email', 'Email')"
                     type="email"
                     :value="profile.email"
                     :error="errors.email"
@@ -101,7 +101,7 @@ watch(
             </Form>
         </Card>
 
-        <Card title="Password" icon="users">
+        <Card :title="tr('Password', 'Password')" icon="users">
             <Form
                 action="/admin/account/password"
                 method="put"

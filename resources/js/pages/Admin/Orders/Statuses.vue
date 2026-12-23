@@ -42,11 +42,11 @@ const allowed = useAdminPermissions();
             :rows="statuses.data"
             row-key="id"
             :columns="[
-                { key: 'name_it', label: 'Stato', rowHeader: true },
-                { key: 'role', label: 'Ruolo' },
-                { key: 'sort_order', label: 'Posizione', align: 'right' },
+                { key: 'name_it', label: tr('Stato', 'Status'), rowHeader: true },
+                { key: 'role', label: tr('Ruolo', 'Role') },
+                { key: 'sort_order', label: tr('Posizione', 'Sort position'), align: 'right' },
             ]"
-            caption="Stati ordine"
+            :caption="tr('Stati ordine', 'Order statuses')"
         >
             <template #cell-name_it="{ row: item }">
                 <Link :href="path + '/' + item.id" class="inline-flex hover:underline">

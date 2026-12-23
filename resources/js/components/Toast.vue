@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { useInterfaceLanguage } from '../composables/interfaceLanguage';
 import Icon from './Icon.vue';
 import type { IconName } from './icons';
 import type { Toast, ToastVariant } from './toast';
 
+const t = useInterfaceLanguage({});
 defineProps<{ toast: Toast; staticMessage?: boolean }>();
 defineEmits<{ dismiss: [] }>();
 
@@ -52,7 +54,7 @@ const variants: Record<ToastVariant, { icon: IconName; pill: string; dot: string
             v-if="!staticMessage"
             type="button"
             class="grid size-6 shrink-0 place-items-center rounded-full opacity-60 transition hover:bg-black/5 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-current"
-            aria-label="Chiudi messaggio"
+            :aria-label="t('Chiudi messaggio', 'Close message')"
             @click="$emit('dismiss')"
         >
             <Icon name="close" size="sm" />

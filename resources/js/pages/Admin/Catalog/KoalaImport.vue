@@ -154,13 +154,18 @@ function start() {
             <PageNav
                 :label="tr('Koala import')"
                 :items="[
-                    { label: 'Panoramica', href: koalaImportRoutes.index, exact: true },
-                    { label: 'Prodotti', href: koalaImportRoutes.products },
+                    { label: tr('Panoramica', 'Overview'), href: koalaImportRoutes.index, exact: true },
+                    { label: tr('Prodotti', 'Products'), href: koalaImportRoutes.products },
                     ...(allowed('categories.write', 'brands.write')
-                        ? [{ label: 'Categorie e marchi', href: koalaImportRoutes.taxonomy }]
+                        ? [
+                              {
+                                  label: tr('Categorie e marchi', 'Categories and brands'),
+                                  href: koalaImportRoutes.taxonomy,
+                              },
+                          ]
                         : []),
                     ...(allowed('integrations.read')
-                        ? [{ label: 'Impostazioni sorgente', href: koalaImportRoutes.settings }]
+                        ? [{ label: tr('Impostazioni sorgente', 'Source settings'), href: koalaImportRoutes.settings }]
                         : []),
                 ]"
             />
@@ -229,7 +234,7 @@ function start() {
                     id="koala-source-brand"
                     v-model="form.brand_id"
                     :label="tr('Brand Koala')"
-                    :options="options(brands, 'Seleziona')"
+                    :options="options(brands, tr('Seleziona', 'Select'))"
                     :error="form.errors.brand_id"
                     required
                 />
@@ -240,7 +245,7 @@ function start() {
                     :options="
                         options(
                             references.brands.filter((item) => item.active),
-                            'Seleziona',
+                            tr('Seleziona', 'Select'),
                         )
                     "
                     :error="form.errors.target_brand_id"
@@ -253,7 +258,7 @@ function start() {
                     :options="
                         options(
                             references.categories.filter((item) => item.active),
-                            'Nessuna categoria',
+                            tr('Nessuna categoria', 'No categories'),
                         )
                     "
                     :error="form.errors.category_id"
@@ -265,7 +270,7 @@ function start() {
                     :options="
                         options(
                             references.taxClasses.filter((item) => item.active),
-                            'Seleziona',
+                            tr('Seleziona', 'Select'),
                         )
                     "
                     :error="form.errors.tax_class_id"

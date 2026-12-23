@@ -1,19 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
+import { useInterfaceLanguage } from '../composables/interfaceLanguage';
 import Alert from './Alert.vue';
 
-const props = withDefaults(
-    defineProps<{
-        notice?: string | null;
-        error?: string | string[] | null;
-        stale?: string | null;
-        reloadHref?: string;
-        reloadLabel?: string;
-        readOnly?: string | null;
-    }>(),
-    { reloadLabel: 'Riapri la scheda' },
-);
+const t = useInterfaceLanguage({});
+
+const props = defineProps<{
+    notice?: string | null;
+    error?: string | string[] | null;
+    stale?: string | null;
+    reloadHref?: string;
+    reloadLabel?: string;
+    readOnly?: string | null;
+}>();
 
 const errors = computed(() => (Array.isArray(props.error) ? props.error : props.error ? [props.error] : []));
 </script>
@@ -25,7 +25,9 @@ const errors = computed(() => (Array.isArray(props.error) ? props.error : props.
             <span>{{ stale }}</span>
             <template v-if="reloadHref" #actions>
                 <!-- A full page load, so the form starts again from the latest saved values. -->
-                <a :href="reloadHref" class="shrink-0 font-semibold underline underline-offset-2">{{ reloadLabel }}</a>
+                <a :href="reloadHref" class="shrink-0 font-semibold underline underline-offset-2">{{
+                    reloadLabel ?? t('Riapri la scheda', 'Reopen the form')
+                }}</a>
             </template>
         </Alert>
         <Alert v-else-if="errors.length" tone="error">

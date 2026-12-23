@@ -14,55 +14,79 @@ const tr = useInterfaceLanguage(messagesIT);
 const statuses = {
     disabled: {
         label: tr('Feed disabled'),
-        detail: 'Il controllo richiede l’indirizzo HTTPS del feed e la chiave pubblica.',
+        detail: tr(
+            'Il controllo richiede l’indirizzo HTTPS del feed e la chiave pubblica.',
+            'The check requires the HTTPS address of the feed and the public key.',
+        ),
         variant: 'sabbia',
     },
     unconfigured: {
         label: tr('Incomplete configuration'),
-        detail: 'Verifica l’indirizzo, il canale e la chiave pubblica del feed.',
+        detail: tr(
+            'Verifica l’indirizzo, il canale e la chiave pubblica del feed.',
+            'Check the address, channel and public key of the feed.',
+        ),
         variant: 'sabbia',
     },
     unchecked: {
         label: tr('Waiting for verification'),
-        detail: 'Avvia il controllo per leggere il catalogo firmato.',
+        detail: tr(
+            'Avvia il controllo per leggere il catalogo firmato.',
+            'Start the check to read the signed catalogue.',
+        ),
         variant: 'sabbia',
     },
     invalid: {
         label: tr('Required verification'),
-        detail: 'Il catalogo salvato non supera la verifica. Ripeti il controllo.',
+        detail: tr(
+            'Il catalogo salvato non supera la verifica. Ripeti il controllo.',
+            'The saved catalogue does not pass verification. Repeat the check.',
+        ),
         variant: 'sabbia',
     },
     unsupported: {
         label: tr('Excluding platform'),
-        detail: 'Il catalogo verificato non contiene un pacchetto per questa piattaforma.',
+        detail: tr(
+            'Il catalogo verificato non contiene un pacchetto per questa piattaforma.',
+            'The verified catalogue has no package for this platform.',
+        ),
         variant: 'sabbia',
     },
     current: {
         label: tr('Updated release'),
-        detail: 'La release attiva corrisponde al pacchetto verificato.',
+        detail: tr(
+            'La release attiva corrisponde al pacchetto verificato.',
+            'The active release matches the verified package.',
+        ),
         variant: 'cielo',
     },
     older: {
         label: tr('Unenforceable version'),
-        detail: 'Il catalogo usa una versione precedente o con la stessa numerazione della release attiva.',
+        detail: tr(
+            'Il catalogo usa una versione precedente o con la stessa numerazione della release attiva.',
+            'The catalogue has an earlier version or one with the same number as the active release.',
+        ),
         variant: 'sabbia',
     },
     available: {
         label: tr('Release nominated'),
-        detail: 'Il catalogo firmato contiene un pacchetto per questa piattaforma.',
+        detail: tr(
+            'Il catalogo firmato contiene un pacchetto per questa piattaforma.',
+            'The signed catalogue has a package for this platform.',
+        ),
         variant: 'cielo',
     },
 } as const;
 
 const phases = {
-    queued: 'Installazione richiesta',
-    preparing: 'Verifica del pacchetto in corso',
-    stopping: 'Arresto dei servizi in corso',
-    activating: 'Attivazione in corso',
-    starting: 'Verifica della ripartenza in corso',
-    succeeded: 'Installazione completata',
-    failed: 'Installazione non riuscita',
-    recovery: 'Recupero richiesto',
+    queued: tr('Installazione richiesta', 'Installation requested'),
+    preparing: tr('Verifica del pacchetto in corso', 'Checking the package'),
+    stopping: tr('Arresto dei servizi in corso', 'Services are being stopped'),
+    activating: tr('Attivazione in corso', 'Activation in progress'),
+    starting: tr('Verifica della ripartenza in corso', 'Checking the restart'),
+    succeeded: tr('Installazione completata', 'Installation completed'),
+    failed: tr('Installazione non riuscita', 'Installation failed'),
+    recovery: tr('Recupero richiesto', 'Recovery required'),
 } as const;
 
 type Proposal = { version: string; sequence: number; digest: string };
@@ -110,7 +134,13 @@ const regionalDate = useRegionalDate();
             <div class="grid gap-1">
                 <dt class="text-zinc-600">{{ tr('Active release') }}</dt>
                 <dd class="font-semibold">
-                    {{ update.installed_version ?? 'Manifest della release assente o non verificato' }}
+                    {{
+                        update.installed_version ??
+                        tr(
+                            'Manifest della release assente o non verificato',
+                            'Release manifest missing or not verified',
+                        )
+                    }}
                 </dd>
             </div>
             <div class="grid gap-1">
@@ -148,7 +178,11 @@ const regionalDate = useRegionalDate();
                 {{ tr('The supervisor will stop the services during backup and upgrade.') }}
             </p>
             <Button type="submit" :disabled="processing">
-                {{ processing ? tr('Sending the request…') : `Installa ${update.approval.version}` }}
+                {{
+                    processing
+                        ? tr('Sending the request…')
+                        : tr('Installa :a', 'Install :a', { a: update.approval.version })
+                }}
             </Button>
         </Form>
     </Card>

@@ -14,11 +14,11 @@ const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ domains: string[]; initialDomain: string }>();
 const emit = defineEmits<{ close: [] }>();
 const outcomes = {
-    created: 'Database creato',
-    updated: 'Aggiornato',
-    current: 'Già in linea',
-    failed: 'Errore',
-    incomplete: 'Esito non registrato',
+    created: tr('Database creato', 'Database created'),
+    updated: tr('Aggiornato', 'Database updated'),
+    current: tr('Già in linea', 'Already up to date'),
+    failed: tr('Errore', 'Error'),
+    incomplete: tr('Esito non registrato', 'Outcome not recorded'),
 };
 type Entry = {
     id: number;

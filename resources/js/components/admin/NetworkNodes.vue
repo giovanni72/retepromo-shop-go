@@ -74,15 +74,15 @@ const total = computed(() => props.nodes.reduce((v, n) => v + n.monthlyCents, 0)
 const euro = (amount: number) =>
     new Intl.NumberFormat(formats.locale.value, { style: 'currency', currency: 'EUR' }).format(amount / 100);
 const labels: Record<string, string> = {
-    check: 'Controlli preliminari',
-    freeze: 'Arresto',
-    copy: 'Copia e verifica',
-    seal: 'Esclusione origine',
-    route: 'Cambio dominio',
-    activate: 'Attivazione',
-    verify: 'Verifica finale',
-    retain: 'Archiviazione origine',
-    done: 'Completato',
+    check: tr('Controlli preliminari', 'Preliminary checks'),
+    freeze: tr('Arresto', 'Stopping'),
+    copy: tr('Copia e verifica', 'Copy and check'),
+    seal: tr('Esclusione origine', 'Source exclusion'),
+    route: tr('Cambio dominio', 'Domain switch'),
+    activate: tr('Attivazione', 'Activation'),
+    verify: tr('Verifica finale', 'Final check'),
+    retain: tr('Archiviazione origine', 'Source archiving'),
+    done: tr('Completato', 'Completed'),
 };
 const steps = Object.keys(labels);
 const decimal = new Intl.NumberFormat(formats.locale.value, { maximumFractionDigits: 2 });
@@ -142,9 +142,17 @@ async function recommend() {
         );
         if (controller.signal.aborted) return;
         proposal.value = result.proposal;
-        if (!result.proposal) recommendation.value = 'Nessun trasferimento suggerito tra i candidati verificati.';
+        if (!result.proposal)
+            recommendation.value = tr(
+                'Nessun trasferimento suggerito tra i candidati verificati.',
+                'No transfer suggested among the checked candidates.',
+            );
     } catch {
-        if (!controller.signal.aborted) recommendation.value = 'Verifica della redistribuzione non disponibile.';
+        if (!controller.signal.aborted)
+            recommendation.value = tr(
+                'Verifica della redistribuzione non disponibile.',
+                'Redistribution check unavailable.',
+            );
     }
 }
 function prepare() {
@@ -225,7 +233,8 @@ async function submit() {
                 domain: d.domain,
                 password: password.value,
             });
-            notice.value = 'Assegnazione verificata per ' + d.domain + '. Elenco aggiornato.';
+            notice.value =
+                tr('Assegnazione verificata per', 'Assignment verified for') + ' ' + d.domain + '. Elenco aggiornato.';
             logLine('ok', notice.value);
             action.value = undefined;
             refresh();
@@ -266,10 +275,14 @@ async function submit() {
             action.value === 'update'
                 ? d.source + ': ' + notice.value
                 : action.value === 'node'
-                  ? d.source + ': impostazioni salvate'
+                  ? d.source + ': ' + tr('impostazioni salvate', 'settings saved')
                   : d.domain +
                     ': trasferimento ' +
-                    (action.value === 'cancel' ? 'in annullamento' : action.value === 'resume' ? 'ripreso' : 'avviato'),
+                    (action.value === 'cancel'
+                        ? tr('in annullamento', 'being cancelled')
+                        : action.value === 'resume'
+                          ? 'ripreso'
+                          : 'avviato'),
         );
         pending.value = true;
         action.value = undefined;
@@ -337,7 +350,7 @@ async function submit() {
                     }}</span
                 >
                 <span>{{ shopCount(node.shops) }} {{ node.maxShops ? 'su ' + node.maxShops : '' }}</span>
-                <span>Budget PostgreSQL {{ node.budget || 'disattivato' }}</span>
+                <span>{{ tr('Budget PostgreSQL', 'PostgreSQL budget') }} {{ node.budget || 'disattivato' }}</span>
                 <span>{{ node.release }}</span><span>{{ euro(node.monthlyCents) }}{{ tr('/month') }}</span>
                 <div v-if="fleet" class="flex flex-wrap gap-2 lg:ml-auto">
                     <Button size="sm" variant="secondary" :disabled="saving" @click="edit(node)">{{
@@ -363,7 +376,7 @@ async function submit() {
             </Alert>
             <dl
                 v-if="node.online"
-                :aria-label="'Risorse in uso · ' + node.name"
+                :aria-label="tr('Risorse in uso', 'Resources in use') + ' · ' + node.name"
                 class="my-4 grid gap-3 tabular-nums md:grid-cols-3"
             >
                 <div
@@ -438,7 +451,7 @@ async function submit() {
                 <template v-if="!move.cancelled && steps.includes(move.step)">
                     <progress
                         class="h-1.5 w-24 overflow-hidden rounded-full accent-mare-700"
-                        :aria-label="'Fasi completate per ' + move.domain"
+                        :aria-label="tr('Fasi completate per', 'Steps completed for') + ' ' + move.domain"
                         :max="steps.length - 1"
                         :value="steps.indexOf(move.step)"
                     />
@@ -482,13 +495,15 @@ async function submit() {
         <form v-if="action" ref="editor" class="grid gap-3 rounded-lg bg-zinc-50 p-4" @submit.prevent="submit">
             <strong>{{
                 action === 'update'
-                    ? (approval ? 'Approva ' + approval.version + ' su ' : tr('Check updates on ')) + draft.source
+                    ? (approval
+                          ? tr('Approva', 'Approve') + ' ' + approval.version + ' su '
+                          : tr('Check updates on ')) + draft.source
                     : action === 'node'
-                      ? 'Impostazioni di ' + draft.source
+                      ? tr('Impostazioni di', 'Settings for') + ' ' + draft.source
                       : action === 'placement'
                         ? tr('Check domain assignment')
                         : action === 'cancel'
-                          ? 'Annulla il trasferimento di ' + draft.domain
+                          ? tr('Annulla il trasferimento di', 'Cancel transfer of') + ' ' + draft.domain
                           : (action === 'resume' ? tr('Resume transfer ') : tr('Transfers ')) + draft.domain
             }}</strong>
             <p v-if="action === 'update'" class="break-all">{{ approval?.digest }}</p>

@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
+	"go.laravel.com/lang"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
@@ -26,7 +27,7 @@ func ConfirmOwner(ctx context.Context, actor *models.User, password string) erro
 		}
 		if !hash.Check(password, fresh.Password) {
 			var invalid validation.Errors
-			invalid.Add("password", "Password non corretta.")
+			invalid.Add("password", lang.Get(ctx, "Incorrect password."))
 			return &web.InputError{Fields: invalid}
 		}
 		return nil

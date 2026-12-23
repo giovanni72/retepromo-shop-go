@@ -19,7 +19,7 @@ import (
 )
 
 const path = "/admin/settings/order-statuses"
-const systemStatus = "Lo stato è associato a un’operazione del negozio."
+const systemStatus = "The status is linked to a store operation."
 
 func Index(r *web.Request) *web.Response {
 	page, err := checkout.OrderStatuses.OrderBy("sort_order").OrderBy("id").Paginate[checkout.OrderStatus](r, r.Page(20))
@@ -96,8 +96,8 @@ func saveLegacy(r *web.Request, id int64) *web.Response {
 func save(r *web.Request, id int64, input settingsInput, native bool) (int64, error) {
 	input.Color = strings.ToLower(input.Color)
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "name_it", input.NameIT, 120, true, false)
-	catalog.CheckText(&invalid, "name_en", input.NameEN, 120, true, false)
+	catalog.CheckText(r, &invalid, "name_it", input.NameIT, 120, true, false)
+	catalog.CheckText(r, &invalid, "name_en", input.NameEN, 120, true, false)
 	if checkout.PaymentLabel(input.NameIT, input.NameEN) {
 		invalid.Add("name_it", lang.Get(r, "Paid is reserved for payment."))
 	}
@@ -107,13 +107,13 @@ func save(r *web.Request, id int64, input settingsInput, native bool) (int64, er
 	if input.SortOrder < 0 || input.SortOrder > 9999 {
 		invalid.Add("sort_order", lang.Get(r, "Enter a position from 0 to 9999."))
 	}
-	catalog.CheckText(&invalid, "description", input.Description, 500, false, true)
-	catalog.CheckText(&invalid, "icon", input.Icon, 12, false, false)
+	catalog.CheckText(r, &invalid, "description", input.Description, 500, false, true)
+	catalog.CheckText(r, &invalid, "icon", input.Icon, 12, false, false)
 	for key, value := range map[string]string{"subject_it": input.SubjectIt, "subject_en": input.SubjectEn} {
-		catalog.CheckText(&invalid, key, value, 160, false, false)
+		catalog.CheckText(r, &invalid, key, value, 160, false, false)
 	}
 	for key, value := range map[string]string{"body_it": input.BodyIt, "body_en": input.BodyEn} {
-		catalog.CheckText(&invalid, key, value, 3000, false, true)
+		catalog.CheckText(r, &invalid, key, value, 3000, false, true)
 	}
 	if input.Hidden && input.Notify || (input.Disabled || input.Production) && input.IsDefault {
 		invalid.Add("options", lang.Get(r, "An internal state cannot send emails and a deactivated or production status cannot be defaulted."))
@@ -205,7 +205,7 @@ func destroy(r *web.Request, id int64, input deleteInput, native bool) error {
 			return err
 		}
 		if status.Role != checkout.StatusCustom || status.IsDefault {
-			return catalog.Invalid("confirm", systemStatus)
+			return catalog.Invalid("confirm", lang.Get(ctx, systemStatus))
 		}
 		_, err = checkout.OrderStatuses.WhereEq("id", id).Delete(ctx)
 		return err

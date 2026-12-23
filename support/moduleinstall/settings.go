@@ -41,9 +41,9 @@ func query() *db.Query {
 	return storecontent.IdentityTable.Select("id", "module_install_mode", "module_install_revision")
 }
 
-func (s Settings) RequirePanel() error {
+func (s Settings) RequirePanel(ctx context.Context) error {
 	if s.Mode != Panel {
-		return auth.Deny("L’installazione dei pacchetti dal pannello è disabilitata.")
+		return auth.Deny(lang.Get(ctx, "Installing packages from the panel is disabled."))
 	}
 	return nil
 }

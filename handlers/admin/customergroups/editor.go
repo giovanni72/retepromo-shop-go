@@ -70,7 +70,7 @@ func submit(r *web.Request, id int64) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect(editorPath(savedID)).WithStatus(http.StatusSeeOther).With("group_notice", "Gruppo cliente salvato.")
+	return web.Redirect(editorPath(savedID)).WithStatus(http.StatusSeeOther).With("group_notice", lang.Get(r, "Customer group saved."))
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -118,19 +118,19 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.Redirect(path).WithStatus(http.StatusSeeOther).With("group_notice", "Gruppo cliente eliminato.")
+	return web.Redirect(path).WithStatus(http.StatusSeeOther).With("group_notice", lang.Get(r, "Customer group deleted."))
 }
 
 func deletionBlocked(ctx context.Context, id int64, settings customergroups.Settings) (string, error) {
 	if id == settings.BaseID {
-		return "Il gruppo base non può essere eliminato.", nil
+		return lang.Get(ctx, "The base group cannot be deleted."), nil
 	}
 	if id == settings.DefaultID {
-		return "Imposta un altro gruppo predefinito prima di eliminare questo gruppo.", nil
+		return lang.Get(ctx, "Set another default group before deleting this one."), nil
 	}
 	assigned, err := db.Table("customers").WhereEq("group_id", id).Exists(ctx)
 	if assigned && err == nil {
-		return "Assegna i clienti del gruppo a un altro gruppo prima di eliminarlo.", nil
+		return lang.Get(ctx, "Assign the group’s customers to another group before deleting it."), nil
 	}
 	return "", err
 }
@@ -167,7 +167,7 @@ func render(r *web.Request, id int64, draft *input, issues validation.Errors) *w
 			form = *draft
 		}
 		if len(issues.Messages("revision")) == 0 && (form.Revision == nil || *form.Revision != settings.Revision) {
-			issues.Add("revision", "I gruppi cliente sono cambiati. Riapri la scheda prima di salvare.")
+			issues.Add("revision", lang.Get(ctx, "Customer groups changed. Reopen the form before saving."))
 		}
 		return inertia.Props{"form": form, "group": current, "isDefault": id == settings.DefaultID,
 			"isBase": id == settings.BaseID, "deleteBlocked": deleteBlocked}, nil

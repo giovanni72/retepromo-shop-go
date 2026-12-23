@@ -77,8 +77,8 @@ func UpdateTransport(r *web.Request) *web.Response {
 	if input.ReplyTo != "" && !mailboxAddress(input.ReplyTo) {
 		invalid.Add("reply_to", lang.Get(r, "Enter a valid address for answers."))
 	}
-	catalog.CheckText(&invalid, "username", input.Username, 254, false, false)
-	catalog.CheckText(&invalid, "sender_name", input.SenderName, 120, false, false)
+	catalog.CheckText(r, &invalid, "username", input.Username, 254, false, false)
+	catalog.CheckText(r, &invalid, "sender_name", input.SenderName, 120, false, false)
 	if len(input.Password) > 1024 || strings.ContainsAny(input.Password, "\x00\r\n") || (input.ClearPassword && input.Password != "") {
 		invalid.Add("password", lang.Get(r, "Choose whether to enter a new password or remove the saved password."))
 	}
@@ -117,7 +117,7 @@ func CheckTransport(r *web.Request) *web.Response {
 		return web.Abort(403)
 	}
 	if err := services.From(r).SMTP.Check(r); err != nil {
-		return web.Invalid("connection", mails.SMTPCheckError(err))
+		return web.Invalid("connection", mails.SMTPCheckError(r, err))
 	}
 	inertia.Flash(r, "toast", lang.Get(r, "Verified SMTP connection."))
 	return web.RedirectRoute("settings.email", "view", "transport")

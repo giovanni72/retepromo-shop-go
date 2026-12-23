@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/checkout"
@@ -55,7 +56,7 @@ func loadSales(ctx context.Context, filters salesFilter, period salesPeriod) (sa
 		return history, err
 	}
 	history.Statuses = statuses
-	history.Selected, err = filters.selected(statuses)
+	history.Selected, err = filters.selected(ctx, statuses)
 	if err != nil {
 		return history, err
 	}
@@ -118,7 +119,7 @@ func loadSales(ctx context.Context, filters salesFilter, period salesPeriod) (sa
 	return history, nil
 }
 
-func (filter salesFilter) selected(statuses []checkout.OrderStatus) ([]int64, error) {
+func (filter salesFilter) selected(ctx context.Context, statuses []checkout.OrderStatus) ([]int64, error) {
 	ids := make([]int64, 0, len(statuses))
 	for _, status := range statuses {
 		ids = append(ids, status.ID)
@@ -127,13 +128,13 @@ func (filter salesFilter) selected(statuses []checkout.OrderStatus) ([]int64, er
 		return ids, nil
 	}
 	if (filter.Filtered != "" && filter.Filtered != "1") || len(filter.Statuses) > maxSalesStatuses {
-		return nil, web.Errorf(400, "Selezione degli stati non valida.")
+		return nil, web.Errorf(400, "%s", lang.Get(ctx, "Invalid status selection."))
 	}
 	selected := make([]int64, 0, len(filter.Statuses))
 	for _, value := range filter.Statuses {
 		id, err := strconv.ParseInt(value, 10, 64)
 		if err != nil || !slices.Contains(ids, id) {
-			return nil, web.Errorf(400, "Stato ordine non valido.")
+			return nil, web.Errorf(400, "%s", lang.Get(ctx, "Invalid order status."))
 		}
 		selected = append(selected, id)
 	}

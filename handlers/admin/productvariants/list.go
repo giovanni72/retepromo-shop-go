@@ -40,9 +40,9 @@ func readFilters(r *web.Request) (variantFilters, error) {
 		return filters, err
 	}
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "q", filters.Search, 120, false, false)
-	catalog.CheckText(&invalid, "sku", filters.SKU, 120, false, false)
-	catalog.CheckText(&invalid, "combination", filters.Combination, 120, false, false)
+	catalog.CheckText(r, &invalid, "q", filters.Search, 120, false, false)
+	catalog.CheckText(r, &invalid, "sku", filters.SKU, 120, false, false)
+	catalog.CheckText(r, &invalid, "combination", filters.Combination, 120, false, false)
 	switch filters.Status {
 	case "", "active", "inactive":
 	default:

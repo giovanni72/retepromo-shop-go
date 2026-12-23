@@ -49,7 +49,7 @@ func Store(r *web.Request) *web.Response {
 			return nil
 		}
 		if current.Mode == moduleinstall.CLI && status.Job.Proposal.ChangesPackage() {
-			return current.RequirePanel()
+			return current.RequirePanel(r)
 		}
 		if err := moduleinstall.CheckModuleWork(ctx, status.Job.Proposal, "attempt"); err != nil {
 			return err

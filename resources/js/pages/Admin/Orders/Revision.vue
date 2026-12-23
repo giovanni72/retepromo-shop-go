@@ -25,7 +25,7 @@ const props = defineProps<{
         created_at: string;
     };
 }>();
-const title = props.record.revision ? 'Revisione ' + props.record.revision : tr('Manual creation');
+const title = props.record.revision ? tr('Revisione', 'Revision') + ' ' + props.record.revision : tr('Manual creation');
 const regionalDate = useRegionalDate();
 const selectedLineId = ref<number>();
 onMounted(() => {
@@ -38,7 +38,11 @@ onMounted(() => {
 </script>
 <template>
     <Head :title="title" />
-    <PageHeader :title="title" :back-href="'/admin/orders/' + orderID" :back-label="'Ordine #' + orderID">
+    <PageHeader
+        :title="title"
+        :back-href="'/admin/orders/' + orderID"
+        :back-label="tr('Ordine', 'Order') + ' #' + orderID"
+    >
         <template #actions
             ><a
                 class="font-medium text-mare-800 underline"

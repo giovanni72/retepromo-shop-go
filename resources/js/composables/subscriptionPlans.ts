@@ -1,6 +1,14 @@
+import { interfaceText as t } from './interfaceText.ts';
 import type { Issue } from './shopNetwork';
 
-export const periods = { monthly: 'Mensile', annual: 'Annuale' };
+export const periods = {
+    get monthly() {
+        return t('Mensile', 'Monthly');
+    },
+    get annual() {
+        return t('Annuale', 'Annual');
+    },
+};
 export type Period = keyof typeof periods;
 export type Prices = Record<Period, number>;
 export type Rate = {
@@ -36,19 +44,35 @@ export type PlanSettings = { minimumCents: number; defaultPlan: number | null; v
 export type PlanFilter = 'active' | 'draft' | 'published' | 'archived';
 
 export const resources: Record<string, string> = {
-    products: 'Prodotti',
-    admins: 'Amministratori',
-    mediaMiB: 'Spazio privato (MiB)',
+    get products() {
+        return t('Prodotti', 'Products');
+    },
+    get admins() {
+        return t('Amministratori', 'Administrators');
+    },
+    get mediaMiB() {
+        return t('Spazio privato (MiB)', 'Private storage (MiB)');
+    },
 };
-export const modes: Record<string, string> = { included: 'Incluso', extra: 'Extra', excluded: 'Escluso' };
+export const modes: Record<string, string> = {
+    get included() {
+        return t('Incluso', 'Included');
+    },
+    get extra() {
+        return t('Extra', 'Extra');
+    },
+    get excluded() {
+        return t('Escluso', 'Excluded');
+    },
+};
 
 export const euro = (cents: number, locale = 'it-IT') =>
     new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).format(cents / 100);
 
 export function price(rate?: Rate, locale = 'it-IT') {
-    if (!rate) return 'Disabilitato';
-    if (rate.mode === 'quote') return 'Su preventivo';
-    return rate.mode === 'free' ? 'Gratuito' : euro(rate.cents, locale);
+    if (!rate) return t('Disabilitato', 'Turned off');
+    if (rate.mode === 'quote') return t('Su preventivo', 'On request');
+    return rate.mode === 'free' ? t('Gratuito', 'Free') : euro(rate.cents, locale);
 }
 
 /** The conditions in force, or the draft of a plan never published. */
@@ -62,15 +86,21 @@ export const planFilters: Record<PlanFilter, (plan: Plan) => boolean> = {
 };
 
 export function planIssues(plan: Plan, labels: Record<string, string>, available: Record<string, boolean>): Issue[] {
-    if (plan.archived) return [{ tone: 'info', text: 'Archiviato, non più assegnabile' }];
+    if (plan.archived)
+        return [{ tone: 'info', text: t('Archiviato, non più assegnabile', 'Archived, no longer assignable') }];
     const issues: Issue[] = [];
-    if (!plan.current) issues.push({ tone: 'info', text: 'Bozza mai pubblicata' });
-    else if (plan.draft) issues.push({ tone: 'warning', text: 'Modifiche in bozza da pubblicare' });
+    if (!plan.current) issues.push({ tone: 'info', text: t('Bozza mai pubblicata', 'Draft never published') });
+    else if (plan.draft)
+        issues.push({ tone: 'warning', text: t('Modifiche in bozza da pubblicare', 'Draft changes to publish') });
     const missing = Object.entries(shownDraft(plan).terms.modules ?? {})
         .filter(([id, module]) => id in labels && module.mode !== 'excluded' && !available[id])
         .map(([id]) => labels[id]);
     if (missing.length)
-        issues.push({ tone: 'warning', text: 'Moduli non assegnabili al momento: ' + missing.join(', ') });
+        issues.push({
+            tone: 'warning',
+            text:
+                t('Moduli non assegnabili al momento:', 'Modules currently not assignable:') + ' ' + missing.join(', '),
+        });
     return issues;
 }
 
@@ -82,12 +112,18 @@ const extraPrices = (prices?: Prices, locale = 'it-IT') =>
 function rateText(rate?: Rate, locale = 'it-IT') {
     const promotion = rate?.promotion;
     if (!promotion) return price(rate, locale);
-    return `${price(rate, locale)} · ${euro(promotion.cents, locale)} per ${promotion.periods} periodi, adesione ${promotion.from} – ${promotion.until}`;
+    return t(':a · :b per :c periodi, adesione :d – :e', ':a · :b for :c periods, sign-up :d – :e', {
+        a: price(rate, locale),
+        b: euro(promotion.cents, locale),
+        c: promotion.periods,
+        d: promotion.from,
+        e: promotion.until,
+    });
 }
 
 function limitText(limit: Limit) {
-    if (limit.value === null) return 'Illimitato';
-    return `${limit.value} · ${limit.blocking ? 'Bloccante' : 'Informativo'} · avviso ${limit.warningPercent}%`;
+    if (limit.value === null) return t('Illimitato', 'Unlimited');
+    return `${limit.value} · ${limit.blocking ? t('Bloccante', 'Blocking') : t('Informativo', 'Informational')} · ${t('avviso', 'warning at')} ${limit.warningPercent}%`;
 }
 
 export type PlanSection = { title: string; rows: Record<string, string> };
@@ -96,46 +132,48 @@ export function planSections(draft: Draft, labels: Record<string, string>, local
     const { terms } = draft;
     return [
         {
-            title: 'Presentazione',
+            title: t('Presentazione', 'Presentation'),
             rows: {
-                Nome: terms.name,
-                Descrizione: terms.description,
-                Visibilità: draft.visible ? 'Pubblico' : 'Privato',
-                Ordine: String(draft.position),
-                Assistenza: terms.support,
+                [t('Nome', 'Name')]: terms.name,
+                [t('Descrizione', 'Description')]: terms.description,
+                [t('Visibilità', 'Visibility')]: draft.visible ? t('Pubblico', 'Public') : t('Privato', 'Private'),
+                [t('Ordine', 'Order')]: String(draft.position),
+                [t('Assistenza', 'Support')]: terms.support,
             },
         },
         {
-            title: 'Prezzi e prova',
+            title: t('Prezzi e prova', 'Prices and trial'),
             rows: {
-                Mensile: rateText(terms.rates.monthly, locale),
-                Annuale: rateText(terms.rates.annual, locale),
-                Prova: terms.trialDays + ' giorni',
+                [t('Mensile', 'Monthly')]: rateText(terms.rates.monthly, locale),
+                [t('Annuale', 'Annual')]: rateText(terms.rates.annual, locale),
+                [t('Prova', 'Trial')]: terms.trialDays + ' ' + t('giorni', 'days'),
             },
         },
         {
-            title: 'Limiti',
+            title: t('Limiti', 'Limits'),
             rows: Object.fromEntries(
                 Object.entries(terms.limits ?? {}).map(([id, limit]) => [resources[id] ?? id, limitText(limit)]),
             ),
         },
         {
-            title: 'Moduli',
+            title: t('Moduli', 'Modules'),
             rows: Object.fromEntries(
                 Object.entries(labels).map(([id, label]) => {
                     const module = terms.modules?.[id];
                     return [
                         label,
-                        module ? (modes[module.mode] + ' ' + extraPrices(module.prices, locale)).trim() : 'Escluso',
+                        module
+                            ? (modes[module.mode] + ' ' + extraPrices(module.prices, locale)).trim()
+                            : t('Escluso', 'Excluded'),
                     ];
                 }),
             ),
         },
         {
-            title: 'Pacchetti aggiuntivi',
+            title: t('Pacchetti aggiuntivi', 'Additional packages'),
             rows: Object.fromEntries(
                 Object.entries(terms.packs ?? {}).map(([id, pack]) => [
-                    'Extra ' + id,
+                    t('Extra', 'Extra') + ' ' + id,
                     `${pack.units} ${resources[pack.resource]} · ${extraPrices(pack.prices, locale)}`,
                 ]),
             ),

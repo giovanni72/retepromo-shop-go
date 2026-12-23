@@ -110,7 +110,7 @@ func (d Directory) Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return e.failed(r, nil, err)
 	}
-	return web.Redirect(d.path()+e.filters.suffix()).With("fiscal_notice", "Voce eliminata.")
+	return web.Redirect(d.path()+e.filters.suffix()).With("fiscal_notice", lang.Get(r, "Entry deleted."))
 }
 
 func (e *entryEditor) saved(r *web.Request, id int64, draft any, err error) *web.Response {
@@ -120,7 +120,7 @@ func (e *entryEditor) saved(r *web.Request, id int64, draft any, err error) *web
 	if err != nil {
 		return e.failed(r, draft, err)
 	}
-	return web.Redirect(e.url(id)).With("fiscal_notice", "Configurazione fiscale salvata.")
+	return web.Redirect(e.url(id)).With("fiscal_notice", lang.Get(r, "Saved tax configuration."))
 }
 
 func (e *entryEditor) failed(r *web.Request, draft any, err error) *web.Response {

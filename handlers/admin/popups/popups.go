@@ -50,44 +50,44 @@ func Update(r *web.Request) *web.Response {
 	return save(r, id)
 }
 
-func validate(p *storecontent.Popup) error {
+func validate(ctx context.Context, p *storecontent.Popup) error {
 	var errors validation.Errors
 	p.Title = strings.TrimSpace(p.Title)
 	p.Body = strings.TrimSpace(p.Body)
 	p.TitleEN = strings.TrimSpace(p.TitleEN)
 	p.BodyEN = strings.TrimSpace(p.BodyEN)
-	catalog.CheckText(&errors, "title", p.Title, 160, false, false)
-	catalog.CheckText(&errors, "title_en", p.TitleEN, 160, false, false)
-	catalog.CheckText(&errors, "body", p.Body, 5000, false, true)
-	catalog.CheckText(&errors, "body_en", p.BodyEN, 5000, false, true)
+	catalog.CheckText(ctx, &errors, "title", p.Title, 160, false, false)
+	catalog.CheckText(ctx, &errors, "title_en", p.TitleEN, 160, false, false)
+	catalog.CheckText(ctx, &errors, "body", p.Body, 5000, false, true)
+	catalog.CheckText(ctx, &errors, "body_en", p.BodyEN, 5000, false, true)
 	if p.Body == "" && p.MediaID == nil {
-		errors.Add("body", "Inserisci un messaggio o un’immagine.")
+		errors.Add("body", lang.Get(ctx, "Enter a message or an image."))
 	}
 	if !slices.Contains([]string{"modal", "slide", "banner", "fixed"}, p.Kind) {
-		errors.Add("kind", "Scegli un formato.")
+		errors.Add("kind", lang.Get(ctx, "Choose a format."))
 	}
 	if !slices.Contains([]string{"ocean", "light", "amber", "green", "red"}, p.Tone) {
-		errors.Add("tone", "Scegli un colore.")
+		errors.Add("tone", lang.Get(ctx, "Choose a color."))
 	}
 	if p.Delay < 0 || p.Delay > 600 {
-		errors.Add("delay", "Inserisci da 0 a 600 secondi.")
+		errors.Add("delay", lang.Get(ctx, "Enter 0 to 600 seconds."))
 	}
 	if p.Kind == "fixed" {
 		p.Delay = 0
 	}
 	if p.Priority < 0 || p.Priority > 9999 {
-		errors.Add("priority", "Inserisci una priorità da 0 a 9999.")
+		errors.Add("priority", lang.Get(ctx, "Enter a priority from 0 to 9999."))
 	}
 	if len(p.Href) > 2048 || !storecontent.ValidBannerLink(p.Href) {
-		errors.Add("href", "Inserisci un percorso del negozio o un indirizzo HTTP(S).")
+		errors.Add("href", lang.Get(ctx, "Enter a store path or an HTTP(S) address."))
 	}
 	for key, v := range map[string]string{"starts": p.Starts, "ends": p.Ends} {
 		if _, err := time.Parse("2006-01-02T15:04", v); v != "" && (err != nil || strings.HasPrefix(v, "0000-")) {
-			errors.Add(key, "Data o ora non valida.")
+			errors.Add(key, lang.Get(ctx, "Invalid date or time."))
 		}
 	}
 	if p.Ends != "" && p.Ends <= p.Starts {
-		errors.Add("ends", "La fine deve essere successiva all’inizio.")
+		errors.Add("ends", lang.Get(ctx, "The end must be after the start."))
 	}
 	targets := []string{}
 	for _, line := range strings.Split(p.Targets, "\n") {
@@ -96,7 +96,7 @@ func validate(p *storecontent.Popup) error {
 			continue
 		}
 		if strings.ContainsRune(line, 0) || !strings.HasPrefix(line, "/") || strings.ContainsAny(strings.TrimSuffix(line, "/*"), "*?# \t\r\\") || strings.HasPrefix(line, "//") || len(line) > 512 || len(targets) >= 50 {
-			errors.Add("targets", "Indica fino a 50 percorsi, uno per riga. Esempio /products/*")
+			errors.Add("targets", lang.Get(ctx, "Enter up to 50 paths, one per line. Example /products/*"))
 			break
 		}
 		targets = append(targets, storecontent.PopupPath(line))
@@ -113,7 +113,7 @@ func save(r *web.Request, id int64) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err = validate(&p); err != nil {
+	if err = validate(r, &p); err != nil {
 		return web.Fail(err)
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {

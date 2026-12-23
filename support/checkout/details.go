@@ -19,7 +19,6 @@ import (
 	"app/support/catalog"
 	"app/support/customerfields"
 	"app/support/fiscal"
-	"app/support/shoplocale"
 )
 
 type Details struct {
@@ -66,7 +65,7 @@ func (draft Draft) Selection() Selection {
 
 func (details Details) Validated(ctx context.Context) (Details, error) {
 	if details.Kind != models.PrivateCustomer && details.Kind != models.BusinessCustomer {
-		return Details{}, catalog.Invalid("kind", shoplocale.Text(ctx, "Scegli Privato o Azienda.", "Select Individual or Business."))
+		return Details{}, catalog.Invalid("kind", texts.Get(ctx, "Select Individual or Business."))
 	}
 	policy, err := customerfields.Load(ctx)
 	if err != nil {

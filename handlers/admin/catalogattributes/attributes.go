@@ -28,8 +28,8 @@ const (
 
 var resources = map[Directory]*db.Query{Groups: catalog.AttributeGroups, Items: catalog.Attributes}
 
-const changed = "La voce è cambiata. Riapri la scheda prima di riprovare."
-const inUse = "La voce è usata da attributi o prodotti."
+const changed = "The entry changed. Reopen the form before trying again."
+const inUse = "The entry is used by attributes or products."
 
 type definitionForm struct {
 	Name      string `json:"name"`
@@ -130,8 +130,8 @@ func (d Directory) save(r *web.Request, id int64, legacy bool) *web.Response {
 		return web.Fail(err)
 	}
 	var invalid validation.Errors
-	catalog.CheckText(&invalid, "name", input.Name, 120, true, false)
-	catalog.CheckText(&invalid, "name_en", input.NameEN, 120, false, false)
+	catalog.CheckText(r, &invalid, "name", input.Name, 120, true, false)
+	catalog.CheckText(r, &invalid, "name_en", input.NameEN, 120, false, false)
 	if input.SortOrder < 0 || input.SortOrder > catalog.MaxQuantity {
 		invalid.Add("sort_order", lang.Get(r, "Enter a position from 0 to 999999."))
 	}
@@ -172,7 +172,7 @@ func (d Directory) save(r *web.Request, id int64, legacy bool) *web.Response {
 	if err != nil {
 		return d.failure(r, page, id, legacy, &input, err)
 	}
-	return d.saved(r, d.path()+"/"+strconv.FormatInt(entry, 10)+pageSuffix(page), legacy, "Modifiche salvate.")
+	return d.saved(r, d.path()+"/"+strconv.FormatInt(entry, 10)+pageSuffix(page), legacy, lang.Get(r, "Changes saved."))
 }
 
 func (d Directory) destroy(r *web.Request, legacy bool) *web.Response {
@@ -214,12 +214,12 @@ func (d Directory) destroy(r *web.Request, legacy bool) *web.Response {
 		if legacy {
 			field = "reference"
 		}
-		err = catalog.Invalid(field, inUse)
+		err = catalog.Invalid(field, lang.Get(r, inUse))
 	}
 	if err != nil {
 		return d.failure(r, page, id, legacy, nil, err)
 	}
-	return d.saved(r, d.path()+pageSuffix(page), legacy, "Voce eliminata.")
+	return d.saved(r, d.path()+pageSuffix(page), legacy, lang.Get(r, "Entry deleted."))
 }
 
 func definitionRevision(ctx context.Context, query *db.Query, expected *int64, legacy bool) (int64, error) {
@@ -228,7 +228,7 @@ func definitionRevision(ctx context.Context, query *db.Query, expected *int64, l
 		return 0, err
 	}
 	if (expected == nil && !legacy) || (expected != nil && *expected != revision) {
-		return 0, catalog.Invalid("revision", changed)
+		return 0, catalog.Invalid("revision", lang.Get(ctx, changed))
 	}
 	return revision, nil
 }

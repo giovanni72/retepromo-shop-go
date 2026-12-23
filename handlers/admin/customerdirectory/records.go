@@ -2,6 +2,7 @@ package customerdirectory
 
 import (
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/support/customerfields"
@@ -63,7 +64,7 @@ func saveAddress(r *web.Request, addressID int64) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return saved(r, editor.CustomerID, "addresses", "Indirizzo salvato.", editor.SaveAddress(r, addressID, form))
+	return saved(r, editor.CustomerID, "addresses", lang.Get(r, "Address saved."), editor.SaveAddress(r, addressID, form))
 }
 
 func DeleteAddress(r *web.Request) *web.Response {
@@ -93,7 +94,7 @@ func UpdateBilling(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return saved(r, editor.CustomerID, "billing", "Fatturazione aggiornata.", editor.SaveBilling(r, form))
+	return saved(r, editor.CustomerID, "billing", lang.Get(r, "Billing details updated."), editor.SaveBilling(r, form))
 }
 
 func DeleteBilling(r *web.Request) *web.Response {
@@ -107,7 +108,7 @@ func DeleteBilling(r *web.Request) *web.Response {
 	if err := r.BindInto(&input); err != nil {
 		return web.Fail(err)
 	}
-	return saved(r, editor.CustomerID, "billing", "Dati di fatturazione rimossi.", editor.DeleteBilling(r, input.Revision))
+	return saved(r, editor.CustomerID, "billing", lang.Get(r, "Billing details removed."), editor.DeleteBilling(r, input.Revision))
 }
 
 func customerEditor(r *web.Request) (customerrecords.Editor, error) {

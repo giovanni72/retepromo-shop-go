@@ -41,7 +41,7 @@ onMounted(() => (enhanced.value = true));
 const options = computed(() =>
     customerTypes.map((option) => ({
         ...option,
-        label: text(option.label, option.value === 'business' ? 'Business' : 'Individual'),
+        label: option.value === 'business' ? text('Azienda', 'Business') : text('Privato', 'Individual'),
     })),
 );
 

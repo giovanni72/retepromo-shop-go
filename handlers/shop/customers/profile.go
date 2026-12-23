@@ -87,7 +87,7 @@ type ProfileForm struct {
 
 func (f *ProfileForm) Rules() validation.Rules {
 	return validation.For(f,
-		rule.Field(&f.CustomerType, rule.Required, rule.In(models.PrivateCustomer, models.BusinessCustomer).Message("Seleziona Privato o Azienda.")),
+		rule.Field(&f.CustomerType, rule.Required, rule.In(models.PrivateCustomer, models.BusinessCustomer).Message("Select Individual or Business.")),
 		rule.Field(&f.Revision, rule.Required, rule.Min(0)),
 	)
 }

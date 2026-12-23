@@ -38,7 +38,7 @@ const props = defineProps<{
     notice?: string | null;
     issues?: Record<string, string[]>;
 }>();
-const title = props.coupon.id ? 'Coupon ' + props.coupon.code : tr('New coupon');
+const title = props.coupon.id ? tr('Coupon', 'Coupon') + ' ' + props.coupon.code : tr('New coupon');
 const kinds = [
     { value: 'percent', label: tr('Percent') },
     { value: 'fixed', label: tr('Fixed amount') },
@@ -50,14 +50,14 @@ const amount = ref<string>();
 const valueError = computed(() =>
     amount.value === undefined && kind.value === props.form.kind
         ? error('value')
-        : discountError(amount.value ?? props.form.value, kind.value),
+        : discountError(amount.value ?? props.form.value, kind.value, tr),
 );
 const stale = error('revision') || error('currency');
 </script>
 
 <template>
     <Head :title="title" />
-    <PageHeader :title="title" :back-href="backPath" back-label="Coupon">
+    <PageHeader :title="title" :back-href="backPath" :back-label="tr('Coupon', 'Coupon')">
         <template v-if="coupon.id" #badges>
             <Badge :variant="form.active ? 'cielo' : 'sabbia'" dot>{{
                 form.active ? tr('Active') : tr('Inactive')
@@ -69,8 +69,16 @@ const stale = error('revision') || error('currency');
         :notice="notice"
         :stale="stale"
         :reload-href="action"
-        :error="issues ? 'Controlla i campi evidenziati e riprova.' : null"
-        :read-only="canWrite ? null : 'Puoi consultare il coupon ma non modificarlo.'"
+        :error="
+            issues
+                ? tr('Controlla i campi evidenziati e riprova.', 'Check the highlighted fields and try again.')
+                : null
+        "
+        :read-only="
+            canWrite
+                ? null
+                : tr('Puoi consultare il coupon ma non modificarlo.', 'You can view this coupon but not edit it.')
+        "
     />
     <form method="post" :action="action" class="grid gap-6">
         <Card :title="tr('Coupon Data')" :description="tr('How and when the coupon applies to the cart.')" icon="tag">
@@ -90,7 +98,7 @@ const stale = error('revision') || error('currency');
                     maxlength="40"
                     :value="code ?? form.code"
                     @input="code = ($event.target as HTMLInputElement).value"
-                    :error="code === undefined ? error('code') : couponCodeError(code)"
+                    :error="code === undefined ? error('code') : couponCodeError(code, tr)"
                     required
                 />
                 <FormSelect
@@ -106,7 +114,13 @@ const stale = error('revision') || error('currency');
                     name="value"
                     :label="tr('Discount value')"
                     inputmode="decimal"
-                    :hint="'Percentuale o importo in ' + currency + ', secondo il tipo selezionato.'"
+                    :hint="
+                        tr('Percentuale o importo in', 'Percentage or amount in') +
+                        ' ' +
+                        currency +
+                        ', ' +
+                        tr('secondo il tipo selezionato.', 'depending on the selected type.')
+                    "
                     :value="amount ?? form.value"
                     @input="amount = ($event.target as HTMLInputElement).value"
                     :error="valueError"
@@ -140,7 +154,11 @@ const stale = error('revision') || error('currency');
         </Card>
         <FormActionBar
             v-if="canWrite"
-            :message="stale ? 'Riapri la scheda per salvare.' : 'Salva per applicare le modifiche al coupon.'"
+            :message="
+                stale
+                    ? tr('Riapri la scheda per salvare.', 'Reopen the form to save.')
+                    : tr('Salva per applicare le modifiche al coupon.', 'Save to apply the changes to the coupon.')
+            "
             :cancel-href="backPath"
         >
             <Button type="submit" icon="check" :disabled="!!stale">{{ tr('Save coupon') }}</Button>
