@@ -42,7 +42,7 @@ const props = defineProps<{
     basePath: string;
     scope: '' | 'brand' | 'category' | 'search';
 }>();
-const { path, text, locale } = useStoreLanguage();
+const { path, text, locale, choice } = useStoreLanguage();
 const { filters, shortTerm, listingQuery, listingUrl, search, apply, selectColor, clearTimer, pageSizeAction } =
     useCatalogFilters(props, path);
 const enhanced = ref(false);
@@ -121,9 +121,7 @@ const activeFilters = computed(() => {
     if (available) active.push({ label: tr('In stock only'), clear: { available: false } });
     return active;
 });
-const productCount = computed(
-    () => `${props.products.total} ${props.products.total === 1 ? tr('product') : tr('products')}`,
-);
+const productCount = computed(() => choice(':count products', props.products.total));
 const families: Record<string, { label: [string, string]; background: string }> = {
     white: { label: ['Bianco', 'White'], background: '#ffffff' },
     black: { label: ['Nero', 'Black'], background: '#111111' },

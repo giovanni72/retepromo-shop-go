@@ -175,3 +175,35 @@ test('Registration, addresses and uploads follow the customer language', () => {
         assert.notEqual(addressLabelError('', text), addressLabelError(''));
     }
 });
+
+test('Regional plural rules use published forms and preserve older labels', () => {
+    const forms = { ':count products [one]': ':count produto', ':count products [other]': ':count produtos' };
+    const pt = translator(
+        () => 'pt-br',
+        undefined,
+        () => forms,
+        () => 'en',
+    );
+    assert.equal(pt.choice(':count products', 0), '0 produto');
+    assert.equal(pt.choice(':count products', 1), '1 produto');
+    assert.equal(pt.choice(':count products', 3), '3 produtos');
+    const partial = translator(
+        () => 'en',
+        undefined,
+        () => ({ ':count products [other]': ':count items' }),
+    );
+    assert.equal(partial.choice(':count products', 1), '1 product');
+    assert.equal(partial.choice(':count products', 2), '2 items');
+    const pl = translator(
+        () => 'pl',
+        undefined,
+        () => ({ ':count products [few]': ':count produkty' }),
+    );
+    assert.equal(pl.choice(':count products', 3), '3 produkty');
+    const legacy = translator(
+        () => 'it',
+        undefined,
+        () => ({ products: 'articoli' }),
+    );
+    assert.equal(legacy.choice(':count products', 2), '2 articoli');
+});

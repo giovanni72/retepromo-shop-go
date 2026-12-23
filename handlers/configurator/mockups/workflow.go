@@ -20,6 +20,7 @@ import (
 	"app/services"
 	"app/support/catalog"
 	"app/support/checkout"
+	"app/support/shoplocale"
 	"app/support/storefront"
 )
 
@@ -104,10 +105,7 @@ func (m Message) Build(ctx context.Context) mail.Message {
 }
 
 func mockupContext(ctx context.Context, locale string) context.Context {
-	if locale != "en" {
-		locale = "it"
-	}
-	return lang.WithLocale(ctx, locale)
+	return shoplocale.Recorded(ctx, shoplocale.For(ctx), locale)
 }
 
 func send(ctx context.Context, to string, message Message) error {

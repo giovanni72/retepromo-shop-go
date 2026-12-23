@@ -2,6 +2,30 @@
     "(optional)": "(facoltativo)",
     "+ VAT": "+ IVA",
     "1 cart line": "1 riga nel carrello",
+    ":count products [few]": {
+        "en": ":count products",
+        "it": ":count prodotti"
+    },
+    ":count products [many]": {
+        "en": ":count products",
+        "it": ":count prodotti"
+    },
+    ":count products [one]": {
+        "en": ":count product",
+        "it": ":count prodotto"
+    },
+    ":count products [other]": {
+        "en": ":count products",
+        "it": ":count prodotti"
+    },
+    ":count products [two]": {
+        "en": ":count products",
+        "it": ":count prodotti"
+    },
+    ":count products [zero]": {
+        "en": ":count products",
+        "it": ":count prodotti"
+    },
     ":value0 cart lines": ":value0 righe nel carrello",
     ":value0 more colours": "Altri :value0 colori",
     ":value0: :value1 colours": ":value0: :value1 colori",

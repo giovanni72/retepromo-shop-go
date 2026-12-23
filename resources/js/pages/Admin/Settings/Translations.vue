@@ -35,7 +35,8 @@ const props = defineProps<{
     missingCount?: number;
     missingPage?: number;
 }>();
-const { t } = useAdminLanguage();
+import messages from '../../../../translations/ui/adminPanel.json';
+const { t } = useAdminLanguage(messages);
 const title = t('Lingue e traduzioni', 'Languages and translations');
 const can = useAdminPermissions();
 const directory = 'home';
@@ -124,7 +125,7 @@ const rows = computed(() => keys.value.filter((k) => draft.value[k]).map((key) =
 const dirty = computed(() => keys.value.some(changed));
 watch([query, filter, source], () => (limit.value = 25));
 function reset() {
-    if (confirm('Ripristinare tutto il dizionario in bozza?')) {
+    if (confirm(t('Reset the entire draft dictionary?'))) {
         draft.value = {};
         form.selected = [];
     }
@@ -134,16 +135,16 @@ function leave(e: MouseEvent) {
         e.preventDefault();
 }
 function save(action: string) {
-    if (action === 'discard' && !confirm('Eliminare la bozza personale?')) return;
+    if (action === 'discard' && !confirm(t('Delete your personal draft?'))) return;
     if (props.draftBase !== undefined && props.draftBase !== props.revision && action !== 'discard') {
-        if (!confirm('La versione pubblicata è cambiata. Hai confrontato tutte le differenze?')) return;
+        if (!confirm(t('The published version has changed. Have you compared all differences?'))) return;
         form.reviewed = true;
     }
     if (
         props.version &&
         props.draftVersion &&
         action !== 'discard' &&
-        !confirm('Sostituire anche la bozza salvata con questa revisione?')
+        !confirm(t('Replace the saved draft with this revision too?'))
     )
         return;
     form.action = action;
@@ -269,20 +270,20 @@ async function load(e: Event) {
                 :placeholder="t('Cerca testo o chiave', 'Search by text or key')"
             />
             <select v-model="filter" class="rounded-lg border border-zinc-300 p-2" :aria-label="t('Stato', 'Status')">
-                <option value="different">Differenze</option>
-                <option value="unused">Senza riferimenti</option>
-                <option value="selected">Selezionate</option>
+                <option value="different">{{ t('Differences') }}</option>
+                <option value="unused">{{ t('No references') }}</option>
+                <option value="selected">{{ t('Selected entries') }}</option>
                 <option value="all">{{ t('Tutte', 'All') }}</option>
                 <option value="missing">{{ t('Mancanti', 'Missing') }}</option>
                 <option value="custom">{{ t('Personalizzate', 'Custom') }}</option>
             </select>
-            <select v-model="source" aria-label="Pagina o componente" class="max-w-full rounded-lg border p-2">
-                <option value="">Tutte le pagine</option>
+            <select v-model="source" :aria-label="t('Page or component')" class="max-w-full rounded-lg border p-2">
+                <option value="">{{ t('All pages') }}</option>
                 <option v-for="file in sources" :key="file">{{ file }}</option>
             </select>
-            <span>Pubblicate {{ covered }} / {{ scoped.length }}</span>
+            <span>{{ t('Published entries') }} {{ covered }} / {{ scoped.length }}</span>
             <label v-if="writable"
-                ><input v-model="protect" type="checkbox" /> Proteggi personalizzazioni all’importazione</label
+                ><input v-model="protect" type="checkbox" /> {{ t('Protect custom translations during import') }}</label
             >
             <Button size="sm" variant="secondary" @click="download(false)">↓ JSON</Button>
             <Button size="sm" variant="secondary" @click="download(true)">↓ CSV</Button>
@@ -294,33 +295,35 @@ async function load(e: Event) {
             class="sticky top-0 z-10 my-3 flex flex-wrap items-center gap-3 border-y border-zinc-200 bg-white py-3 text-sm"
         >
             <template v-if="writable">
-                <button class="underline" @click="form.selected = matches">Seleziona risultati</button>
-                <button v-if="form.selected.length" class="underline" @click="form.selected = []">Deseleziona</button>
-                <Button size="sm" variant="secondary" :disabled="form.processing" @click="save('draft')"
-                    >Salva bozza</Button
-                >
-                <button v-if="draftVersion" class="underline" @click="save('discard')">Elimina bozza</button>
+                <button class="underline" @click="form.selected = matches">{{ t('Select results') }}</button>
+                <button v-if="form.selected.length" class="underline" @click="form.selected = []">
+                    {{ t('Deselect') }}
+                </button>
+                <Button size="sm" variant="secondary" :disabled="form.processing" @click="save('draft')">{{
+                    t('Save draft')
+                }}</Button>
+                <button v-if="draftVersion" class="underline" @click="save('discard')">{{ t('Delete draft') }}</button>
                 <button
                     v-if="form.selected.length"
                     class="underline"
                     @click="form.selected.forEach((k) => (draft[k] = ''))"
                 >
-                    Ripristina selezione
+                    {{ t('Reset selection') }}
                 </button>
-                <button class="underline" @click="reset">Ripristina tutto</button>
+                <button class="underline" @click="reset">{{ t('Reset all') }}</button>
                 <template v-if="previewURL && draftVersion && !version && !unsaved">
-                    <select v-model="previewPage" aria-label="Anteprima vetrina" class="rounded border p-2">
+                    <select v-model="previewPage" :aria-label="t('Storefront preview')" class="rounded border p-2">
                         <option value="">Home</option>
                         <option value="login">Login</option>
-                        <option value="products">Prodotti</option>
-                        <option value="cart">Carrello</option>
-                        <option value="product">Scheda prodotto</option>
+                        <option value="products">{{ t('Products') }}</option>
+                        <option value="cart">{{ t('Cart') }}</option>
+                        <option value="product">{{ t('Product page') }}</option>
                     </select>
                     <input
                         v-if="previewPage === 'product'"
                         v-model.trim="slug"
-                        placeholder="Slug prodotto"
-                        aria-label="Slug prodotto"
+                        :placeholder="t('Product slug')"
+                        :aria-label="t('Product slug')"
                         class="rounded border p-2"
                     />
                     <a
@@ -329,7 +332,7 @@ async function load(e: Event) {
                         target="_blank"
                         rel="noopener noreferrer"
                         class="underline"
-                        >Apri anteprima</a
+                        >{{ t('Open preview') }}</a
                     >
                 </template>
             </template>
@@ -344,18 +347,18 @@ async function load(e: Event) {
                 @click="save(form.selected.length ? 'selected' : 'publish')"
                 >{{
                     form.selected.length
-                        ? 'Pubblica selezione (' + form.selected.length + ')'
+                        ? t('Publish selection') + ' (' + form.selected.length + ')'
                         : t('Pubblica', 'Publish')
                 }}</Button
             >
             <span v-if="dirty" class="text-amber-800">{{ t('Bozza non pubblicata', 'Unpublished draft') }}</span>
-            <p v-if="skipped" role="status">Personalizzazioni conservate · {{ skipped }}</p>
+            <p v-if="skipped" role="status">{{ t('Custom translations preserved') }} · {{ skipped }}</p>
             <p v-if="error || form.errors.payload" class="w-full text-red-700" role="alert">
                 {{ error || form.errors.payload }}
             </p>
         </div>
         <p v-if="draftBase !== undefined && draftBase !== revision" role="alert" class="text-amber-800">
-            Bozza basata sulla revisione {{ draftBase }}. Controlla le differenze prima di proseguire.
+            {{ t('Draft based on revision :revision. Review differences before continuing.', { revision: draftBase }) }}
         </p>
         <p class="text-sm text-zinc-600">
             {{
@@ -371,8 +374,12 @@ async function load(e: Event) {
             class="grid gap-3 border-b border-zinc-100 py-4 text-sm md:grid-cols-2"
         >
             <div class="min-w-0 break-words">
-                <label v-if="writable"><input v-model="form.selected" :value="k" type="checkbox" /> Seleziona</label>
-                <p v-if="changed(k)" class="rounded bg-amber-50 p-2">Pubblicato · {{ published[k] || original(k) }}</p>
+                <label v-if="writable"
+                    ><input v-model="form.selected" :value="k" type="checkbox" /> {{ t('Select entry') }}</label
+                >
+                <p v-if="changed(k)" class="rounded bg-amber-50 p-2">
+                    {{ t('Published text') }} · {{ published[k] || original(k) }}
+                </p>
                 <details v-if="catalog[k]!.sources?.length">
                     <summary class="cursor-pointer text-xs">Riferimenti</summary>
                     {{ catalog[k]!.sources?.join(', ') }}

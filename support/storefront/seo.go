@@ -85,7 +85,10 @@ func PageHead(r *web.Request, local string, meta Metadata, page int, editions Ed
 	}
 	absolute := func(code string) string { return origin + languages.Path(code, editions.Path(code, local)) }
 	h.Canonical = head.CanonicalURL(absolute(locale))
-	h.Meta = map[string]string{"og:url": absolute(locale), "og:locale": map[string]string{"it": "it_IT", "en": "en_GB", "fr": "fr_FR", "de": "de_DE", "es": "es_ES"}[Locale(r)]}
+	h.Meta = map[string]string{"og:url": absolute(locale)}
+	if code := openGraphLocale(Locale(r)); code != "" {
+		h.Meta["og:locale"] = code
+	}
 	for _, code := range languages.Ordered() {
 		if languages.Enabled(code) && !editions[code].Excluded {
 			h.Links = append(h.Links, head.Link{Rel: "alternate", Hreflang: code, Href: absolute(code)})
@@ -93,4 +96,11 @@ func PageHead(r *web.Request, local string, meta Metadata, page int, editions Ed
 	}
 	h.Links = append(h.Links, head.Link{Rel: "alternate", Hreflang: "x-default", Href: absolute(languages.Primary)})
 	return h
+}
+
+func openGraphLocale(code string) string {
+	if language, region, ok := strings.Cut(code, "-"); ok && shoplocale.Dynamic(code) {
+		return language + "_" + strings.ToUpper(region)
+	}
+	return map[string]string{"it": "it_IT", "en": "en_GB", "fr": "fr_FR", "de": "de_DE", "es": "es_ES"}[code]
 }

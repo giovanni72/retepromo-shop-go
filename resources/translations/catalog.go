@@ -179,14 +179,16 @@ func From(ctx context.Context) Overrides {
 }
 func Load(ctx context.Context, locale string, areas ...string) (Overrides, error) {
 	out := Overrides{}
-	rows, err := Current(ctx, locale)
+	rows, err := db.Select[Edition](ctx, `SELECT latest.* FROM unnest(?::text[]) AS requested(name)
+ CROSS JOIN LATERAL (
+ SELECT area,locale,revision,phrases FROM translation_revisions
+ WHERE locale=? AND area=requested.name ORDER BY revision DESC LIMIT 1
+ ) AS latest`, areas, locale)
 	if err != nil {
 		return nil, err
 	}
 	for _, r := range rows {
-		if slices.Contains(areas, r.Area) {
-			out[r.Area] = r.Phrases.V
-		}
+		out[r.Area] = Expand(r.Area, r.Phrases.V)
 	}
 	return out, nil
 }

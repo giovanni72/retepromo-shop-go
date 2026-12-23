@@ -59,8 +59,18 @@ export function translator<A extends Dictionary>(
         const fallback = typeof entry === 'object' ? entry[base()] : undefined;
         const forms: Record<string, string> | undefined =
             local ?? (typeof fallback === 'object' ? fallback : undefined);
-        const category = new Intl.PluralRules(local ? locale() : base()).select(count);
-        const template = forms?.[category] ?? forms?.other ?? key;
+        const custom = overrides?.();
+        const category = new Intl.PluralRules(locale()).select(count);
+        const selected = custom?.[key + ' [' + category + ']'];
+        const legacy = key === ':count products' ? custom?.[count === 1 ? 'product' : 'products'] : undefined;
+        const fallbackCategory = local ? category : new Intl.PluralRules(base()).select(count);
+        const template =
+            selected ??
+            (category !== 'one' ? custom?.[key + ' [other]'] : undefined) ??
+            (legacy ? ':count ' + legacy : undefined) ??
+            forms?.[fallbackCategory] ??
+            forms?.other ??
+            key;
         return interpolate(template, { ...values, count });
     }
     return { text, choice };

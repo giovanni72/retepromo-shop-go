@@ -321,3 +321,13 @@ func TestOrderMockupReview(t *testing.T) {
 	response["version"] = 4
 	guest.PostJSON(url+"/proof", response).AssertUnprocessable().AssertInvalid("decision")
 }
+
+func TestMockupMailUsesOrderLanguage(t *testing.T) {
+	shop := tests.New(t)
+	for code, subject := range map[string]string{"fr": "Maquette de la commande A1", "de": "Entwurf zur Bestellung A1", "es": "Maqueta del pedido A1"} {
+		message := (mockups.Message{Locale: code, Reference: "A1"}).Build(shop.Context())
+		if message.Subject != subject {
+			t.Errorf("%s: %q", code, message.Subject)
+		}
+	}
+}

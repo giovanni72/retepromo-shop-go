@@ -665,7 +665,8 @@
     "resources/js/pages/Admin/Dashboard.vue"
   ],
   "All pages": [
-    "resources/js/pages/Admin/Content/Popups.vue"
+    "resources/js/pages/Admin/Content/Popups.vue",
+    "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "All permits": [
     "resources/js/pages/Admin/Access/Roles.vue"
@@ -1369,6 +1370,7 @@
   "Cart": [
     "resources/js/components/cart/CheckoutSteps.vue",
     "resources/js/layouts/PublicLayout.vue",
+    "resources/js/pages/Admin/Settings/Translations.vue",
     "resources/js/pages/Shop/Cart/Index.vue"
   ],
   "Cart merge complete.": [
@@ -2448,6 +2450,9 @@
   "Custom existing · unregistered price": [
     "resources/js/components/admin/ShopContract.vue"
   ],
+  "Custom translations preserved": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
+  ],
   "Customer": [
     "resources/js/components/admin/LocalShopDetail.vue",
     "resources/js/components/admin/RemoteShopDetail.vue",
@@ -2655,7 +2660,8 @@
     "resources/js/components/admin/NodeArchives.vue"
   ],
   "Delete draft": [
-    "resources/js/pages/Admin/Orders/Editor.vue"
+    "resources/js/pages/Admin/Orders/Editor.vue",
+    "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "Delete folder": [
     "resources/js/components/media/MediaBrowser.vue",
@@ -2714,6 +2720,9 @@
   ],
   "Delete without backup": [
     "resources/js/components/admin/ShopManagement.vue"
+  ],
+  "Delete your personal draft?": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "Deletion is incomplete. Confirm to try again.": [
     "resources/js/components/media/MediaBrowser.vue"
@@ -2792,6 +2801,9 @@
   "Description interna": [
     "resources/js/pages/Admin/Orders/StatusEditor.vue"
   ],
+  "Deselect": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
+  ],
   "Desktops": [
     "resources/js/components/admin/EmailTemplate.vue"
   ],
@@ -2838,6 +2850,9 @@
   ],
   "Difference from calculated ·": [
     "resources/js/components/admin/ShopOffer.vue"
+  ],
+  "Differences": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "Different values (": [
     "resources/js/pages/Admin/Catalog/Central.vue"
@@ -2961,6 +2976,9 @@
     "resources/js/pages/Admin/Content/Pages.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Admin/Plans.vue"
+  ],
+  "Draft based on revision :revision. Review differences before continuing.": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "Duplicate": [
     "modules/product-configurator/ui/Customizations.vue",
@@ -5731,6 +5749,9 @@
   "No rate.": [
     "resources/js/pages/Admin/Taxes/Index.vue"
   ],
+  "No references": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
+  ],
   "No registered email invitation.": [
     "resources/js/components/admin/ShopInvitations.vue"
   ],
@@ -5976,6 +5997,9 @@
   ],
   "Open original": [
     "resources/js/components/media/MediaBrowser.vue"
+  ],
+  "Open preview": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "Open the": [
     "resources/js/components/admin/PaymentConnections.vue"
@@ -6316,6 +6340,9 @@
   ],
   "Page not found": [
     "resources/js/pages/errorText.ts"
+  ],
+  "Page or component": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "Page produced above table": [
     "resources/js/pages/Admin/Catalog/Products.vue"
@@ -6968,10 +6995,14 @@
     "resources/js/pages/Admin/Catalog/Options.vue"
   ],
   "Product page": [
-    "resources/js/pages/Admin/Catalog/Products.vue"
+    "resources/js/pages/Admin/Catalog/Products.vue",
+    "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "Product photos": [
     "resources/js/pages/Shop/Products/Show.vue"
+  ],
+  "Product slug": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "Product specifications": [
     "resources/js/components/catalog/AttributeFields.vue",
@@ -6997,6 +7028,7 @@
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/layouts/PublicLayout.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
+    "resources/js/pages/Admin/Settings/Translations.vue",
     "resources/js/pages/Shop/Products/Index.vue",
     "resources/js/pages/Shop/Products/Show.vue"
   ],
@@ -7062,6 +7094,9 @@
   "Proposed to customers when all prices are complete.": [
     "modules/product-configurator/ui/Customizations.vue"
   ],
+  "Protect custom translations during import": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
+  ],
   "Protected": [
     "resources/js/pages/Admin/Access/Roles.vue"
   ],
@@ -7095,11 +7130,20 @@
     "resources/js/pages/Admin/Content/PageForm.vue",
     "resources/js/pages/Admin/Content/Popups.vue"
   ],
+  "Publish selection": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
+  ],
   "Published [2]": [
     "resources/js/pages/Admin/Plans.vue"
   ],
+  "Published entries": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
+  ],
   "Published products will appear here.": [
     "resources/js/pages/Home.vue"
+  ],
+  "Published text": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "Publishing key for Elements (optional)": [
     "resources/js/components/admin/PaymentConnections.vue",
@@ -7514,6 +7558,9 @@
   "Replace sales prices": [
     "resources/js/pages/Admin/Catalog/Central.vue"
   ],
+  "Replace the saved draft with this revision too?": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
+  ],
   "Request a new link": [
     "resources/js/pages/Admin/ResetPassword.vue",
     "resources/js/pages/Shop/Auth/Activate.vue",
@@ -7588,12 +7635,21 @@
   "Reset Modules": [
     "resources/js/components/admin/ShopOffer.vue"
   ],
+  "Reset all": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
+  ],
   "Reset filters": [
     "resources/js/components/media/MediaBrowser.vue"
   ],
   "Reset password": [
     "resources/js/pages/Admin/ResetPassword.vue",
     "resources/js/pages/Shop/Auth/ResetPassword.vue"
+  ],
+  "Reset selection": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
+  ],
+  "Reset the entire draft dictionary?": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "Reset your account password": [
     "mails/customer_auth.go"
@@ -7927,6 +7983,9 @@
   "Save customization": [
     "modules/product-configurator/ui/ProductCustomizations.vue"
   ],
+  "Save draft": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
+  ],
   "Save entry": [
     "resources/js/pages/Admin/Catalog/References.vue"
   ],
@@ -8256,11 +8315,17 @@
   "Select different options with at least one value to create variants.": [
     "resources/js/components/catalog/VariantFields.vue"
   ],
+  "Select entry": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
+  ],
   "Select only the jobs you want to update together in the future. To create a new list select at least two and indicate code and description. If a compatible list appears, you can choose it as a": [
     "modules/product-configurator/ui/Customizations.vue"
   ],
   "Select printing for at least one position.": [
     "modules/product-configurator/ui/ProductConfigurator.vue"
+  ],
+  "Select results": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "Select states": [
     "resources/js/components/dashboard/SalesHistory.vue"
@@ -8273,6 +8338,9 @@
   ],
   "Selected countries": [
     "resources/js/pages/Admin/Taxes/Zones.vue"
+  ],
+  "Selected entries": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "Selected products": [
     "resources/js/pages/Admin/Catalog/ProductBatch.vue"
@@ -8893,6 +8961,9 @@
   "Storefront information pages, such as About us or Terms of sale.": [
     "resources/js/pages/Admin/Content/Pages.vue"
   ],
+  "Storefront preview": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
+  ],
   "Storefront ·": [
     "resources/js/components/admin/StorefrontState.vue"
   ],
@@ -9485,6 +9556,9 @@
   ],
   "The provider reports a partial refund or more refunds. Check the payment.": [
     "resources/js/pages/Admin/Orders/Show.vue"
+  ],
+  "The published version has changed. Have you compared all differences?": [
+    "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "The quantity exceeds the available stock.": [
     "support/cart/cart.go"
@@ -11388,7 +11462,6 @@
     "handlers/admin/shops/shops.go",
     "handlers/admin/translations/entries.go",
     "handlers/admin/translations/translations.go",
-    "handlers/configurator/mockups/workflow.go",
     "handlers/shop/discovery/discovery.go",
     "handlers/shop/informationpages/pages.go",
     "handlers/shop/passwordresetlinks/passwordresetlinks.go",
@@ -11587,7 +11660,6 @@
     "handlers/admin/translations/entries.go",
     "handlers/admin/translations/translations.go",
     "handlers/configurator/mockups/review.html",
-    "handlers/configurator/mockups/workflow.go",
     "handlers/shop/discovery/discovery.go",
     "handlers/shop/informationpages/pages.go",
     "handlers/shop/popupviews/views.go",
@@ -11795,10 +11867,10 @@
     "resources/js/components/admin/FirstStepGuide.vue",
     "resources/js/components/catalog/CatalogOperatorBar.vue",
     "resources/js/composables/firstSteps.ts",
+    "resources/js/composables/translator.ts",
     "resources/js/pages/Admin/Catalog/AttributeForm.vue",
     "resources/js/pages/Admin/Catalog/Central.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
-    "resources/js/pages/Shop/Products/Index.vue",
     "resources/js/pages/Shop/Products/Show.vue"
   ],
   "products": [
@@ -11810,6 +11882,7 @@
     "handlers/shop/discovery/discovery.go",
     "handlers/shop/products/index.go",
     "handlers/shop/products/products.go",
+    "resources/js/composables/translator.ts",
     "resources/js/pages/Admin/Access/Roles.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Plans.vue",

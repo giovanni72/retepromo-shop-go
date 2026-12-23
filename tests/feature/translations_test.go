@@ -94,6 +94,8 @@ func TestLanguageRegistryRegional(t *testing.T) {
 	admin.Get(path + "?locale=pt-br").AssertOK()
 	shop.Get("/l/pt-br/login").AssertProp("storeLocale", "pt-br").AssertProp("languageFallback", "en")
 	shop.Get("/l/xx/login").AssertNotFound()
+	admin.PutJSON(path, map[string]any{"locale": "pt-br", "area": "shop", "revision": 0, "payload": `[{"key":":count products [other]","value":":count produtos"}]`}).AssertRedirect(path + "?area=shop&locale=pt-br")
+	shop.Get("/l/pt-br/products").AssertMeta("og:locale", "pt_BR").AssertProp("phrases.shop.:count products [other]", ":count produtos")
 	d["state"] = "suspended"
 	admin.PutJSON(path+"/registry", save("pt-br", 3)).AssertRedirect(path)
 	shop.Get("/l/pt-br/login").AssertProp("storeLocale", "pt-br")
