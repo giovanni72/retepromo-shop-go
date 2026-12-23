@@ -1195,9 +1195,13 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_22_000157_print_languages",
 		"2026_12_22_000158_provider_languages",
 		"2026_12_23_000159_seo_locales",
+		"2026_12_23_000160_queue_receipts",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+DROP TRIGGER record_publication ON jobs;
+DROP FUNCTION record_queue_publication();
+DROP TABLE queue_publications;
 DROP TRIGGER reserve_slug ON catalog_products;
 DROP TABLE product_local_slugs;
 DROP FUNCTION guard_product_slug();

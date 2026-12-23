@@ -167,4 +167,5 @@ var All = []db.Migration{
 	{Name: "2026_12_22_000157_print_languages", Run: printLanguages},
 	{Name: "2026_12_22_000158_provider_languages", Run: providerLanguages},
 	{Name: "2026_12_23_000159_seo_locales", Run: seoLocales},
+	{Name: "2026_12_23_000160_queue_receipts", Run: queueReceipts},
 }

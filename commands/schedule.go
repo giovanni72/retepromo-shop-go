@@ -9,11 +9,13 @@ import (
 	"app/support/catalogimport"
 	"app/support/checkout"
 	"app/support/media"
+	"go.laravel.com/db"
 	"go.laravel.com/schedule"
 )
 
 func Schedule(ctx context.Context, s *schedule.Schedule) {
 	svc := services.From(ctx)
+	s.Call("queue:prune-publications", prunePublications).Hourly()
 	s.Call("cart:prune-expired", cart.PruneExpired).Hourly()
 	s.Call("orders:send-receipts", checkout.SendReceipts).EveryMinute()
 	s.Call("payments:register-methods", checkout.RegisterPaymentMethods).EveryMinute()
@@ -29,4 +31,9 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	} else {
 		s.Command("media:prune").Hourly()
 	}
+}
+
+func prunePublications(ctx context.Context) error {
+	_, err := db.Exec(ctx, `DELETE FROM queue_publications WHERE recorded_at < now() - interval '24 hours'`)
+	return err
 }
