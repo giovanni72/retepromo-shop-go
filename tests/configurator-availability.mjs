@@ -19,7 +19,8 @@ function singleAxisProduct(html, kind, configure = () => {}) {
             props.selection.values = [props.selection.values[index]];
             for (const variant of props.variants) variant.value_ids = [variant.value_ids[index]];
             configure(props);
-            return start + JSON.stringify(data) + end;
+            // Keep translated HTML from closing the Inertia data script.
+            return start + JSON.stringify(data).replaceAll('<', '\\u003c') + end;
         },
     );
 }
