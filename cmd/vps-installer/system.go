@@ -40,6 +40,9 @@ func database(c *ssh.Client, j vps.Job) error {
 var supervisorScript string
 
 func services(c *ssh.Client, j vps.Job) error {
+	if err := configureVault(c, j); err != nil {
+		return err
+	}
 	script := servicesScript
 	if feed := os.Getenv("VPS_RELEASE_FEED"); feed != "" {
 		if _, err := releasefeed.FeedURL(feed); err != nil || !regexp.MustCompile(`^https://[a-zA-Z0-9._:/-]+$`).MatchString(feed) {

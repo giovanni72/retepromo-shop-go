@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"net"
+	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -14,6 +15,8 @@ import (
 )
 
 func monitor(ctx context.Context) {
+	sent := map[string]string{}
+	client := &http.Client{Timeout: 4 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	for {
 		for _, j := range jobs.list().Jobs {
 			if j.State != "done" {
@@ -23,6 +26,10 @@ func monitor(ctx context.Context) {
 			jobs.Lock()
 			jobs.health[j.ID] = status
 			jobs.Unlock()
+			state := alert(status)
+			if sent[j.ID] != state && (sent[j.ID] == "" && state == "ok" || notify(ctx, j.ID, state, client)) {
+				sent[j.ID] = state
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -65,6 +72,8 @@ func probe(parent context.Context, j vps.Job) vps.Health {
 					}
 				}
 			}
+		} else {
+			h.Reachable = false
 		}
 	}
 	return h

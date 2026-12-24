@@ -40,6 +40,7 @@ Host rp-vault
  GlobalKnownHostsFile /dev/null
 CONF
 cd .local/share/rp-shop
+backup_node=vps-node-4-public
 mkdir -p vault
 if test ! -f vault/password;then openssl rand -hex 48 >vault/password;fi
 cat >vault/settings <<ENV

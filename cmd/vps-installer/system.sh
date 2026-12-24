@@ -13,7 +13,7 @@ flock -n 8
 exec >"$base/install.log" 2>&1
 chmod 600 "$base/install.log"
 apt-get -o APT::Update::Error-Mode=any update
-apt-get install -y --no-install-recommends postgresql-common ca-certificates curl openssl bubblewrap dbus-user-session nginx-core
+apt-get install -y --no-install-recommends postgresql-common ca-certificates curl openssl bubblewrap restic age dbus-user-session nginx-core
 # Use the PGDG signing key distributed by Ubuntu's postgresql-common.
 key=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
 test -s "$key"
