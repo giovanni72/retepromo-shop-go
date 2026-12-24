@@ -31,6 +31,7 @@ type queue struct {
 	pause   bool
 	dir     string
 	jobs    map[string]vps.Job
+	health  map[string]vps.Health
 }
 
 var jobs queue
@@ -38,6 +39,7 @@ var jobs queue
 func alias(fp string) string { return fmt.Sprintf("vps-%x", sha256.Sum256([]byte(fp)))[:16] }
 func (q *queue) load(dir string) error {
 	q.dir = dir
+	q.health = make(map[string]vps.Health)
 	q.jobs = map[string]vps.Job{}
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
@@ -90,9 +92,12 @@ func (q *queue) save(j vps.Job) error {
 func (q *queue) list() vps.Result {
 	q.Lock()
 	defer q.Unlock()
-	out := vps.Result{Jobs: map[string]vps.Job{}}
+	out := vps.Result{Jobs: map[string]vps.Job{}, Health: map[string]vps.Health{}}
 	for k, v := range q.jobs {
 		out.Jobs[k] = v
+		if h, ok := q.health[k]; ok && v.State == "done" {
+			out.Health[k] = h
+		}
 	}
 	return out
 }

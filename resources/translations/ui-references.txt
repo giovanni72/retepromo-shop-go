@@ -1109,6 +1109,9 @@
   "Backup before deleting": [
     "resources/js/components/admin/ShopManagement.vue"
   ],
+  "Backup failed": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "Bank transfer": [
     "resources/js/pages/Admin/Orders/Show.vue",
     "resources/js/types/checkout-methods.ts",
@@ -4887,6 +4890,9 @@
     "resources/js/components/admin/LocalShopDetail.vue",
     "resources/js/components/admin/RemoteShopDetail.vue"
   ],
+  "Last check": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "Last error on file :id.": [
     "resources/js/components/media/MediaMaintenance.vue"
   ],
@@ -6438,6 +6444,9 @@
     "resources/js/components/admin/ShopDatabaseHistory.vue",
     "resources/js/pages/Admin/Settings/Email.vue"
   ],
+  "Outdated check": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "Overtaken share": [
     "resources/js/components/dashboard/MediaSpace.vue"
   ],
@@ -7411,7 +7420,8 @@
   ],
   "Reachable": [
     "resources/js/components/admin/BackupReports.vue",
-    "resources/js/components/admin/ShopOverview.vue"
+    "resources/js/components/admin/ShopOverview.vue",
+    "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Reactivate": [
     "resources/js/components/admin/StorefrontState.vue"
@@ -9371,6 +9381,9 @@
   "TLS direct": [
     "resources/js/components/admin/SMTPTransport.vue"
   ],
+  "TLS expiry": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "TLS with server verification": [
     "resources/js/pages/Admin/Settings/Koala.vue"
   ],
@@ -10306,6 +10319,7 @@
     "resources/js/components/admin/NetworkMediaSpace.vue",
     "resources/js/components/admin/NetworkNodes.vue",
     "resources/js/components/admin/ShopManagement.vue",
+    "resources/js/components/admin/VpsInstaller.vue",
     "resources/js/composables/shopNetwork.ts",
     "resources/js/pages/Shop/Products/Show.vue"
   ],
@@ -10844,6 +10858,9 @@
   ],
   "Verified credentials and webhooks. The beneficiary will be checked on the PayPal order before the cashout.": [
     "resources/js/components/admin/PayPalSettings.vue"
+  ],
+  "Verified registry backup": [
+    "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Verify connection": [
     "resources/js/components/admin/PayPalSettings.vue",

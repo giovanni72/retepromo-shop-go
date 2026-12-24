@@ -9,6 +9,7 @@ const tr = useInterfaceLanguage(messages);
 type Job = {
     History: string[] | null;
     Retiring: boolean;
+    Tunnel: string;
     ID: string;
     IP: string;
     Port: number;
@@ -19,7 +20,21 @@ type Job = {
     Total: number;
     State: string;
 };
-type Result = { jobs?: Record<string, Job>; error?: string; fingerprint?: string; info?: string };
+type Health = {
+    Checked: string;
+    Reachable: boolean;
+    RepositoryError: boolean;
+    Domain: string;
+    Expires: string | null;
+    Registry: string | null;
+};
+type Result = {
+    health?: Record<string, Health>;
+    jobs?: Record<string, Job>;
+    error?: string;
+    fingerprint?: string;
+    info?: string;
+};
 const open = ref(false),
     busy = ref(false),
     error = ref(''),
@@ -34,11 +49,20 @@ const pause = ref(''),
     useKey = ref(false);
 const retire = ref(''),
     confirmation = ref('');
-const jobs = ref<Job[]>([]);
+const jobs = ref<(Job & { health?: Health })[]>([]);
+const offline = ref(false);
+function stamp(value: string | null) {
+    return value ? new Date(value).toLocaleString() : tr('Unavailable');
+}
+function stale(value: string, minutes: number) {
+    return Date.now() - Date.parse(value) > minutes * 60000;
+}
+
 let timer: number | undefined;
 async function refresh() {
     try {
         const r = await jsonRequest<Result>('/admin/shops/installations');
+        offline.value = !!r.error;
         if (r.jobs) {
             const next = Object.values(r.jobs);
             if (
@@ -47,10 +71,10 @@ async function refresh() {
                 )
             )
                 emit('changed');
-            jobs.value = next;
+            jobs.value = next.map((j) => ({ ...j, health: r.health?.[j.ID] }));
         }
     } catch {
-        /* The web service can restart during registration. */
+        offline.value = true;
     }
 }
 watch(open, (v) => {
@@ -140,8 +164,48 @@ async function submit() {
             >{{ open ? tr('Close') : tr('Set up a new VPS') }}</Button
         >
         <div v-if="open" class="grid gap-2">
+            <Alert v-if="offline" tone="error">{{ tr('Installer unavailable') }}</Alert>
             <div v-for="j in jobs" :key="j.ID" class="rounded border border-zinc-200 p-3">
                 <strong>{{ j.ID }} · {{ j.IP }}</strong> · {{ j.Step }} · {{ j.Done }}/{{ j.Total }}
+                <div v-if="j.health" class="my-3 text-sm">
+                    <p class="mb-1 text-xs text-zinc-500">{{ tr('Last check') }} · {{ stamp(j.health.Checked) }}</p>
+                    <p v-if="offline || stale(j.health.Checked, 2)" class="text-amber-700">
+                        {{ tr('Outdated check') }}
+                    </p>
+                    <dl v-else class="grid gap-3 sm:grid-cols-3">
+                        <div>
+                            <dt>WireGuard · {{ j.Tunnel }}</dt>
+                            <dd :class="j.health.Reachable ? 'text-emerald-700' : 'text-red-700'">
+                                {{ j.health.Reachable ? tr('Reachable') : tr('Unavailable') }}
+                            </dd>
+                        </div>
+                        <div v-if="j.health.Domain">
+                            <dt>{{ tr('TLS expiry') }} · {{ j.health.Domain }}</dt>
+                            <dd
+                                :class="
+                                    !j.health.Expires || Date.parse(j.health.Expires) - Date.now() < 86400000
+                                        ? 'text-red-700'
+                                        : 'text-emerald-700'
+                                "
+                            >
+                                {{ stamp(j.health.Expires) }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>{{ tr('Verified registry backup') }}</dt>
+                            <dd
+                                :class="
+                                    j.health.RepositoryError || !j.health.Registry || stale(j.health.Registry, 120)
+                                        ? 'text-red-700'
+                                        : 'text-emerald-700'
+                                "
+                            >
+                                {{ stamp(j.health.Registry) }}
+                                <span v-if="j.health.RepositoryError">· {{ tr('Backup failed') }}</span>
+                            </dd>
+                        </div>
+                    </dl>
+                </div>
                 <details v-if="j.History?.length">
                     <summary>{{ tr('Installation log') }}</summary>
                     <p v-for="(line, index) in j.History" :key="index">{{ line }}</p>

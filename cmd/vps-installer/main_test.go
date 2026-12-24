@@ -97,3 +97,17 @@ func TestBootstrapProfileRequiresExactIdentity(t *testing.T) {
 		t.Fatal("fingerprint mismatch")
 	}
 }
+
+func TestHealthOnlyForInstalledNodes(t *testing.T) {
+	var q queue
+	if err := q.load(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	q.jobs["node"] = vps.Job{State: "done"}
+	q.health["node"] = vps.Health{Reachable: true}
+	snapshot := q.list()
+	q.jobs["node"] = vps.Job{State: "retired"}
+	if !snapshot.Health["node"].Reachable || len(q.list().Health) != 0 {
+		t.Fatal("stale health")
+	}
+}

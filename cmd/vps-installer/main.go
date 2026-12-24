@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -189,6 +190,7 @@ func main() {
 		panic(e)
 	}
 	defer l.Close()
+	go monitor(context.Background())
 	if err := os.Chmod(path, 0600); err != nil {
 		panic(err)
 	}

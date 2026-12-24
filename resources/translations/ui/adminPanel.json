@@ -1,4 +1,9 @@
 {
+    "Last check": "Ultimo controllo",
+    "Outdated check": "Controllo da aggiornare",
+    "TLS expiry": "Scadenza TLS",
+    "Verified registry backup": "Backup registro verificato",
+    "Backup failed": "Backup non riuscito",
     "Installation log": "Registro installazione",
     "Pause after this step": "Sospendi dopo questo passaggio",
     "Use a private key": "Usa una chiave privata",

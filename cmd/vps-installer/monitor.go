@@ -1,0 +1,81 @@
+package main
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"net"
+	"os"
+	"strings"
+	"time"
+
+	"app/internal/shops"
+	"app/internal/vps"
+)
+
+func monitor(ctx context.Context) {
+	for {
+		for _, j := range jobs.list().Jobs {
+			if j.State != "done" || j.Tunnel == "" {
+				continue
+			}
+			status := probe(ctx, j)
+			jobs.Lock()
+			jobs.health[j.ID] = status
+			jobs.Unlock()
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(30 * time.Second):
+		}
+	}
+}
+
+func probe(parent context.Context, j vps.Job) vps.Health {
+	ctx, cancel := context.WithTimeout(parent, 15*time.Second)
+	defer cancel()
+	h := vps.Health{Checked: time.Now().UTC()}
+	if domain := os.Getenv("VPS_PUBLIC_TLS_" + strings.ReplaceAll(j.IP, ".", "_")); domain != "" {
+		h.Domain = domain
+		h.Expires = certificate(ctx, j.IP, domain)
+	}
+	g := shops.Gateway{Addresses: map[string]string{j.ID: j.Tunnel + ":18444"}}
+	h.Reachable = g.Check(ctx, os.Getenv("VPS_TLS_NAME"), j.ID) == nil
+	if h.Reachable {
+		remote := shops.Remote{Alias: j.ID, Config: profile(j) + ".ssh"}
+		if reply, e := remote.Call(ctx, shops.Command{Action: "status"}, nil, nil); e == nil {
+			for _, b := range reply.Backups {
+				if b.Domain == "@repository" {
+					h.RepositoryError = true
+				}
+				if b.Domain == "@registry" && b.Kind == "registry" {
+					h.Registry = b.Verified
+					if b.Finished != nil && (b.Verified == nil || b.Verified.Before(b.Started)) {
+						h.RepositoryError = true
+					}
+				}
+			}
+		}
+	}
+	return h
+}
+
+func certificate(ctx context.Context, ip, domain string) *time.Time {
+	config := &tls.Config{ServerName: domain, MinVersion: tls.VersionTLS12}
+	if file := os.Getenv("VPS_PUBLIC_CA"); file != "" {
+		b, e := os.ReadFile(file)
+		config.RootCAs = x509.NewCertPool()
+		if e != nil || !config.RootCAs.AppendCertsFromPEM(b) {
+			return nil
+		}
+	}
+	d := tls.Dialer{Config: config, NetDialer: &net.Dialer{Timeout: 4 * time.Second}}
+	c, e := d.DialContext(ctx, "tcp", net.JoinHostPort(ip, "443"))
+	if e != nil {
+		return nil
+	}
+	defer c.Close()
+	expiry := c.(*tls.Conn).ConnectionState().PeerCertificates[0].NotAfter.UTC()
+	return &expiry
+}

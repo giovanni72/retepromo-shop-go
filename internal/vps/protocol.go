@@ -24,11 +24,18 @@ type Job struct {
 	ID, IP, User, Fingerprint, State, Step, Tunnel string
 	Port, Done, Total                              int
 }
+type Health struct {
+	Checked                    time.Time
+	Reachable, RepositoryError bool
+	Domain                     string
+	Expires, Registry          *time.Time
+}
 type Result struct {
-	Jobs        map[string]Job `json:"jobs"`
-	Error       string         `json:"error,omitempty"`
-	Fingerprint string         `json:"fingerprint,omitempty"`
-	Info        string         `json:"info,omitempty"`
+	Health      map[string]Health `json:"health,omitempty"`
+	Jobs        map[string]Job    `json:"jobs"`
+	Error       string            `json:"error,omitempty"`
+	Fingerprint string            `json:"fingerprint,omitempty"`
+	Info        string            `json:"info,omitempty"`
 }
 
 func Call(ctx context.Context, r Request) Result {
