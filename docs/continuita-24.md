@@ -53,3 +53,17 @@ Esito OrbStack 24 dicembre. Snapshot 187dfdf8, 975 file verificati, 384 MiB ripr
 ## Audit dopo l'attivazione
 
 La prima richiesta dal browser per la preview 333 si è fermata sullo stop di due unità non installate. L'installer ora crea anche le unità dei moduli disabilitati senza avviarle. Dopo aver verificato lo stato di attivazione, riconciliato il supervisore e ripetuto l'approvazione nel browser, la VPS ha registrato succeeded. Sei servizi attivi, Stripe e PayPal inattivi. Il canale dedicato ha restituito due articoli e un marchio del catalogo. Test automatici aggiunti per conservazione delle assegnazioni, ripristino della mappa e cambio IP con impronta fissata.
+
+## Collaudo finale del 24 dicembre 2026
+
+Preview 0.4.0-dev.334 dal commit 7250cf8. Chrome sulla porta 8000 ha presentato per la VPS pubblica simulata lo stesso digest del feed firmato c644d137ad978398daf1002dd1480eb16b567dc4702580c06459770fe81f6fb5. Dopo l'approvazione il supervisore ha concluso con succeeded. Processi su centrale, nodo statico e nodo dinamico verificati con SHA-256. Tre nodi su tre alla stessa versione, zero errori e avvisi, verifica rete senza anomalie. Nella scheda VPS sono presenti le due scadenze TLS, WireGuard raggiungibile, registro verificato e copia chiavi verificata. La sezione Backup conferma registro, database e completo. Vetrina di laboratorio HTTP 200 e dati sintetici invariati.
+
+Non segnalare come persa la VPS di collaudo attiva. In Chrome la compilazione automatica può proporre la mail nel campo di conferma. Solo l'ID esatto viene accettato. Verifiche di isolamento su mappa temporanea e PostgreSQL di prova con agente offline. Non è stato eseguito un failover dei domini della VPS attiva. Il test catalogo riguarda la lettura del feed privato, senza trasferire un negozio cliente. L'installazione di tutte le integrazioni su una singola VPS appena creata non è stata ripetuta dall'inizio. Il recupero su macchina vuota ha usato il backup automatico della versione 332, precedente agli aggiornamenti dal pannello. Feed di aggiornamento di laboratorio locale al nodo, destinazione di notifica simulata. Per altri nodi predisporre preventivamente la distribuzione HTTPS, gli account del deposito e la destinazione degli avvisi.
+
+Suite eseguite con esito positivo su questa revisione applicativa
+
+- go test ./... e go vet ./...
+- go test -race ./cmd/vps-installer
+- npm run types:check e npm run check
+- bash scripts/test-transfer.sh con PostgreSQL 17 temporaneo e TestLostReservation
+- test Linux arm64 dell'installer e della rimozione delle rotte su OrbStack
