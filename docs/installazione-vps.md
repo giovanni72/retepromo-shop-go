@@ -13,3 +13,7 @@ La verifica lascia la credenziale SSH nel modulo fino all’avvio. Il servizio m
 ## 3. Sistema e registro
 
 Il servizio supporta Ubuntu Server 24.04 dedicato con accesso APT, systemd utente, Bubblewrap e PostgreSQL 17. Usa la chiave PGDG del pacchetto Ubuntu. Crea l’utente di servizio retepromo, ruoli rpweb e rpprov e database rpnode su loopback. I segreti nascono sulla VPS e restano separati dal coordinatore. La ripresa riusa i valori protetti in /opt/retepromo/secrets. Impostare VPS_ORIGIN sul servizio centrale con origine HTTPS o http://localhost:8000 per il laboratorio. Il profilo iniziale usa budget automatico e mail di log. Le configurazioni SMTP e backup esterne richiedono credenziali dedicate.
+
+## 4. Distribuzione
+
+`VPS_HOME` indica la directory del centrale con control, release.pub.pem, distribution-N.json e bin (shop-release, shop-module, shop-node e node-22.24.0). I due host devono avere la stessa architettura. Il servizio blocca release in aggiornamento, controlla il registro dei moduli e trasferisce via SSH la directory attiva con feed e firma. La VPS verifica la firma prima della migrazione del database vuoto e registra la versione tramite shop-release adopt. Non vengono copiati database, configurazioni, token o credenziali dei negozi. I soli moduli ammessi sono configuratore, catalogo centrale, Stripe e PayPal. I worker dei moduli abilitati, il server, la coda, lo scheduler e SSR sono servizi systemd dell’utente. Il nodo è pronto a livello applicativo solo dopo le sonde HTTP e la verifica del socket.
