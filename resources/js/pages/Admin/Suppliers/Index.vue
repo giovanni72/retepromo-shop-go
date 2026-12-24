@@ -23,6 +23,7 @@ type Brand = {
     rules: string[];
 };
 type Options = {
+    direct_brand?: number;
     brand: string;
     tax_id: number;
     query: string;
@@ -47,6 +48,7 @@ type Run = {
 };
 type State = {
     ID: number;
+    Status: string;
     Name: string;
     Model: string;
     Description: string;
@@ -74,8 +76,12 @@ type Profile = {
     frequency: number;
     automatic: boolean;
     next_at: string;
+    last_success: string | null;
+    last_attempt: string | null;
 };
 type Product = {
+    brand: string;
+    Missing: boolean;
     id: number;
     data: {
         Model: string;
@@ -96,10 +102,11 @@ const props = defineProps<{
     runs: Run[];
     run?: Run;
     changes?: Change[];
+    restorable?: boolean;
     items?: Entry[];
     total?: number;
     profiles: Profile[];
-    offers?: Record<string, { net: number | null; stock: number | null }>;
+    offers?: Record<string, { net: number | null; stock: number | null; source: string; acquired: string }>;
     item?: Product;
     local?: State;
     links?: { protected: string[] }[];
@@ -107,57 +114,76 @@ const props = defineProps<{
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import labels from '../../../../translations/ui/suppliers.json';
 const tr = useInterfaceLanguage(labels);
+// Historical batch messages are stored in Italian. Preserve quantities, SKUs and connector diagnostics.
+const logLabels = Object.entries(labels)
+    .filter(([key]) => key.startsWith('suppliers.log.'))
+    .map(([key, value]) => [typeof value === 'string' ? value : value.it, key as keyof typeof labels] as const);
+function message(text: string) {
+    if (!text) return '';
+    return text
+        .split(' · ')
+        .filter(Boolean)
+        .map((part) => {
+            const prefix = part.match(/^\d+ /)?.[0] ?? '';
+            const detail = part.slice(prefix.length);
+            const entry = logLabels.find(
+                ([it]) => detail === it || detail.startsWith(it + ' ') || detail.startsWith(it + ':'),
+            );
+            return entry ? prefix + tr(entry[1]) + detail.slice(entry[0].length) : part;
+        })
+        .join(' · ');
+}
 const path = '/admin/suppliers';
 const tabs: Record<string, string> = {
     overview: tr('Overview'),
-    settings: 'Configurazione',
+    settings: tr('supplier.Configuration'),
     brands: tr('Brands'),
     catalog: tr('Catalogue'),
     import: tr('Imports'),
     prices: tr('Prices'),
-    stock: 'Giacenze',
+    stock: tr('supplier.Stock levels'),
     images: tr('Images'),
-    schedule: 'Pianificazioni',
-    history: 'Registro',
+    schedule: tr('supplier.Schedules'),
+    history: tr('supplier.Activity log'),
 };
 const ops: Record<string, string> = {
-    brands: 'Aggiorna marchi',
+    brands: tr('supplier.Update brands'),
     diagnostics: tr('Verify connection'),
-    catalog: 'Acquisisci catalogo',
+    catalog: tr('supplier.Fetch catalogue'),
     import: tr('Import products'),
-    reconcile: 'Riconcilia prodotti',
-    stock: 'Aggiorna giacenze',
-    prices: 'Carica listino',
-    refresh: 'Applica prezzi acquisiti',
-    images: 'Recupera immagini',
-    descriptions: 'Aggiorna descrizioni',
-    restore: 'Ripristina valori',
+    reconcile: tr('supplier.Match products'),
+    stock: tr('supplier.Update stock'),
+    prices: tr('supplier.Upload price list'),
+    refresh: tr('supplier.Apply acquired prices'),
+    images: tr('supplier.Fetch images'),
+    descriptions: tr('supplier.Update descriptions'),
+    restore: tr('supplier.Restore values'),
 };
 const fields: Record<string, string> = {
     name: tr('Name'),
     description: tr('Description'),
-    variants: 'Nuove varianti',
+    variants: tr('supplier.New variants'),
     prices: tr('Prices'),
-    packs: 'Confezioni',
-    stock: 'Giacenze',
+    packs: tr('supplier.Packs'),
+    stock: tr('supplier.Stock levels'),
     images: tr('Images'),
 };
 const statuses: Record<string, string> = {
     queued: tr('Queued'),
-    previewing: 'Analisi',
+    previewing: tr('supplier.Analysing'),
     review: tr('Approval required'),
-    applying: 'In esecuzione',
-    partial: 'Parziale',
+    applying: tr('supplier.Running'),
+    partial: tr('supplier.Partial'),
     failed: tr('Error'),
     cancelled: tr('Cancelled'),
     completed: tr('Completed'),
-    applied: 'Applicato',
-    ready: 'Da applicare',
+    applied: tr('supplier.Applied'),
+    ready: tr('supplier.Pending application'),
     warning: tr('To check'),
-    error: 'Anomalia',
-    unchanged: 'Invariato',
+    error: tr('supplier.Issue'),
+    unchanged: tr('supplier.Unchanged'),
 };
-const status = (s: string) => statuses[s] ?? (s.startsWith('paused') ? 'In pausa' : s);
+const status = (s: string) => statuses[s] ?? (s.startsWith('paused') ? tr('supplier.Paused') : s);
 const tab = computed(() => props.filters.tab);
 const source = computed(() => props.sources[0]);
 const query = ref(props.filters.q);
@@ -167,7 +193,14 @@ const selected = ref<number[]>([]);
 const protectedFields = ref(props.links?.[0]?.protected ?? []);
 const operation = ref(['stock', 'prices', 'images'].includes(tab.value) ? tab.value : 'import');
 const selectedFields = ref(Object.keys(fields));
-const tax = ref(0),
+const lastTax = props.runs.find(
+    (r) =>
+        r.operation === 'import' &&
+        ['completed', 'partial'].includes(r.state) &&
+        r.options.tax_id &&
+        props.references.taxClasses.some((c) => c.id === r.options.tax_id),
+)?.options.tax_id;
+const tax = ref(lastTax ?? 0),
     limit = ref(0),
     force = ref(false),
     frequency = ref(0),
@@ -178,11 +211,11 @@ const options = computed<Options>(() => ({
     brand: brand.value,
     tax_id: tax.value,
     query: query.value,
-    filter: filter.value,
+    filter: tab.value === 'catalog' || operation.value === 'import' ? filter.value : '',
     fields: selectedFields.value,
     ids: selected.value,
-    limit: limit.value,
-    force: force.value,
+    limit: operation.value === 'import' ? limit.value : 0,
+    force: ['import', 'descriptions'].includes(operation.value) && force.value,
     restore: 0,
 }));
 const config = useForm({
@@ -194,12 +227,37 @@ const config = useForm({
     stock_token: '',
 });
 const form = useForm({ action: '' });
+const destinations: Record<string, string> = {
+    brand: 'brands',
+    direct: 'brands',
+    profile: 'profiles',
+    delete: 'profiles',
+    protect: 'products',
+    exclude: 'products',
+    transfer: 'transfers',
+    pause: 'controls',
+    resume: 'controls',
+    cancel: 'controls',
+    confirm: 'controls',
+};
+const targetBrand = ref('');
 function post(action: string, data: Record<string, unknown> = {}) {
     if (form.processing) return;
-    form.transform(() => ({ action, ...data })).post(path, { preserveState: 'errors', preserveScroll: false });
+    form.transform(() => ({ action, ...data })).post(action === 'start' ? path : path + '/' + destinations[action], {
+        preserveState: 'errors',
+        preserveScroll: false,
+    });
 }
 function start(op: string, opts = options.value, upload: File | null = null) {
-    post('start', { operation: op, options: opts, ...(upload ? { file: upload } : {}) });
+    const params =
+        op === 'restore'
+            ? { restore: opts.restore }
+            : ['brands', 'diagnostics'].includes(op)
+              ? {}
+              : op === 'catalog'
+                ? { brand: opts.brand }
+                : opts;
+    post('start', { operation: op, options: params, ...(upload ? { file: upload } : {}) });
 }
 function search() {
     router.get(path, { tab: 'catalog', q: query.value, brand: brand.value, filter: filter.value });
@@ -245,19 +303,74 @@ const mappings = ref(
             null,
     })),
 );
+const brandSearch = ref('');
+const brandActions: Record<string, string> = {
+    import: tr('supplier.Import new products'),
+    refresh: tr('supplier.Update prices only'),
+    descriptions: tr('supplier.Update descriptions only'),
+    images: tr('supplier.Update photos'),
+    outlet: tr('supplier.Disable outlet products'),
+};
+const brandMode = ref<Record<string, string>>({});
+const visibleBrands = computed(() =>
+    mappings.value.filter((b) =>
+        (b.name + ' ' + b.code).toLowerCase().includes(brandSearch.value.trim().toLowerCase()),
+    ),
+);
+function direct(b: Brand) {
+    const op = brandMode.value[b.code] || 'import';
+    if (
+        ['images', 'descriptions'].includes(op) &&
+        !window.confirm(
+            brandActions[op] +
+                ' · ' +
+                b.name +
+                '? ' +
+                tr('supplier.Manual edits will be overwritten except for protected fields.'),
+        )
+    )
+        return;
+    if (
+        op === 'outlet' &&
+        !window.confirm(b.name + ' · ' + tr('supplier.Preview products missing from Camac before confirmation?'))
+    )
+        return;
+    post('direct', {
+        brand: b.code,
+        local: b.brand_id,
+        category: b.category_id,
+        fields: b.rules,
+        excluded: b.excluded,
+        operation: op,
+        options: { tax_id: tax.value },
+    });
+}
+function titleFor(r: Run) {
+    return r.options.direct_brand
+        ? brandActions[r.operation] +
+              ' · ' +
+              (props.brands.find((b) => b.code === r.options.brand)?.name ?? r.options.brand)
+        : ops[r.operation];
+}
 const running = (s: string) => ['queued', 'previewing', 'applying'].includes(s);
 const date = (value: string) => new Date(value).toLocaleString('it-IT');
 const price = (n?: number) =>
     n === undefined ? '—' : (n / 100).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+const monitored = computed(() =>
+    props.profiles.filter((p) => p.frequency > 0 && ['stock', 'refresh'].includes(p.operation)),
+);
+function overdue(p: Profile) {
+    return p.last_success ? Date.now() - Date.parse(p.last_success) > p.frequency * 60000 : !!p.last_attempt;
+}
 const count = (n: number) => n.toLocaleString('it-IT');
 const summary = computed(
     () =>
         [
-            ['Prodotti acquisiti', props.counts.Products],
+            [tr('supplier.Products fetched'), props.counts.Products],
             [tr('Variants'), props.counts.Variants],
-            ['Collegati', props.counts.Linked],
-            ['Anomalie', props.counts.Issues],
-            ['Fuori catalogo', props.counts.Missing],
+            [tr('supplier.Linked'), props.counts.Linked],
+            [tr('supplier.Issues'), props.counts.Issues],
+            [tr('supplier.Discontinued'), props.counts.Missing],
         ] as const,
 );
 let timer: ReturnType<typeof setInterval>;
@@ -268,17 +381,17 @@ onMounted(() => {
             !form.processing &&
             (props.runs.some((r) => running(r.state)) || (props.run && running(props.run.state)))
         )
-            router.reload({ only: ['runs', 'run', 'changes', 'counts', 'total'] });
+            router.reload({ only: ['runs', 'run', 'changes', 'total', 'restorable', 'profiles'] });
     }, 4000);
 });
 onUnmounted(() => clearInterval(timer));
 </script>
 <template>
-    <Head title="Fornitori · Camac" />
+    <Head :title="tr('supplier.Suppliers · Camac')" />
     <div class="suppliers grid min-w-0 gap-5 text-sm text-zinc-800">
         <PageHeader
             :title="source?.name ?? tr('Fornitori', 'Suppliers')"
-            description="Catalogo centrale · Camac · API Magento · CMC-"
+            :description="tr('supplier.Central catalogue · Camac · Magento API · CMC-')"
         >
             <template #badges
                 ><span
@@ -295,8 +408,8 @@ onUnmounted(() => clearInterval(timer));
                     @click="start('diagnostics')"
                     >{{ tr('Verify connection') }}</Button
                 >
-                <Link class="primary" :href="path + '?tab=' + (source ? 'import' : 'settings')">{{
-                    source ? 'Nuova operazione' : 'Aggiungi Camac'
+                <Link class="primary" :href="path + '?tab=' + (source ? 'brands' : 'settings')">{{
+                    source ? tr('supplier.Import by brand') : tr('supplier.Add Camac')
                 }}</Link></template
             >
         </PageHeader>
@@ -312,45 +425,64 @@ onUnmounted(() => clearInterval(timer));
                 >{{ label }}</Link
             >
         </nav>
+        <Alert
+            v-if="runs.some((r) => r.state === 'queued' && Date.now() - Date.parse(r.updated_at) > 300000)"
+            tone="warning"
+            >{{ tr('supplier.Queued for over 5 minutes. Check the supplier worker and scheduler.') }}</Alert
+        >
         <Alert v-if="form.hasErrors || config.hasErrors" tone="error">
             {{ Object.values(form.errors)[0] ?? Object.values(config.errors)[0] }}
         </Alert>
         <Card
             v-if="tab === 'settings'"
-            title="Connessione e anagrafica"
-            description="Gli indirizzi dei servizi Camac sono predefiniti. Lascia vuoti i token per conservare quelli salvati."
+            :title="tr('supplier.Connection and details')"
+            :description="tr('supplier.Camac URLs are preset. Leave tokens blank to keep saved credentials.')"
         >
             <form
                 class="grid gap-4 md:grid-cols-2"
-                @submit.prevent="config.post(path, { onSuccess: () => config.reset('token', 'stock_token') })"
+                @submit.prevent="
+                    config.post(path + '/settings', { onSuccess: () => config.reset('token', 'stock_token') })
+                "
             >
-                <label>Nome fornitore<input v-model="config.name" required maxlength="150" /></label>
-                <label>Referente<input v-model="config.settings.contact" /></label>
+                <label
+                    >{{ tr('supplier.Supplier name') }}<input v-model="config.name" required maxlength="150"
+                /></label>
+                <label>{{ tr('supplier.Contact person') }}<input v-model="config.settings.contact" /></label>
                 <label>{{ tr('Email') }}<input v-model="config.settings.email" type="email" /></label>
                 <label>{{ tr('Phone') }}<input v-model="config.settings.phone" /></label>
                 <label
-                    >Token catalogo<input
+                    >{{ tr('supplier.Catalogue token')
+                    }}<input
                         v-model="config.token"
                         type="password"
                         autocomplete="new-password"
-                        :placeholder="source?.catalog ? tr('Configured') : 'Token API'"
+                        :placeholder="source?.catalog ? tr('Configured') : tr('supplier.API token')"
                 /></label>
                 <label
-                    >Token disponibilità<input
+                    >{{ tr('supplier.Stock token')
+                    }}<input
                         v-model="config.stock_token"
                         type="password"
                         autocomplete="new-password"
-                        :placeholder="source?.stock ? tr('Configured') : 'Usa il token catalogo'"
+                        :placeholder="source?.stock ? tr('Configured') : tr('supplier.Use catalogue token')"
                 /></label>
-                <label class="md:col-span-2">Note interne<textarea v-model="config.settings.notes" rows="3" /></label>
-                <label class="inline"><input v-model="config.active" type="checkbox" />Fornitore attivo</label>
-                <Button type="submit" :disabled="config.processing">Salva configurazione</Button>
+                <label class="md:col-span-2"
+                    >{{ tr('supplier.Internal notes') }}<textarea v-model="config.settings.notes" rows="3" />
+                </label>
+                <label class="inline"
+                    ><input v-model="config.active" type="checkbox" />{{ tr('supplier.Active supplier') }}</label
+                >
+                <Button type="submit" :disabled="config.processing">{{ tr('supplier.Save configuration') }}</Button>
             </form>
         </Card>
         <Card
             v-else-if="!source"
-            title="Configura il primo fornitore"
-            description="Collega Camac per consultare i marchi e acquisire le schede. Puoi caricare listini e disponibilità anche da file."
+            :title="tr('supplier.Set up your first supplier')"
+            :description="
+                tr(
+                    'supplier.Connect Camac to fetch brands and products. You can also upload price lists and stock files.',
+                )
+            "
         />
         <template v-else>
             <template v-if="tab === 'overview'">
@@ -360,12 +492,20 @@ onUnmounted(() => clearInterval(timer));
                         ><strong class="text-2xl tabular-nums">{{ count(value) }}</strong></Card
                     >
                 </div>
+                <Alert v-for="p in monitored" :key="p.id" :tone="overdue(p) ? 'warning' : 'info'">
+                    <strong>{{ p.name }}</strong> {{ tr('supplier.· Last completed batch') }}
+                    {{ p.last_success ? date(p.last_success) : tr('supplier.none') }} {{ tr('supplier.· Frequency') }}
+                    {{ p.frequency }} min
+                    <Link v-if="overdue(p)" class="underline" :href="path + '?tab=history'">
+                        {{ tr('supplier.Check log') }}</Link
+                    >
+                </Alert>
                 <Card
-                    title="Operazioni rapide"
-                    description="I dati acquisiti restano nel catalogo del fornitore fino alla conferma delle modifiche."
+                    :title="tr('supplier.Quick actions')"
+                    :description="tr('supplier.Data stays in the supplier catalogue until you confirm changes.')"
                 >
                     <div class="flex flex-wrap gap-2">
-                        <Button variant="secondary" @click="start('brands')">Aggiorna marchi</Button
+                        <Button variant="secondary" @click="start('brands')">{{ tr('supplier.Update brands') }}</Button
                         ><Link
                             v-for="key in ['brands', 'catalog', 'prices', 'stock', 'images']"
                             :key="key"
@@ -378,30 +518,58 @@ onUnmounted(() => clearInterval(timer));
             >
             <Card
                 v-if="tab === 'brands'"
-                title="Associazioni dei marchi"
-                description="Controlla i suggerimenti per nome e salva prima di acquisire il catalogo."
+                :title="tr('supplier.Direct import by brand')"
+                :description="
+                    tr(
+                        'supplier.Select a brand. Valid new products are saved as drafts. Existing products stay unchanged. See the log for rejected items.',
+                    )
+                "
             >
-                <template #actions><Button @click="start('brands')">Aggiorna marchi</Button></template>
+                <template #actions
+                    ><Button variant="secondary" @click="start('brands')">{{
+                        tr('supplier.Update brands')
+                    }}</Button></template
+                >
+                <div class="flex flex-wrap gap-3">
+                    <label class="grow"
+                        >{{ tr('supplier.Find brand')
+                        }}<input v-model="brandSearch" type="search" :placeholder="tr('supplier.Camac name or code')"
+                    /></label>
+                    <label
+                        >{{ tr('supplier.VAT for new products')
+                        }}<select v-model="tax">
+                            <option :value="0">{{ tr('supplier.Central default') }}</option>
+                            <option v-for="c in references.taxClasses" :key="c.id" :value="c.id">{{ c.name }}</option>
+                        </select></label
+                    >
+                </div>
+                <p class="text-xs text-zinc-600">
+                    {{
+                        tr(
+                            'supplier.Each action refreshes Camac first. Outlet means products no longer listed by the supplier. Mappings are saved when you start.',
+                        )
+                    }}
+                </p>
                 <div class="overflow-x-auto">
                     <table>
                         <thead>
                             <tr>
                                 <th>Camac</th>
-                                <th>Marchio centrale</th>
+                                <th>{{ tr('supplier.Central brand') }}</th>
                                 <th>{{ tr('Category') }}</th>
-                                <th>Escludi</th>
-                                <th>Operazioni</th>
+                                <th>{{ tr('supplier.Exclude') }}</th>
+                                <th>{{ tr('supplier.Operations') }}</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="b in mappings" :key="b.code">
+                            <tr v-for="b in visibleBrands" :key="b.code">
                                 <td>
                                     <strong>{{ b.name }}</strong>
                                     <div>{{ b.code }}</div>
                                 </td>
                                 <td>
-                                    <select v-model="b.brand_id" aria-label="Marchio centrale">
-                                        <option :value="null">Da associare</option>
+                                    <select v-model="b.brand_id" :aria-label="tr('supplier.Central brand')">
+                                        <option :value="null">{{ tr('supplier.Unmapped') }}</option>
                                         <option v-for="c in references.brands" :key="c.id" :value="c.id">
                                             {{ c.name }}
                                         </option>
@@ -415,20 +583,48 @@ onUnmounted(() => clearInterval(timer));
                                         </option>
                                     </select>
                                 </td>
-                                <td><input v-model="b.excluded" type="checkbox" aria-label="Escludi" /></td>
                                 <td>
-                                    <div class="flex gap-2">
-                                        <Button size="sm" @click="mapBrand(b)">{{ tr('Save') }}</Button
-                                        ><Button
+                                    <input v-model="b.excluded" type="checkbox" :aria-label="tr('supplier.Exclude')" />
+                                </td>
+                                <td>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <select
+                                            class="min-w-52"
+                                            :aria-label="tr('supplier.Operation') + ' ' + b.name"
+                                            :value="brandMode[b.code] ?? 'import'"
+                                            @change="brandMode[b.code] = ($event.target as HTMLSelectElement).value"
+                                        >
+                                            <option v-for="(label, key) in brandActions" :key="key" :value="key">
+                                                {{ label }}
+                                            </option>
+                                        </select>
+                                        <Button
                                             size="sm"
-                                            variant="secondary"
+                                            :disabled="form.processing || !source.active || b.excluded || !b.brand_id"
+                                            @click="direct(b)"
+                                            >{{
+                                                (brandMode[b.code] ?? 'import') === 'import'
+                                                    ? tr('supplier.Import')
+                                                    : brandMode[b.code] === 'outlet'
+                                                      ? tr('supplier.Disable')
+                                                      : tr('supplier.Update')
+                                            }}</Button
+                                        >
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <Button size="sm" variant="text" @click="mapBrand(b)">{{
+                                            tr('supplier.Save mapping')
+                                        }}</Button>
+                                        <Button
+                                            size="sm"
+                                            variant="text"
                                             :disabled="b.excluded"
                                             @click="start('catalog', { ...options, brand: b.code })"
-                                            >Acquisisci</Button
+                                            >{{ tr('supplier.Fetch only') }}</Button
                                         >
                                     </div>
                                     <details>
-                                        <summary>Campi autorizzati · tutti se vuoto</summary>
+                                        <summary>{{ tr('supplier.Allowed fields · empty allows all') }}</summary>
                                         <label v-for="(label, k) in fields" :key="k" class="inline"
                                             ><input v-model="b.rules" type="checkbox" :value="k" />{{ label }}</label
                                         >
@@ -438,12 +634,16 @@ onUnmounted(() => clearInterval(timer));
                         </tbody>
                     </table>
                 </div>
-                <Link class="text-mare-800 underline" href="/admin/catalog/brands">Gestisci marchi centrali</Link>
+                <Link class="text-mare-800 underline" href="/admin/catalog/brands">{{
+                    tr('supplier.Manage central brands')
+                }}</Link>
             </Card>
             <template v-if="tab === 'catalog'">
                 <Card v-if="item" :title="item.data.Name" :description="item.data.Model">
                     <template #actions
-                        ><Link :href="href('catalog')" class="secondary">Torna ai risultati</Link></template
+                        ><Link :href="href('catalog')" class="secondary">{{
+                            tr('supplier.Back to results')
+                        }}</Link></template
                     >
                     <div class="grid gap-5 md:grid-cols-2">
                         <div>
@@ -461,22 +661,53 @@ onUnmounted(() => clearInterval(timer));
                                         :src="path + '/image?item=' + item.id + '&position=' + index"
                                 /></a>
                             </div>
-                            <strong>Camac · confezione {{ item.data.Packs }}</strong>
+                            <strong>{{ tr('supplier.Camac · pack') }} {{ item.data.Packs }}</strong>
                             <p class="whitespace-pre-line">{{ item.data.Description }}</p>
                         </div>
                         <div>
-                            <strong>{{ local?.ID ? local.Name : 'Ancora da importare' }}</strong>
+                            <strong>{{ local?.ID ? local.Name : tr('supplier.Not yet imported') }}</strong>
                             <p>{{ local?.Description }}</p>
                             <Link
                                 v-if="local?.ID"
                                 class="text-mare-800 underline"
                                 :href="'/admin/catalog/products/' + local.ID"
-                                >Apri nel catalogo centrale</Link
+                                >{{ tr('supplier.Open in central catalogue') }}</Link
                             >
                         </div>
                     </div>
+                    <form
+                        v-if="item.Missing"
+                        class="flex flex-wrap items-end gap-3"
+                        @submit.prevent="post('transfer', { id: item.id, from: item.brand, brand: targetBrand })"
+                    >
+                        <label
+                            >{{ tr('supplier.Transfer from brand') }} {{ item.brand
+                            }}<select v-model="targetBrand" required>
+                                <option value="">{{ tr('supplier.Select destination') }}</option>
+                                <option
+                                    v-for="b in brands.filter(
+                                        (b) => b.code !== item?.brand && b.brand_id && !b.excluded,
+                                    )"
+                                    :key="b.code"
+                                    :value="b.code"
+                                >
+                                    {{ b.name }}
+                                </option>
+                            </select></label
+                        >
+                        <Button type="submit" :disabled="!targetBrand || form.processing">{{
+                            tr('supplier.Transfer model')
+                        }}</Button>
+                        <p>
+                            {{
+                                tr(
+                                    'supplier.The linked product will also change brand. Fetch the destination catalogue again to refresh the product.',
+                                )
+                            }}
+                        </p>
+                    </form>
                     <div v-if="links?.length" class="flex flex-wrap items-center gap-3">
-                        <strong>Proteggi</strong
+                        <strong>{{ tr('supplier.Protect') }}</strong
                         ><label v-for="(label, k) in fields" :key="k" class="inline"
                             ><input v-model="protectedFields" type="checkbox" :value="k" />{{ label }}</label
                         ><Button size="sm" @click="post('protect', { id: item.id, fields: protectedFields })">{{
@@ -489,12 +720,12 @@ onUnmounted(() => clearInterval(timer));
                                 <tr>
                                     <th>SKU</th>
                                     <th>{{ tr('Colour') }}</th>
-                                    <th>Taglia</th>
+                                    <th>{{ tr('supplier.Size') }}</th>
                                     <th>EAN</th>
-                                    <th>Netto Camac</th>
+                                    <th>{{ tr('supplier.Camac net price') }}</th>
                                     <th>{{ tr('Central price') }}</th>
-                                    <th>Giacenza Camac</th>
-                                    <th>Giacenza centrale</th>
+                                    <th>{{ tr('supplier.Camac stock') }}</th>
+                                    <th>{{ tr('supplier.Central stock') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -503,7 +734,14 @@ onUnmounted(() => clearInterval(timer));
                                     <td>{{ v.Color }}</td>
                                     <td>{{ v.Size }}</td>
                                     <td>{{ v.EAN }}</td>
-                                    <td>{{ ((offers?.[v.SKU]?.net ?? v.Net) / 10000).toFixed(4) }} €</td>
+                                    <td>
+                                        {{ ((offers?.[v.SKU]?.net ?? v.Net) / 10000).toFixed(4) }} €<small
+                                            v-if="offers?.[v.SKU]"
+                                            class="block"
+                                            >{{ offers[v.SKU].source === 'CSV' ? 'CSV' : tr('Catalogue') }} ·
+                                            {{ date(offers[v.SKU].acquired) }}</small
+                                        >
+                                    </td>
                                     <td>{{ price(local?.Variants[v.SKU]?.Price) }}</td>
                                     <td>{{ offers?.[v.SKU]?.stock ?? '—' }}</td>
                                     <td>{{ local?.Variants[v.SKU]?.Stock ?? '—' }}</td>
@@ -512,10 +750,14 @@ onUnmounted(() => clearInterval(timer));
                         </table>
                     </div></Card
                 >
-                <Card v-else title="Catalogo del fornitore" :description="(total ?? 0) + ' risultati'">
+                <Card
+                    v-else
+                    :title="tr('supplier.Supplier catalogue')"
+                    :description="(total ?? 0) + ' ' + tr('supplier.results')"
+                >
                     <form class="flex flex-wrap items-end gap-3" @submit.prevent="search">
                         <label class="grow"
-                            >{{ tr('Search') }}<input v-model="query" placeholder="Modello, nome o SKU"
+                            >{{ tr('Search') }}<input v-model="query" :placeholder="tr('supplier.Model, name or SKU')"
                         /></label>
                         <label
                             >{{ tr('Brand')
@@ -528,12 +770,12 @@ onUnmounted(() => clearInterval(timer));
                             >{{ tr('Status')
                             }}<select v-model="filter">
                                 <option value="">{{ tr('All items') }}</option>
-                                <option value="new">Nuovi</option>
-                                <option value="linked">Collegati</option>
-                                <option value="modified">Riacquisiti</option>
-                                <option value="excluded">Esclusi</option>
-                                <option value="issues">Anomalie</option>
-                                <option value="missing">Fuori catalogo</option>
+                                <option value="new">{{ tr('supplier.New') }}</option>
+                                <option value="linked">{{ tr('supplier.Linked') }}</option>
+                                <option value="modified">{{ tr('supplier.Fetched again') }}</option>
+                                <option value="excluded">{{ tr('supplier.Excluded') }}</option>
+                                <option value="issues">{{ tr('supplier.Issues') }}</option>
+                                <option value="missing">{{ tr('supplier.Discontinued') }}</option>
                             </select></label
                         >
                         <Button type="submit">{{ tr('Filter') }}</Button>
@@ -567,12 +809,12 @@ onUnmounted(() => clearInterval(timer));
                                     <td>{{ p.variants }}</td>
                                     <td>
                                         {{
-                                            p.problem ||
-                                            p.reason ||
+                                            message(p.problem) ||
+                                            message(p.reason) ||
                                             (p.excluded
                                                 ? tr('Excluded')
                                                 : p.missing
-                                                  ? 'Fuori catalogo'
+                                                  ? tr('supplier.Discontinued')
                                                   : p.linked
                                                     ? tr('Connected')
                                                     : tr('New'))
@@ -583,7 +825,7 @@ onUnmounted(() => clearInterval(timer));
                                             variant="text"
                                             size="sm"
                                             @click="post('exclude', { id: p.id, excluded: !p.excluded })"
-                                            >{{ p.excluded ? tr('Redo') : 'Escludi' }}</Button
+                                            >{{ p.excluded ? tr('Redo') : tr('supplier.Exclude') }}</Button
                                         >
                                     </td>
                                 </tr>
@@ -594,19 +836,27 @@ onUnmounted(() => clearInterval(timer));
             </template>
             <Card
                 v-if="!item && ['catalog', 'import', 'prices', 'stock', 'images', 'schedule'].includes(tab)"
-                title="Prepara operazione"
+                :title="tr('supplier.Prepare operation')"
                 :description="
                     tab === 'catalog'
                         ? selected.length
-                            ? selected.length + ' prodotti selezionati'
-                            : 'Tutti i risultati del filtro'
-                        : 'I nuovi prodotti entrano come bozze. Le varianti assenti conservano la disponibilità precedente.'
+                            ? selected.length + ' ' + tr('supplier.products selected')
+                            : tr('supplier.All matching results')
+                        : tr('supplier.New products start as drafts. Missing variants retain their previous stock.')
                 "
             >
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <label
                         >{{ tr('Operation')
-                        }}<select v-model="operation" @change="file = null">
+                        }}<select
+                            v-model="operation"
+                            @change="
+                                file = null;
+                                force = false;
+                                limit = 0;
+                                if (tab !== 'catalog') filter = '';
+                            "
+                        >
                             <option
                                 v-for="(label, key) in ops"
                                 v-show="key !== 'restore'"
@@ -621,35 +871,38 @@ onUnmounted(() => clearInterval(timer));
                     <label v-if="tab !== 'catalog'"
                         >{{ tr('Brand')
                         }}<select v-model="brand">
-                            <option value="">Tutti i marchi associati</option>
+                            <option value="">{{ tr('supplier.All mapped brands') }}</option>
                             <option v-for="b in brands" :key="b.code" :value="b.code">{{ b.name }}</option>
                         </select></label
                     >
                     <template v-if="operation === 'import'">
                         <label
-                            >IVA per i nuovi prodotti<select v-model="tax">
-                                <option :value="0">Predefinita del centrale</option>
+                            >{{ tr('supplier.VAT for new items')
+                            }}<select v-model="tax">
+                                <option :value="0">{{ tr('supplier.Central default') }}</option>
                                 <option v-for="c in references.taxClasses" :key="c.id" :value="c.id">
                                     {{ c.name }}
                                 </option>
                             </select></label
                         >
                         <label v-if="tab !== 'catalog'"
-                            >Modalità<select v-model="filter">
-                                <option value="">Nuovi ed esistenti</option>
-                                <option value="new">Solo nuovi</option>
-                                <option value="linked">Solo collegati</option>
+                            >{{ tr('supplier.Mode')
+                            }}<select v-model="filter">
+                                <option value="">{{ tr('supplier.New and existing') }}</option>
+                                <option value="new">{{ tr('supplier.New only') }}</option>
+                                <option value="linked">{{ tr('supplier.Linked only') }}</option>
                             </select></label
                         >
                         <label
-                            >Limite di prova · 0 per tutti<input v-model.number="limit" type="number" min="0"
+                            >{{ tr('supplier.Test limit · 0 for all')
+                            }}<input v-model.number="limit" type="number" min="0"
                         /></label>
                     </template>
                     <label v-if="operation === 'prices' || operation === 'stock'"
                         >{{
                             operation === 'prices'
-                                ? 'Listino CSV · fino a 192 MB'
-                                : 'ZIP Camac · vuoto per usare le API'
+                                ? tr('supplier.CSV price list · up to 192 MB')
+                                : tr('supplier.Camac ZIP · leave empty to use the API')
                         }}<input
                             :key="operation"
                             type="file"
@@ -663,25 +916,28 @@ onUnmounted(() => clearInterval(timer));
                     >
                 </div>
                 <label v-if="['import', 'descriptions'].includes(operation)" class="inline"
-                    ><input v-model="force" type="checkbox" />Sostituisci anche testi e confezioni modificati
-                    manualmente</label
+                    ><input v-model="force" type="checkbox" />{{
+                        tr('supplier.Also replace manually edited text and packs')
+                    }}</label
                 >
                 <template v-if="tab === 'schedule'">
                     <div class="grid gap-3 md:grid-cols-3">
                         <label
-                            >Nome profilo<input v-model="profileName" placeholder="Es. Disponibilità oraria"
+                            >{{ tr('supplier.Profile name')
+                            }}<input v-model="profileName" :placeholder="tr('supplier.E.g. hourly stock')"
                         /></label>
                         <label
-                            >Frequenza<select v-model="frequency">
-                                <option :value="0">Solo manuale</option>
-                                <option :value="60">Ogni ora</option>
-                                <option :value="360">Ogni 6 ore</option>
-                                <option :value="1440">Giornaliera</option>
-                                <option :value="10080">Settimanale</option>
+                            >{{ tr('supplier.Frequency')
+                            }}<select v-model="frequency">
+                                <option :value="0">{{ tr('supplier.Manual only') }}</option>
+                                <option :value="60">{{ tr('supplier.Hourly') }}</option>
+                                <option :value="360">{{ tr('supplier.Every 6 hours') }}</option>
+                                <option :value="1440">{{ tr('supplier.Daily') }}</option>
+                                <option :value="10080">{{ tr('supplier.Weekly') }}</option>
                             </select></label
                         >
                         <label class="inline"
-                            ><input v-model="automatic" type="checkbox" />Applica senza anomalie</label
+                            ><input v-model="automatic" type="checkbox" />{{ tr('supplier.Apply if no issues') }}</label
                         >
                     </div>
                     <Button
@@ -725,19 +981,23 @@ onUnmounted(() => clearInterval(timer));
                     @click="start(operation, options, file)"
                     >{{
                         form.processing
-                            ? 'Invio…'
+                            ? tr('supplier.Sending…')
                             : ['catalog', 'diagnostics', 'brands'].includes(operation)
                               ? ops[operation]
-                              : 'Prepara anteprima'
+                              : tr('supplier.Prepare preview')
                     }}</Button
                 >
             </Card>
             <Card
                 v-if="run"
-                :title="'Lotto #' + run.id + ' · ' + ops[run.operation]"
-                :description="status(run.state) + ' · ' + run.message"
+                :title="tr('supplier.Batch #') + run.id + ' · ' + titleFor(run)"
+                :description="status(run.state) + ' · ' + message(run.message)"
             >
-                <template #actions><Link class="secondary" :href="path + '?tab=history'">Tutti i lotti</Link></template>
+                <template #actions
+                    ><Link class="secondary" :href="path + '?tab=history'">{{
+                        tr('supplier.All batches')
+                    }}</Link></template
+                >
                 <progress
                     v-if="running(run.state)"
                     class="w-full accent-teal-700"
@@ -750,7 +1010,7 @@ onUnmounted(() => clearInterval(timer));
                         v-if="run.state === 'review' && run.total"
                         :disabled="form.processing"
                         @click="post('confirm', { id: run.id })"
-                        >Conferma {{ run.total }} modifiche</Button
+                        >{{ tr('supplier.Confirm') }} {{ run.total }} {{ tr('supplier.changes') }}</Button
                     >
                     <Button v-if="running(run.state)" variant="secondary" @click="post('pause', { id: run.id })">{{
                         tr('Pause')
@@ -766,28 +1026,52 @@ onUnmounted(() => clearInterval(timer));
                     >
                     <Button
                         v-if="
-                            ['completed', 'partial'].includes(run.state) &&
+                            ['completed', 'partial', 'failed', 'cancelled'].includes(run.state) &&
                             run.operation !== 'reconcile' &&
-                            changes?.length
+                            restorable
                         "
                         variant="secondary"
                         @click="start('restore', { ...options, restore: run.id })"
-                        >Anteprima ripristino</Button
+                        >{{ tr('supplier.Preview restore') }}</Button
                     >
                 </div>
+                <div class="flex gap-3 text-mare-800">
+                    <Link :href="path + '?tab=history&run=' + run.id + '&filter=error'">{{
+                        tr('supplier.Issues only')
+                    }}</Link
+                    ><Link :href="path + '?tab=history&run=' + run.id">{{ tr('supplier.All results') }}</Link
+                    ><Link :href="path + '?tab=brands'">{{ tr('supplier.Back to brands') }}</Link>
+                </div>
+                <p v-if="!total && filters.filter === 'error'">{{ tr('supplier.No issues recorded') }}</p>
                 <div v-if="total" class="grid gap-2">
                     <details v-for="c in changes" :key="c.item_id" class="rounded-lg border border-zinc-200 p-3">
                         <summary>
-                            <strong>{{ c.after_data.Model }}</strong> · {{ status(c.state) }} · {{ c.message }}
+                            <strong>{{ c.after_data.Model }}</strong> · {{ status(c.state) }} · {{ message(c.message) }}
                         </summary>
-                        <div class="mt-3 grid gap-2 md:grid-cols-2">
+                        <div v-if="c.state !== 'unchanged'" class="mt-3 grid gap-2 md:grid-cols-2">
                             <div v-for="(v, i) in [c.before_data, c.after_data]" :key="i">
-                                <strong>{{ i ? 'Proposta' : tr('Central') }}</strong>
-                                <p>{{ v.Name }} · Confezione {{ v.Packs }}</p>
+                                <strong>{{
+                                    i
+                                        ? c.state === 'applied'
+                                            ? tr('supplier.Applied')
+                                            : tr('supplier.Proposed')
+                                        : tr('Central')
+                                }}</strong>
+                                <p>
+                                    {{ v.Name }}
+                                    {{
+                                        v.Status === 'draft'
+                                            ? tr('supplier.· Draft')
+                                            : v.Status === 'published'
+                                              ? tr('supplier.· Published')
+                                              : ''
+                                    }}
+                                    {{ tr('supplier.· Pack') }} {{ v.Packs }}
+                                </p>
                                 <p class="whitespace-pre-line text-xs">{{ v.Description }}</p>
                             </div>
                         </div>
-                        <div class="overflow-x-auto">
+                        <div v-if="c.state !== 'unchanged'" class="overflow-x-auto">
                             <table>
                                 <thead>
                                     <tr>
@@ -812,7 +1096,7 @@ onUnmounted(() => clearInterval(timer));
                 <Link v-if="filters.page > 1" :href="href(tab, filters.page - 1)" class="secondary">{{
                     tr('Previous')
                 }}</Link
-                ><span>{{ tr('Page') }} {{ filters.page }} · {{ total }} risultati</span
+                ><span>{{ tr('Page') }} {{ filters.page }} · {{ total }} {{ tr('supplier.results') }}</span
                 ><Link
                     v-if="filters.page * (run ? 20 : 25) < total"
                     :href="href(tab, filters.page + 1)"
@@ -822,7 +1106,7 @@ onUnmounted(() => clearInterval(timer));
             </div>
             <Card
                 v-if="!run && ['overview', 'history', 'prices', 'images', 'stock'].includes(tab)"
-                title="Attività recenti"
+                :title="tr('supplier.Recent activity')"
             >
                 <div v-if="!runs.length" class="text-zinc-500">{{ tr('No registered operation.') }}</div>
                 <Link
@@ -831,11 +1115,11 @@ onUnmounted(() => clearInterval(timer));
                     class="grid gap-1 border-b border-zinc-100 py-2 hover:text-mare-800 sm:grid-cols-[1fr_auto]"
                     :href="path + '?tab=history&run=' + r.id"
                 >
-                    <strong>#{{ r.id }} · {{ ops[r.operation] }}</strong
+                    <strong>#{{ r.id }} · {{ titleFor(r) }}</strong
                     ><span :class="['failed', 'partial'].includes(r.state) ? 'text-red-700' : 'text-mare-800'">{{
                         status(r.state)
                     }}</span
-                    ><span>{{ r.message }}</span
+                    ><span>{{ message(r.message) }}</span
                     ><span class="text-xs text-zinc-500">{{ date(r.updated_at) }}</span></Link
                 >
             </Card>

@@ -5390,7 +5390,8 @@
   ],
   "Model": [
     "resources/js/pages/Admin/Catalog/Products.vue",
-    "resources/js/pages/Admin/Components.vue"
+    "resources/js/pages/Admin/Components.vue",
+    "support/suppliers/preview.go"
   ],
   "Model code": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
@@ -11409,6 +11410,7 @@
     "support/storecontent/popups.go",
     "support/storefront/listing.go",
     "support/suppliers/acquisition.go",
+    "support/suppliers/direct.go",
     "support/suppliers/worker.go"
   ],
   "active tiers": [
@@ -12151,6 +12153,7 @@
   ],
   "from": [
     "handlers/admin/products/promotion.go",
+    "handlers/admin/suppliers/store.go",
     "resources/js/components/catalog/ProductCards.vue"
   ],
   "future changes to the list will update all linked rows.": [
@@ -12445,6 +12448,7 @@
     "resources/js/pages/Admin/Plans.vue",
     "resources/js/pages/Admin/SEO.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Shop/Products/Index.vue",
     "resources/js/types/catalog-import.ts",
     "support/catalogimport/jobs.go",
@@ -12508,6 +12512,408 @@
     "resources/js/components/admin/ShopTree.vue",
     "resources/js/composables/networkNodes.ts",
     "resources/js/pages/Admin/Shops.vue"
+  ],
+  "suppliers.API token": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Active supplier": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Activity log": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Add Camac": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.All batches": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.All mapped brands": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.All matching results": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.All results": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Allowed fields · empty allows all": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Also replace manually edited text and packs": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Analysing": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Applied": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Apply acquired prices": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Apply if no issues": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Back to brands": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Back to results": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Batch #": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.CSV price list · up to 192 MB": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Camac URLs are preset. Leave tokens blank to keep saved credentials.": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Camac ZIP · leave empty to use the API": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Camac name or code": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Camac net price": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Camac stock": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Camac · pack": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Catalogue token": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Central brand": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Central catalogue · Camac · Magento API · CMC-": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Central default": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Central stock": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Check log": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Configuration": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Confirm": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Connect Camac to fetch brands and products. You can also upload price lists and stock files.": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Connection and details": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Contact person": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Daily": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Data stays in the supplier catalogue until you confirm changes.": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Direct import by brand": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Disable": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Disable outlet products": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Discontinued": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.E.g. hourly stock": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Each action refreshes Camac first. Outlet means products no longer listed by the supplier. Mappings are saved when you start.": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Every 6 hours": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Exclude": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Excluded": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Fetch catalogue": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Fetch images": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Fetch only": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Fetched again": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Find brand": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Frequency": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Hourly": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Import": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Import by brand": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Import new products": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Internal notes": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Issue": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Issues": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Issues only": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Linked": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Linked only": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Manage central brands": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Manual edits will be overwritten except for protected fields.": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Manual only": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Match products": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Mode": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Model, name or SKU": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.New": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.New and existing": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.New only": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.New products start as drafts. Missing variants retain their previous stock.": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.New variants": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.No issues recorded": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Not yet imported": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Open in central catalogue": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Operation": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Operations": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Packs": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Partial": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Paused": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Pending application": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Prepare operation": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Prepare preview": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Preview products missing from Camac before confirmation?": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Preview restore": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Products fetched": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Profile name": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Proposed": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Protect": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Queued for over 5 minutes. Check the supplier worker and scheduler.": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Quick actions": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Recent activity": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Restore values": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Running": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Save configuration": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Save mapping": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Schedules": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Select a brand. Valid new products are saved as drafts. Existing products stay unchanged. See the log for rejected items.": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Select destination": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Sending…": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Set up your first supplier": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Size": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Stock levels": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Stock token": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Supplier catalogue": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Supplier name": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Suppliers · Camac": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Test limit · 0 for all": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.The linked product will also change brand. Fetch the destination catalogue again to refresh the product.": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Transfer from brand": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Transfer model": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Unchanged": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Unmapped": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Update": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Update brands": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Update descriptions": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Update descriptions only": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Update photos": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Update prices only": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Update stock": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Upload price list": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Use catalogue token": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.VAT for new items": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.VAT for new products": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Weekly": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.changes": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.none": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.results": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.· Draft": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.· Frequency": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.· Last completed batch": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.· Pack": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.· Published": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "the description of": [
     "resources/js/components/catalog/ProductDescriptionPreview.vue"
@@ -12589,6 +12995,7 @@
     "support/catalogimport/intake.go",
     "support/catalogimport/supplier.go",
     "support/suppliers/acquisition.go",
+    "support/suppliers/direct.go",
     "support/suppliers/preview.go"
   ],
   "variants ·": [

@@ -1,4 +1,1034 @@
 {
+    "suppliers.log.brands": {
+        "en": "brands",
+        "it": "marchi",
+        "id": "suppliers.log.brands"
+    },
+    "suppliers.log.valid quantities": {
+        "en": "valid quantities",
+        "it": "disponibilità valide",
+        "id": "suppliers.log.valid quantities"
+    },
+    "suppliers.log.Brand list updated": {
+        "en": "Brand list updated",
+        "it": "Elenco marchi aggiornato",
+        "id": "suppliers.log.Brand list updated"
+    },
+    "suppliers.log.valid SKUs": {
+        "en": "valid SKUs",
+        "it": "SKU validi",
+        "id": "suppliers.log.valid SKUs"
+    },
+    "suppliers.log.Fetching catalogue": {
+        "en": "Fetching catalogue",
+        "it": "Acquisizione catalogo",
+        "id": "suppliers.log.Fetching catalogue"
+    },
+    "suppliers.log.Parent records fetched": {
+        "en": "Parent records fetched",
+        "it": "Schede padre recuperate",
+        "id": "suppliers.log.Parent records fetched"
+    },
+    "suppliers.log.models fetched": {
+        "en": "models fetched",
+        "it": "modelli acquisiti",
+        "id": "suppliers.log.models fetched"
+    },
+    "suppliers.log.without parent": {
+        "en": "without parent",
+        "it": "senza scheda padre",
+        "id": "suppliers.log.without parent"
+    },
+    "suppliers.log.models skipped due to brand conflict": {
+        "en": "models skipped due to brand conflict",
+        "it": "modelli di altro marchio ignorati",
+        "id": "suppliers.log.models skipped due to brand conflict"
+    },
+    "suppliers.log.products to return to draft": {
+        "en": "products to return to draft",
+        "it": "prodotti da riportare in bozza",
+        "id": "suppliers.log.products to return to draft"
+    },
+    "suppliers.log.check the list before confirming": {
+        "en": "check the list before confirming",
+        "it": "verifica l’elenco prima di confermare",
+        "id": "suppliers.log.check the list before confirming"
+    },
+    "suppliers.log.pending": {
+        "en": "pending",
+        "it": "da applicare",
+        "id": "suppliers.log.pending"
+    },
+    "suppliers.log.unchanged": {
+        "en": "unchanged",
+        "it": "invariati",
+        "id": "suppliers.log.unchanged"
+    },
+    "suppliers.log.issues": {
+        "en": "issues",
+        "it": "anomalie",
+        "id": "suppliers.log.issues"
+    },
+    "suppliers.log.unmatched products": {
+        "en": "unmatched products",
+        "it": "prodotti senza corrispondenze",
+        "id": "suppliers.log.unmatched products"
+    },
+    "suppliers.log.set to zero": {
+        "en": "set to zero",
+        "it": "azzeramenti",
+        "id": "suppliers.log.set to zero"
+    },
+    "suppliers.log.manual review required": {
+        "en": "manual review required",
+        "it": "controllo manuale richiesto",
+        "id": "suppliers.log.manual review required"
+    },
+    "suppliers.log.no linked products selected": {
+        "en": "no linked products selected",
+        "it": "nessun prodotto collegato nella selezione",
+        "id": "suppliers.log.no linked products selected"
+    },
+    "suppliers.log.Processed": {
+        "en": "Processed",
+        "it": "Elaborati",
+        "id": "suppliers.log.Processed"
+    },
+    "suppliers.log.Changed after batch": {
+        "en": "Changed after batch",
+        "it": "Modificato dopo il lotto",
+        "id": "suppliers.log.Changed after batch"
+    },
+    "suppliers.log.Check new items or variants manually": {
+        "en": "Check new items or variants manually",
+        "it": "Nuovi articoli o varianti da verificare manualmente",
+        "id": "suppliers.log.Check new items or variants manually"
+    },
+    "suppliers.log.Restore": {
+        "en": "Restore",
+        "it": "Ripristino",
+        "id": "suppliers.log.Restore"
+    },
+    "suppliers.log.Brand or catalogue changed": {
+        "en": "Brand or catalogue changed",
+        "it": "Marchio o catalogo cambiato",
+        "id": "suppliers.log.Brand or catalogue changed"
+    },
+    "suppliers.log.Manually excluded": {
+        "en": "Manually excluded",
+        "it": "Escluso manualmente",
+        "id": "suppliers.log.Manually excluded"
+    },
+    "suppliers.log.Camac origin unverified": {
+        "en": "Camac origin unverified",
+        "it": "Appartenenza a Camac non verificata",
+        "id": "suppliers.log.Camac origin unverified"
+    },
+    "suppliers.log.Already a draft": {
+        "en": "Already a draft",
+        "it": "Già in bozza",
+        "id": "suppliers.log.Already a draft"
+    },
+    "suppliers.log.Linked to another source": {
+        "en": "Linked to another source",
+        "it": "Prodotto associato ad altra sorgente",
+        "id": "suppliers.log.Linked to another source"
+    },
+    "suppliers.log.Missing from Camac brand": {
+        "en": "Missing from Camac brand",
+        "it": "Assente dal marchio Camac",
+        "id": "suppliers.log.Missing from Camac brand"
+    },
+    "suppliers.log.Already listed": {
+        "en": "Already listed",
+        "it": "Già in catalogo",
+        "id": "suppliers.log.Already listed"
+    },
+    "suppliers.log.Excluded or unavailable": {
+        "en": "Excluded or unavailable",
+        "it": "Articolo escluso o non disponibile",
+        "id": "suppliers.log.Excluded or unavailable"
+    },
+    "suppliers.log.Map the brand first": {
+        "en": "Map the brand first",
+        "it": "Associa prima il marchio",
+        "id": "suppliers.log.Map the brand first"
+    },
+    "suppliers.log.Missing variants": {
+        "en": "Missing variants",
+        "it": "Varianti assenti",
+        "id": "suppliers.log.Missing variants"
+    },
+    "suppliers.log.Check SKU and link": {
+        "en": "Check SKU and link",
+        "it": "Verifica SKU e collegamento",
+        "id": "suppliers.log.Check SKU and link"
+    },
+    "suppliers.log.Check central product link": {
+        "en": "Check central product link",
+        "it": "Verifica il collegamento al prodotto centrale",
+        "id": "suppliers.log.Check central product link"
+    },
+    "suppliers.log.Brand or type mismatch": {
+        "en": "Brand or type mismatch",
+        "it": "Marchio o tipo di prodotto diverso",
+        "id": "suppliers.log.Brand or type mismatch"
+    },
+    "suppliers.log.Already linked": {
+        "en": "Already linked",
+        "it": "Già collegato",
+        "id": "suppliers.log.Already linked"
+    },
+    "suppliers.log.Model or variants differ": {
+        "en": "Model or variants differ",
+        "it": "Modello o varianti non coincidenti",
+        "id": "suppliers.log.Model or variants differ"
+    },
+    "suppliers.log.SKU mismatch": {
+        "en": "SKU mismatch",
+        "it": "SKU non coincidenti",
+        "id": "suppliers.log.SKU mismatch"
+    },
+    "suppliers.log.Link without editing": {
+        "en": "Link without editing",
+        "it": "Collega senza modificare il prodotto",
+        "id": "suppliers.log.Link without editing"
+    },
+    "suppliers.log.Unlinked product": {
+        "en": "Unlinked product",
+        "it": "Prodotto non collegato",
+        "id": "suppliers.log.Unlinked product"
+    },
+    "suppliers.log.Invalid name, description or pack": {
+        "en": "Invalid name, description or pack",
+        "it": "Nome, descrizione o confezione non validi",
+        "id": "suppliers.log.Invalid name, description or pack"
+    },
+    "suppliers.log.Check tax class and EUR currency": {
+        "en": "Check tax class and EUR currency",
+        "it": "Verifica classe fiscale e valuta EUR",
+        "id": "suppliers.log.Check tax class and EUR currency"
+    },
+    "suppliers.log.Tax class unavailable": {
+        "en": "Tax class unavailable",
+        "it": "Classe fiscale non disponibile",
+        "id": "suppliers.log.Tax class unavailable"
+    },
+    "suppliers.log.Stock protected or unmanaged": {
+        "en": "Stock protected or unmanaged",
+        "it": "Giacenze protette o non gestite",
+        "id": "suppliers.log.Stock protected or unmanaged"
+    },
+    "suppliers.log.No matching SKU": {
+        "en": "No matching SKU",
+        "it": "Nessuno SKU aggiornabile",
+        "id": "suppliers.log.No matching SKU"
+    },
+    "suppliers.log.SKUs missing or excluded, stock kept": {
+        "en": "SKUs missing or excluded, stock kept",
+        "it": "SKU assenti o esclusi, giacenza conservata",
+        "id": "suppliers.log.SKUs missing or excluded, stock kept"
+    },
+    "suppliers.log.Update": {
+        "en": "Update",
+        "it": "Aggiornamento",
+        "id": "suppliers.log.Update"
+    },
+    "suppliers.log.Stock out of range": {
+        "en": "Stock out of range",
+        "it": "Disponibilità fuori limite",
+        "id": "suppliers.log.Stock out of range"
+    },
+    "suppliers.log.Missing price for": {
+        "en": "Missing price for",
+        "it": "Prezzo mancante per",
+        "id": "suppliers.log.Missing price for"
+    },
+    "suppliers.log.Price out of range": {
+        "en": "Price out of range",
+        "it": "Prezzo fuori limite",
+        "id": "suppliers.log.Price out of range"
+    },
+    "suppliers.log.Unusual price change": {
+        "en": "Unusual price change",
+        "it": "Variazione prezzo anomala",
+        "id": "suppliers.log.Unusual price change"
+    },
+    "suppliers.log.Coverage below 50%": {
+        "en": "Coverage below 50%",
+        "it": "Copertura inferiore al 50%",
+        "id": "suppliers.log.Coverage below 50%"
+    },
+    "suppliers.log.No photos available": {
+        "en": "No photos available",
+        "it": "Nessuna foto disponibile",
+        "id": "suppliers.log.No photos available"
+    },
+    "suppliers.log.New draft": {
+        "en": "New draft",
+        "it": "Nuova bozza",
+        "id": "suppliers.log.New draft"
+    },
+    "suppliers.log.No variants available": {
+        "en": "No variants available",
+        "it": "Nessuna variante disponibile",
+        "id": "suppliers.log.No variants available"
+    },
+    "suppliers.log.Missing model or name": {
+        "en": "Missing model or name",
+        "it": "Modello o nome mancante",
+        "id": "suppliers.log.Missing model or name"
+    },
+    "suppliers.log.Invalid or incompatible packs": {
+        "en": "Invalid or incompatible packs",
+        "it": "Confezioni non valide o incompatibili",
+        "id": "suppliers.log.Invalid or incompatible packs"
+    },
+    "suppliers.log.Parent unavailable": {
+        "en": "Parent unavailable",
+        "it": "Scheda padre non disponibile",
+        "id": "suppliers.log.Parent unavailable"
+    },
+    "suppliers.log.Disabled": {
+        "en": "Disabled",
+        "it": "Disabilitato",
+        "id": "suppliers.log.Disabled"
+    },
+    "suppliers.log.Site disabled": {
+        "en": "Site disabled",
+        "it": "Sito non abilitato",
+        "id": "suppliers.log.Site disabled"
+    },
+    "suppliers.log.Missing from Camac catalogue": {
+        "en": "Missing from Camac catalogue",
+        "it": "Assente dal catalogo Camac",
+        "id": "suppliers.log.Missing from Camac catalogue"
+    },
+    "suppliers.log.No matching products": {
+        "en": "No matching products",
+        "it": "Nessun prodotto compatibile con la selezione",
+        "id": "suppliers.log.No matching products"
+    },
+    "suppliers.log.Catalogue changed after preview": {
+        "en": "Catalogue changed after preview",
+        "it": "Catalogo cambiato dopo l’anteprima",
+        "id": "suppliers.log.Catalogue changed after preview"
+    },
+    "suppliers.log.Incompatible or changed data": {
+        "en": "Incompatible or changed data",
+        "it": "Dati incompatibili o modificati dopo l’anteprima",
+        "id": "suppliers.log.Incompatible or changed data"
+    },
+    "suppliers.log.Incomplete photos, previous images retained": {
+        "en": "Incomplete photos, previous images retained",
+        "it": "Foto incomplete, immagini precedenti mantenute",
+        "id": "suppliers.log.Incomplete photos, previous images retained"
+    },
+    "suppliers.log.Some images unavailable": {
+        "en": "Some images unavailable",
+        "it": "Alcune immagini non disponibili",
+        "id": "suppliers.log.Some images unavailable"
+    },
+    "suppliers.log.Still listed by Camac": {
+        "en": "Still listed by Camac",
+        "it": "Scheda ancora presente presso Camac",
+        "id": "suppliers.log.Still listed by Camac"
+    },
+    "suppliers.log.Incomplete Camac page or catalogue changed": {
+        "en": "Incomplete Camac page or catalogue changed",
+        "it": "pagina Camac incompleta o catalogo cambiato",
+        "id": "suppliers.log.Incomplete Camac page or catalogue changed"
+    },
+    "suppliers.log.20% threshold exceeded": {
+        "en": "20% threshold exceeded",
+        "it": "superata soglia del 20%",
+        "id": "suppliers.log.20% threshold exceeded"
+    },
+    "suppliers.log.invalid quantities (e.g.": {
+        "en": "invalid quantities (e.g.",
+        "it": "quantità non valide (es.",
+        "id": "suppliers.log.invalid quantities (e.g."
+    },
+    "suppliers.log.Empty catalogue": {
+        "en": "Empty catalogue",
+        "it": "catalogo vuoto",
+        "id": "suppliers.log.Empty catalogue"
+    },
+    "supplier.Configuration": {
+        "en": "Configuration",
+        "it": "Configurazione",
+        "id": "suppliers.Configuration"
+    },
+    "supplier.Stock levels": {
+        "en": "Stock levels",
+        "it": "Giacenze",
+        "id": "suppliers.Stock levels"
+    },
+    "supplier.Schedules": {
+        "en": "Schedules",
+        "it": "Pianificazioni",
+        "id": "suppliers.Schedules"
+    },
+    "supplier.Activity log": {
+        "en": "Activity log",
+        "it": "Registro",
+        "id": "suppliers.Activity log"
+    },
+    "supplier.Update brands": {
+        "en": "Update brands",
+        "it": "Aggiorna marchi",
+        "id": "suppliers.Update brands"
+    },
+    "supplier.Fetch catalogue": {
+        "en": "Fetch catalogue",
+        "it": "Acquisisci catalogo",
+        "id": "suppliers.Fetch catalogue"
+    },
+    "supplier.Match products": {
+        "en": "Match products",
+        "it": "Riconcilia prodotti",
+        "id": "suppliers.Match products"
+    },
+    "supplier.Update stock": {
+        "en": "Update stock",
+        "it": "Aggiorna giacenze",
+        "id": "suppliers.Update stock"
+    },
+    "supplier.Upload price list": {
+        "en": "Upload price list",
+        "it": "Carica listino",
+        "id": "suppliers.Upload price list"
+    },
+    "supplier.Apply acquired prices": {
+        "en": "Apply acquired prices",
+        "it": "Applica prezzi acquisiti",
+        "id": "suppliers.Apply acquired prices"
+    },
+    "supplier.Fetch images": {
+        "en": "Fetch images",
+        "it": "Recupera immagini",
+        "id": "suppliers.Fetch images"
+    },
+    "supplier.Update descriptions": {
+        "en": "Update descriptions",
+        "it": "Aggiorna descrizioni",
+        "id": "suppliers.Update descriptions"
+    },
+    "supplier.Restore values": {
+        "en": "Restore values",
+        "it": "Ripristina valori",
+        "id": "suppliers.Restore values"
+    },
+    "supplier.New variants": {
+        "en": "New variants",
+        "it": "Nuove varianti",
+        "id": "suppliers.New variants"
+    },
+    "supplier.Packs": {
+        "en": "Packs",
+        "it": "Confezioni",
+        "id": "suppliers.Packs"
+    },
+    "supplier.Analysing": {
+        "en": "Analysing",
+        "it": "Analisi",
+        "id": "suppliers.Analysing"
+    },
+    "supplier.Running": {
+        "en": "Running",
+        "it": "In esecuzione",
+        "id": "suppliers.Running"
+    },
+    "supplier.Partial": {
+        "en": "Partial",
+        "it": "Parziale",
+        "id": "suppliers.Partial"
+    },
+    "supplier.Applied": {
+        "en": "Applied",
+        "it": "Applicato",
+        "id": "suppliers.Applied"
+    },
+    "supplier.Pending application": {
+        "en": "Pending application",
+        "it": "Da applicare",
+        "id": "suppliers.Pending application"
+    },
+    "supplier.Issue": {
+        "en": "Issue",
+        "it": "Anomalia",
+        "id": "suppliers.Issue"
+    },
+    "supplier.Unchanged": {
+        "en": "Unchanged",
+        "it": "Invariato",
+        "id": "suppliers.Unchanged"
+    },
+    "supplier.Paused": {
+        "en": "Paused",
+        "it": "In pausa",
+        "id": "suppliers.Paused"
+    },
+    "supplier.Import new products": {
+        "en": "Import new products",
+        "it": "Importa nuovi prodotti",
+        "id": "suppliers.Import new products"
+    },
+    "supplier.Update prices only": {
+        "en": "Update prices only",
+        "it": "Aggiorna solo prezzi",
+        "id": "suppliers.Update prices only"
+    },
+    "supplier.Update descriptions only": {
+        "en": "Update descriptions only",
+        "it": "Aggiorna solo descrizioni",
+        "id": "suppliers.Update descriptions only"
+    },
+    "supplier.Update photos": {
+        "en": "Update photos",
+        "it": "Aggiorna foto",
+        "id": "suppliers.Update photos"
+    },
+    "supplier.Disable outlet products": {
+        "en": "Disable outlet products",
+        "it": "Disabilita outlet",
+        "id": "suppliers.Disable outlet products"
+    },
+    "supplier.Products fetched": {
+        "en": "Products fetched",
+        "it": "Prodotti acquisiti",
+        "id": "suppliers.Products fetched"
+    },
+    "supplier.Linked": {
+        "en": "Linked",
+        "it": "Collegati",
+        "id": "suppliers.Linked"
+    },
+    "supplier.Issues": {
+        "en": "Issues",
+        "it": "Anomalie",
+        "id": "suppliers.Issues"
+    },
+    "supplier.Discontinued": {
+        "en": "Discontinued",
+        "it": "Fuori catalogo",
+        "id": "suppliers.Discontinued"
+    },
+    "supplier.Import by brand": {
+        "en": "Import by brand",
+        "it": "Importa per marchio",
+        "id": "suppliers.Import by brand"
+    },
+    "supplier.Add Camac": {
+        "en": "Add Camac",
+        "it": "Aggiungi Camac",
+        "id": "suppliers.Add Camac"
+    },
+    "supplier.Operation": {
+        "en": "Operation",
+        "it": "Operazione",
+        "id": "suppliers.Operation"
+    },
+    "supplier.Import": {
+        "en": "Import",
+        "it": "Importa",
+        "id": "suppliers.Import"
+    },
+    "supplier.Disable": {
+        "en": "Disable",
+        "it": "Disabilita",
+        "id": "suppliers.Disable"
+    },
+    "supplier.Update": {
+        "en": "Update",
+        "it": "Aggiorna",
+        "id": "suppliers.Update"
+    },
+    "supplier.Not yet imported": {
+        "en": "Not yet imported",
+        "it": "Ancora da importare",
+        "id": "suppliers.Not yet imported"
+    },
+    "supplier.results": {
+        "en": "results",
+        "it": "risultati",
+        "id": "suppliers.results"
+    },
+    "supplier.products selected": {
+        "en": "products selected",
+        "it": "prodotti selezionati",
+        "id": "suppliers.products selected"
+    },
+    "supplier.All matching results": {
+        "en": "All matching results",
+        "it": "Tutti i risultati del filtro",
+        "id": "suppliers.All matching results"
+    },
+    "supplier.New products start as drafts. Missing variants retain their previous stock.": {
+        "en": "New products start as drafts. Missing variants retain their previous stock.",
+        "it": "I nuovi prodotti entrano come bozze. Le varianti assenti conservano la disponibilità precedente.",
+        "id": "suppliers.New products start as drafts. Missing variants retain their previous stock."
+    },
+    "supplier.CSV price list · up to 192 MB": {
+        "en": "CSV price list · up to 192 MB",
+        "it": "Listino CSV · fino a 192 MB",
+        "id": "suppliers.CSV price list · up to 192 MB"
+    },
+    "supplier.Camac ZIP · leave empty to use the API": {
+        "en": "Camac ZIP · leave empty to use the API",
+        "it": "ZIP Camac · vuoto per usare le API",
+        "id": "suppliers.Camac ZIP · leave empty to use the API"
+    },
+    "supplier.Sending…": {
+        "en": "Sending…",
+        "it": "Invio…",
+        "id": "suppliers.Sending…"
+    },
+    "supplier.Prepare preview": {
+        "en": "Prepare preview",
+        "it": "Prepara anteprima",
+        "id": "suppliers.Prepare preview"
+    },
+    "supplier.Batch #": {
+        "en": "Batch #",
+        "it": "Lotto #",
+        "id": "suppliers.Batch #"
+    },
+    "supplier.Proposed": {
+        "en": "Proposed",
+        "it": "Proposta",
+        "id": "suppliers.Proposed"
+    },
+    "supplier.· Draft": {
+        "en": "· Draft",
+        "it": "· Bozza",
+        "id": "suppliers.· Draft"
+    },
+    "supplier.· Published": {
+        "en": "· Published",
+        "it": "· Pubblicato",
+        "id": "suppliers.· Published"
+    },
+    "supplier.Suppliers · Camac": {
+        "en": "Suppliers · Camac",
+        "it": "Fornitori · Camac",
+        "id": "suppliers.Suppliers · Camac"
+    },
+    "supplier.Central catalogue · Camac · Magento API · CMC-": {
+        "en": "Central catalogue · Camac · Magento API · CMC-",
+        "it": "Catalogo centrale · Camac · API Magento · CMC-",
+        "id": "suppliers.Central catalogue · Camac · Magento API · CMC-"
+    },
+    "supplier.Connection and details": {
+        "en": "Connection and details",
+        "it": "Connessione e anagrafica",
+        "id": "suppliers.Connection and details"
+    },
+    "supplier.Camac URLs are preset. Leave tokens blank to keep saved credentials.": {
+        "en": "Camac URLs are preset. Leave tokens blank to keep saved credentials.",
+        "it": "Gli indirizzi dei servizi Camac sono predefiniti. Lascia vuoti i token per conservare quelli salvati.",
+        "id": "suppliers.Camac URLs are preset. Leave tokens blank to keep saved credentials."
+    },
+    "supplier.Set up your first supplier": {
+        "en": "Set up your first supplier",
+        "it": "Configura il primo fornitore",
+        "id": "suppliers.Set up your first supplier"
+    },
+    "supplier.Connect Camac to fetch brands and products. You can also upload price lists and stock files.": {
+        "en": "Connect Camac to fetch brands and products. You can also upload price lists and stock files.",
+        "it": "Collega Camac per consultare i marchi e acquisire le schede. Puoi caricare listini e disponibilità anche da file.",
+        "id": "suppliers.Connect Camac to fetch brands and products. You can also upload price lists and stock files."
+    },
+    "supplier.Quick actions": {
+        "en": "Quick actions",
+        "it": "Operazioni rapide",
+        "id": "suppliers.Quick actions"
+    },
+    "supplier.Data stays in the supplier catalogue until you confirm changes.": {
+        "en": "Data stays in the supplier catalogue until you confirm changes.",
+        "it": "I dati acquisiti restano nel catalogo del fornitore fino alla conferma delle modifiche.",
+        "id": "suppliers.Data stays in the supplier catalogue until you confirm changes."
+    },
+    "supplier.Direct import by brand": {
+        "en": "Direct import by brand",
+        "it": "Importazione diretta per marchio",
+        "id": "suppliers.Direct import by brand"
+    },
+    "supplier.Select a brand. Valid new products are saved as drafts. Existing products stay unchanged. See the log for rejected items.": {
+        "en": "Select a brand. Valid new products are saved as drafts. Existing products stay unchanged. See the log for rejected items.",
+        "it": "Scegli il marchio e avvia. I prodotti validi entrano nel centrale come bozze. Quelli già presenti restano invariati durante la prima importazione. Gli scarti sono nel registro.",
+        "id": "suppliers.Select a brand. Valid new products are saved as drafts. Existing products stay unchanged. See the log for rejected items."
+    },
+    "supplier.Camac name or code": {
+        "en": "Camac name or code",
+        "it": "Nome o codice Camac",
+        "id": "suppliers.Camac name or code"
+    },
+    "supplier.Central brand": {
+        "en": "Central brand",
+        "it": "Marchio centrale",
+        "id": "suppliers.Central brand"
+    },
+    "supplier.Exclude": {
+        "en": "Exclude",
+        "it": "Escludi",
+        "id": "suppliers.Exclude"
+    },
+    "supplier.Supplier catalogue": {
+        "en": "Supplier catalogue",
+        "it": "Catalogo del fornitore",
+        "id": "suppliers.Supplier catalogue"
+    },
+    "supplier.Model, name or SKU": {
+        "en": "Model, name or SKU",
+        "it": "Modello, nome o SKU",
+        "id": "suppliers.Model, name or SKU"
+    },
+    "supplier.Prepare operation": {
+        "en": "Prepare operation",
+        "it": "Prepara operazione",
+        "id": "suppliers.Prepare operation"
+    },
+    "supplier.E.g. hourly stock": {
+        "en": "E.g. hourly stock",
+        "it": "Es. Disponibilità oraria",
+        "id": "suppliers.E.g. hourly stock"
+    },
+    "supplier.Recent activity": {
+        "en": "Recent activity",
+        "it": "Attività recenti",
+        "id": "suppliers.Recent activity"
+    },
+    "supplier.Queued for over 5 minutes. Check the supplier worker and scheduler.": {
+        "en": "Queued for over 5 minutes. Check the supplier worker and scheduler.",
+        "it": "Lotto in coda da oltre 5 minuti. Verifica il worker Fornitori e la pianificazione.",
+        "id": "suppliers.Queued for over 5 minutes. Check the supplier worker and scheduler."
+    },
+    "supplier.Supplier name": {
+        "en": "Supplier name",
+        "it": "Nome fornitore",
+        "id": "suppliers.Supplier name"
+    },
+    "supplier.Contact person": {
+        "en": "Contact person",
+        "it": "Referente",
+        "id": "suppliers.Contact person"
+    },
+    "supplier.Catalogue token": {
+        "en": "Catalogue token",
+        "it": "Token catalogo",
+        "id": "suppliers.Catalogue token"
+    },
+    "supplier.Stock token": {
+        "en": "Stock token",
+        "it": "Token disponibilità",
+        "id": "suppliers.Stock token"
+    },
+    "supplier.Internal notes": {
+        "en": "Internal notes",
+        "it": "Note interne",
+        "id": "suppliers.Internal notes"
+    },
+    "supplier.Active supplier": {
+        "en": "Active supplier",
+        "it": "Fornitore attivo",
+        "id": "suppliers.Active supplier"
+    },
+    "supplier.Save configuration": {
+        "en": "Save configuration",
+        "it": "Salva configurazione",
+        "id": "suppliers.Save configuration"
+    },
+    "supplier.· Last completed batch": {
+        "en": "· Last completed batch",
+        "it": "· Ultimo lotto completato",
+        "id": "suppliers.· Last completed batch"
+    },
+    "supplier.· Frequency": {
+        "en": "· Frequency",
+        "it": "· Frequenza",
+        "id": "suppliers.· Frequency"
+    },
+    "supplier.Check log": {
+        "en": "Check log",
+        "it": "Controlla il registro",
+        "id": "suppliers.Check log"
+    },
+    "supplier.Find brand": {
+        "en": "Find brand",
+        "it": "Cerca marchio",
+        "id": "suppliers.Find brand"
+    },
+    "supplier.VAT for new products": {
+        "en": "VAT for new products",
+        "it": "IVA nuovi prodotti",
+        "id": "suppliers.VAT for new products"
+    },
+    "supplier.Central default": {
+        "en": "Central default",
+        "it": "Predefinita del centrale",
+        "id": "suppliers.Central default"
+    },
+    "supplier.Each action refreshes Camac first. Outlet means products no longer listed by the supplier. Mappings are saved when you start.": {
+        "en": "Each action refreshes Camac first. Outlet means products no longer listed by the supplier. Mappings are saved when you start.",
+        "it": "Ogni azione aggiorna prima il catalogo Camac. Per outlet si intendono solo i prodotti del centrale non più presenti presso il fornitore. Le modifiche alle associazioni si salvano con l’avvio.",
+        "id": "suppliers.Each action refreshes Camac first. Outlet means products no longer listed by the supplier. Mappings are saved when you start."
+    },
+    "supplier.Operations": {
+        "en": "Operations",
+        "it": "Operazioni",
+        "id": "suppliers.Operations"
+    },
+    "supplier.Unmapped": {
+        "en": "Unmapped",
+        "it": "Da associare",
+        "id": "suppliers.Unmapped"
+    },
+    "supplier.Save mapping": {
+        "en": "Save mapping",
+        "it": "Salva associazione",
+        "id": "suppliers.Save mapping"
+    },
+    "supplier.Fetch only": {
+        "en": "Fetch only",
+        "it": "Solo acquisizione",
+        "id": "suppliers.Fetch only"
+    },
+    "supplier.Allowed fields · empty allows all": {
+        "en": "Allowed fields · empty allows all",
+        "it": "Campi autorizzati · tutti se vuoto",
+        "id": "suppliers.Allowed fields · empty allows all"
+    },
+    "supplier.Manage central brands": {
+        "en": "Manage central brands",
+        "it": "Gestisci marchi centrali",
+        "id": "suppliers.Manage central brands"
+    },
+    "supplier.Back to results": {
+        "en": "Back to results",
+        "it": "Torna ai risultati",
+        "id": "suppliers.Back to results"
+    },
+    "supplier.Camac · pack": {
+        "en": "Camac · pack",
+        "it": "Camac · confezione",
+        "id": "suppliers.Camac · pack"
+    },
+    "supplier.Open in central catalogue": {
+        "en": "Open in central catalogue",
+        "it": "Apri nel catalogo centrale",
+        "id": "suppliers.Open in central catalogue"
+    },
+    "supplier.Transfer from brand": {
+        "en": "Transfer from brand",
+        "it": "Trasferisci dal marchio",
+        "id": "suppliers.Transfer from brand"
+    },
+    "supplier.Select destination": {
+        "en": "Select destination",
+        "it": "Seleziona destinazione",
+        "id": "suppliers.Select destination"
+    },
+    "supplier.Transfer model": {
+        "en": "Transfer model",
+        "it": "Trasferisci modello",
+        "id": "suppliers.Transfer model"
+    },
+    "supplier.The linked product will also change brand. Fetch the destination catalogue again to refresh the product.": {
+        "en": "The linked product will also change brand. Fetch the destination catalogue again to refresh the product.",
+        "it": "Il marchio cambia anche sul prodotto collegato. Riacquisisci il catalogo di destinazione per aggiornare la scheda.",
+        "id": "suppliers.The linked product will also change brand. Fetch the destination catalogue again to refresh the product."
+    },
+    "supplier.Protect": {
+        "en": "Protect",
+        "it": "Proteggi",
+        "id": "suppliers.Protect"
+    },
+    "supplier.Size": {
+        "en": "Size",
+        "it": "Taglia",
+        "id": "suppliers.Size"
+    },
+    "supplier.Camac net price": {
+        "en": "Camac net price",
+        "it": "Netto Camac",
+        "id": "suppliers.Camac net price"
+    },
+    "supplier.Camac stock": {
+        "en": "Camac stock",
+        "it": "Giacenza Camac",
+        "id": "suppliers.Camac stock"
+    },
+    "supplier.Central stock": {
+        "en": "Central stock",
+        "it": "Giacenza centrale",
+        "id": "suppliers.Central stock"
+    },
+    "supplier.New": {
+        "en": "New",
+        "it": "Nuovi",
+        "id": "suppliers.New"
+    },
+    "supplier.Fetched again": {
+        "en": "Fetched again",
+        "it": "Riacquisiti",
+        "id": "suppliers.Fetched again"
+    },
+    "supplier.Excluded": {
+        "en": "Excluded",
+        "it": "Esclusi",
+        "id": "suppliers.Excluded"
+    },
+    "supplier.All mapped brands": {
+        "en": "All mapped brands",
+        "it": "Tutti i marchi associati",
+        "id": "suppliers.All mapped brands"
+    },
+    "supplier.VAT for new items": {
+        "en": "VAT for new items",
+        "it": "IVA per i nuovi prodotti",
+        "id": "suppliers.VAT for new items"
+    },
+    "supplier.Mode": {
+        "en": "Mode",
+        "it": "Modalità",
+        "id": "suppliers.Mode"
+    },
+    "supplier.New and existing": {
+        "en": "New and existing",
+        "it": "Nuovi ed esistenti",
+        "id": "suppliers.New and existing"
+    },
+    "supplier.New only": {
+        "en": "New only",
+        "it": "Solo nuovi",
+        "id": "suppliers.New only"
+    },
+    "supplier.Linked only": {
+        "en": "Linked only",
+        "it": "Solo collegati",
+        "id": "suppliers.Linked only"
+    },
+    "supplier.Test limit · 0 for all": {
+        "en": "Test limit · 0 for all",
+        "it": "Limite di prova · 0 per tutti",
+        "id": "suppliers.Test limit · 0 for all"
+    },
+    "supplier.Also replace manually edited text and packs": {
+        "en": "Also replace manually edited text and packs",
+        "it": "Sostituisci anche testi e confezioni modificati manualmente",
+        "id": "suppliers.Also replace manually edited text and packs"
+    },
+    "supplier.Profile name": {
+        "en": "Profile name",
+        "it": "Nome profilo",
+        "id": "suppliers.Profile name"
+    },
+    "supplier.Frequency": {
+        "en": "Frequency",
+        "it": "Frequenza",
+        "id": "suppliers.Frequency"
+    },
+    "supplier.Manual only": {
+        "en": "Manual only",
+        "it": "Solo manuale",
+        "id": "suppliers.Manual only"
+    },
+    "supplier.Hourly": {
+        "en": "Hourly",
+        "it": "Ogni ora",
+        "id": "suppliers.Hourly"
+    },
+    "supplier.Every 6 hours": {
+        "en": "Every 6 hours",
+        "it": "Ogni 6 ore",
+        "id": "suppliers.Every 6 hours"
+    },
+    "supplier.Daily": {
+        "en": "Daily",
+        "it": "Giornaliera",
+        "id": "suppliers.Daily"
+    },
+    "supplier.Weekly": {
+        "en": "Weekly",
+        "it": "Settimanale",
+        "id": "suppliers.Weekly"
+    },
+    "supplier.Apply if no issues": {
+        "en": "Apply if no issues",
+        "it": "Applica senza anomalie",
+        "id": "suppliers.Apply if no issues"
+    },
+    "supplier.All batches": {
+        "en": "All batches",
+        "it": "Tutti i lotti",
+        "id": "suppliers.All batches"
+    },
+    "supplier.Confirm": {
+        "en": "Confirm",
+        "it": "Conferma",
+        "id": "suppliers.Confirm"
+    },
+    "supplier.changes": {
+        "en": "changes",
+        "it": "modifiche",
+        "id": "suppliers.changes"
+    },
+    "supplier.Preview restore": {
+        "en": "Preview restore",
+        "it": "Anteprima ripristino",
+        "id": "suppliers.Preview restore"
+    },
+    "supplier.Issues only": {
+        "en": "Issues only",
+        "it": "Solo anomalie",
+        "id": "suppliers.Issues only"
+    },
+    "supplier.All results": {
+        "en": "All results",
+        "it": "Tutti i risultati",
+        "id": "suppliers.All results"
+    },
+    "supplier.Back to brands": {
+        "en": "Back to brands",
+        "it": "Torna ai marchi",
+        "id": "suppliers.Back to brands"
+    },
+    "supplier.No issues recorded": {
+        "en": "No issues recorded",
+        "it": "Nessuna anomalia registrata",
+        "id": "suppliers.No issues recorded"
+    },
+    "supplier.· Pack": {
+        "en": "· Pack",
+        "it": "· Confezione",
+        "id": "suppliers.· Pack"
+    },
+    "supplier.Manual edits will be overwritten except for protected fields.": {
+        "en": "Manual edits will be overwritten except for protected fields.",
+        "it": "I contenuti modificati manualmente saranno sostituiti, salvo i campi protetti.",
+        "id": "suppliers.Manual edits will be overwritten except for protected fields."
+    },
+    "supplier.Preview products missing from Camac before confirmation?": {
+        "en": "Preview products missing from Camac before confirmation?",
+        "it": "Preparare l’anteprima dei prodotti assenti da Camac? Potrai confermare dopo la verifica.",
+        "id": "suppliers.Preview products missing from Camac before confirmation?"
+    },
+    "supplier.none": {
+        "en": "none",
+        "it": "nessuno",
+        "id": "suppliers.none"
+    },
+    "supplier.Use catalogue token": {
+        "en": "Use catalogue token",
+        "it": "Usa il token catalogo",
+        "id": "suppliers.Use catalogue token"
+    },
+    "supplier.API token": {
+        "en": "API token",
+        "it": "Token API",
+        "id": "suppliers.API token"
+    },
     "Edit": "Modifica",
     "Start [2]": { "en": "Start", "it": "Avvia" },
     "No registered operation.": "Nessuna operazione registrata.",

@@ -18,17 +18,21 @@ import (
 )
 
 type Options struct {
-	TaxID   int64    `json:"tax_id"`
-	Brand   string   `json:"brand"`
-	Query   string   `json:"query"`
-	Filter  string   `json:"filter"`
-	Fields  []string `json:"fields"`
-	IDs     []int64  `json:"ids"`
-	Limit   int      `json:"limit"`
-	Restore int64    `json:"restore"`
-	Force   bool     `json:"force"`
+	DirectBrand int64    `json:"direct_brand,omitempty"`
+	TaxID       int64    `json:"tax_id"`
+	Brand       string   `json:"brand"`
+	Query       string   `json:"query"`
+	Filter      string   `json:"filter"`
+	Fields      []string `json:"fields"`
+	IDs         []int64  `json:"ids"`
+	Limit       int      `json:"limit"`
+	Restore     int64    `json:"restore"`
+	Force       bool     `json:"force"`
 }
 type Run struct {
+	Attempts  int              `json:"attempts"`
+	RetryAt   *time.Time       `json:"retry_at" db:"retry_at"`
+	ProfileID *int64           `json:"profile_id" db:"profile_id"`
 	ID        int64            `json:"id"`
 	Supplier  string           `json:"supplier"`
 	Actor     int64            `json:"actor"`
@@ -72,10 +76,17 @@ func Authorize(ctx context.Context, actor int64) error {
 }
 
 func Start(ctx context.Context, actor int64, op string, o Options, file []byte, auto bool) (int64, error) {
+	id, err := start(ctx, actor, op, o, len(file) > 0, auto)
+	if err == nil && len(file) > 0 {
+		err = saveFile(ctx, id, "upload", file)
+	}
+	return id, err
+}
+func start(ctx context.Context, actor int64, op string, o Options, uploaded, auto bool) (int64, error) {
 	if err := Authorize(ctx, actor); err != nil {
 		return 0, err
 	}
-	if err := Validate(op, o, len(file) > 0, auto); err != nil {
+	if err := Validate(op, o, uploaded, auto); err != nil {
 		return 0, err
 	}
 	active, err := Sources.WhereEq("id", "camac").WhereEq("active", true).Exists(ctx)
@@ -85,11 +96,7 @@ func Start(ctx context.Context, actor int64, op string, o Options, file []byte, 
 	if !active {
 		return 0, errors.New("attiva Camac prima di procedere")
 	}
-	id, err := Runs.InsertGetID(ctx, db.Values{"supplier": "camac", "actor": actor, "state": "queued", "operation": op, "options": db.NewJSON(o), "automatic": auto})
-	if err == nil && len(file) > 0 {
-		err = saveFile(ctx, id, "upload", file)
-	}
-	return id, err
+	return Runs.InsertGetID(ctx, db.Values{"supplier": "camac", "actor": actor, "state": "queued", "operation": op, "options": db.NewJSON(o), "automatic": auto})
 }
 
 func saveFile(ctx context.Context, id int64, part string, data []byte) error {
@@ -128,7 +135,26 @@ func (r Run) fetch(ctx context.Context, in camac.Request) ([]byte, error) {
 }
 
 func (r Run) progress(ctx context.Context, state string, cursor, total int, msg string) error {
-	n, err := Runs.WhereEq("id", r.ID).WhereEq("state", r.State).Update(ctx, db.Values{"state": state, "message": msg, "cursor": cursor, "total": total, "updated_at": db.Raw("now()")})
+	if (r.Operation == "prices" || r.Operation == "stock") && state == "completed" {
+		return db.Transaction(ctx, func(tx context.Context) error {
+			col, ref := "stock", "stock_run"
+			if r.Operation == "prices" {
+				col, ref = "net", "price_run"
+			}
+			_, err := db.Exec(tx, fmt.Sprintf(`INSERT INTO supplier_values (supplier,sku,%s,%s)
+ SELECT ?,sku,amount,run_id FROM supplier_proposals WHERE run_id=?
+ ON CONFLICT(supplier,sku) DO UPDATE SET %s=excluded.%s,%s=excluded.%s
+ WHERE supplier_values.%s IS NULL OR supplier_values.%s<excluded.%s`, col, ref, col, col, ref, ref, ref, ref, ref), r.Supplier, r.ID)
+			if err != nil {
+				return err
+			}
+			return r.setProgress(tx, state, cursor, total, msg)
+		})
+	}
+	return r.setProgress(ctx, state, cursor, total, msg)
+}
+func (r Run) setProgress(ctx context.Context, state string, cursor, total int, msg string) error {
+	n, err := Runs.WhereEq("id", r.ID).WhereEq("state", r.State).Update(ctx, db.Values{"state": state, "message": msg, "retry_at": nil, "attempts": 0, "cursor": cursor, "total": total, "updated_at": db.Raw("now()")})
 	if err == nil && n != 1 {
 		return errors.New("operazione sospesa")
 	}
@@ -136,6 +162,9 @@ func (r Run) progress(ctx context.Context, state string, cursor, total int, msg 
 }
 
 func (r Run) acquire(ctx context.Context) error {
+	if r.direct() {
+		return r.catalog(ctx)
+	}
 	switch r.Operation {
 	case "brands", "diagnostics":
 		b, err := r.fetch(ctx, camac.Request{Operation: "brands"})
@@ -173,51 +202,39 @@ func (r Run) acquire(ctx context.Context) error {
 	case "catalog":
 		return r.catalog(ctx)
 	case "stock", "prices":
-		var data []byte
-		uploaded, err := Snapshots.WhereEq("run_id", r.ID).WhereEq("part", "upload").Exists(ctx)
+		data, err := r.input(ctx)
 		if err != nil {
 			return err
 		}
-		if uploaded {
-			data, err = File(ctx, r.ID, "upload")
-		} else {
-			data, err = r.fetch(ctx, camac.Request{Operation: "stock"})
-			if err == nil {
-				err = saveFile(ctx, r.ID, "upload", data)
-			}
-		}
-		if err != nil {
-			return err
-		}
-		parse := camac.Stock
-		col, ref := "stock", "stock_run"
+		var values map[string]int64
+		var invalid []string
 		if r.Operation == "prices" {
-			parse = camac.PriceList
-			col, ref = "net", "price_run"
+			values, err = camac.ReadPriceList(data)
+		} else {
+			values, err = camac.ReadStock(data, data.Size(), &invalid)
 		}
-		values, err := parse(data)
 		if err != nil {
 			return err
+		}
+		msg := fmt.Sprintf("%d SKU validi", len(values))
+		if len(invalid) > 0 {
+			msg += fmt.Sprintf(" · %d quantità non valide (es. %.80s)", len(invalid), invalid[0])
+			if len(invalid)*5 > len(values)+len(invalid) {
+				return errors.New(msg + " · superata soglia del 20%")
+			}
 		}
 		return db.Transaction(ctx, func(tx context.Context) error {
-			newer, e := db.Table("supplier_values").WhereEq("supplier", r.Supplier).WhereRaw(ref+">?", r.ID).Exists(tx)
-			if e != nil {
-				return e
-			}
-			if newer {
-				return errors.New("acquisizione superata da un lotto più recente")
-			}
 			keys := slices.Sorted(maps.Keys(values))
 			for batch := range slices.Chunk(keys, 2000) {
 				rows := make([]db.Values, 0, len(batch))
 				for _, sku := range batch {
-					rows = append(rows, db.Values{"supplier": r.Supplier, "sku": sku, col: values[sku], ref: r.ID})
+					rows = append(rows, db.Values{"run_id": r.ID, "sku": sku, "amount": values[sku]})
 				}
-				if _, err := db.Table("supplier_values").Upsert(tx, rows, []string{"supplier", "sku"}, []string{col, ref}); err != nil {
+				if err := db.Table("supplier_proposals").Insert(tx, rows...); err != nil {
 					return err
 				}
 			}
-			return r.progress(tx, "previewing", 0, 0, fmt.Sprintf("%d SKU validi", len(values)))
+			return r.progress(tx, "previewing", 0, 0, msg)
 		})
 	default:
 		return r.progress(ctx, "previewing", 0, 0, "")
@@ -241,17 +258,6 @@ func (r Run) catalog(ctx context.Context) error {
 		}
 		return r.progress(ctx, r.State, r.Cursor+len(page.Items), page.Total, "Acquisizione catalogo")
 	}
-	opts := camac.Options{}
-	for _, attr := range camac.OptionNames {
-		data, err := r.fetch(ctx, camac.Request{Operation: "options", Path: attr})
-		if err != nil {
-			return err
-		}
-		opts[attr], err = camac.Labels(data)
-		if err != nil {
-			return err
-		}
-	}
 	bases := map[string]camac.Item{}
 	children := map[string][]camac.Item{}
 	seen := map[string]bool{}
@@ -272,29 +278,58 @@ func (r Run) catalog(ctx context.Context) error {
 			parts := strings.SplitN(item.SKU, "-", 3)
 			if len(parts) == 3 {
 				children[parts[0]] = append(children[parts[0]], item)
-			} else {
+			} else if len(parts) == 1 {
 				bases[parts[0]] = item
 			}
 		}
 	}
 	orphans := map[string]bool{}
-	for code := range children {
+	cached, err := Snapshots.WhereEq("run_id", r.ID).WhereRaw("part LIKE 'base:%'").Select("part", "content").Get[struct {
+		Part    string
+		Content []byte
+	}](ctx)
+	if err != nil {
+		return err
+	}
+	for _, row := range cached {
+		code := strings.TrimPrefix(row.Part, "base:")
+		if len(row.Content) == 0 {
+			orphans[code] = true
+			bases[code] = camac.Item{SKU: code, Name: code}
+			continue
+		}
+		var parent camac.Item
+		if json.Unmarshal(row.Content, &parent) != nil || parent.SKU != code {
+			return errors.New("scheda padre salvata incoerente")
+		}
+		bases[code] = parent
+	}
+	for _, code := range slices.Sorted(maps.Keys(children)) {
 		if _, ok := bases[code]; ok {
 			continue
 		}
-		b, err := r.fetch(ctx, camac.Request{Operation: "base", Path: code})
-		var parent camac.Item
-		if err != nil && strings.TrimSpace(err.Error()) != "Camac HTTP 404" {
-			return fmt.Errorf("scheda padre %s: %w", code, err)
+		b, e := r.fetch(ctx, camac.Request{Operation: "base", Path: code})
+		if e != nil {
+			if strings.TrimSpace(e.Error()) != "Camac HTTP 404" {
+				return fmt.Errorf("scheda padre %s: %w", code, e)
+			}
+			b = []byte{}
 		}
-		if err == nil && (json.Unmarshal(b, &parent) != nil || parent.SKU != code) {
-			return fmt.Errorf("scheda padre %s incoerente", code)
+		if err := saveFile(ctx, r.ID, "base:"+code, b); err != nil {
+			return err
 		}
+		return r.progress(ctx, r.State, r.Cursor, r.Total, fmt.Sprintf("Schede padre recuperate: %d", len(cached)+1))
+	}
+	opts := camac.Options{}
+	for _, attr := range camac.OptionNames {
+		data, err := r.fetch(ctx, camac.Request{Operation: "options", Path: attr})
 		if err != nil {
-			orphans[code] = true
-			parent = camac.Item{SKU: code, Name: code}
+			return err
 		}
-		bases[code] = parent
+		opts[attr], err = camac.Labels(data)
+		if err != nil {
+			return err
+		}
 	}
 	if len(bases) == len(orphans) {
 		return errors.New("catalogo vuoto")
@@ -310,9 +345,22 @@ func (r Run) catalog(ctx context.Context) error {
 		if _, err := Items.WhereEq("supplier", r.Supplier).WhereEq("brand", brand).Update(tx, db.Values{"missing": true}); err != nil {
 			return err
 		}
+		var conflicts []string
 		for batch := range slices.Chunk(slices.Sorted(maps.Keys(bases)), 100) {
+			models := make([]string, 0, len(batch))
+			for _, code := range batch {
+				models = append(models, camac.Prefix+code)
+			}
+			conflict, e := Items.WhereEq("supplier", r.Supplier).WhereIn("model", models).WhereRaw("brand<>?", brand).Select("model").Get[string](tx)
+			if e != nil {
+				return e
+			}
+			conflicts = append(conflicts, conflict...)
 			rows := []db.Values{}
 			for _, code := range batch {
+				if slices.Contains(conflict, camac.Prefix+code) {
+					continue
+				}
 				p := camac.Normalize(bases[code], children[code], opts)
 				if orphans[code] {
 					p.Name = code
@@ -321,25 +369,43 @@ func (r Run) catalog(ctx context.Context) error {
 				}
 				rows = append(rows, db.Values{"supplier": r.Supplier, "brand": brand, "model": p.Model, "name": p.Name, "data": db.NewJSON(p), "problem": p.Problem, "run_id": r.ID, "missing": false, "updated_at": db.Raw("now()")})
 			}
+			if len(rows) == 0 {
+				continue
+			}
 			if _, err := Items.Upsert(tx, rows, []string{"supplier", "model"}, []string{"name", "data", "problem", "run_id", "missing", "updated_at"}); err != nil {
 				return err
 			}
 		}
-		return r.progress(tx, "completed", r.Total, r.Total, fmt.Sprintf("%d prodotti acquisiti · %d senza scheda padre", len(bases)-len(orphans), len(orphans)))
+		summary := fmt.Sprintf("%d modelli acquisiti · %d senza scheda padre", len(bases)-len(conflicts), len(orphans))
+		state := "completed"
+		if len(conflicts) > 0 {
+			summary += fmt.Sprintf(" · %d modelli di altro marchio ignorati: %s", len(conflicts), strings.Join(conflicts[:min(5, len(conflicts))], ", "))
+			state = "partial"
+			if r.Operation == "outlet" || len(conflicts) == len(bases) {
+				return r.progress(tx, state, 0, 0, summary)
+			}
+		}
+		if r.direct() {
+			if r.Operation == "outlet" {
+				if e := r.outletCandidates(tx); e != nil {
+					return e
+				}
+			}
+			return r.progress(tx, "previewing", 0, 0, summary)
+		}
+		return r.progress(tx, state, r.Total, r.Total, summary)
 	})
 }
 
 func Validate(op string, o Options, uploaded, auto bool) error {
-	if !slices.Contains([]string{"brands", "catalog", "stock", "prices", "import", "reconcile", "restore", "diagnostics", "images", "descriptions", "refresh"}, op) || o.Limit < 0 || o.Limit > 100000 || len(o.IDs) > 10000 || len(o.Query) > 150 {
+	if o.DirectBrand != 0 || !slices.Contains([]string{"brands", "catalog", "stock", "prices", "import", "reconcile", "restore", "diagnostics", "images", "descriptions", "refresh"}, op) || o.Limit < 0 || o.Limit > 100000 || len(o.IDs) > 10000 || len(o.Query) > 150 {
 		return errors.New("operazione non valida")
 	}
 	if !slices.Contains([]string{"", "linked", "new", "issues", "excluded", "modified", "missing"}, o.Filter) || uploaded && op != "stock" && op != "prices" {
 		return errors.New("selezione non valida")
 	}
-	for _, f := range o.Fields {
-		if !slices.Contains([]string{"name", "description", "packs", "prices", "stock", "images", "variants"}, f) {
-			return errors.New("campo non valido")
-		}
+	if err := ValidateFields(o.Fields); err != nil {
+		return err
 	}
 	if op == "prices" && !uploaded {
 		return errors.New("seleziona il CSV del listino")
@@ -355,6 +421,15 @@ func Validate(op string, o Options, uploaded, auto bool) error {
 	}
 	if op == "import" && len(o.Fields) == 0 {
 		return errors.New("seleziona i dati da importare")
+	}
+	return nil
+}
+
+func ValidateFields(fields []string) error {
+	for _, f := range fields {
+		if !slices.Contains([]string{"name", "description", "packs", "prices", "stock", "images", "variants"}, f) {
+			return errors.New("campo non valido")
+		}
 	}
 	return nil
 }

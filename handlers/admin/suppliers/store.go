@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"go.laravel.com/lang"
-	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,6 +13,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/support/adminaccess"
+	"app/support/operationlog"
 	s "app/support/suppliers"
 	"go.laravel.com/db"
 	"go.laravel.com/web"
@@ -21,6 +22,7 @@ import (
 const root = "/admin/suppliers"
 
 type input struct {
+	From       string      `json:"from"`
 	Action     string      `json:"action"`
 	Name       string      `json:"name"`
 	ID         int64       `json:"id"`
@@ -40,105 +42,152 @@ type input struct {
 	File       *web.Upload `json:"file"`
 }
 
-func Store(r *web.Request) *web.Response {
-	var i input
-	if err := r.BindInto(&i); err != nil {
-		return web.Fail(err)
-	}
-	var data []byte
-	if i.File != nil {
-		if i.Action != "start" || i.Operation != "stock" && i.Operation != "prices" || i.File.Size <= 0 || i.File.Size > 192<<20 {
-			return web.Invalid("action", lang.Get(r, "Invalid or oversized supplier file."))
-		}
-		f, err := i.File.Open()
-		if err != nil {
+type action func(context.Context, input, int64) (int64, error)
+
+func resource(tab string, fn action, allowed ...string) func(*web.Request) *web.Response {
+	return func(r *web.Request) *web.Response {
+		var i input
+		if err := r.BindInto(&i); err != nil {
 			return web.Fail(err)
 		}
-		defer f.Close()
-		data, err = io.ReadAll(io.LimitReader(f, 192<<20+1))
-		if err != nil || int64(len(data)) != i.File.Size {
-			return web.Invalid("action", lang.Get(r, "Incomplete upload."))
-		}
-	}
-	actor := models.CurrentUser(r).ID
-	var id int64
-	tab := "overview"
-	err := db.Transaction(r, func(ctx context.Context) error {
-		role, err := adminaccess.CheckActor(ctx, adminaccess.IntegrationsWrite)
-		if err != nil {
-			return err
-		}
-		if !role.Has(adminaccess.ProductsImport) || !role.Has(adminaccess.ProductsWrite) || !role.Has(adminaccess.MediaWrite) {
-			return errors.New("permessi insufficienti")
-		}
-		switch i.Action {
-		case "settings":
-			tab = "settings"
-			key := services.From(ctx).SupplierKey
-			if strings.TrimSpace(i.Name) == "" || len(i.Name) > 150 || len(i.Token) > 4096 || len(i.StockToken) > 4096 {
-				return errors.New("verifica nome e credenziali")
-			}
-			row := db.Values{"id": "camac", "name": strings.TrimSpace(i.Name), "active": i.Active, "settings": db.NewJSON(i.Settings), "updated_at": db.Raw("now()")}
-			columns := []string{"name", "active", "settings", "updated_at"}
-			for col, value := range map[string]string{"catalog_secret": i.Token, "stock_secret": i.StockToken} {
-				if value == "" {
-					continue
-				}
-				if key == nil {
-					return errors.New("chiave applicazione non configurata")
-				}
-				row[col] = key.EncryptString(strings.TrimSpace(value))
-				columns = append(columns, col)
-			}
-			_, err = s.Sources.Upsert(ctx, []db.Values{row}, []string{"id"}, columns)
-		case "brand":
-			tab = "brands"
-			if !role.Has(adminaccess.BrandsWrite) {
-				return errors.New("permesso marchi richiesto")
-			}
-			_, err = s.Brands.WhereEq("supplier", "camac").WhereEq("code", i.Brand).Update(ctx, db.Values{"brand_id": i.Local, "category_id": i.Category, "excluded": i.Excluded, "rules": db.NewJSON(i.Fields)})
-		case "protect":
-			tab = "catalog"
-			_, err = s.Links.WhereEq("item_id", i.ID).Update(ctx, db.Values{"protected": db.NewJSON(i.Fields)})
-		case "exclude":
-			tab = "catalog"
-			_, err = s.Items.WhereEq("id", i.ID).Update(ctx, db.Values{"excluded": i.Excluded})
-		case "profile":
-			tab = "schedule"
-			if i.Name == "" || len(i.Name) > 100 || i.Frequency < 0 || i.Frequency > 525600 || i.Frequency > 0 && i.Frequency < 15 || i.Options.Force || i.Operation == "restore" || i.Operation == "prices" || i.Operation == "reconcile" {
-				return errors.New("profilo o frequenza non validi")
-			}
-			if e := s.Validate(i.Operation, i.Options, false, i.Automatic); e != nil {
-				return e
-			}
-			_, err = s.Profiles.Upsert(ctx, []db.Values{{"name": i.Name, "supplier": "camac", "actor": actor, "operation": i.Operation, "options": db.NewJSON(i.Options), "frequency": i.Frequency, "next_at": time.Now().Add(time.Duration(i.Frequency) * time.Minute), "automatic": i.Automatic}}, []string{"supplier", "name"}, []string{"actor", "operation", "options", "frequency", "automatic", "next_at"})
-		case "delete":
-			tab = "schedule"
-			_, err = s.Profiles.WhereEq("id", i.ID).Delete(ctx)
-		case "start":
-			id, err = s.Start(ctx, actor, i.Operation, i.Options, data, false)
-		case "pause", "resume", "cancel", "confirm":
-			id = i.ID
-			err = s.Control(ctx, id, i.Action)
-		default:
-			return errors.New("azione sconosciuta")
-		}
-		return err
-	})
-	if err != nil {
-		var sqlErr interface{ SQLState() string }
-		if errors.As(err, &sqlErr) {
+		if !slices.Contains(allowed, i.Action) {
 			return web.Invalid("action", lang.Get(r, "Check the supplier data and mappings."))
 		}
-		return web.Invalid("action", err.Error())
-	}
-	if id > 0 {
-		if i.Action != "pause" && i.Action != "cancel" {
-			if err := jobs.WakeSupplier(r, id); err != nil {
-				return web.Invalid("action", lang.Get(r, "The batch was saved. The scheduler will resume the queue."))
+		if i.File != nil {
+			if i.Action != "start" || i.Operation != "stock" && i.Operation != "prices" || i.File.Size <= 0 || i.File.Size > 192<<20 {
+				return web.Invalid("action", lang.Get(r, "Invalid or oversized supplier file."))
 			}
 		}
-		return web.Redirect(fmt.Sprintf("%s?tab=history&run=%d", root, id))
+		actor := models.CurrentUser(r).ID
+		var id int64
+		err := operationlog.Transaction(operationlog.WithActor(r, actor), func(ctx context.Context) error {
+			role, err := adminaccess.CheckActor(ctx, adminaccess.IntegrationsWrite)
+			if err != nil {
+				return err
+			}
+			if !role.Has(adminaccess.ProductsImport) || !role.Has(adminaccess.ProductsWrite) || !role.Has(adminaccess.MediaWrite) {
+				return errors.New("permessi insufficienti")
+			}
+			if e := s.ValidateFields(i.Fields); e != nil {
+				return e
+			}
+			if (i.Action == "transfer" || i.Action == "brand" || i.Action == "direct") && !role.Has(adminaccess.BrandsWrite) {
+				return errors.New("permesso marchi richiesto")
+			}
+			id, err = fn(ctx, i, actor)
+			return err
+		})
+		if err != nil {
+			return web.Invalid("action", lang.Get(r, "Check the supplier data and mappings."))
+		}
+		if id > 0 {
+			if i.Action != "pause" && i.Action != "cancel" {
+				if err := jobs.WakeSupplier(r, id); err != nil {
+					return web.Invalid("action", lang.Get(r, "The batch was saved. The scheduler will resume the queue."))
+				}
+			}
+			return web.Redirect(fmt.Sprintf("%s?tab=history&run=%d", root, id))
+		}
+		return web.Redirect(root + "?tab=" + tab)
 	}
-	return web.Redirect(root + "?tab=" + tab)
+}
+
+var (
+	Store     = resource("history", startBatch, "start")
+	Settings  = resource("settings", saveSettings, "settings")
+	Brands    = resource("brands", saveBrand, "brand", "direct")
+	Profiles  = resource("schedule", saveProfile, "profile", "delete")
+	Products  = resource("catalog", saveProduct, "exclude", "protect")
+	Transfers = resource("catalog", transferBrand, "transfer")
+	Controls  = resource("history", controlBatch, "pause", "resume", "cancel", "confirm")
+)
+
+func saveSettings(ctx context.Context, i input, actor int64) (int64, error) {
+	var err error
+	key := services.From(ctx).SupplierKey
+	if strings.TrimSpace(i.Name) == "" || len(i.Name) > 150 || len(i.Token) > 4096 || len(i.StockToken) > 4096 {
+		return 0, errors.New("verifica nome e credenziali")
+	}
+	row := db.Values{"id": "camac", "name": strings.TrimSpace(i.Name), "active": i.Active, "settings": db.NewJSON(i.Settings), "updated_at": db.Raw("now()")}
+	columns := []string{"name", "active", "settings", "updated_at"}
+	for col, value := range map[string]string{"catalog_secret": i.Token, "stock_secret": i.StockToken} {
+		if value == "" {
+			continue
+		}
+		if key == nil {
+			return 0, errors.New("chiave applicazione non configurata")
+		}
+		row[col] = key.EncryptString(strings.TrimSpace(value))
+		columns = append(columns, col)
+	}
+	_, err = s.Sources.Upsert(ctx, []db.Values{row}, []string{"id"}, columns)
+
+	return 0, err
+}
+
+func saveBrand(ctx context.Context, i input, actor int64) (int64, error) {
+	var id int64
+	var err error
+	_, err = s.Brands.WhereEq("supplier", "camac").WhereEq("code", i.Brand).Update(ctx, db.Values{"brand_id": i.Local, "category_id": i.Category, "excluded": i.Excluded, "rules": db.NewJSON(i.Fields)})
+	if err == nil && i.Action == "direct" {
+		id, err = s.StartBrand(ctx, actor, i.Operation, i.Brand, i.Options.TaxID)
+	}
+
+	return id, err
+}
+
+func saveProfile(ctx context.Context, i input, actor int64) (int64, error) {
+	var err error
+	if i.Action == "delete" {
+		_, err = s.Profiles.WhereEq("id", i.ID).Delete(ctx)
+		return 0, err
+	}
+	if i.Name == "" || len(i.Name) > 100 || i.Frequency < 0 || i.Frequency > 525600 || i.Frequency > 0 && i.Frequency < 15 || i.Options.Force || i.Operation == "restore" || i.Operation == "prices" || i.Operation == "reconcile" {
+		return 0, errors.New("profilo o frequenza non validi")
+	}
+	if e := s.Validate(i.Operation, i.Options, false, i.Automatic); e != nil {
+		return 0, e
+	}
+	_, err = s.Profiles.Upsert(ctx, []db.Values{{"name": i.Name, "supplier": "camac", "actor": actor, "operation": i.Operation, "options": db.NewJSON(i.Options), "frequency": i.Frequency, "next_at": time.Now().Add(time.Duration(i.Frequency) * time.Minute), "automatic": i.Automatic}}, []string{"supplier", "name"}, []string{"actor", "operation", "options", "frequency", "automatic", "next_at"})
+
+	return 0, err
+}
+
+func saveProduct(ctx context.Context, i input, actor int64) (int64, error) {
+	var err error
+	if i.Action == "protect" {
+		_, err = s.Links.WhereEq("item_id", i.ID).Update(ctx, db.Values{"protected": db.NewJSON(i.Fields)})
+	} else {
+		_, err = s.Items.WhereEq("id", i.ID).Update(ctx, db.Values{"excluded": i.Excluded})
+	}
+	return 0, err
+}
+
+func controlBatch(ctx context.Context, i input, actor int64) (int64, error) {
+	return i.ID, s.Control(ctx, i.ID, i.Action)
+}
+
+func startBatch(ctx context.Context, i input, actor int64) (int64, error) {
+	if _, e := s.Sources.WhereEq("id", "camac").LockForUpdate().Value[string](ctx, "id"); e != nil {
+		return 0, errors.New("configura Camac prima di procedere")
+	}
+	busy, e := s.Runs.WhereEq("supplier", "camac").WhereEq("operation", i.Operation).WhereIn("state", s.Pending).WhereRaw("options=?::jsonb", db.NewJSON(i.Options)).Exists(ctx)
+	if e != nil {
+		return 0, e
+	}
+	if busy {
+		return 0, errors.New("operazione già in corso con la stessa selezione")
+	}
+	if i.File != nil {
+		f, e := i.File.Open()
+		if e != nil {
+			return 0, e
+		}
+		defer f.Close()
+		return s.StartUpload(ctx, actor, i.Operation, i.Options, f, i.File.Size)
+	}
+	return s.Start(ctx, actor, i.Operation, i.Options, nil, false)
+}
+func transferBrand(ctx context.Context, i input, _ int64) (int64, error) {
+	return 0, s.TransferBrand(ctx, i.ID, i.From, i.Brand)
 }

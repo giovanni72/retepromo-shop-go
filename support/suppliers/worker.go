@@ -1,11 +1,15 @@
 package suppliers
 
 import (
+	"app/internal/supplierconnectors/camac"
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -16,7 +20,7 @@ func Step(ctx context.Context, id int64) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if !slices.Contains(Pending, r.State) {
+	if !slices.Contains(Pending, r.State) || r.RetryAt != nil && r.RetryAt.After(time.Now()) {
 		return false, nil
 	}
 	if err = Authorize(ctx, r.Actor); err != nil {
@@ -43,7 +47,12 @@ func Step(ctx context.Context, id int64) (bool, error) {
 		if ctx.Err() != nil {
 			return false, ctx.Err()
 		}
-		msg := err.Error()
+		msg := strings.TrimSpace(err.Error())
+		if r.Attempts < 3 && temporary(msg) {
+			delay := time.Minute << r.Attempts
+			_, e := Runs.WhereEq("id", r.ID).WhereEq("state", r.State).Update(ctx, db.Values{"retry_at": time.Now().Add(delay), "attempts": r.Attempts + 1, "message": fmt.Sprintf(lang.Get(ctx, "Temporary error. Retrying in %d min."), int(delay.Minutes())), "updated_at": db.Raw("now()")})
+			return false, e
+		}
 		var e interface{ SQLState() string }
 		if errors.As(err, &e) {
 			msg = "Dati non validi o conflitto nel catalogo (" + e.SQLState() + ")"
@@ -52,6 +61,10 @@ func Step(ctx context.Context, id int64) (bool, error) {
 	}
 	return true, nil
 }
+func temporary(msg string) bool {
+	return strings.Contains(msg, camac.ErrConnection.Error()) || strings.Contains(msg, "Camac HTTP 429") || strings.Contains(msg, "Camac HTTP 5") || strings.Contains(msg, "modulo Fornitori non raggiungibile") || strings.Contains(msg, "risposta del modulo incompleta")
+}
+
 func Control(ctx context.Context, id int64, command string) error {
 	r, err := Runs.LockForUpdate().Find[Run](ctx, id)
 	if err != nil {
@@ -76,7 +89,7 @@ func Control(ctx context.Context, id int64, command string) error {
 			}
 		}
 	case "cancel":
-		if r.State != "completed" && r.State != "partial" {
+		if slices.Contains(Pending, r.State) || strings.HasPrefix(r.State, "paused_") || r.State == "review" {
 			state = "cancelled"
 		}
 	}
@@ -101,7 +114,11 @@ func Schedule(ctx context.Context) error {
 	if !Enabled(ctx) {
 		return nil
 	}
-	_, err := db.Exec(ctx, "DELETE FROM supplier_snapshots WHERE created_at<now()-interval '30 days' AND run_id IN (SELECT id FROM supplier_runs WHERE state IN ('completed','cancelled','partial','failed'))")
+	_, err := db.Exec(ctx, `
+ DELETE FROM supplier_snapshots WHERE run_id IN (SELECT id FROM supplier_runs WHERE state IN ('completed','cancelled','partial','failed'));
+ DELETE FROM supplier_proposals WHERE run_id IN (SELECT id FROM supplier_runs WHERE state IN ('completed','cancelled','partial','failed'));
+ DELETE FROM supplier_changes WHERE ctid IN (SELECT c.ctid FROM supplier_changes c JOIN supplier_runs r ON r.id=c.run_id WHERE r.state IN ('completed','cancelled','partial','failed') AND r.updated_at<now()-interval '90 days' LIMIT 5000);
+ `)
 	if err != nil {
 		return err
 	}
@@ -113,7 +130,7 @@ func Schedule(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		busy, err := Runs.WhereEq("operation", profile.Operation).WhereRaw("state NOT IN ('completed','cancelled','partial','failed')").Exists(tx)
+		busy, err := Runs.WhereEq("profile_id", profile.ID).WhereIn("state", Pending).Exists(tx)
 		if err != nil {
 			return err
 		}
@@ -122,8 +139,18 @@ func Schedule(ctx context.Context) error {
 				_, err = Profiles.WhereEq("id", profile.ID).Update(tx, db.Values{"frequency": 0, "next_at": nil})
 				return err
 			}
-			if _, err = Start(tx, profile.Actor, profile.Operation, profile.Options.V, nil, profile.Automatic); err != nil {
-				return err
+			id, e := Start(tx, profile.Actor, profile.Operation, profile.Options.V, nil, profile.Automatic)
+			if e != nil {
+				return e
+			}
+			if _, e = Runs.WhereEq("id", id).Update(tx, db.Values{"profile_id": profile.ID}); e != nil {
+				return e
+			}
+			if profile.Operation == "stock" || profile.Operation == "refresh" {
+				_, e = Runs.WhereEq("profile_id", profile.ID).WhereEq("operation", profile.Operation).WhereEq("state", "review").Update(tx, db.Values{"state": "cancelled", "message": fmt.Sprintf(lang.Get(tx, "Preview replaced by batch %d."), id), "updated_at": db.Raw("now()")})
+				if e != nil {
+					return e
+				}
 			}
 		}
 		_, err = Profiles.WhereEq("id", profile.ID).Update(tx, db.Values{"next_at": time.Now().Add(time.Duration(profile.Frequency) * time.Minute)})

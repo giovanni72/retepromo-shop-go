@@ -54,7 +54,7 @@ func RecoverSuppliers(ctx context.Context) error {
 		return nil
 	}
 	err := suppliers.Schedule(ctx)
-	ids, e := suppliers.Runs.WhereIn("state", suppliers.Pending).OrderBy("id").Select("id").Limit(20).Get[int64](db.Writer(ctx))
+	ids, e := suppliers.Runs.WhereIn("state", suppliers.Pending).WhereRaw("(retry_at IS NULL OR retry_at<=now())").OrderBy("id").Select("id").Limit(20).Get[int64](db.Writer(ctx))
 	if e != nil {
 		return e
 	}

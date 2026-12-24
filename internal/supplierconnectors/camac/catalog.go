@@ -121,7 +121,7 @@ func exclude(item Item, a map[string]string) string {
 		}
 	}
 	for _, v := range list {
-		if (v.Label == "stockout" || v.Label == "outlet") && fmt.Sprint(v.Value) == "1" {
+		if v.Label == "stockout" && fmt.Sprint(v.Value) == "1" {
 			return v.Label
 		}
 	}

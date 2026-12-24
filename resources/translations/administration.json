@@ -1,4 +1,6 @@
 {
+    "Temporary error. Retrying in %d min.": "Errore temporaneo. Nuovo tentativo tra %d min.",
+    "Preview replaced by batch %d.": "Anteprima sostituita dal lotto %d.",
     "Check the supplier data and mappings.": "Verifica dati e associazioni",
     "The batch was saved. The scheduler will resume the queue.": "Lotto registrato. La coda verrà ripresa dal pianificatore.",
     "Incomplete upload.": "Caricamento incompleto",

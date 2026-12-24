@@ -46,6 +46,7 @@ type Amount struct {
 	Color, Size   string
 }
 type State struct {
+	Status                      string
 	ID, Revision, Source        int64
 	Model, Name, Description    string
 	Images, Rich, Managed       bool
@@ -78,7 +79,7 @@ func Selection(o Options) *db.Query {
 		q = q.WhereIn("id", o.IDs)
 	}
 	if s := strings.TrimSpace(o.Query); s != "" {
-		q = q.WhereRaw("(model ILIKE ? OR name ILIKE ? OR EXISTS(SELECT 1 FROM jsonb_array_elements(data->'Variants') v WHERE v->>'SKU' ILIKE ?))", "%"+s+"%", "%"+s+"%", "%"+s+"%")
+		q = q.WhereRaw("(model ILIKE ? OR name ILIKE ? OR EXISTS(SELECT 1 FROM jsonb_array_elements(nullif(data->'Variants','null'::jsonb)) v WHERE v->>'SKU' ILIKE ?))", "%"+s+"%", "%"+s+"%", "%"+s+"%")
 	}
 	const linked = "SELECT item_id FROM supplier_links"
 	switch o.Filter {
@@ -109,7 +110,7 @@ func Current(ctx context.Context, item Item, lock bool) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	s := State{ID: p.ID, Revision: p.Revision, Model: p.Model, Name: p.Name, Description: p.Description, Rich: p.DescriptionRich, Packs: p.Packs, Brand: p.BrandID, Category: p.CategoryID, Tax: p.TaxClassID, Media: p.MediaID, Key: p.ImageKey, Managed: p.ManageStock, Variants: map[string]Amount{}}
+	s := State{Status: p.Status, ID: p.ID, Revision: p.Revision, Model: p.Model, Name: p.Name, Description: p.Description, Rich: p.DescriptionRich, Packs: p.Packs, Brand: p.BrandID, Category: p.CategoryID, Tax: p.TaxClassID, Media: p.MediaID, Key: p.ImageKey, Managed: p.ManageStock, Variants: map[string]Amount{}}
 	vq := db.Table("catalog_variants").WhereEq("product_id", p.ID).OrderBy("id")
 	if lock {
 		vq = vq.LockForUpdate()
@@ -131,14 +132,25 @@ func Current(ctx context.Context, item Item, lock bool) (State, error) {
 func (r Run) preview(ctx context.Context) error {
 	o := r.Options.V
 	q := Selection(o).WhereEq("excluded", false).WhereEq("missing", false).WhereRaw("data->>'Excluded'='' AND brand IN (SELECT code FROM supplier_brands WHERE supplier='camac' AND NOT excluded)")
+	if r.Operation == "stock" {
+		q = Selection(o).WhereEq("excluded", false).WhereRaw("brand IN (SELECT code FROM supplier_brands WHERE supplier='camac' AND NOT excluded)")
+	}
 	if r.Operation == "restore" {
 		q = Items.WhereRaw("id IN (SELECT item_id FROM supplier_changes WHERE run_id=? AND state='applied')", o.Restore)
 	}
-	if r.Operation != "import" && r.Operation != "reconcile" && r.Operation != "restore" {
+	if r.direct() {
+		q = Selection(o).WhereEq("run_id", r.ID).WhereEq("missing", r.Operation == "outlet")
+		if r.Operation != "import" {
+			q = q.WhereIn("model", db.Table("catalog_products").WhereEq("brand_id", o.DirectBrand).Select("model"))
+		}
+	} else if r.Operation != "import" && r.Operation != "reconcile" && r.Operation != "restore" {
 		q = q.WhereRaw("id IN (SELECT item_id FROM supplier_links WHERE primary_source)")
 	}
 	q = q.WhereRaw("id NOT IN (SELECT item_id FROM supplier_changes WHERE run_id=?)", r.ID)
 	n := 50
+	if r.Operation == "outlet" {
+		n = 1
+	}
 	if o.Limit > 0 {
 		n = min(n, o.Limit-r.Cursor)
 	}
@@ -167,6 +179,29 @@ func (r Run) preview(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		if r.Operation == "outlet" && state == "ready" {
+			if e := r.checkOutlet(ctx, item); e != nil {
+				if temporary(e.Error()) {
+					return e
+				}
+				after, state, msg = before, "error", e.Error()
+			}
+		}
+		if r.direct() && state == "warning" {
+			state = "error"
+			after = before
+		}
+		if state == "unchanged" {
+			positive := 0
+			for _, v := range before.Variants {
+				if v.Stock > 0 {
+					positive++
+				}
+			}
+			compact := db.NewJSON(map[string]any{"Model": item.Model, "Positive": positive})
+			rows = append(rows, db.Values{"run_id": r.ID, "item_id": item.ID, "before_data": compact, "after_data": compact, "state": state, "message": msg})
+			continue
+		}
 		rows = append(rows, db.Values{"run_id": r.ID, "item_id": item.ID, "before_data": db.NewJSON(before), "after_data": db.NewJSON(after), "state": state, "message": msg})
 	}
 	return db.Transaction(ctx, func(tx context.Context) error {
@@ -193,12 +228,25 @@ func (r Run) finishPreview(ctx context.Context) error {
 			issues++
 		}
 	}
+	if r.direct() {
+		if r.Operation == "outlet" && ready > 0 {
+			return r.progress(ctx, "review", 0, ready, fmt.Sprintf("%d prodotti da riportare in bozza · %d anomalie · verifica l’elenco prima di confermare", ready, issues))
+		}
+		state := "applying"
+		if ready == 0 {
+			state = "completed"
+			if issues > 0 {
+				state = "partial"
+			}
+		}
+		return r.progress(ctx, state, 0, ready, r.Message+" · "+fmt.Sprintf("%d da applicare · %d invariati · %d anomalie", ready, len(states)-ready-issues, issues))
+	}
 	summary := r.Message
 	if (r.Operation == "stock" || r.Operation == "prices" || r.Operation == "import" && slices.Contains(r.Options.V.Fields, "stock")) && len(states) > 0 {
 		stats, e := Changes.WhereEq("run_id", r.ID).SelectRaw(`count(*) AS total,
  count(*) FILTER(WHERE message='Nessuno SKU aggiornabile') AS unmatched,
- coalesce(sum((SELECT count(*) FROM jsonb_each(before_data->'Variants') AS v WHERE (v.value->>'Stock')::int>0)),0) AS positive,
- coalesce(sum((SELECT count(*) FROM jsonb_each(before_data->'Variants') AS v WHERE (v.value->>'Stock')::int>0 AND (after_data->'Variants'->v.key->>'Stock')::int=0)),0) AS cleared`).First[struct{ Total, Unmatched, Positive, Cleared int64 }](ctx)
+ coalesce(sum(coalesce((before_data->>'Positive')::bigint,(SELECT count(*) FROM jsonb_each(nullif(before_data->'Variants','null'::jsonb)) AS v WHERE (v.value->>'Stock')::int>0))),0) AS positive,
+ coalesce(sum((SELECT count(*) FROM jsonb_each(nullif(before_data->'Variants','null'::jsonb)) AS v WHERE (v.value->>'Stock')::int>0 AND (after_data->'Variants'->v.key->>'Stock')::int=0)),0) AS cleared`).First[struct{ Total, Unmatched, Positive, Cleared int64 }](ctx)
 		if e != nil {
 			return e
 		}
@@ -212,6 +260,9 @@ func (r Run) finishPreview(ctx context.Context) error {
 		}
 	}
 	state := "review"
+	if ready == 0 && issues > 0 {
+		state = "partial"
+	}
 	if ready == 0 && issues == 0 {
 		state = "completed"
 	}
@@ -236,6 +287,10 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 		if err != nil {
 			return before, "", "", err
 		}
+		if ch.Applied != nil && ch.Applied.V.Status == "" {
+			ch.Applied.V.Status = before.Status
+			ch.Before.V.Status = before.Status
+		}
 		if ch.Applied == nil || !reflect.DeepEqual(before, ch.Applied.V) {
 			return problem("Modificato dopo il lotto")
 		}
@@ -248,7 +303,43 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 	if err != nil {
 		return before, "", "", err
 	}
-	if item.Missing || item.Excluded || p.Excluded != "" {
+	if r.direct() {
+		if b.BrandID == nil || *b.BrandID != r.Options.V.DirectBrand || b.Excluded || item.RunID != r.ID || item.Brand != r.Options.V.Brand {
+			return problem("Marchio o catalogo cambiato")
+		}
+		if item.Excluded {
+			return before, "unchanged", "Escluso manualmente", nil
+		}
+		if r.Operation == "outlet" {
+			if !item.Missing || before.Brand == nil || *before.Brand != *b.BrandID || !strings.HasPrefix(item.Model, camac.Prefix) {
+				return problem("Appartenenza a Camac non verificata")
+			}
+			if before.Status != models.CatalogPublished {
+				return before, "unchanged", "Già in bozza", nil
+			}
+			other, e := Links.WhereEq("product_id", before.ID).WhereRaw("item_id<>?", item.ID).Exists(ctx)
+			if e != nil {
+				return before, "", "", e
+			}
+			if other {
+				return problem("Prodotto associato ad altra sorgente")
+			}
+			next := before
+			next.Status = models.CatalogDraft
+			next.Source = item.RunID
+			return next, "ready", "Assente dal marchio Camac", nil
+		}
+		if p.Problem != "" && (r.Operation == "import" || r.Operation == "descriptions") {
+			return problem(p.Problem)
+		}
+		if p.Excluded != "" {
+			return problem(p.Excluded)
+		}
+		if r.Operation == "import" && before.ID != 0 {
+			return before, "unchanged", "Già in catalogo", nil
+		}
+	}
+	if item.Excluded || r.Operation != "stock" && (item.Missing || p.Excluded != "") {
 		return problem("Articolo escluso o non disponibile")
 	}
 	if b.BrandID == nil || b.Excluded {
@@ -257,6 +348,17 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 	link, err := Links.WhereEq("item_id", item.ID).First[Link](ctx)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return before, "", "", err
+	}
+	if r.direct() && before.ID != 0 && link.ProductID == 0 {
+		if len(p.Variants) == 0 {
+			return problem("Varianti assenti")
+		}
+		for _, v := range p.Variants {
+			if before.Variants[v.SKU].ID == 0 {
+				return problem("Verifica SKU e collegamento")
+			}
+		}
+		link.ProductID = before.ID
 	}
 	if link.ProductID != before.ID && r.Operation != "reconcile" {
 		return problem("Verifica il collegamento al prodotto centrale")
@@ -316,14 +418,14 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 	if fresh || field("name") && (o.Force || before.Name == baseline.Name) {
 		next.Name = p.Name
 	}
-	if fresh || field("description") && (o.Force || before.Description == baseline.Description && before.Rich == baseline.Rich) {
+	if fresh || field("description") && (o.Force || r.direct() && r.Operation == "descriptions" || before.Description == baseline.Description && before.Rich == baseline.Rich) {
 		next.Description = p.Description
 		next.Rich = false
 	}
 	if fresh || field("packs") && (o.Force || before.Packs == baseline.Packs) {
 		next.Packs = int(p.Packs)
 	}
-	if next.Packs < 1 || !catalog.ValidText(next.Name, 120, true, false) || !catalog.ValidText(next.Description, 16000, false, true) {
+	if (fresh || field("packs")) && next.Packs < 1 || (fresh || field("name")) && !catalog.ValidText(next.Name, 120, true, false) || (fresh || field("description")) && !catalog.ValidText(next.Description, 16000, false, true) {
 		return problem("Nome, descrizione o confezione non validi")
 	}
 	var basis int64
@@ -343,14 +445,24 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 	type offer struct {
 		SKU        string `json:"sku"`
 		Net, Stock *int64
-		StockRun   *int64 `json:"stock_run" db:"stock_run"`
-		PriceRun   *int64 `json:"price_run" db:"price_run"`
+
+		PriceRun *int64 `json:"price_run" db:"price_run"`
 	}
-	// Only the originating preview can use an unconfirmed file. A later
-	// import must never apply values from a cancelled or incomplete batch.
-	offers, err := db.Table("supplier_values").SelectRaw(`sku,stock_run,price_run,
- CASE WHEN stock_run=? OR EXISTS(SELECT FROM supplier_runs WHERE id=stock_run AND state='completed') THEN stock END AS stock,
- CASE WHEN price_run=? OR EXISTS(SELECT FROM supplier_runs WHERE id=price_run AND state='completed') THEN net END AS net`, r.ID, r.ID).WhereEq("supplier", r.Supplier).WhereIn("sku", skus).Get[offer](ctx)
+	if r.Operation == "stock" {
+		skus = slices.Sorted(maps.Keys(before.Variants))
+	}
+	var offers []offer
+
+	if r.Operation == "prices" || r.Operation == "stock" {
+		col, ref := "stock", "stock_run"
+		if r.Operation == "prices" {
+			col, ref = "net", "price_run"
+		}
+		offers, err = db.Table("supplier_proposals").SelectRaw("sku,amount AS "+col+",run_id AS "+ref).WhereEq("run_id", r.ID).WhereIn("sku", skus).WhereRaw("NOT EXISTS(SELECT FROM supplier_values v WHERE v.supplier=? AND v.sku=supplier_proposals.sku AND v."+ref+">supplier_proposals.run_id)", r.Supplier).Get[offer](ctx)
+	} else {
+		offers, err = db.Table("supplier_values").WhereEq("supplier", r.Supplier).WhereIn("sku", skus).Get[offer](ctx)
+	}
+
 	if err != nil {
 		return before, "", "", err
 	}
@@ -360,6 +472,41 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 	}
 	warning := ""
 	matched := 0
+	if r.Operation == "stock" {
+		if !field("stock") || !next.Managed {
+			return before, "unchanged", "Giacenze protette o non gestite", nil
+		}
+		active := map[string]bool{}
+		for _, v := range p.Variants {
+			active[v.SKU] = !item.Missing && p.Excluded == ""
+		}
+		for sku, a := range next.Variants {
+			x := index[sku]
+			if x.Stock == nil || !strings.HasPrefix(sku, item.Model+"-") || (!active[sku] && *x.Stock != 0) {
+				continue
+			}
+			a.Stock = int(*x.Stock)
+			next.Variants[sku] = a
+			matched++
+		}
+		if matched == 0 {
+			return before, "unchanged", "Nessuno SKU aggiornabile", nil
+		}
+		if matched < len(next.Variants) {
+			warning = fmt.Sprintf("%d SKU assenti o esclusi, giacenza conservata", len(next.Variants)-matched)
+		}
+		if reflect.DeepEqual(next, before) {
+			if warning != "" {
+				return before, "error", warning, nil
+			}
+			return before, "unchanged", warning, nil
+		}
+		next.Source = item.RunID
+		if warning != "" {
+			return next, "warning", warning, nil
+		}
+		return next, "ready", "Aggiornamento", nil
+	}
 	for _, v := range p.Variants {
 		a, exists := next.Variants[v.SKU]
 		if !exists && !fresh && !field("variants") {
@@ -371,7 +518,7 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 			a.Color = v.Color
 			a.Size = v.Size
 		}
-		if x.Stock != nil && field("stock") && next.Managed && (r.Operation != "stock" || x.StockRun != nil && *x.StockRun == r.ID) {
+		if x.Stock != nil && field("stock") && next.Managed {
 			if *x.Stock > catalog.MaxQuantity {
 				return problem("Disponibilità fuori limite")
 			}
@@ -379,15 +526,8 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 			matched++
 		}
 		if !exists || field("prices") && (r.Operation != "prices" || x.PriceRun != nil && *x.PriceRun == r.ID) {
-			if x.PriceRun != nil && x.Net == nil {
-				if !exists {
-					return problem("Listino non confermato per " + v.SKU)
-				}
-				next.Variants[v.SKU] = a
-				continue
-			}
 			net := v.Net
-			if x.Net != nil {
+			if x.PriceRun != nil && UseListPrice(net, x.Net, *x.PriceRun, item.RunID) {
 				net = *x.Net
 			}
 			if net <= 0 {
@@ -407,7 +547,7 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 		}
 		next.Variants[v.SKU] = a
 	}
-	if r.Operation == "stock" || r.Operation == "prices" {
+	if r.Operation == "prices" {
 		if matched == 0 {
 			return before, "unchanged", "Nessuno SKU aggiornabile", nil
 		}
@@ -421,6 +561,12 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 	})) {
 		next.Images = true
 	}
+	if r.direct() && r.Operation == "images" && field("images") {
+		next.Images = len(p.Images) > 0 || slices.ContainsFunc(p.Variants, func(v camac.Variant) bool { return v.Image != "" })
+		if !next.Images {
+			return problem("Nessuna foto disponibile")
+		}
+	}
 	if reflect.DeepEqual(next, before) {
 		return next, "unchanged", "", nil
 	}
@@ -432,4 +578,9 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 		return next, "ready", "Nuova bozza", nil
 	}
 	return next, "ready", "Aggiornamento", nil
+}
+
+// UseListPrice compares acquisition order, independent of when an administrator confirms a batch.
+func UseListPrice(catalog int64, list *int64, priceRun, catalogRun int64) bool {
+	return list != nil && (catalog <= 0 || priceRun > catalogRun)
 }

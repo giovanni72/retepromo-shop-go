@@ -83,6 +83,10 @@ func TestSupplierCamacLifecycle(t *testing.T) {
 	if old == now {
 		t.Fatal("prezzo invariato")
 	}
+	cancelled := start("prices", suppliers.Options{}, []byte("sku,prezzo unita\nABC-B-S,3.50\n"))
+	step(cancelled, "review")
+	check(db.Transaction(ctx, func(tx context.Context) error { return suppliers.Control(tx, cancelled, "cancel") }))
+	admin.AssertDatabaseHas("supplier_values", db.Values{"sku": sku, "net": 30000, "price_run": id})
 	restore := start("restore", suppliers.Options{Restore: id}, nil)
 	step(restore, "review")
 	confirm(restore)
@@ -109,9 +113,21 @@ func TestSupplierCamacLifecycle(t *testing.T) {
 	step(id, "review")
 	confirm(id)
 	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": sku, "stock": 18, "price_cents": old})
+	variants := p.Variants
+	p.Variants = []camac.Variant{}
+	_, e = suppliers.Items.WhereEq("model", p.Model).Update(ctx, db.Values{"data": db.NewJSON(p)})
+	check(e)
 	zero, e := suppliers.Start(ctx, u.ID, "stock", suppliers.Options{}, archive(0), true)
 	check(e)
 	step(zero, "review")
+	ch, e := suppliers.Changes.WhereEq("run_id", zero).First[suppliers.Change](ctx)
+	check(e)
+	if v, ok := ch.After.V.Variants[sku]; !ok || v.Stock != 0 {
+		t.Fatal("zero esplicito ignorato", ch)
+	}
+	p.Variants = variants
+	_, e = suppliers.Items.WhereEq("model", p.Model).Update(ctx, db.Values{"data": db.NewJSON(p)})
+	check(e)
 	other, e := suppliers.Start(ctx, u.ID, "import", suppliers.Options{Fields: []string{"stock"}}, nil, true)
 	check(e)
 	step(other, "completed")
@@ -120,6 +136,7 @@ func TestSupplierCamacLifecycle(t *testing.T) {
 	check(e)
 	control(zero, "confirm")
 	step(zero, "partial")
+	admin.AssertDatabaseHas("supplier_values", db.Values{"sku": sku, "stock": 18, "stock_run": id})
 	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": sku, "stock": 17})
 	step(start("stock", suppliers.Options{}, []byte("invalido")), "failed")
 	step(start("prices", suppliers.Options{}, []byte("sku,prezzo unita\nIGNOTO,12\n")), "failed")
@@ -140,4 +157,31 @@ func TestSupplierCamacLifecycle(t *testing.T) {
 	step(id, "review")
 	confirm(id)
 	admin.AssertDatabaseHas("catalog_products", db.Values{"model": p.Model, "description": p.Description})
+	p.Variants = nil
+	_, e = suppliers.Items.WhereEq("model", p.Model).Update(ctx, db.Values{"data": db.NewJSON(p)})
+	check(e)
+	cleared := start("stock", suppliers.Options{}, archive(0))
+	step(cleared, "review")
+	confirm(cleared)
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": sku, "stock": 0})
+	p.Variants = variants
+	_, e = suppliers.Items.WhereEq("model", p.Model).Update(ctx, db.Values{"data": db.NewJSON(p)})
+	check(e)
+	mixed := func(extra string) []byte {
+		var buf bytes.Buffer
+		z := zip.NewWriter(&buf)
+		f, e := z.Create("export_stockall.json")
+		check(e)
+		_, e = fmt.Fprintf(f, `{"tabular":{"ABC-B-S":{"sku":"ABC-B-S","available":25},"BAD":{"sku":"BAD","available":null}%s}}`, extra)
+		check(e)
+		check(z.Close())
+		return buf.Bytes()
+	}
+	step(start("stock", suppliers.Options{}, mixed("")), "failed")
+	good, e := suppliers.Start(ctx, u.ID, "stock", suppliers.Options{}, mixed(`,"X":{"sku":"X","available":0},"Y":{"sku":"Y","available":1},"Z":{"sku":"Z","available":2}`), true)
+	check(e)
+	step(good, "completed")
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": sku, "stock": 25})
+	admin.AssertDatabaseMissing("supplier_values", db.Values{"sku": "CMC-BAD"})
+	step(start("stock", suppliers.Options{}, archive(25)), "completed")
 }

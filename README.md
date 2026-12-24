@@ -718,6 +718,74 @@ compatibilità, impostazioni, uso, distribuzione e ripristino. Le [guide delle
 fasi di estrazione](docs/configuratore.md#documentazione-storica) conservano
 i risultati dei collaudi e le procedure delle versioni precedenti.
 
+#### Fornitori e Camac sul centrale
+
+Il modulo `suppliers` è riservato al centrale. Installa base e connettore
+dalla stessa revisione. Esegui le migrazioni della base fino alla 000162
+prima di avviare i nuovi worker. Durante l’aggiornamento sospendi il vecchio
+worker e lo scheduler. La migrazione separa le proposte in corso dai dati
+confermati. Se in una versione precedente un file annullato aveva già
+sovrascritto un valore, occorre riacquisire quel dato.
+
+```sh
+go build -trimpath -ldflags '-X main.version=1.0.1' -o /percorso/suppliers ./modules/suppliers
+shop-module pack --id suppliers --version 1.0.1 --executable /percorso/suppliers --output suppliers.rpmodule
+shop-module verify --artifact suppliers.rpmodule
+shop-module install --root /percorso/moduli --artifact suppliers.rpmodule --expect IMPRONTA_MANIFEST
+```
+
+Per una prima installazione con modulo gestito, il servizio del modulo avvia
+`retepromo-suppliers-queue.service`. Su un centrale già installato verifica
+la presenza delle due unità con lo stesso utente e lo stesso ambiente del
+centrale. Se mancano, configura come segue.
+
+1. Registra `suppliers` in `managed_modules` del launcher. Nell’unità del
+   modulo usa `shop-module check-enabled --root /percorso/moduli --id suppliers`
+   come `ExecCondition` e `shop-module run --root /percorso/moduli --id suppliers --release-root /percorso/centrale`
+   come `ExecStart`. Imposta `Wants=retepromo-suppliers-queue.service`.
+2. Crea `retepromo-suppliers-queue.service` a partire dall’unità della coda del centrale.
+   Mantieni utente, directory di lavoro, binario e file di ambiente. Usa gli
+   argomenti `queue:work --queue=suppliers --concurrency=2`. In `[Unit]`
+   assegna ad `After`, `BindsTo` e `PartOf` il nome dell’unità del modulo.
+   Il worker segue il modulo e va escluso dai writer permanenti.
+3. Ricarica systemd e la configurazione del launcher, attiva Fornitori da
+   **Moduli** e verifica che modulo, worker e scheduler siano attivi. Per
+   unità utente usa `systemctl --user status retepromo-suppliers-queue.service`.
+   Lo scheduler recupera ogni minuto i lotti in corso. Controlla che il
+   primo lotto esca dalla coda nel registro di **Fornitori**.
+
+Salva i token in **Fornitori → Impostazioni**, verifica la connessione,
+aggiorna e associa i marchi. I nuovi prodotti iniziano in bozza. Per i
+prezzi prevale il lotto più recente per SKU tra catalogo acquisito e CSV
+completato, in ordine di avvio. Il registro conserva le modifiche già
+applicate anche se il lotto termina parzialmente. Solo file completati
+diventano il riferimento per le successive importazioni.
+
+Il caricamento salva blocchi da 1 MiB nella transazione di avvio. Il worker
+legge i blocchi su richiesta e mantiene in memoria l’indice degli SKU.
+I limiti sono 192 MiB per i CSV e 64 MiB per gli archivi ZIP delle giacenze.
+
+Se un modello cambia marchio, aggiorna prima il vecchio catalogo. Da
+**Catalogo → Fuori catalogo** apri la scheda, seleziona il marchio di
+destinazione associato e attivo e usa **Trasferisci modello**. Servono i
+permessi di modifica dei marchi. Cambia anche il marchio del prodotto
+centrale collegato. Acquisisci di nuovo il catalogo di destinazione per
+rendere disponibile la scheda. Se il vecchio catalogo è vuoto, l’acquisizione
+viene rifiutata per evitare disattivazioni massive accidentali.
+
+Per le giacenze uno zero esplicito può azzerare anche varianti escluse dal
+catalogo Camac. I dati assenti conservano la quantità locale. Oltre il 20%
+di quantità anomale il file viene respinto. Oltre il 20% di azzeramenti
+serve conferma. Ogni nuova scadenza di giacenze o aggiornamento prezzi
+sostituisce le anteprime in attesa dello stesso profilo. Gli errori temporanei
+di acquisizione prevedono tre tentativi aggiuntivi dopo 1, 2 e 4 minuti.
+Per **Disabilita outlet** controlla l’elenco e conferma il passaggio in bozza.
+Il ripristino verifica che le schede siano rimaste invariate.
+
+Lo scheduler elimina i file e le proposte dei lotti conclusi. Dopo 90 giorni
+rimuove progressivamente i dettagli di modifica e con essi la possibilità
+di ripristino. Restano i riepiloghi dei lotti.
+
 #### Importazione Koala
 
 Compila e installa il connettore Koala dalla stessa versione dei sorgenti del

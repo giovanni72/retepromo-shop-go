@@ -31,7 +31,11 @@ func (r Run) apply(ctx context.Context) error {
 		if failures > 0 {
 			state = "partial"
 		}
-		return r.progress(ctx, state, r.Cursor, r.Total, fmt.Sprintf("Elaborati %d · anomalie %d", r.Cursor, failures))
+		msg := fmt.Sprintf("Elaborati %d · anomalie %d", r.Cursor, failures)
+		if r.Operation == "stock" || r.direct() {
+			msg = r.Message + " · " + msg
+		}
+		return r.progress(ctx, state, r.Cursor, r.Total, msg)
 	}
 	if err != nil {
 		return err
@@ -46,9 +50,20 @@ func (r Run) apply(ctx context.Context) error {
 	if next.Source != 0 && next.Source != item.RunID {
 		return r.reject(ctx, item.ID, "Catalogo cambiato dopo l’anteprima")
 	}
+	if r.Operation == "outlet" {
+		if err := r.checkOutlet(ctx, item); err != nil {
+			if temporary(err.Error()) {
+				return err
+			}
+			return r.reject(ctx, item.ID, err.Error())
+		}
+	}
 	warning := ""
 	if next.Images {
 		if err := r.attach(ctx, item, &next); err != nil {
+			if r.direct() && r.Operation == "images" {
+				return r.reject(ctx, item.ID, "Foto incomplete, immagini precedenti mantenute")
+			}
 			warning = "Alcune immagini non disponibili"
 		}
 	}
@@ -90,38 +105,40 @@ func (r Run) apply(ctx context.Context) error {
 		if applied.ID == 0 {
 			return errConflict
 		}
-		ids := map[string]int64{}
-		for sku, v := range applied.Variants {
-			ids[sku] = v.ID
-		}
-		baseline := applied
-		baseline.Source = item.RunID
-		prior, err := Links.WhereEq("item_id", item.ID).First[Link](tx)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		if prior.ProductID != 0 {
-			old := prior.Baseline.V
-			if actual.Name != old.Name && applied.Name == actual.Name {
-				baseline.Name = old.Name
+		if r.Operation != "outlet" && actual.Status == applied.Status || actual.ID == 0 {
+			ids := map[string]int64{}
+			for sku, v := range applied.Variants {
+				ids[sku] = v.ID
 			}
-			if (actual.Description != old.Description || actual.Rich != old.Rich) && applied.Description == actual.Description && actual.Rich == applied.Rich {
-				baseline.Description = old.Description
-				baseline.Rich = old.Rich
+			baseline := applied
+			baseline.Source = item.RunID
+			prior, err := Links.WhereEq("item_id", item.ID).First[Link](tx)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return err
 			}
-			if actual.Packs != old.Packs && applied.Packs == actual.Packs {
-				baseline.Packs = old.Packs
+			if prior.ProductID != 0 {
+				old := prior.Baseline.V
+				if actual.Name != old.Name && applied.Name == actual.Name {
+					baseline.Name = old.Name
+				}
+				if (actual.Description != old.Description || actual.Rich != old.Rich) && applied.Description == actual.Description && actual.Rich == applied.Rich {
+					baseline.Description = old.Description
+					baseline.Rich = old.Rich
+				}
+				if actual.Packs != old.Packs && applied.Packs == actual.Packs {
+					baseline.Packs = old.Packs
+				}
 			}
-		}
-		if r.Operation == "reconcile" {
-			baseline.Rich = false
-			baseline.Name = item.Data.V.Name
-			baseline.Description = item.Data.V.Description
-			baseline.Packs = int(item.Data.V.Packs)
-		}
-		_, err = Links.Upsert(tx, []db.Values{{"item_id": item.ID, "product_id": applied.ID, "baseline": db.NewJSON(baseline), "variant_ids": db.NewJSON(ids)}}, []string{"item_id"}, []string{"baseline", "variant_ids"})
-		if err != nil {
-			return err
+			if r.Operation == "reconcile" || r.direct() && prior.ProductID == 0 && actual.ID != 0 {
+				baseline.Rich = false
+				baseline.Name = item.Data.V.Name
+				baseline.Description = item.Data.V.Description
+				baseline.Packs = int(item.Data.V.Packs)
+			}
+			_, err = Links.Upsert(tx, []db.Values{{"item_id": item.ID, "product_id": applied.ID, "baseline": db.NewJSON(baseline), "variant_ids": db.NewJSON(ids)}}, []string{"item_id"}, []string{"baseline", "variant_ids"})
+			if err != nil {
+				return err
+			}
 		}
 		if _, err = Changes.WhereEq("run_id", r.ID).WhereEq("item_id", item.ID).Update(tx, db.Values{"state": "applied", "applied": db.NewJSON(applied), "message": warning}); err != nil {
 			return err
@@ -149,6 +166,10 @@ func (r Run) reject(ctx context.Context, id int64, msg string) error {
 	})
 }
 func save(ctx context.Context, before, next State) error {
+	if before.ID != 0 && next.Status != "" && before.Status != next.Status {
+		_, err := db.Table("catalog_products").WhereEq("id", before.ID).Update(ctx, db.Values{"status": next.Status, "revision": db.Raw("revision + 1"), "updated_at": date.Now(ctx)})
+		return err
+	}
 	p := catalogimport.Product{Model: next.Model, BrandID: next.Brand, CategoryID: next.Category, TaxClassID: next.Tax, Packs: next.Packs, MinimumQuantity: 1, Slug: strings.ToLower(next.Model), NamedAxes: []string{"Colore", "Taglia"}, Translation: catalog.Translation{Name: next.Name, Description: next.Description}}
 	now := date.Now(ctx)
 	for _, sku := range slices.Sorted(maps.Keys(next.Variants)) {
@@ -161,7 +182,7 @@ func save(ctx context.Context, before, next State) error {
 		if reflect.DeepEqual(old, v) {
 			continue
 		}
-		values := db.Values{"price_cents": v.Price, "media_id": v.Media, "revision": db.Raw("revision + 1"), "updated_at": now}
+		values := db.Values{"price_cents": v.Price, "image_key": v.Key, "media_id": v.Media, "revision": db.Raw("revision + 1"), "updated_at": now}
 		if old.Stock != v.Stock {
 			values["stock"] = v.Stock
 			values["stock_revision"] = db.Raw("stock_revision + 1")
@@ -206,6 +227,6 @@ func save(ctx context.Context, before, next State) error {
 			}
 		}
 	}
-	_, err := db.Table("catalog_products").WhereEq("id", id).Update(ctx, db.Values{"name": next.Name, "description": next.Description, "description_rich": next.Rich, "packs": next.Packs, "media_id": next.Media, "revision": db.Raw("revision + 1"), "updated_at": now})
+	_, err := db.Table("catalog_products").WhereEq("id", id).Update(ctx, db.Values{"name": next.Name, "description": next.Description, "description_rich": next.Rich, "packs": next.Packs, "image_key": next.Key, "media_id": next.Media, "revision": db.Raw("revision + 1"), "updated_at": now})
 	return err
 }

@@ -11,24 +11,37 @@ import (
 	"fmt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/storage"
+	"io"
 	"path"
 	"slices"
 )
 
 func (r Run) attach(ctx context.Context, item Item, next *State) error {
 	var failure error
+	seen := map[string]*int64{}
 	get := func(src string) *int64 {
 		if src == "" {
 			return nil
+		}
+		if existing, ok := seen[src]; ok {
+			return existing
 		}
 		id, err := r.image(ctx, src)
 		if err != nil {
 			failure = err
 			return nil
 		}
+		seen[src] = &id
 		return &id
 	}
 	p := item.Data.V
+	replace := r.direct() && r.Operation == "images"
+	if replace && len(p.Images) > 0 {
+		next.Media = nil
+		next.Key = nil
+		next.Gallery = []string{}
+	}
 	for i, src := range p.Images {
 		if i == 0 {
 			if next.Media == nil && next.Key == nil {
@@ -47,7 +60,8 @@ func (r Run) attach(ctx context.Context, item Item, next *State) error {
 		}
 	}
 	for _, v := range p.Variants {
-		if a, ok := next.Variants[v.SKU]; ok && a.Media == nil && a.Key == nil {
+		if a, ok := next.Variants[v.SKU]; ok && v.Image != "" && (replace || a.Media == nil && a.Key == nil) {
+			a.Key = nil
 			a.Media = get(v.Image)
 			next.Variants[v.SKU] = a
 		}
@@ -57,12 +71,26 @@ func (r Run) attach(ctx context.Context, item Item, next *State) error {
 func (r Run) image(ctx context.Context, src string) (int64, error) {
 	receipts := db.Table("supplier_images")
 	id, err := receipts.WhereEq("supplier", r.Supplier).WhereEq("path", src).WhereIn("media_id", media.Files.WhereNull("trashed_at").Select("id")).Value[int64](ctx, "media_id")
-	if !errors.Is(err, sql.ErrNoRows) {
+	if !errors.Is(err, sql.ErrNoRows) && (err != nil || !r.direct() || r.Operation != "images") {
 		return id, err
 	}
 	data, err := r.fetch(ctx, camac.Request{Operation: "image", Path: src})
 	if err != nil {
 		return 0, err
+	}
+	if id > 0 {
+		original, e := media.Files.Find[media.File](ctx, id)
+		if e != nil {
+			return 0, e
+		}
+		stream, e := storage.Use(media.Disk).ReadStream(ctx, original.Original())
+		if e == nil {
+			stored, e := io.ReadAll(io.LimitReader(stream, int64(len(data))+1))
+			stream.Close()
+			if e == nil && bytes.Equal(stored, data) {
+				return id, nil
+			}
+		}
 	}
 	file, copies, err := media.InspectImage(ctx, bytes.NewReader(data), int64(len(data)))
 	if err != nil {

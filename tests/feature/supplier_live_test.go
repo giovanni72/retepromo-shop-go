@@ -45,7 +45,7 @@ func TestSupplierLive(t *testing.T) {
 	admin := c.ActingAs(&u)
 	ctx := admin.Context()
 	services.From(ctx).Suppliers = api
-	admin.PostJSON("/admin/suppliers", map[string]any{"action": "settings", "name": "Camac", "active": true, "token": "fixture-token"}).AssertRedirectContains("/admin/suppliers")
+	admin.PostJSON("/admin/suppliers/settings", map[string]any{"action": "settings", "name": "Camac", "active": true, "token": "fixture-token"}).AssertRedirectContains("/admin/suppliers")
 	admin.PostJSON("/admin/catalog/references/brands", map[string]any{"name": "Atlantis", "slug": "atlantis", "active": true}).AssertRedirectContains("/admin/catalog/references")
 	brand := catalogID(t, admin, "catalog_brands", "name", "Atlantis")
 	check := func(e error) {

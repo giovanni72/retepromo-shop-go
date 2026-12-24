@@ -2,6 +2,7 @@ package camac
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
@@ -37,9 +38,16 @@ func PriceList(data []byte) (map[string]int64, error) {
 	if len(data) > 192<<20 {
 		return nil, errors.New("listino troppo grande")
 	}
-	data = bytes.TrimPrefix(data, []byte{239, 187, 191})
-	r := csv.NewReader(bytes.NewReader(data))
-	head, _, _ := bytes.Cut(data, []byte("\n"))
+	return ReadPriceList(bytes.NewReader(data))
+}
+func ReadPriceList(src io.Reader) (map[string]int64, error) {
+	reader := bufio.NewReaderSize(src, 65536)
+	head, err := reader.ReadSlice('\n')
+	if err != nil {
+		return nil, errors.New("intestazione CSV non valida")
+	}
+	head = bytes.TrimPrefix(head, []byte{239, 187, 191})
+	r := csv.NewReader(io.MultiReader(bytes.NewReader(bytes.Clone(head)), reader))
 	if bytes.Count(head, []byte(";")) > bytes.Count(head, []byte(",")) {
 		r.Comma = ';'
 	}
@@ -96,10 +104,16 @@ func PriceList(data []byte) (map[string]int64, error) {
 }
 
 func Stock(data []byte) (map[string]int64, error) {
-	if len(data) > MaxBytes {
+	return StockRows(data, nil)
+}
+func StockRows(data []byte, invalid *[]string) (map[string]int64, error) {
+	return ReadStock(bytes.NewReader(data), int64(len(data)), invalid)
+}
+func ReadStock(src io.ReaderAt, size int64, invalid *[]string) (map[string]int64, error) {
+	if size > MaxBytes {
 		return nil, errors.New("archivio troppo grande")
 	}
-	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	z, err := zip.NewReader(src, size)
 	if err != nil {
 		return nil, errors.New("ZIP Camac non valido")
 	}
@@ -116,9 +130,14 @@ func Stock(data []byte) (map[string]int64, error) {
 			return nil, err
 		}
 		defer file.Close()
-		rows, err = parseRows(io.LimitReader(file, (128<<20)+1))
+		rows, err = parseRows(io.LimitReader(file, (128<<20)+1), invalid)
 		if err != nil {
 			return nil, err
+		}
+	}
+	if invalid != nil {
+		for _, sku := range *invalid {
+			delete(rows, sku)
 		}
 	}
 	if len(rows) == 0 {
@@ -127,7 +146,7 @@ func Stock(data []byte) (map[string]int64, error) {
 	return rows, nil
 }
 
-func parseRows(r io.Reader) (map[string]int64, error) {
+func parseRows(r io.Reader, invalid *[]string) (map[string]int64, error) {
 	d := json.NewDecoder(r)
 	d.UseNumber()
 	object := func() bool { t, e := d.Token(); return e == nil && t == json.Delim('{') }
@@ -167,7 +186,12 @@ func parseRows(r io.Reader) (map[string]int64, error) {
 			}
 			raw := strings.TrimSuffix(strings.TrimSpace(fmt.Sprint(row.Available)), "+")
 			n, e := strconv.ParseUint(raw, 10, 31)
-			if e != nil {
+			if e != nil || n > 999999 {
+				if invalid != nil {
+					*invalid = append(*invalid, sku)
+					rows[sku] = -1
+					continue
+				}
 				return nil, fmt.Errorf("quantità non valida per %s", sku)
 			}
 			rows[sku] = int64(n)

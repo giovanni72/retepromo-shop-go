@@ -144,12 +144,12 @@ func TestCamacRules(t *testing.T) {
 		}
 	}
 	var page Page
-	err := json.Unmarshal([]byte(`{"items":[{"sku":"AX","name":"Polo","custom_attributes":[{"attribute_code":"camac_fit","value":"1"}]},{"sku":"AX-NV-52/46","price":3.558,"custom_attributes":[{"attribute_code":"camac_order","value":"103"},{"attribute_code":"camac_cartone","value":"12"}]},{"sku":"AX-Y-L","custom_attributes":[{"attribute_code":"product_labels","value":"{\"outlet\":{\"value\":1}}"}]}]}`), &page)
+	err := json.Unmarshal([]byte(`{"items":[{"sku":"AX","name":"Polo","custom_attributes":[{"attribute_code":"camac_fit","value":"1"}]},{"sku":"AX-NV-52/46","price":3.558,"custom_attributes":[{"attribute_code":"camac_order","value":"103"},{"attribute_code":"camac_cartone","value":"12"}]},{"sku":"AX-Y-L","price":3,"custom_attributes":[{"attribute_code":"camac_order","value":"103"},{"attribute_code":"camac_cartone","value":"12"},{"attribute_code":"product_labels","value":"{\"outlet\":{\"value\":1}}"}]},{"sku":"AX-Z-L","custom_attributes":[{"attribute_code":"product_labels","value":"{\"stockout\":{\"value\":1}}"}]}]}`), &page)
 	if err != nil {
 		t.Fatal(err)
 	}
 	p := Normalize(page.Items[0], page.Items[1:], Options{"camac_fit": {"1": "Regular"}})
-	if p.Packs != 12 || len(p.Variants) != 1 || p.Variants[0].Size != "52/46" || p.Variants[0].Net != 35580 || !strings.Contains(p.Description, "Regular") {
+	if p.Packs != 12 || len(p.Variants) != 2 || p.Variants[1].SKU != "CMC-AX-Y-L" || p.Variants[0].Size != "52/46" || p.Variants[0].Net != 35580 || !strings.Contains(p.Description, "Regular") {
 		t.Fatal(p)
 	}
 }

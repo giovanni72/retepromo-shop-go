@@ -6,11 +6,13 @@ import (
 	"app/support/adminaccess"
 	"app/support/catalog"
 	s "app/support/suppliers"
+	"context"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 	"io"
 	"net/http"
+	"time"
 )
 
 func Guard(r *web.Request, next web.Next) *web.Response {
@@ -72,14 +74,21 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	profiles, err := s.Profiles.OrderBy("name").Get[s.Profile](r)
+	type profileStatus struct {
+		s.Profile
+		LastSuccess *time.Time `json:"last_success" db:"last_success"`
+		LastAttempt *time.Time `json:"last_attempt" db:"last_attempt"`
+	}
+	profiles, err := s.Profiles.SelectRaw(`supplier_profiles.*,
+ (SELECT max(updated_at) FROM supplier_runs WHERE profile_id=supplier_profiles.id AND operation=supplier_profiles.operation AND state='completed') AS last_success,
+ (SELECT max(created_at) FROM supplier_runs WHERE profile_id=supplier_profiles.id AND operation=supplier_profiles.operation) AS last_attempt`).OrderBy("name").Get[profileStatus](r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	counts, err := db.SelectOne[struct{ Products, Variants, Linked, Issues, Missing int64 }](r, `SELECT count(*) products,coalesce(sum(jsonb_array_length(data->'Variants')),0) variants,count(l.item_id) linked,count(*) FILTER (WHERE problem<>'') issues,count(*) FILTER (WHERE missing) missing FROM supplier_products p LEFT JOIN supplier_links l ON l.item_id=p.id`)
-	if err != nil {
-		return web.Fail(err)
-	}
+	type countsData struct{ Products, Variants, Linked, Issues, Missing int64 }
+	counts := inertia.Lazy(func(ctx context.Context) (countsData, error) {
+		return db.SelectOne[countsData](ctx, `SELECT count(*) products,coalesce(sum(jsonb_array_length(nullif(data->'Variants','null'::jsonb))),0) variants,count(l.item_id) linked,count(*) FILTER (WHERE problem<>'') issues,count(*) FILTER (WHERE missing) missing FROM supplier_products p LEFT JOIN supplier_links l ON l.item_id=p.id`)
+	})
 	props := inertia.Props{"sources": sources, "references": refs, "brands": brands, "runs": runs, "profiles": profiles, "counts": counts, "filters": f}
 	if f.Tab == "catalog" {
 		q := s.Selection(s.Options{Brand: f.Brand, Query: f.Query, Filter: f.Filter})
@@ -99,7 +108,7 @@ func Index(r *web.Request) *web.Response {
 			Variants int    `json:"variants"`
 			Linked   *int64 `json:"linked"`
 		}
-		rows, err := q.SelectRaw(`id,name,model,brand,problem,missing,excluded,data->>'Excluded' AS reason,jsonb_array_length(data->'Variants') AS variants,(SELECT product_id FROM supplier_links WHERE item_id=supplier_products.id) AS linked`).OrderBy("model").Offset((f.Page - 1) * 25).Limit(25).Get[listing](r)
+		rows, err := q.SelectRaw(`id,name,model,brand,problem,missing,excluded,data->>'Excluded' AS reason,coalesce(jsonb_array_length(nullif(data->'Variants','null'::jsonb)),0) AS variants,(SELECT product_id FROM supplier_links WHERE item_id=supplier_products.id) AS linked`).OrderBy("model").Offset((f.Page - 1) * 25).Limit(25).Get[listing](r)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -119,23 +128,41 @@ func Index(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		type offer struct {
-			SKU   string `json:"sku"`
-			Net   *int64 `json:"net"`
-			Stock *int   `json:"stock"`
+			PriceRun int64     `db:"price_run" json:"-"`
+			Source   string    `json:"source"`
+			Acquired time.Time `json:"acquired"`
+			SKU      string    `json:"sku"`
+			Net      *int64    `json:"net"`
+			Stock    *int      `json:"stock"`
 		}
 		skus := []string{}
 		for _, v := range item.Data.V.Variants {
 			skus = append(skus, v.SKU)
 		}
 		offers := map[string]offer{}
+		catalogTime, e := s.Runs.WhereEq("id", item.RunID).Value[time.Time](r, "created_at")
+		if e != nil {
+			return web.Fail(e)
+		}
 		if len(skus) > 0 {
-			rows, e := db.Table("supplier_values").WhereEq("supplier", "camac").WhereIn("sku", skus).Get[offer](r)
+			rows, e := db.Table("supplier_values").SelectRaw("sku,net,stock,coalesce(price_run,0) AS price_run,coalesce((SELECT created_at FROM supplier_runs WHERE id=price_run),now()) AS acquired").WhereEq("supplier", "camac").WhereIn("sku", skus).Get[offer](r)
 			if e != nil {
 				return web.Fail(e)
 			}
 			for _, x := range rows {
 				offers[x.SKU] = x
 			}
+		}
+		for _, v := range item.Data.V.Variants {
+			x := offers[v.SKU]
+			x.SKU = v.SKU
+			x.Source = "CSV"
+			if !s.UseListPrice(v.Net, x.Net, x.PriceRun, item.RunID) {
+				x.Net = &v.Net
+				x.Source = "Catalogo"
+				x.Acquired = catalogTime
+			}
+			offers[v.SKU] = x
 		}
 		props["offers"] = offers
 		props["item"], props["local"], props["links"] = item, local, links
@@ -146,7 +173,9 @@ func Index(r *web.Request) *web.Response {
 			return web.Abort(404)
 		}
 		q := s.Changes.WhereEq("run_id", run.ID)
-		if f.Filter != "" {
+		if f.Filter == "error" {
+			q = q.WhereRaw("(state IN ('error','warning') OR (state='unchanged' AND message='Nessuno SKU aggiornabile'))")
+		} else if f.Filter != "" {
 			q = q.WhereEq("state", f.Filter)
 		}
 		total, err := q.Count(r)
@@ -157,6 +186,11 @@ func Index(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
+		restorable, e := s.Changes.WhereEq("run_id", run.ID).WhereEq("state", "applied").WhereRaw("(before_data->>'ID')::bigint>0").Exists(r)
+		if e != nil {
+			return web.Fail(e)
+		}
+		props["restorable"] = restorable
 		props["run"], props["changes"], props["total"] = run, rows, total
 	}
 	return inertia.Render("Admin/Suppliers/Index", props).WithHeader("Cache-Control", "no-store")
