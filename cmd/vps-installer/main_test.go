@@ -2,6 +2,7 @@ package main
 
 import (
 	"app/internal/vps"
+	"os/exec"
 	"testing"
 )
 
@@ -39,5 +40,13 @@ func TestRestoreInterrupted(t *testing.T) {
 	}
 	if got := q.list().Jobs[j.ID]; got.State != "paused" || got.Done != 1 {
 		t.Fatal(got)
+	}
+}
+
+func TestScripts(t *testing.T) {
+	for _, s := range []string{inspect, systemScript, databaseScript} {
+		if b, err := exec.Command("bash", "-n", "-c", s).CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, b)
+		}
 	}
 }

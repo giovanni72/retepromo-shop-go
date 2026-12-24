@@ -9,3 +9,7 @@ Prima di inserire la password SSH o la chiave privata senza passphrase confronta
 ## 2. Processo e ripresa
 
 La verifica lascia la credenziale SSH nel modulo fino all’avvio. Il servizio mantiene la connessione per il lavoro in background e salva solo identità macchina, utente, avanzamento ed esito in `state/jobs.json` nella sua directory privata. Il pannello aggiorna lo stato ogni 3,5 secondi. Una sola installazione alla volta evita conflitti sul gateway. Se il processo si interrompe, riaprire il pannello e scegliere Riprendi installazione sulla stessa identità. Reinserire le credenziali. Il servizio riparte dal primo passo non completato. Il log systemd contiene soltanto identificativo e fase fallita. In questa fase il piano esegue la verifica SSH, le successive aggiungono le operazioni di installazione.
+
+## 3. Sistema e registro
+
+Il servizio supporta Ubuntu Server 24.04 dedicato con accesso APT, systemd utente, Bubblewrap e PostgreSQL 17. Usa la chiave PGDG del pacchetto Ubuntu. Crea l’utente di servizio retepromo, ruoli rpweb e rpprov e database rpnode su loopback. I segreti nascono sulla VPS e restano separati dal coordinatore. La ripresa riusa i valori protetti in /opt/retepromo/secrets. Impostare VPS_ORIGIN sul servizio centrale con origine HTTPS o http://localhost:8000 per il laboratorio. Il profilo iniziale usa budget automatico e mail di log. Le configurazioni SMTP e backup esterne richiedono credenziali dedicate.
