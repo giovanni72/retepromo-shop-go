@@ -22,7 +22,7 @@ type step struct {
 var steps = []step{{"SSH", func(c *ssh.Client, j vps.Job) error {
 	_, err := run(c, j.User, inspect, nil)
 	return err
-}}, {"Ubuntu", remote(systemScript)}, {"PostgreSQL", database}, {"Release", distribute}, {"Systemd", remote(asService(servicesScript))}, {"WireGuard", tunnel}, {"TLS", edge}}
+}}, {"Ubuntu", remote(systemScript)}, {"PostgreSQL", database}, {"Release", distribute}, {"Systemd", remote(asService(servicesScript))}, {"WireGuard", tunnel}, {"TLS", edge}, {"Gateway", register}}
 
 type queue struct {
 	sync.Mutex

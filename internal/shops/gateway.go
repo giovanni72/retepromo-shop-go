@@ -25,12 +25,13 @@ type DomainRouter interface {
 	Switch(context.Context, string, string, string) error
 }
 
-func (g *Gateway) Has(id string) bool { return g.Addresses[id] != "" }
+func (g *Gateway) Has(id string) bool { return g.address(id) != "" }
 
 type Gateway struct {
 	Path, Reload string
 	Addresses    map[string]string
 	mu           sync.Mutex
+	installed    sync.Map
 }
 
 var errRoute = errors.New("mappa dei domini non confermata")
@@ -39,7 +40,7 @@ func (g *Gateway) Check(ctx context.Context, domain, target string) error {
 	if d, e := Domain(domain); e != nil || d != domain {
 		return ErrDomain
 	}
-	addr, e := netip.ParseAddrPort(g.Addresses[target])
+	addr, e := netip.ParseAddrPort(g.address(target))
 	if e != nil || !addr.Addr().IsPrivate() || addr.Addr().Zone() != "" || addr.Port() == 0 {
 		return errRoute
 	}
@@ -59,19 +60,19 @@ func (g *Gateway) Check(ctx context.Context, domain, target string) error {
 }
 
 func (g *Gateway) Switch(ctx context.Context, domain, source, target string) error {
-	if !filepath.IsAbs(g.Path) || !filepath.IsAbs(g.Reload) || source == target || source != "" && g.Addresses[source] == "" {
+	if !filepath.IsAbs(g.Path) || !filepath.IsAbs(g.Reload) || source == target || source != "" && g.address(source) == "" {
 		return errRoute
 	}
 	if target == "" {
 		if d, e := Domain(domain); e != nil || d != domain || source == "" {
 			return errRoute
 		}
-		return g.update(domain, g.Addresses[source], "")
+		return g.update(domain, g.address(source), "")
 	}
 	if e := g.Check(ctx, domain, target); e != nil {
 		return e
 	}
-	return g.update(domain, g.Addresses[source], g.Addresses[target])
+	return g.update(domain, g.address(source), g.address(target))
 }
 
 func (g *Gateway) update(domain, old, next string) error {
@@ -187,5 +188,5 @@ func (g *Gateway) Assigned(domain, source string) bool {
 	if source == "" {
 		return count == 0
 	}
-	return count == 1 && g.Has(source) && strings.Contains(string(raw), key+g.Addresses[source]+";\n")
+	return count == 1 && g.Has(source) && strings.Contains(string(raw), key+g.address(source)+";\n")
 }

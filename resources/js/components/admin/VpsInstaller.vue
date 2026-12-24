@@ -27,12 +27,22 @@ const open = ref(false),
 const target = ref({ ip: '', user: 'root', port: 22 });
 const fingerprint = ref(''),
     info = ref('');
+const emit = defineEmits<{ changed: [] }>();
 const jobs = ref<Job[]>([]);
 let timer: number | undefined;
 async function refresh() {
     try {
         const r = await jsonRequest<Result>('/admin/shops/installations');
-        if (r.jobs) jobs.value = Object.values(r.jobs);
+        if (r.jobs) {
+            const next = Object.values(r.jobs);
+            if (
+                next.some(
+                    (j) => j.State === 'done' && jobs.value.some((old) => old.ID === j.ID && old.State !== 'done'),
+                )
+            )
+                emit('changed');
+            jobs.value = next;
+        }
     } catch {
         /* The web service can restart during registration. */
     }

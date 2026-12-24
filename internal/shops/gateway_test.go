@@ -61,3 +61,10 @@ func TestGatewayAfterLastRemoteProfileRemoval(t *testing.T) {
 		t.Fatal("gateway locale non disponibile")
 	}
 }
+
+func TestInstalledGateway(t *testing.T) {
+	g := &Gateway{Addresses: map[string]string{"local": "10.0.0.2:18444"}}
+	if g.attach("new", "8.8.8.8:18444") || g.attach("new", "10.0.0.2:18444") || !g.attach("new", "10.0.0.3:18444") || !g.Has("new") || g.attach("duplicate", "10.0.0.3:18444") || g.attach("new", "10.0.0.4:18444") {
+		t.Fatal("route isolation")
+	}
+}

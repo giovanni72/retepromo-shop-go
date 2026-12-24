@@ -361,7 +361,7 @@ func extract(ctx context.Context, dir string, in io.Reader) error {
 }
 
 // Remote only accepts aliases from the operator's SSH configuration.
-type Remote struct{ Alias, Socket string }
+type Remote struct{ Alias, Socket, Config string }
 
 func (r Remote) Call(ctx context.Context, q Command, input io.Reader, output io.Writer) (Reply, error) {
 	if q.Action == "export" && output == nil {
@@ -397,7 +397,11 @@ func (r Remote) Call(ctx context.Context, q Command, input io.Reader, output io.
 	if !nodeAlias.MatchString(r.Alias) {
 		return Reply{}, ErrNode
 	}
-	cmd := exec.CommandContext(ctx, "ssh", "-T", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes", "-oConnectTimeout=5", "-oClearAllForwardings=yes", "--", r.Alias)
+	args := []string{"-T", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes", "-oConnectTimeout=5", "-oClearAllForwardings=yes"}
+	if r.Config != "" {
+		args = append(args, "-F", r.Config)
+	}
+	cmd := exec.CommandContext(ctx, "ssh", append(args, "--", r.Alias)...)
 	data, e := json.Marshal(q)
 	if e != nil {
 		return Reply{}, e
@@ -458,29 +462,15 @@ func (n *Network) MonitorAgents(peers map[string]Remote) error {
 	if err := n.loadMembers(peers); err != nil {
 		return err
 	}
-	if len(n.profiles) > 0 {
+	if len(n.profiles) > 0 || n.gateway != nil {
 		n.tasks.Go(n.retryMoveCleanup)
 	}
 	for _, peer := range n.profiles {
-		n.tasks.Go(func() {
-			ticker := time.NewTicker(30 * time.Second)
-			defer ticker.Stop()
-			for {
-				ctx, cancel := context.WithTimeout(n.life, 12*time.Second)
-				if err := n.probe(ctx, peer); err != nil && n.life.Err() == nil {
-					slog.Warn("Sonda VPS fallita", "nodo", peer.Alias)
-				}
-				cancel()
-				select {
-				case <-n.life.Done():
-					return
-				case <-ticker.C:
-				}
-			}
-		})
+		n.watchPeer(peer)
 	}
 	return nil
 }
+func logProbe(peer Remote) { slog.Warn("Sonda VPS fallita", "nodo", peer.Alias) }
 func (n *Network) probe(ctx context.Context, peer Remote) error {
 	n.membership.RLock()
 	defer n.membership.RUnlock()

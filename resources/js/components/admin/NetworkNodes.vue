@@ -317,7 +317,7 @@ async function submit() {
 </script>
 <template>
     <Card :title="tr('Nodes and transfers')" icon="layers" class="text-sm">
-        <VpsInstaller />
+        <VpsInstaller @changed="refresh()" />
         <div class="flex flex-wrap items-center justify-between gap-2">
             <p>{{ nodes.length }} {{ tr('nodes · Registered fees') }} {{ euro(total) }}{{ tr('/month') }}</p>
             <Button

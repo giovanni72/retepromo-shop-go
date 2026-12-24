@@ -81,7 +81,7 @@ func (g *Gateway) unused(id string) bool {
 		return false
 	}
 	for _, field := range strings.Fields(string(raw)) {
-		if strings.Trim(field, ";\"'") == g.Addresses[id] {
+		if strings.Trim(field, ";\"'") == g.address(id) {
 			return false
 		}
 	}
@@ -93,16 +93,16 @@ func (n *Network) RegisterNode(ctx context.Context, id, name string, cents int) 
 	if name == "" || len([]rune(name)) > 80 || strings.ContainsAny(name, "\r\n\x00") || cents < 0 || cents > 100000000 {
 		return ErrNode
 	}
-	return n.changeMembership(ctx, id, name, cents, true)
+	return n.changeMembership(ctx, id, name, cents, true, n.profiles[id])
 }
 
 func (n *Network) RemoveNode(ctx context.Context, id string) error {
-	return n.changeMembership(ctx, id, "", 0, false)
+	return n.changeMembership(ctx, id, "", 0, false, n.activePeers()[id])
 }
 
-func (n *Network) changeMembership(ctx context.Context, id, name string, cents int, add bool) error {
+func (n *Network) changeMembership(ctx context.Context, id, name string, cents int, add bool, p Remote) error {
 	g, ok := n.gateway.(*Gateway)
-	p, allowed := n.profiles[id]
+	allowed := p.Alias != "" && p.Alias == id
 	if !ok || !allowed || id == "local" || !g.Has(id) {
 		return ErrNode
 	}
@@ -145,6 +145,9 @@ func (n *Network) changeMembership(ctx context.Context, id, name string, cents i
 			return ErrNode
 		}
 		delete(active, id)
+		if p.Config != "" {
+			g.installed.Delete(id)
+		}
 	}
 	n.members.Store(&active)
 	return nil

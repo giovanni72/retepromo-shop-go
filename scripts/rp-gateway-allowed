@@ -1,0 +1,19 @@
+#!/bin/bash
+# Called from the coordinator's reload script, in edge/.
+set -euo pipefail
+umask 077
+python3 - <<'PY'
+from pathlib import Path
+import ipaddress,json,shlex,re
+line=next(line for line in Path('gateway.env').read_text().splitlines() if line.startswith('SHOPS_GATEWAY_ADDRESSES='))
+addresses=set(json.loads(shlex.split(line)[0].split('=',1)[1]).values())
+for path in Path('../installer/profiles').glob('vps-*.profile'):
+    addr=path.read_text().strip()
+    host,port=addr.rsplit(':',1)
+    if ipaddress.ip_address(host).is_private and port=='18444':
+        addresses.add(addr)
+for line in Path('nodes.conf').read_text().splitlines():
+    fields=line.strip().split()
+    if len(fields)==2 and re.fullmatch('[a-z0-9.-]+',fields[0]) and fields[1].removesuffix(';') in addresses:
+        print(fields[0],'1;')
+PY

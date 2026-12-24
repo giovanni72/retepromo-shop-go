@@ -90,6 +90,7 @@ func serveNetwork(env *config.Env, central, admin *laravel.App, renderer *shops.
 	if err = network.ConfigureAgents(env.String("SHOPS_NODE_ALIASES")); err != nil {
 		return err
 	}
+	network.WatchInstalled(env.String("VPS_PROFILES"))
 	network.CoordinatePayments()
 	if env.Bool("SHOPS_CATALOG_FEED", false) {
 		c := centralSource(ctx, env, admin)
