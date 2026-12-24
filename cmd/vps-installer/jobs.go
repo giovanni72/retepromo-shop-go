@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"sync"
@@ -21,7 +22,7 @@ type step struct {
 var steps = []step{{"SSH", func(c *ssh.Client, j vps.Job) error {
 	_, err := run(c, j.User, inspect, nil)
 	return err
-}}, {"Ubuntu", remote(systemScript)}, {"PostgreSQL", database}, {"Release", distribute}, {"Systemd", remote(asService(servicesScript))}}
+}}, {"Ubuntu", remote(systemScript)}, {"PostgreSQL", database}, {"Release", distribute}, {"Systemd", remote(asService(servicesScript))}, {"WireGuard", tunnel}, {"TLS", edge}}
 
 type queue struct {
 	sync.Mutex
@@ -105,6 +106,13 @@ func (q *queue) start(c *ssh.Client, r vps.Request) vps.Result {
 	if !exists {
 		j = vps.Job{ID: id, IP: r.IP, User: r.User, Port: r.Port, Fingerprint: r.Fingerprint}
 	}
+	if !netip.MustParseAddr(j.IP).IsPrivate() && j.Tunnel == "" {
+		j.Tunnel = q.freeIP()
+	}
+	if _, _, e := addresses(j); e != nil {
+		c.Close()
+		return vps.Result{Error: "target"}
+	}
 	j.State = "running"
 	j.Total = len(steps)
 	if err := q.save(j); err != nil {
@@ -145,4 +153,18 @@ func (q *queue) execute(c *ssh.Client, j vps.Job, plan []step) {
 		}
 		j.Done++
 	}
+}
+
+func (q *queue) freeIP() string {
+	used := map[string]bool{}
+	for _, j := range q.jobs {
+		used[j.Tunnel] = true
+	}
+	for i := 2; i <= 254; i++ {
+		ip := fmt.Sprintf("10.50.0.%d", i)
+		if !used[ip] {
+			return ip
+		}
+	}
+	return ""
 }

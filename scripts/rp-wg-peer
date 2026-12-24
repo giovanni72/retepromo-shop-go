@@ -1,0 +1,18 @@
+#!/bin/bash
+# Install root-owned on a dedicated, preconfigured wg-rp hub.
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+[[ $# == 3 && $2 =~ ^10\.50\.0\.([0-9]{1,3})$ ]]
+octet=${BASH_REMATCH[1]}
+((10#$octet >= 2 && 10#$octet <= 254))
+[[ $3 =~ ^[A-Za-z0-9+/]{43}=$ ]]
+exec 9>/run/rp-wg-peer.lock
+flock -x 9
+peers=$(wg show wg-rp allowed-ips)
+if echo "$peers" | awk -v ip="$2/32" -v key="$3" '($2==ip && $1!=key)||($1==key && $2!=ip){bad=1} END{exit !bad}';then exit 1;fi
+case $1 in
+add) wg set wg-rp peer "$3" allowed-ips "$2/32";;
+remove) wg set wg-rp peer "$3" remove;;
+*) exit 1;;
+esac
+wg-quick save wg-rp

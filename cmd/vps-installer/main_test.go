@@ -44,9 +44,21 @@ func TestRestoreInterrupted(t *testing.T) {
 }
 
 func TestScripts(t *testing.T) {
-	for _, s := range []string{inspect, systemScript, databaseScript, releaseScript, servicesScript, asService(servicesScript)} {
+	for _, s := range []string{inspect, systemScript, databaseScript, tunnelScript, edgeScript, releaseScript, servicesScript, asService(servicesScript)} {
 		if b, err := exec.Command("bash", "-n", "-c", s).CombinedOutput(); err != nil {
 			t.Fatalf("%v %s", err, b)
 		}
+	}
+}
+
+func TestPrivateAndTunnel(t *testing.T) {
+	t.Setenv("VPS_PRIVATE_IP", "192.168.10.1")
+	_, ip, e := addresses(vps.Job{IP: "192.168.10.2"})
+	if e != nil || ip != "192.168.10.2" {
+		t.Fatal(ip)
+	}
+	q := queue{jobs: map[string]vps.Job{"one": {Tunnel: "10.50.0.2"}}}
+	if q.freeIP() != "10.50.0.3" || wgKey("bad") {
+		t.Fatal("tunnel")
 	}
 }

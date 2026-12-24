@@ -17,3 +17,9 @@ Il servizio supporta Ubuntu Server 24.04 dedicato con accesso APT, systemd utent
 ## 4. Distribuzione
 
 `VPS_HOME` indica la directory del centrale con control, release.pub.pem, distribution-N.json e bin (shop-release, shop-module, shop-node e node-22.24.0). I due host devono avere la stessa architettura. Il servizio blocca release in aggiornamento, controlla il registro dei moduli e trasferisce via SSH la directory attiva con feed e firma. La VPS verifica la firma prima della migrazione del database vuoto e registra la versione tramite shop-release adopt. Non vengono copiati database, configurazioni, token o credenziali dei negozi. I soli moduli ammessi sono configuratore, catalogo centrale, Stripe e PayPal. I worker dei moduli abilitati, il server, la coda, lo scheduler e SSR sono servizi systemd dell’utente. Il nodo è pronto a livello applicativo solo dopo le sonde HTTP e la verifica del socket.
+
+## 5. Rete e TLS
+
+Su rete privata impostare VPS_PRIVATE_IP sull’installatore con l’IP del centrale. Per una destinazione pubblica servono WireGuard e un hub dedicato wg-rp su 10.50.0.1/24, VPS_WG_PUBLIC e VPS_WG_ENDPOINT (IPv4:porta), chiave e porta UDP dell’hub. Predisporre /usr/local/sbin/rp-wg-peer da scripts/rp-wg-peer con proprietario root, permessi 0755 e sudo non interattivo limitato a questo comando. Riservare il segmento al gestore. La VPS usa solo la rotta per l’hub. Il pannello non modifica il default gateway.
+
+Il nodo genera la chiave TLS in locale. Il centrale usa edge/tls/{ca.pem,issuer.key,node.ext} per il certificato della rete privata. Le estensioni devono includere i SAN previsti e CA:FALSE. L’accesso applicativo su 18444 richiede PROXY, TLS e IP del coordinatore. La CA di laboratorio vale per i domini di preview. Prima di servire domini pubblici predisporre certificati pubblicamente attendibili, DNS e rinnovo. La configurazione Nginx del centrale deve includere anche i nuovi indirizzi nel controllo dei domini ammessi.

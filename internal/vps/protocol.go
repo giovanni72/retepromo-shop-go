@@ -18,8 +18,8 @@ type Request struct {
 	Secret      string `json:"secret"`
 }
 type Job struct {
-	ID, IP, User, Fingerprint, State, Step string
-	Port, Done, Total                      int
+	ID, IP, User, Fingerprint, State, Step, Tunnel string
+	Port, Done, Total                              int
 }
 type Result struct {
 	Jobs        map[string]Job `json:"jobs"`
