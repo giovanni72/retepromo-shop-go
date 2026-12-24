@@ -26,9 +26,9 @@ unit shop-queue "$PWD/control/current/bin/retepromo queue:work"
 unit shop-schedule "$PWD/control/current/bin/retepromo schedule:work"
 units=(rp-shop-ssr rp-shop-queue rp-shop-schedule rp-shop-web)
 enabled=$(python3 -c 'import json;print(" ".join(m["id"] for m in json.load(open("modules/registry.json")) if m["enabled"] and m["id"] in ("product-configurator","central-catalog","payment-paypal","stripe")))')
-for id in $enabled;do
+for id in product-configurator central-catalog payment-paypal stripe;do
     unit "module-$id" "$PWD/bin/shop-module run --root $PWD/modules --id $id --release-root $PWD/control"
-    units+=("rp-module-$id")
+    if [[ " $enabled " == *" $id "* ]];then units+=("rp-module-$id");fi
 done
 systemctl --user daemon-reload
 systemctl --user enable --now "${units[@]}"

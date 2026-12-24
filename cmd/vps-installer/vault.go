@@ -12,6 +12,9 @@ import (
 	"strings"
 )
 
+//go:embed escrow.sh
+var escrowScript string
+
 //go:embed vault.sh
 var vaultScript string
 
@@ -47,12 +50,12 @@ func configureVault(c *ssh.Client, j vps.Job) error {
  GlobalKnownHostsFile /dev/null
 CONFIG
 backup_node=` + j.ID + "\n"
-	sealed, err := run(c, j.User, asService(conf+"{\n"+vaultScript+"\n} >&2\ntar -cf - store.env shops.env vault/password | age -a -r "+fields[4]), bytes.NewReader(key))
+	sealed, err := run(c, j.User, asService(conf+"{\n"+vaultScript+"\n} >&2\nrecipient="+fields[4]+"\n"+escrowScript), bytes.NewReader(key))
 	if err != nil || !strings.HasPrefix(sealed, "-----BEGIN AGE ENCRYPTED FILE-----") {
 		return errors.New("vault escrow")
 	}
-	if err = os.WriteFile(path+".tmp", []byte(sealed+"\n"), 0600); err != nil {
+	if err = os.WriteFile(profile(j)+".age.tmp", []byte(sealed+"\n"), 0600); err != nil {
 		return err
 	}
-	return os.Rename(path+".tmp", path+".age")
+	return os.Rename(profile(j)+".age.tmp", profile(j)+".age")
 }

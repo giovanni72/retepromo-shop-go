@@ -117,9 +117,12 @@ func (q *queue) start(c *ssh.Client, r vps.Request) vps.Result {
 		}
 		j.Retiring = true
 		plan = retirement
-	} else if q.running != "" || exists && (j.Retiring || j.IP != r.IP || j.Port != r.Port || j.User != r.User || j.Fingerprint != r.Fingerprint || j.State != "paused") {
+	} else if q.running != "" || exists && (!canResume(j, r)) {
 		c.Close()
 		return vps.Result{Error: "busy"}
+	}
+	if exists && r.Action == "install" {
+		j.IP = r.IP
 	}
 	if !exists {
 		j = vps.Job{ID: id, IP: r.IP, User: r.User, Port: r.Port, Fingerprint: r.Fingerprint}
@@ -208,4 +211,18 @@ func (q *queue) pauseAfterStep(id string) vps.Result {
 	}
 	q.pause = true
 	return vps.Result{Info: id}
+}
+
+// connect has already pinned the host key. After gateway publication the IP
+// also identifies a route and can no longer be changed by simply resuming.
+func canResume(j vps.Job, r vps.Request) bool {
+	if j.Retiring || j.Port != r.Port || j.User != r.User || j.Fingerprint != r.Fingerprint || j.State != "paused" {
+		return false
+	}
+	if j.IP == r.IP {
+		return true
+	}
+	old, e1 := netip.ParseAddr(j.IP)
+	next, e2 := netip.ParseAddr(r.IP)
+	return e1 == nil && e2 == nil && old.IsPrivate() == next.IsPrivate() && j.Done < 7 && r.Confirm == j.ID && j.ID != ""
 }

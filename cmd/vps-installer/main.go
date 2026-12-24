@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -194,6 +195,10 @@ func main() {
 		return
 	}
 	path := os.Getenv("VPS_INSTALLER_SOCKET")
+	dir := os.Getenv("VPS_PROFILES")
+	if !filepath.IsAbs(dir) || strings.ContainsAny(dir, " \n\t%") || os.MkdirAll(dir, 0700) != nil {
+		panic("invalid profile directory")
+	}
 	if path == "" || os.Getenv("VPS_TARGETS") == "" {
 		panic("missing installer configuration")
 	}

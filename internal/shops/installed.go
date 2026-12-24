@@ -60,6 +60,11 @@ func (n *Network) WatchInstalled(dir string) {
 			if n.activePeers()[id].Alias == id {
 				continue
 			}
+			var status string
+			queryErr := n.registry.QueryRow(n.life, "SELECT status FROM managed_nodes WHERE id=$1", id).Scan(&status)
+			if status == "disabled" || queryErr != nil && !errors.Is(queryErr, pgx.ErrNoRows) {
+				continue
+			}
 			raw, e := os.ReadFile(file)
 			if e != nil || !g.attach(id, string(raw)) {
 				continue
@@ -69,20 +74,12 @@ func (n *Network) WatchInstalled(dir string) {
 				p.Socket = filepath.Join(dir, id+".sock")
 				p.Config = ""
 			}
-			var status string
-			e = n.registry.QueryRow(n.life, "SELECT status FROM managed_nodes WHERE id=$1", id).Scan(&status)
-			switch {
-			case errors.Is(e, pgx.ErrNoRows):
+			if errors.Is(queryErr, pgx.ErrNoRows) {
 				if n.changeMembership(n.life, id, id, 0, true, p, false) != nil {
 					g.installed.Delete(id)
 					continue
 				}
-			case e != nil:
-				continue
-			case status == "disabled":
-
-				continue
-			default:
+			} else {
 				n.membership.Lock()
 				active := maps.Clone(n.activePeers())
 				active[id] = p
@@ -145,7 +142,11 @@ func (n *Network) DisconnectLost(ctx context.Context, id string) bool {
 	if !strings.HasPrefix(id, "vps-") || !nodeAlias.MatchString(id) {
 		return false
 	}
-	if n.Detached(ctx, id) {
+	var lost bool
+	if n.registry.QueryRow(ctx, "SELECT status='disabled' AND 'lost'=ANY(alerts) FROM managed_nodes WHERE id=$1", id).Scan(&lost) != nil {
+		return false
+	}
+	if lost || n.Detached(ctx, id) {
 		return true
 	}
 	p := n.activePeers()[id]

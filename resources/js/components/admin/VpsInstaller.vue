@@ -27,6 +27,7 @@ type Health = {
     Domain: string;
     Internal: string | null;
     Expires: string | null;
+    Escrow: string | null;
     Registry: string | null;
 };
 type Result = {
@@ -93,14 +94,17 @@ watch(open, (v) => {
     }
 });
 onUnmounted(() => window.clearInterval(timer));
+const resuming = ref<Job>();
 function resume(j: Job) {
     reset();
     target.value = { ip: j.IP, user: j.User, port: j.Port };
     fingerprint.value = j.Fingerprint;
     info.value = j.ID;
     if (j.Retiring || j.State === 'done') retire.value = j.ID;
+    else if (j.Done < 7) resuming.value = j;
 }
 function reset() {
+    resuming.value = undefined;
     operation.value = '';
     selected.value = undefined;
     pause.value = '';
@@ -134,7 +138,7 @@ async function submit() {
             password: password.value,
             request: {
                 action,
-                confirm: pause.value || confirmation.value,
+                confirm: pause.value || confirmation.value || resuming.value?.ID,
                 ...target.value,
                 fingerprint: selected.value?.Fingerprint ?? fingerprint.value,
                 secret: secret.value,
@@ -229,6 +233,12 @@ async function submit() {
                                 <span v-if="j.health.RepositoryError">· {{ tr('Backup failed') }}</span>
                             </dd>
                         </div>
+                        <div>
+                            <dt>{{ tr('Encrypted key copy verified') }}</dt>
+                            <dd :class="j.health.Escrow ? 'text-emerald-700' : 'text-red-700'">
+                                {{ stamp(j.health.Escrow) }}
+                            </dd>
+                        </div>
                     </dl>
                 </div>
                 <details v-if="j.History?.length">
@@ -277,13 +287,19 @@ async function submit() {
                 >{{
                     operation === 'reconnect'
                         ? tr('Reconnect node')
-                        : tr('Revoke local access only. Remote services may still be running.')
+                        : operation === 'lost'
+                          ? tr(
+                                'Stop routing all shops on this node and revoke access. Reservations are retained. Remote services may still be running.',
+                            )
+                          : tr('Revoke local access only. Remote services may still be running.')
                 }}
                 {{ selected.ID }}<input v-model="confirmation" class="form-field" :pattern="selected.ID" required
             /></label>
             <p v-else-if="pause">{{ pause }}</p>
             <fieldset v-else :disabled="busy || !!fingerprint" class="grid gap-3 sm:grid-cols-3">
-                <label>{{ tr('IP address') }}<input class="form-field" v-model.trim="target.ip" required /></label>
+                <label v-if="!resuming"
+                    >{{ tr('IP address') }}<input class="form-field" v-model.trim="target.ip" required
+                /></label>
                 <label
                     >{{ tr('SSH port')
                     }}<input class="form-field" v-model.number="target.port" type="number" min="1" max="65535" required
@@ -293,6 +309,15 @@ async function submit() {
                     }}<input class="form-field" v-model.trim="target.user" autocomplete="off" required
                 /></label>
             </fieldset>
+            <label v-if="resuming"
+                >{{ tr('IP address')
+                }}<input
+                    class="form-field"
+                    v-model.trim="target.ip"
+                    :disabled="busy"
+                    @input="confirmed = false"
+                    required
+            /></label>
             <template v-if="fingerprint">
                 <code class="break-all">{{ fingerprint }}</code>
                 <label

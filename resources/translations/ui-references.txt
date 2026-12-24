@@ -3300,6 +3300,9 @@
   "Enabled languages": [
     "resources/js/pages/Admin/Setup.vue"
   ],
+  "Encrypted key copy verified": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "End": [
     "resources/js/components/admin/BackupReports.vue",
     "resources/js/pages/Admin/Content/Popups.vue"
@@ -9203,6 +9206,9 @@
   "Stock not managed": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Catalog/Variants.vue"
+  ],
+  "Stop routing all shops on this node and revoke access. Reservations are retained. Remote services may still be running.": [
+    "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Store": [
     "resources/js/components/admin/NetworkBackup.vue",

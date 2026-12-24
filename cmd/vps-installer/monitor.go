@@ -43,6 +43,10 @@ func probe(parent context.Context, j vps.Job) vps.Health {
 	ctx, cancel := context.WithTimeout(parent, 15*time.Second)
 	defer cancel()
 	h := vps.Health{Checked: time.Now().UTC()}
+	if info, err := os.Stat(profile(j) + ".age"); err == nil && info.Size() > 0 {
+		confirmed := info.ModTime().UTC()
+		h.Escrow = &confirmed
+	}
 	if domain := os.Getenv("VPS_PUBLIC_TLS_" + strings.ReplaceAll(j.IP, ".", "_")); domain != "" {
 		h.Domain = domain
 		h.Expires = certificate(ctx, j.IP, domain)

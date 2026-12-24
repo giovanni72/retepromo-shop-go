@@ -116,6 +116,10 @@ func (g *Gateway) update(domain, old, next string) error {
 	default:
 		return errRoute
 	}
+	return g.replace(raw, []byte(conf))
+}
+func (g *Gateway) replace(raw, conf []byte) error {
+	var e error
 	if e = saveMap(g.Path+".previous", raw); e != nil {
 		return e
 	}
@@ -198,4 +202,43 @@ func (g *Gateway) Assigned(domain, source string) bool {
 		return count == 0
 	}
 	return count == 1 && g.Has(source) && strings.Contains(string(raw), key+g.address(source)+";\n")
+}
+
+// Withdraw all routes in one reload, including any route missing from inventory.
+func (g *Gateway) withdraw(id string) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	addr := g.address(id)
+	if addr == "" || id == "local" || !filepath.IsAbs(g.Path) || !filepath.IsAbs(g.Reload) {
+		return errRoute
+	}
+	raw, err := os.ReadFile(g.Path)
+	if err != nil {
+		return err
+	}
+	before, after, ok := strings.Cut(string(raw), "\n}\nserver {")
+	if !ok {
+		return errRoute
+	}
+	kept := []string{}
+	for _, line := range strings.Split(before, "\n") {
+		if strings.HasSuffix(line, " "+addr+";") {
+			fields := strings.Fields(line)
+			if len(fields) != 2 || fields[0] == "default" || line != "    "+fields[0]+" "+addr+";" {
+				return errRoute
+			}
+			continue
+		}
+		kept = append(kept, line)
+	}
+	next := strings.Join(kept, "\n") + "\n}\nserver {" + after
+	for _, field := range strings.Fields(next) {
+		if strings.Trim(field, ";\\\"'") == addr {
+			return errRoute
+		}
+	}
+	if string(raw) == next {
+		return g.reload()
+	}
+	return g.replace(raw, []byte(next))
 }

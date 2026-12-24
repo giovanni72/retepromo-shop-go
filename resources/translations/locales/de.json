@@ -1,4 +1,6 @@
 {
+    "Encrypted key copy verified": "Verschlüsselte Schlüsselkopie geprüft",
+    "Stop routing all shops on this node and revoke access. Reservations are retained. Remote services may still be running.": "Verkehr zu allen Shops dieses Knotens stoppen und Zugriff entziehen. Zuordnungen bleiben erhalten. Remote-Dienste können weiterhin laufen.",
     "Mark node lost": "Knoten als verloren markieren",
     "Reconnect node": "Knoten erneut verbinden",
     "Cancel installation": "Installation abbrechen",

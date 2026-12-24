@@ -115,7 +115,7 @@ func (n *Network) changeMembership(ctx context.Context, id, name string, cents i
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	var r Reply
-	if !g.unused(id) {
+	if !lost && !g.unused(id) {
 		return ErrNode
 	}
 	if !lost {
@@ -132,8 +132,8 @@ func (n *Network) changeMembership(ctx context.Context, id, name string, cents i
 	defer c.Close(context.Background())
 	var busy bool
 	err = c.QueryRow(ctx, `SELECT EXISTS(SELECT FROM public.managed_shops WHERE node_id=$1)
- OR EXISTS(SELECT FROM public.managed_placements WHERE node_id=$1)
- OR EXISTS(SELECT FROM public.managed_transfers WHERE (source=$1 OR target=$1) AND (step<>'done' OR cleanup_at IS NOT NULL))`, id).Scan(&busy)
+ OR ($2=false AND EXISTS(SELECT FROM public.managed_placements WHERE node_id=$1))
+ OR EXISTS(SELECT FROM public.managed_transfers WHERE (source=$1 OR target=$1) AND (step<>'done' OR cleanup_at IS NOT NULL))`, id, lost).Scan(&busy)
 	if err != nil || busy {
 		return ErrNode
 	}
@@ -141,13 +141,20 @@ func (n *Network) changeMembership(ctx context.Context, id, name string, cents i
 		tag, err := c.Exec(ctx, `INSERT INTO public.managed_nodes(id,name,monthly_cents,release,last_seen,free_mib,db_budget,max_shops,resources,backups)
  VALUES($1,$2,$3,$4,now(),$5,$6,$7,$8,$9)
  ON CONFLICT(id) DO UPDATE SET status='active',name=excluded.name,monthly_cents=excluded.monthly_cents,release=excluded.release,last_seen=now(),free_mib=excluded.free_mib,db_budget=excluded.db_budget,max_shops=excluded.max_shops,resources=excluded.resources,backups=excluded.backups
- WHERE managed_nodes.status='disabled'`, id, name, cents, r.Release, r.FreeMiB, r.Budget, r.MaxShops, r.Resources, r.Backups)
+ WHERE managed_nodes.status='disabled' AND NOT ('lost'=ANY(managed_nodes.alerts))`, id, name, cents, r.Release, r.FreeMiB, r.Budget, r.MaxShops, r.Resources, r.Backups)
 		if err != nil || tag.RowsAffected() != 1 {
 			return ErrNode
 		}
 		active[id] = p
 	} else {
-		tag, err := c.Exec(ctx, `UPDATE public.managed_nodes SET status='disabled',last_seen=NULL,domains='{}',inventory='[]',alerts='{}' WHERE id=$1 AND status<>'disabled'`, id)
+		query := `UPDATE public.managed_nodes SET status='disabled',last_seen=NULL,domains='{}',inventory='[]',alerts='{}' WHERE id=$1 AND status<>'disabled'`
+		if lost {
+			if g.withdraw(id) != nil {
+				return ErrNode
+			}
+			query = `UPDATE public.managed_nodes SET status='disabled',last_seen=NULL,alerts=ARRAY['lost'] WHERE id=$1 AND status<>'disabled'`
+		}
+		tag, err := c.Exec(ctx, query, id)
 		if err != nil || tag.RowsAffected() != 1 {
 			return ErrNode
 		}

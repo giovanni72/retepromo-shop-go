@@ -22,3 +22,5 @@ du -sh sealed-*
 SERVER
 vm "$node" 'sudo sed -i "/^restic forget /d" /home/retepromo/.local/share/rp-shop/vault/check'
 orb stop vps-keys
+vm "$backup" 'sudo cat /var/lib/rp-safe/keys.age' |
+ vm "$hub" 'sudo install -o rpinstall -m600 /dev/stdin /var/lib/rp-installer/profiles/vps-cc681b569559.age'

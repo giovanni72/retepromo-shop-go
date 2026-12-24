@@ -39,3 +39,19 @@ func TestLocalRevocation(t *testing.T) {
 		}
 	}
 }
+func TestChangedAddressResume(t *testing.T) {
+	j := vps.Job{State: "paused", ID: "test", IP: "10.1.1.2", Fingerprint: "host", Done: 6}
+	r := vps.Request{Confirm: j.ID, IP: "10.1.1.3", Fingerprint: j.Fingerprint}
+	if !canResume(j, r) {
+		t.Fatal("pinned host")
+	}
+	r.IP = "192.0.2.3"
+	if canResume(j, r) {
+		t.Fatal("changed network class")
+	}
+	r.IP = "10.1.1.3"
+	j.Done = 7
+	if canResume(j, r) {
+		t.Fatal("gateway")
+	}
+}

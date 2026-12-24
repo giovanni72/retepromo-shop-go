@@ -46,7 +46,7 @@ func TestRestoreInterrupted(t *testing.T) {
 }
 
 func TestScripts(t *testing.T) {
-	for _, s := range []string{inspect, retireScript, systemScript, databaseScript, tunnelScript, edgeScript, releaseScript, servicesScript, asService(servicesScript)} {
+	for _, s := range []string{inspect, escrowScript, vaultScript, supervisorScript, catalogScript, retireScript, systemScript, databaseScript, tunnelScript, edgeScript, releaseScript, servicesScript, asService(servicesScript)} {
 		if b, err := exec.Command("bash", "-n", "-c", s).CombinedOutput(); err != nil {
 			t.Fatalf("%v %s", err, b)
 		}

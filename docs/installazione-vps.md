@@ -28,7 +28,7 @@ Il nodo genera la chiave TLS in locale. Il centrale usa edge/tls/{ca.pem,issuer.
 
 ## 6. Registrazione e monitoraggio
 
-Impostare VPS_PROFILES sul web e sull’installatore alla stessa directory privata assoluta, ad esempio `$VPS_HOME/installer/profiles`. Configurare il gateway con almeno local e impostare VPS_TLS_NAME e SSL_CERT_FILE sull’installatore per la verifica TLS. Nella preview si usa retepromo.localhost. La chiave SSH operativa nuova è limitata all’IP del centrale e al comando shop-node. Il profilo viene pubblicato solo dopo le sonde TLS e SSH. Il centrale acquisisce i profili ogni quattro secondi, verifica release, inventario e registro, poi conferma al servizio e attiva le sonde periodiche. Non serve riavviare il web per aggiungere una VPS. Nome iniziale e alias derivano dall’impronta, canone iniziale zero modificabile nelle impostazioni.
+Usare VPS_PROFILES=/var/lib/rp-installer/profiles nell’installatore e VPS_PROFILES=/run/rp-installer nel processo web. Il servizio pubblica qui i socket tramite VPS_BRIDGES. Configurare il gateway con almeno local e impostare VPS_TLS_NAME e SSL_CERT_FILE sull’installatore per la verifica TLS. Nella preview si usa retepromo.localhost. La chiave SSH operativa nuova è limitata all’IP del centrale e al comando shop-node. Il profilo viene pubblicato solo dopo le sonde TLS e SSH. Il centrale acquisisce i profili ogni quattro secondi, verifica release, inventario e registro, poi conferma al servizio e attiva le sonde periodiche. Non serve riavviare il web per aggiungere una VPS. Nome iniziale e alias derivano dall’impronta, canone iniziale zero modificabile nelle impostazioni.
 
 Nel laboratorio il reload Nginx genera allowed.next eseguendo scripts/rp-gateway-allowed dalla directory edge, prima del controllo e del reload già presenti. Il file legge gli indirizzi statici e quelli installati senza aggiungere domini finché non esiste la relativa assegnazione.
 
@@ -38,26 +38,28 @@ Il pulsante di sospensione interrompe la sequenza dopo l’operazione corrente. 
 
 ## 8. Attivazione del centrale e collaudo
 
-Nella vecchia preview il servizio usava lo stesso utente del web. Per nuove installazioni utilizzare la unità di sistema isolata. Compilare i comandi Go per il sistema e l’architettura Linux della macchina. Installare vps-installer e shop-node in ~/.local/share/rp-shop/bin con permessi 0700. Il servizio di installazione è distribuito separatamente dalla release web. Copiare scripts/rp-vps-installer.service in ~/.config/systemd/user e scripts/rp-installer-web.conf in ~/.config/systemd/user/rp-shop-web.service.d/installer.conf. Creare la directory installer sotto VPS_HOME con permessi 0700 e il suo installer.env con permessi 0600. Esempio per rete privata, da adattare con i propri indirizzi e percorsi assoluti.
+Predisporre account e directory secondo la [procedura isolata](continuita-24.md). Installare il binario Linux vps-installer in /usr/local/libexec/rp-installer, la unità scripts/rp-installer-system.service come /etc/systemd/system/rp-installer.service e il drop-in scripts/rp-installer-system.conf sul web. Per il catalogo predisporre anche /run/rp-catalog con tmpfiles. Esempio di /etc/rp-installer.env riservato a root per laboratorio privato
 
 ```ini
 VPS_TARGETS=192.168.10.3/32
 VPS_PRIVATE_IP=192.168.10.1
 VPS_TLS_NAME=retepromo.localhost
 VPS_ORIGIN=http://localhost:8000
-SSL_CERT_FILE=/home/operatore/.local/share/rp-shop/edge/tls/preview-trust.pem
+SSL_CERT_FILE=/var/lib/rp-installer/app/edge/tls/preview-trust.pem
 ```
 
 Dopo aver predisposto gateway, certificati e strumenti descritti sopra, eseguire sul centrale
 
 ```sh
 systemctl --user daemon-reload
-systemctl --user enable --now rp-vps-installer
+sudo systemctl daemon-reload
+sudo systemctl enable --now rp-installer
 systemctl --user restart rp-shop-web
-systemctl --user is-active rp-vps-installer rp-shop-web
+systemctl is-active rp-installer
+systemctl --user is-active rp-shop-web
 ```
 
-Per una nuova destinazione fuori dalle reti già consentite, aggiornare VPS_TARGETS e riavviare rp-vps-installer senza lavori in corso. Nel pannello usare normalmente la password SSH o la chiave privata. È disponibile anche un profilo opzionale per una singola macchina. Impostare VPS_BOOTSTRAP_KEY sul percorso privato della chiave temporanea, VPS_BOOTSTRAP_TARGET su utente@IPv4:porta e VPS_BOOTSTRAP_PIN sull’impronta Ed25519 completa con prefisso SHA256. Usare il valore riservato `@profile` nel campo password SSH. Un profilo assente o diverso viene rifiutato. A fine prova revocare la chiave sulla VPS, rimuovere chiave locale e tre variabili e riavviare il servizio. Il profilo operativo shop-node rimane indipendente.
+Per una nuova destinazione fuori dalle reti già consentite, aggiornare VPS_TARGETS e riavviare rp-installer senza lavori in corso. Nel pannello usare normalmente la password SSH o la chiave privata. È disponibile anche un profilo opzionale per una singola macchina. Impostare VPS_BOOTSTRAP_KEY sul percorso privato della chiave temporanea, VPS_BOOTSTRAP_TARGET su utente@IPv4:porta e VPS_BOOTSTRAP_PIN sull’impronta Ed25519 completa con prefisso SHA256. Usare il valore riservato `@profile` nel campo password SSH. Un profilo assente o diverso viene rifiutato. A fine prova revocare la chiave sulla VPS, rimuovere chiave locale e tre variabili e riavviare il servizio. Il profilo operativo shop-node rimane indipendente.
 
 ### Esito OrbStack del 24 dicembre 2026
 
