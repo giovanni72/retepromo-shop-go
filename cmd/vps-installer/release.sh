@@ -2,7 +2,11 @@ exec 8>install.lock
 flock -n 8
 mkdir -p -m700 control/backups
 if [ -e control/activation.json ]; then
-    bin/shop-release deployment-status --root "$PWD/control" | grep -q "$expected"
+    # SSH must finish copying stdin before the remote command returns.
+    cat >/dev/null
+    bin/shop-release deployment-status --root "$PWD/control" | python3 -c 'import json,sys
+state=json.load(sys.stdin)
+sys.exit(0 if not state["fenced"] and state["active"]["feed_sha256"]==sys.argv[1] else 1)' "$expected"
     exit 0
 fi
 tar --same-permissions --no-same-owner -xf -
