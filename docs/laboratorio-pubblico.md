@@ -11,3 +11,11 @@ Collaudo del 24 dicembre 2026 superato su vps-internet, vps-backup e vps-node-4-
 Installare nftables e dnsmasq-base sul router, nftables e openssh-server sul nodo, dnsutils sul centrale. Lanciare `bash scripts/public-lab/network.sh` dopo la creazione e dopo ogni riavvio del router o del centrale. Il DNS è consultato esplicitamente, senza cambiare il resolver del Mac. La sola rotta 192.0.2.10/32 sul centrale punta al router. Per rimuoverla usare `sudo ip route del 192.0.2.10/32 via IP_ROUTER` su quel centrale. L'indirizzo di documentazione non viene pubblicato su Internet.
 
 Il router traduce le richieste del centrale su 22, 80 e 443 e blocca altri inoltri. Sul nodo il filtro di ingresso persistente accetta il router su tali porte, l'hub tramite rp-node su 22 e 18444 e le risposte a connessioni avviate dal nodo. Il test eseguito due volte ha verificato DNS, banner SSH via NAT e blocco della connessione SSH diretta. Il controllo finale delle regole ha rilevato una sola traduzione di destinazione.
+
+## 3. WireGuard
+
+Riservare 10.50.0.0/24 e UDP 51820 al laboratorio. Installare wireguard-tools e nftables sul centrale. Eseguire `bash scripts/public-lab/hub.sh` anche dopo ogni riavvio del centrale, con le VM di laboratorio accese. Il filtro consente l'ingresso UDP al solo nodo pubblico e blocca connessioni originate dal tunnel verso il centrale. Non usare l'hub su una macchina con una configurazione wg-rp preesistente.
+
+Per il primo nodo su hub vuoto, con servizio installatore inattivo fra i lavori, eseguire `bash scripts/public-lab/bootstrap.sh`. Verificare l'impronta da OrbStack. Usare 192.0.2.10, porta 22, giovanni e @profile. Il profilo è temporaneo e sostituisce le destinazioni durante la prova. Consente solo gli script esatti della release corrente da un solo indirizzo per due ore. Dopo 8/8 eseguire `bash scripts/public-lab/end-bootstrap.sh`. La chiave applicativa opera solo tramite tunnel.
+
+Sul laboratorio il servizio ha completato il lavoro dopo una ripresa al gateway. Il peer attende ora un handshake prima di confermare l'aggiunta. Dopo il riavvio del nodo verificare la disponibilità asincrona con `bash scripts/public-lab/test-tunnel.sh`. Test riuscito con risposta TLS via 10.50.0.2, timeout durante l'interruzione e risposta valida dopo il ripristino. Le credenziali iniziali sono state revocate.

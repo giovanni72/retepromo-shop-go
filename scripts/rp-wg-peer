@@ -16,3 +16,13 @@ remove) wg set wg-rp peer "$3" remove;;
 *) exit 1;;
 esac
 wg-quick save wg-rp
+if [[ $1 == add ]]; then
+    # The node can send its first keepalive before the hub knows its key.
+    for attempt in {1..45}; do
+        if wg show wg-rp latest-handshakes | awk -v key="$3" -v now="$(date +%s)" '$1==key && $2>0 && now-$2<180 {ok=1} END{exit !ok}'; then
+            exit 0
+        fi
+        sleep 1
+    done
+    exit 1
+fi
