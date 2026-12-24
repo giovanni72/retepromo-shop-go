@@ -41,3 +41,11 @@ Con VPS_VAULTS configurato, prima dei servizi occorrono ID.key (chiave privata d
 ## 9. Catalogo dal centrale
 
 Attivare SHOPS_CATALOG_FEED e riservare /run/rp-catalog al web con gruppo condiviso col servizio. Indicare il medesimo percorso assoluto in SHOPS_CATALOG_FEED_SOCKET sul web e VPS_CATALOG_SOCKET su rpinstall. Sul nodo l'installazione configura un socket systemd privato e SHOPS_CATALOG_UPSTREAM. L'identità .catalog ha comando forzato senza shell, origine del centrale e ascolto remoto limitato a 127.0.0.1:18448. nftables consente connessioni soltanto a retepromo. Il centrale riapre il tunnel se cade. Il feed non espone operazioni di amministrazione. Sul laboratorio usare catalog.sh per adeguare il nodo esistente. Provati su OrbStack ascolto sul solo loopback e filtro per utente dopo il rifiuto dell'inoltro Unix diretto da parte di OpenSSH.
+
+## 10. Recupero da una copia automatica
+
+Laboratorio con una sola attività sintetica. Su vps-node-4-public installare automatic-timer.sh dopo la custodia. Il timer esegue un primo ciclo dopo 5 secondi, poi alle 02:45 locali. Ferma brevemente i processi di scrittura del negozio, esporta PostgreSQL 17, cifra ruoli e configurazioni con la chiave pubblica age e include media, moduli e release nel tag automatic-node. Mantiene i precedenti backup applicativi. Evitare la sovrapposizione con aggiornamenti e trasferimenti. Questo timer specifico per il laboratorio comporta una breve indisponibilità giornaliera.
+
+Creare vps-node-6-auto isolata, eseguire system.sh come root con node=recovery, quindi bash scripts/public-lab/automatic-restore.sh. Il ripristino seleziona solo automatic-node dalla copia protetta, verifica i file, usa la VM separata per la decifratura, confronta la chiave di distribuzione con quella fidata e avvia web e SSR su loopback senza code, scheduler o instradamento. Usare solo copie fidate, il ripristino importa ruoli SQL ed eseguibili. Non costituisce promozione automatica o failover.
+
+Esito OrbStack 24 dicembre. Snapshot 187dfdf8, 975 file verificati, 384 MiB ripristinati. Stesso prodotto RP-LAB-01, prezzo e ordine di 1250 centesimi, cliente di prova, riferimento ORD-2026-1 e SHA-256 immagine 431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460. Vetrina HTTP riuscita. Nessun uso del tag manuale lab-recovery.

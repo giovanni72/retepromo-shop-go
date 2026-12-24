@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source scripts/public-lab/orb.sh
-case "$1" in vps-node-4-public|vps-node-5-recovery) ;; *) exit 2;; esac
+case "$1" in vps-node-4-public|vps-node-5-recovery|vps-node-6-auto) ;; *) exit 2;; esac
 vm "$1" 'sudo bash -es' <<'GUEST'
 set -euo pipefail
 db=$(runuser -u postgres -- psql -d rpnode -Atc "select id from managed_shops where domain='ripristino-lab.localhost'")
