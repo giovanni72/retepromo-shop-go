@@ -26,6 +26,7 @@ cp -a home/retepromo/.config /home/retepromo/
 chown -R retepromo:retepromo /home/retepromo/.local /home/retepromo/.config
 cd "$root"
 runuser -u retepromo -- touch control/activation.lock
+runuser -u retepromo -- mkdir -m700 -p control/backups
 runuser -u retepromo -- bin/shop-release verify --directory "$(readlink -f control/current)" --key "$root/release.pub.pem" >/dev/null
 export XDG_RUNTIME_DIR=/run/user/$(id -u retepromo)
 svc(){ runuser -u retepromo -- env HOME=/home/retepromo XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" systemctl --user "$@"; }

@@ -1,5 +1,6 @@
 exec 8>install.lock
 flock -n 8
+mkdir -p -m700 control/backups
 if [ -e control/activation.json ]; then
     bin/shop-release deployment-status --root "$PWD/control" | grep -q "$expected"
     exit 0

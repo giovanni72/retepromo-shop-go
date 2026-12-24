@@ -51,3 +51,11 @@ Solo laboratorio dedicato. Le operazioni fermano i servizi e cambiano il peer. D
 5. failback.sh disabilita il tunnel di recupero, ferma la VM di riserva, riattiva la sorgente e ripristina il peer iniziale. Verificare di nuovo il sito e il profilo HTTPS. La VM di riserva conserva dati riservati e rimane spenta.
 
 Collaudo del 24 dicembre. Snapshot 89dacc36 con 510 file e circa 290 MiB. HTTP 502 a sorgente spenta e poi 200 sulla VM nuova. Tempo osservato dal comando di arresto completato alla risposta via gateway 99 secondi, incluso il primo tentativo senza lock. Chrome ha mostrato Laboratorio Ripristino. Il confronto dopo il ritorno alla sorgente è identico per modello, prezzo, cliente, riferimento ordine, totale e SHA-256 del PNG. Confermato 200 anche via HTTPS simulato. Il tempo osservato dipende dall'ambiente e dalle dimensioni dei dati.
+
+## 8. Aggiornamento e collaudo finale
+
+Per il nodo isolato eseguire `bash scripts/public-lab/release.sh DIRECTORY SEQUENZA DIGEST_FEED` con preview.tar.gz e distribution-N.json già firmati. Lo script controlla feed e release, rifiuta sequenze già attive e usa la procedura di attivazione con backup. L'installatore e il ripristino predispongono control/backups con permessi 0700. Il servizio installatore rimane un eseguibile separato sul centrale. Dopo la revoca del profilo iniziale la destinazione 192.0.2.10/32 resta ammessa. Per una futura dismissione occorre predisporre di nuovo un accesso SSH temporaneo autorizzato.
+
+Collaudo del 24 dicembre 2026. La preview 0.4.0-dev.332 è attiva su centrale, nodo 2 e nodo pubblico. Confrontato lo SHA-256 dei binari. Un secondo tentativo con la medesima sequenza è stato rifiutato prima del fermo. Test Go, vet, race dell'installatore, trasferimenti con PostgreSQL, TypeScript, traduzioni e lint superati. Rilettura Restic senza errori.
+
+In Chrome sulla 8000 controllati i tre nodi operativi, la nuova scheda con aggiornamento periodico, il registro verificato e le copie database e completa del negozio. Verifica integrità senza anomalie. La vetrina è tornata sul nodo pubblico, il negozio demo è rimasto sul centrale. La riserva è spenta. I servizi DNS e CA del router sono di laboratorio. Il rinnovo e il backup esterno sono attivati dagli script dedicati e non sono una configurazione universale del pannello per nuovi provider.
