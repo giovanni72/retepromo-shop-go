@@ -78,3 +78,22 @@ func TestRetireOnlyMatchingInstallation(t *testing.T) {
 		t.Fatal("another host")
 	}
 }
+
+func TestBootstrapProfileRequiresExactIdentity(t *testing.T) {
+	t.Setenv("VPS_BOOTSTRAP_PIN", "SHA256:test")
+	t.Setenv("VPS_BOOTSTRAP_TARGET", "ubuntu@192.168.10.3:22")
+	r := vps.Request{User: "ubuntu", Fingerprint: "SHA256:test"}
+	addr := "192.168.10.3:22"
+	if !matchesProfile(r, addr) || matchesProfile(r, "192.168.10.4:22") || matchesProfile(r, "192.168.10.3:2222") {
+		t.Fatal("endpoint mismatch")
+	}
+	r.User = "root"
+	if matchesProfile(r, addr) {
+		t.Fatal("user mismatch")
+	}
+	r.User = "ubuntu"
+	r.Fingerprint = "SHA256:other"
+	if matchesProfile(r, addr) {
+		t.Fatal("fingerprint mismatch")
+	}
+}

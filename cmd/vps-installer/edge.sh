@@ -25,7 +25,7 @@ http {
   deny all;
   set \$ok 0;
   if (\$host = \$ssl_server_name) { set \$ok 1; }
-  if (\$host = "\${host}.gw.localhost") { set \$ok 1; }
+  if (\$ssl_server_name = "\${host}.gw.localhost") { set \$ok 1; }
   if (\$ok = 0) { return 421; }
   add_header X-RetePromo-Node $node always;
   location / {
@@ -35,6 +35,7 @@ http {
    proxy_set_header X-Forwarded-Host "";
    proxy_set_header X-Forwarded-For "";
    proxy_set_header X-Real-IP "";
+   proxy_set_header Forwarded "";
    proxy_set_header X-Forwarded-Proto "";
    proxy_read_timeout 2100s;
    proxy_pass http://127.0.0.1:18081;

@@ -48,7 +48,23 @@ func connect(r vps.Request) (*ssh.Client, string, error) {
 		return nil
 	}}
 	if r.Action != "identify" {
-		if strings.HasPrefix(r.Secret, "-----BEGIN") {
+		if r.Secret == "@profile" {
+			if os.Getenv("VPS_BOOTSTRAP_KEY") == "" || !matchesProfile(r, addr) {
+				raw.Close()
+				return nil, "", errors.New("profile")
+			}
+			b, err := os.ReadFile(os.Getenv("VPS_BOOTSTRAP_KEY"))
+			if err != nil {
+				raw.Close()
+				return nil, "", err
+			}
+			signer, err := ssh.ParsePrivateKey(b)
+			if err != nil {
+				raw.Close()
+				return nil, "", err
+			}
+			config.Auth = []ssh.AuthMethod{ssh.PublicKeys(signer)}
+		} else if strings.HasPrefix(r.Secret, "-----BEGIN") {
 			key, err := ssh.ParsePrivateKey([]byte(r.Secret))
 			if err != nil {
 				raw.Close()
@@ -78,8 +94,29 @@ func run(c *ssh.Client, user, script string, input io.Reader) (string, error) {
 	if user != "root" {
 		prefix = "sudo -n "
 	}
-	data, err := session.Output(prefix + "bash -euo pipefail -c '" + strings.ReplaceAll(script, "'", "'\\''") + "'")
-	return strings.TrimSpace(string(data)), err
+	var out commandOutput
+	session.Stdout = &out
+	err = session.Run(prefix + "bash -euo pipefail -c '" + strings.ReplaceAll(script, "'", "'\\''") + "'")
+	if out.overflow {
+		return "", errors.New("SSH response too large")
+	}
+	return strings.TrimSpace(out.String()), err
+}
+
+// Drain stdout even after the limit so the remote process can terminate.
+type commandOutput struct {
+	strings.Builder
+	overflow bool
+}
+
+func (o *commandOutput) Write(p []byte) (int, error) {
+	if o.Len()+len(p) > 1<<20 {
+		o.overflow = true
+	}
+	if o.overflow {
+		return len(p), nil
+	}
+	return o.Builder.Write(p)
 }
 
 const inspect = `
@@ -163,4 +200,8 @@ func main() {
 		}
 		go serve(c)
 	}
+}
+
+func matchesProfile(r vps.Request, addr string) bool {
+	return r.Fingerprint != "" && os.Getenv("VPS_BOOTSTRAP_PIN") == r.Fingerprint && os.Getenv("VPS_BOOTSTRAP_TARGET") == r.User+"@"+addr
 }

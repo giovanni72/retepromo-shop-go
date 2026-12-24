@@ -8,7 +8,7 @@ Prima di inserire la password SSH o la chiave privata senza passphrase confronta
 
 ## 2. Processo e ripresa
 
-La verifica lascia la credenziale SSH nel modulo fino all’avvio. Il servizio mantiene la connessione per il lavoro in background e salva solo identità macchina, utente, avanzamento ed esito in `state/jobs.json` nella sua directory privata. Il pannello aggiorna lo stato ogni 3,5 secondi. Una sola installazione alla volta evita conflitti sul gateway. Se il processo si interrompe, riaprire il pannello e scegliere Riprendi installazione sulla stessa identità. Reinserire le credenziali. Il servizio riparte dal primo passo non completato. Il log systemd contiene soltanto identificativo e fase fallita. In questa fase il piano esegue la verifica SSH, le successive aggiungono le operazioni di installazione.
+La verifica lascia la credenziale SSH nel modulo fino all’avvio. Il servizio mantiene la connessione per il lavoro in background e salva solo identità macchina, utente, avanzamento ed esito in `state/jobs.json` nella sua directory privata. Il pannello aggiorna lo stato ogni 3,5 secondi. Una sola installazione alla volta evita conflitti sul gateway. Se il processo si interrompe, riaprire il pannello e scegliere Riprendi installazione sulla stessa identità. Reinserire le credenziali. Il servizio riparte dal primo passo non completato. In caso di errore il messaggio del servizio indica identificativo e fase fallita. Per gli errori APT consultare /opt/retepromo/install.log sulla VPS. Su rete privata il passo WireGuard è considerato completato senza creare un tunnel.
 
 ## 3. Sistema e registro
 
@@ -33,3 +33,32 @@ Nel laboratorio il reload Nginx genera allowed.next eseguendo scripts/rp-gateway
 ## 7. Sospensione, errori e dismissione
 
 Il pulsante di sospensione interrompe la sequenza dopo l’operazione corrente. Il registro mostra passaggi, orari UTC e fallimenti. In caso di errore correggere la causa sulla VPS, poi riprendere dallo stesso pannello. Un’interruzione conserva i dati già installati. La dismissione è disponibile per installazioni completate. Svuotare e scollegare il nodo con Rimuovi nodo prima di scegliere Disinstalla servizi VPS. Servono ID esatto, accesso SSH iniziale e conferma del proprietario. Il registro centrale deve confermare lo scollegamento e il database remoto deve essere privo di negozi e trasferimenti da completare. Vengono disabilitate e ritirate le unità dell’applicazione e revocati profilo, chiavi operative e peer del tunnel. Database, archivi, binari e pacchetti di sistema rimangono sulla VPS per un eventuale recupero. Nessuna eliminazione presso il provider.
+
+## 8. Attivazione del centrale e collaudo
+
+Sul centrale predisporre una volta il servizio sotto lo stesso utente del web nella distribuzione di preview. Compilare i comandi Go per il sistema e l’architettura Linux della macchina. Installare vps-installer e shop-node in ~/.local/share/rp-shop/bin con permessi 0700. Il servizio di installazione è distribuito separatamente dalla release web. Copiare scripts/rp-vps-installer.service in ~/.config/systemd/user e scripts/rp-installer-web.conf in ~/.config/systemd/user/rp-shop-web.service.d/installer.conf. Creare la directory installer sotto VPS_HOME con permessi 0700 e il suo installer.env con permessi 0600. Esempio per rete privata, da adattare con i propri indirizzi e percorsi assoluti.
+
+```ini
+VPS_TARGETS=192.168.10.3/32
+VPS_PRIVATE_IP=192.168.10.1
+VPS_TLS_NAME=retepromo.localhost
+VPS_ORIGIN=http://localhost:8000
+SSL_CERT_FILE=/home/operatore/.local/share/rp-shop/edge/tls/preview-trust.pem
+```
+
+Dopo aver predisposto gateway, certificati e strumenti descritti sopra, eseguire sul centrale
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now rp-vps-installer
+systemctl --user restart rp-shop-web
+systemctl --user is-active rp-vps-installer rp-shop-web
+```
+
+Per una nuova destinazione fuori dalle reti già consentite, aggiornare VPS_TARGETS e riavviare rp-vps-installer senza lavori in corso. Nel pannello usare normalmente la password SSH o la chiave privata. È disponibile anche un profilo opzionale per una singola macchina. Impostare VPS_BOOTSTRAP_KEY sul percorso privato della chiave temporanea, VPS_BOOTSTRAP_TARGET su utente@IPv4:porta e VPS_BOOTSTRAP_PIN sull’impronta Ed25519 completa con prefisso SHA256. Usare il valore riservato `@profile` nel campo password SSH. Un profilo assente o diverso viene rifiutato. A fine prova revocare la chiave sulla VPS, rimuovere chiave locale e tre variabili e riavviare il servizio. Il profilo operativo shop-node rimane indipendente.
+
+### Esito OrbStack del 24 dicembre 2026
+
+Preview firmata 0.4.0-dev.331, Ubuntu 24.04 arm64, rete privata. In Chrome sulla 8000 è stata verificata l’impronta tramite console indipendente. La chiave temporanea era limitata per origine, scadenza e comandi ammessi. La pausa indotta a 1/8 e il rifiuto del comando di trasferimento a 3/8 per una differenza nella quotatura del banco di prova hanno permesso di verificare la ripresa. Dopo aver allineato il comando ammesso, installazione conclusa a 8/8, tre nodi su tre raggiungibili. Sette servizi attivi, due moduli, risposta 200 con identità nodo via TLS e protocollo PROXY.
+
+La dismissione a nodo collegato è stata rifiutata. Dopo la rimozione dal registro attivo, dismissione conclusa a 2/2, sette unità ritirate, chiavi revocate, database conservato con 152 tabelle e zero negozi. Dopo il riavvio del servizio lo storico è rimasto disponibile e i due nodi originari sono risultati raggiungibili. La VM ritirata non è più una destinazione vuota. Nessuna prova sulla rete pubblica, nessuna assegnazione di negozi reali. Password e chiave incollata sono coperte dai test Go con server SSH locale. La prova browser usa il profilo temporaneo.
