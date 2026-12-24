@@ -16,7 +16,7 @@ import (
 func monitor(ctx context.Context) {
 	for {
 		for _, j := range jobs.list().Jobs {
-			if j.State != "done" || j.Tunnel == "" {
+			if j.State != "done" {
 				continue
 			}
 			status := probe(ctx, j)
@@ -40,8 +40,17 @@ func probe(parent context.Context, j vps.Job) vps.Health {
 		h.Domain = domain
 		h.Expires = certificate(ctx, j.IP, domain)
 	}
-	g := shops.Gateway{Addresses: map[string]string{j.ID: j.Tunnel + ":18444"}}
-	h.Reachable = g.Check(ctx, os.Getenv("VPS_TLS_NAME"), j.ID) == nil
+	_, host, e := addresses(j)
+	if e != nil {
+		return h
+	}
+	g := shops.Gateway{Addresses: map[string]string{j.ID: host + ":18444"}}
+	h.Internal, _ = g.Certificate(ctx, os.Getenv("VPS_TLS_NAME"), j.ID)
+	if h.Internal != nil && due(*h.Internal) && renew(ctx, j) == nil {
+		time.Sleep(300 * time.Millisecond)
+		h.Internal, _ = g.Certificate(ctx, os.Getenv("VPS_TLS_NAME"), j.ID)
+	}
+	h.Reachable = h.Internal != nil
 	if h.Reachable {
 		remote := shops.Remote{Alias: j.ID, Config: profile(j) + ".ssh"}
 		if reply, e := remote.Call(ctx, shops.Command{Action: "status"}, nil, nil); e == nil {

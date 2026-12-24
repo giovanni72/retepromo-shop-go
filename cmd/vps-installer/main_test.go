@@ -4,6 +4,7 @@ import (
 	"app/internal/vps"
 	"os/exec"
 	"testing"
+	"time"
 )
 
 func TestTarget(t *testing.T) {
@@ -109,5 +110,11 @@ func TestHealthOnlyForInstalledNodes(t *testing.T) {
 	q.jobs["node"] = vps.Job{State: "retired"}
 	if !snapshot.Health["node"].Reachable || len(q.list().Health) != 0 {
 		t.Fatal("stale health")
+	}
+}
+
+func TestRenewalWindow(t *testing.T) {
+	if !due(time.Now().Add(29*24*time.Hour)) || due(time.Now().Add(31*24*time.Hour)) {
+		t.Fatal("renewal window")
 	}
 }

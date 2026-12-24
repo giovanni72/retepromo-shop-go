@@ -31,7 +31,7 @@ func revoke(c *ssh.Client, j vps.Job) error {
 			return e
 		}
 	}
-	for _, suffix := range []string{".profile", ".profile.ready", ".ssh", ".hosts", ".key", ".key.pub"} {
+	for _, suffix := range []string{".profile", ".profile.ready", ".ssh", ".hosts", ".key", ".key.pub", ".renew", ".renew.pub"} {
 		if e := os.Remove(profile(j) + suffix); e != nil && !os.IsNotExist(e) {
 			return e
 		}

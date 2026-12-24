@@ -4726,6 +4726,9 @@
   "Internal Note on Confirmation": [
     "resources/js/pages/Admin/Orders/Show.vue"
   ],
+  "Internal TLS expiry": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "Internal addresses": [
     "resources/js/pages/Admin/Settings/Email.vue"
   ],

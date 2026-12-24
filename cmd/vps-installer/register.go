@@ -49,6 +49,15 @@ func register(c *ssh.Client, j vps.Job) error {
 	}
 	root := "/home/retepromo/.local/share/rp-shop"
 	entry := fmt.Sprintf("from=\"%s\",restrict,command=\"%s/bin/shop-node %s/shops/control.sock\" %s", hub, root, root, pub)
+	extra, e := renewalEntry(path, root, hub)
+	if e != nil {
+		return e
+	}
+	entry += extra
+	_, e = run(c, j.User, asService("cat >bin/renew;chmod 700 bin/renew"), strings.NewReader(renewScript))
+	if e != nil {
+		return e
+	}
 	_, e = run(c, j.User, asService(`mkdir -p "$HOME/.ssh";chmod 700 "$HOME/.ssh";cat >"$HOME/.ssh/authorized_keys"`), strings.NewReader(entry))
 	if e != nil {
 		return e

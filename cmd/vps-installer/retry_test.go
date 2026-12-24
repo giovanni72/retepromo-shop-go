@@ -24,7 +24,7 @@ echo '{"active":{"feed_sha256":"active"},"fenced":false,"previous":"old"}'
 	}
 	for _, expected := range []string{"active", "old"} {
 		payload := bytes.NewReader(make([]byte, 8<<20))
-		c := exec.Command("bash", "-euo", "pipefail", "-c", "expected="+expected+"\n"+releaseScript)
+		c := exec.Command("bash", "-euo", "pipefail", "-c", "command -v flock >/dev/null || flock(){ :; }\nexpected="+expected+"\n"+releaseScript)
 		c.Dir = dir
 		c.Stdin = payload
 		out, err := c.CombinedOutput()

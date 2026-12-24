@@ -25,10 +25,10 @@ type Job struct {
 	Port, Done, Total                              int
 }
 type Health struct {
-	Checked                    time.Time
-	Reachable, RepositoryError bool
-	Domain                     string
-	Expires, Registry          *time.Time
+	Checked                     time.Time
+	Reachable, RepositoryError  bool
+	Domain                      string
+	Internal, Expires, Registry *time.Time
 }
 type Result struct {
 	Health      map[string]Health `json:"health,omitempty"`

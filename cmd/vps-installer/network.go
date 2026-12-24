@@ -3,7 +3,7 @@ package main
 import (
 	"app/internal/vps"
 	"bytes"
-	"crypto/rand"
+	"context"
 	_ "embed"
 	"encoding/base64"
 	"errors"
@@ -12,8 +12,7 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
-	"path/filepath"
-	"strings"
+
 )
 
 //go:embed edge.sh
@@ -65,13 +64,7 @@ func edge(c *ssh.Client, j vps.Job) error {
 	if e != nil {
 		return e
 	}
-	tlsDir := filepath.Join(home(), "edge/tls")
-	var serial [16]byte
-	rand.Read(serial[:])
-	cmd := exec.Command("openssl", "x509", "-req", "-CA", "ca.pem", "-CAkey", "issuer.key", "-days", "90", "-set_serial", "0x"+fmt.Sprintf("%x", serial), "-subj", "/CN="+j.ID, "-extfile", "node.ext")
-	cmd.Dir = tlsDir
-	cmd.Stdin = strings.NewReader(csr)
-	cert, e := cmd.Output()
+	cert, e := sign(context.Background(), j.ID, csr)
 	if e != nil {
 		return e
 	}

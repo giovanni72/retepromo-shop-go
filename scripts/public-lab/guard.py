@@ -18,7 +18,7 @@ for name, script in commands.items():
             print(name, file=log, flush=True)
             result = subprocess.run(
                 ["/usr/bin/sudo", "-n", "/usr/bin/bash", "-euo", "pipefail", "-c", script],
-                stdin=None if name in {"release", "edge", "access"} else subprocess.DEVNULL,
+                stdin=None if name in {"release", "edge", "access", "renew"} else subprocess.DEVNULL,
             )
             sys.exit(result.returncode)
 sys.exit(1)

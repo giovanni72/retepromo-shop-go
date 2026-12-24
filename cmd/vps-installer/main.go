@@ -178,6 +178,18 @@ func serve(c net.Conn) {
 	}
 }
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "--renew" {
+		if err := jobs.load("state"); err != nil {
+			panic(err)
+		}
+		j := jobs.jobs[os.Args[2]]
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if j.State != "done" || j.ID != alias(j.Fingerprint) || renew(ctx, j) != nil {
+			panic("renewal refused")
+		}
+		return
+	}
 	path := os.Getenv("VPS_INSTALLER_SOCKET")
 	if path == "" || os.Getenv("VPS_TARGETS") == "" {
 		panic("missing installer configuration")

@@ -11,6 +11,7 @@ node='node='+id+'\n'
 m=dict(inspect=literal('main','const inspect = '),system=node+sh('system'),db=node+"origin='http://localhost:8000'\nenvironment=local\n"+sh('database'),arch='dpkg --print-architecture',release=svc(f'candidate=$PWD/control/releases/{directory}\nfeed=$PWD/distribution-{seq}.json\nchannel={channel}\nexpected={digest}\n'+sh('release')),services=node+svc(sh('services')),csr=svc(literal('network','asService(')),edge=svc('hub=10.50.0.1\naddress=10.50.0.2\n'+node+sh('edge')),host='cat /etc/ssh/ssh_host_ed25519_key.pub',access=svc(literal('register','asService(')),retire=node+sh('retire'))
 
 m['tunnel']=f'endpoint={endpoint}\npublic={key}\naddress=10.50.0.2\n'+sh('tunnel')
+m['renew']=svc('cat >bin/renew;chmod 700 bin/renew')
 m['peer']='wg pubkey </opt/retepromo/wg.key'
 m['stop']='systemctl disable --now wg-quick@rp-node'
 print(json.dumps(m))

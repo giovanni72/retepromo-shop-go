@@ -37,26 +37,35 @@ type Gateway struct {
 var errRoute = errors.New("mappa dei domini non confermata")
 
 func (g *Gateway) Check(ctx context.Context, domain, target string) error {
+	_, err := g.Certificate(ctx, domain, target)
+	return err
+}
+func (g *Gateway) Certificate(ctx context.Context, domain, target string) (*time.Time, error) {
 	if d, e := Domain(domain); e != nil || d != domain {
-		return ErrDomain
+		return nil, ErrDomain
 	}
 	addr, e := netip.ParseAddrPort(g.address(target))
 	if e != nil || !addr.Addr().IsPrivate() || addr.Addr().Zone() != "" || addr.Port() == 0 {
-		return errRoute
+		return nil, errRoute
 	}
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 	c, e := (&net.Dialer{}).DialContext(ctx, "tcp", addr.String())
 	if e != nil {
-		return e
+		return nil, e
 	}
 	defer c.Close()
 	deadline, _ := ctx.Deadline()
 	_ = c.SetDeadline(deadline)
 	if _, e = c.Write([]byte("PROXY UNKNOWN\r\n")); e != nil {
-		return e
+		return nil, e
 	}
-	return tls.Client(c, &tls.Config{ServerName: domain, MinVersion: tls.VersionTLS12}).HandshakeContext(ctx)
+	conn := tls.Client(c, &tls.Config{ServerName: domain, MinVersion: tls.VersionTLS12})
+	if e := conn.HandshakeContext(ctx); e != nil {
+		return nil, e
+	}
+	t := conn.ConnectionState().PeerCertificates[0].NotAfter.UTC()
+	return &t, nil
 }
 
 func (g *Gateway) Switch(ctx context.Context, domain, source, target string) error {

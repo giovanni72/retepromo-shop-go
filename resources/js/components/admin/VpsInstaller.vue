@@ -25,6 +25,7 @@ type Health = {
     Reachable: boolean;
     RepositoryError: boolean;
     Domain: string;
+    Internal: string | null;
     Expires: string | null;
     Registry: string | null;
 };
@@ -174,9 +175,21 @@ async function submit() {
                     </p>
                     <dl v-else class="grid gap-3 sm:grid-cols-3">
                         <div>
-                            <dt>WireGuard · {{ j.Tunnel }}</dt>
+                            <dt>{{ j.Tunnel ? 'WireGuard · ' + j.Tunnel : j.IP }}</dt>
                             <dd :class="j.health.Reachable ? 'text-emerald-700' : 'text-red-700'">
                                 {{ j.health.Reachable ? tr('Reachable') : tr('Unavailable') }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>{{ tr('Internal TLS expiry') }}</dt>
+                            <dd
+                                :class="
+                                    !j.health.Internal || Date.parse(j.health.Internal) - Date.now() < 15 * 86400000
+                                        ? 'text-red-700'
+                                        : 'text-emerald-700'
+                                "
+                            >
+                                {{ stamp(j.health.Internal) }}
                             </dd>
                         </div>
                         <div v-if="j.health.Domain">
