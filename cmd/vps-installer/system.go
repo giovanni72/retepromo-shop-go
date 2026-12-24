@@ -1,12 +1,14 @@
 package main
 
 import (
+	"app/internal/releasefeed"
 	"app/internal/vps"
 	_ "embed"
 	"errors"
 	"golang.org/x/crypto/ssh"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 )
 
@@ -32,4 +34,18 @@ func database(c *ssh.Client, j vps.Job) error {
 		return errors.New("invalid origin")
 	}
 	return remote("origin='"+origin+"'\nenvironment="+env+"\n"+databaseScript)(c, j)
+}
+
+//go:embed supervisor.sh
+var supervisorScript string
+
+func services(c *ssh.Client, j vps.Job) error {
+	script := servicesScript
+	if feed := os.Getenv("VPS_RELEASE_FEED"); feed != "" {
+		if _, err := releasefeed.FeedURL(feed); err != nil || !regexp.MustCompile(`^https://[a-zA-Z0-9._:/-]+$`).MatchString(feed) {
+			return errors.New("invalid distribution URL")
+		}
+		script = "feedurl=" + feed + "\n" + supervisorScript + "\n" + script
+	}
+	return remote(asService(script))(c, j)
 }

@@ -3,7 +3,7 @@ test "$(runuser -u postgres -- psql -XAt -d rpnode -c "SELECT NOT EXISTS(SELECT 
 runuser -u retepromo -- env HOME=/home/retepromo XDG_RUNTIME_DIR=/run/user/$(id -u retepromo) bash -eu <<'USER'
 cd "$HOME/.config/systemd/user"
 shopt -s nullglob
-for f in rp-shop-{edge,web,queue,schedule,ssr}.service rp-module-{product-configurator,central-catalog,payment-paypal,stripe}.service;do
+for f in rp-shop-{supervisor,edge,web,queue,schedule,ssr}.service rp-module-{product-configurator,central-catalog,payment-paypal,stripe}.service;do
     if test -f "$f";then
         systemctl --user disable --now "$f"
         mv "$f" "$f.retired"
