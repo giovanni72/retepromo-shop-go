@@ -22,7 +22,7 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 	n.management.RLock()
 	defer n.management.RUnlock()
 	domain, err := Domain(s.Domain)
-	if err != nil || n.reserved(domain) || slices.Contains(s.Modules, shopmodules.Koala) {
+	if err != nil || n.reserved(domain) || slices.Contains(s.Modules, shopmodules.Koala) || slices.Contains(s.Modules, shopmodules.Suppliers) {
 		return Store{}, "", ErrDomain
 	}
 	if restore == nil && s.Contract.Subscription == nil && hasBundle(s.Modules) {

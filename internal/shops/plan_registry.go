@@ -65,6 +65,7 @@ type PlanRevision struct {
 // central source even when excluded. Keep history and incoming validation intact.
 func (p PlanTerms) dropLegacySource() {
 	delete(p.Modules, shopmodules.Koala)
+	delete(p.Modules, shopmodules.Suppliers)
 	delete(p.Features, "koalaImport")
 }
 

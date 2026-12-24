@@ -22,14 +22,15 @@ import (
 )
 
 const (
-	installGuardUnit      = "retepromo-install-guard.service"
-	installSupervisorUnit = "retepromo-supervisor.service"
-	installWebUnit        = "retepromo-web.service"
-	installQueueUnit      = "retepromo-queue.service"
-	installKoalaQueueUnit = "retepromo-koala-queue.service"
-	installScheduleUnit   = "retepromo-schedule.service"
-	installSSRUnit        = "retepromo-ssr.service"
-	localSSR              = "http://127.0.0.1:13714"
+	installGuardUnit         = "retepromo-install-guard.service"
+	installSupervisorUnit    = "retepromo-supervisor.service"
+	installWebUnit           = "retepromo-web.service"
+	installQueueUnit         = "retepromo-queue.service"
+	installSupplierQueueUnit = "retepromo-suppliers-queue.service"
+	installKoalaQueueUnit    = "retepromo-koala-queue.service"
+	installScheduleUnit      = "retepromo-schedule.service"
+	installSSRUnit           = "retepromo-ssr.service"
+	localSSR                 = "http://127.0.0.1:13714"
 )
 
 func initialServices() managedServices {
@@ -44,6 +45,9 @@ func (i firstInstall) unitNames() []string {
 	units := append([]string{installGuardUnit}, i.enabledUnits()...)
 	if i.services.managedModules["koala-import"] != "" {
 		units = append(units, installKoalaQueueUnit)
+	}
+	if i.services.managedModules["suppliers"] != "" {
+		units = append(units, installSupplierQueueUnit)
 	}
 	return units
 }
@@ -103,6 +107,10 @@ func (i firstInstall) writeUnits(launcherConfig string) ([]string, error) {
 		installKoalaQueueUnit: installationUnit("RetePromo Koala queue", environment, binary,
 			"queue:work", "--queue=koala", "--concurrency=3"),
 		installScheduleUnit: installationUnit("RetePromo scheduler", environment, binary, "schedule:work"),
+	}
+	if module := i.services.managedModules["suppliers"]; module != "" {
+		unit := installationUnit("RetePromo Fornitori", environment, binary, "queue:work", "--queue=suppliers", "--concurrency=2")
+		units[installSupplierQueueUnit] = strings.Replace(unit, "[Unit]\n", "[Unit]\nAfter="+module+"\nBindsTo="+module+"\nPartOf="+module+"\n", 1)
 	}
 	if module := i.services.managedModules["koala-import"]; module != "" {
 		units[installKoalaQueueUnit] = strings.Replace(units[installKoalaQueueUnit], "[Unit]\n",

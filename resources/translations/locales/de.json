@@ -1,4 +1,11 @@
 {
+    "Suppliers": "Lieferanten",
+    "Manage suppliers": "Lieferanten verwalten",
+    "Supplier catalogues, price lists and stock for the central catalogue.": "Kataloge, Preislisten und Bestände der Lieferanten des Zentralkatalogs.",
+    "Check the supplier data and mappings.": "Daten und Zuordnungen prüfen.",
+    "The batch was saved. The scheduler will resume the queue.": "Stapel gespeichert. Der Planer setzt die Warteschlange fort.",
+    "Incomplete upload.": "Upload unvollständig.",
+    "Invalid or oversized supplier file.": "Ungültige oder zu große Datei.",
     "Encrypted key copy verified": "Verschlüsselte Schlüsselkopie geprüft",
     "Stop routing all shops on this node and revoke access. Reservations are retained. Remote services may still be running.": "Verkehr zu allen Shops dieses Knotens stoppen und Zugriff entziehen. Zuordnungen bleiben erhalten. Remote-Dienste können weiterhin laufen.",
     "Mark node lost": "Knoten als verloren markieren",

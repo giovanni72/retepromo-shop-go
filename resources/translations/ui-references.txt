@@ -351,6 +351,7 @@
     "resources/js/pages/Admin/Customers/Editor.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
   "Active [3]": [
@@ -671,6 +672,12 @@
   "All images": [
     "resources/js/components/media/MediaBrowser.vue"
   ],
+  "All items": [
+    "resources/js/pages/Admin/Catalog/Products.vue",
+    "resources/js/pages/Admin/Catalog/Taxonomy.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
+    "resources/js/pages/Admin/Taxes/Directory.vue"
+  ],
   "All nodes": [
     "resources/js/pages/Admin/Shops.vue"
   ],
@@ -848,6 +855,10 @@
   ],
   "Approval of the authorized signatory": [
     "resources/js/pages/Admin/Modules.vue"
+  ],
+  "Approval required": [
+    "resources/js/components/orders/customerStatus.ts",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Approval update": [
     "resources/js/components/admin/NetworkNodes.vue"
@@ -1205,6 +1216,7 @@
     "resources/js/pages/Admin/Content/Identity.vue",
     "resources/js/pages/Admin/Operations.vue",
     "resources/js/pages/Admin/Settings/Index.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "Brand Koala": [
@@ -1237,6 +1249,7 @@
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue",
     "resources/js/pages/Admin/SEO.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Shop/Brands/Index.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
@@ -1343,6 +1356,7 @@
     "resources/js/pages/Admin/Plans.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Admin/Shops.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/Index.vue",
     "resources/js/pages/Admin/Taxes/Zones.vue"
   ],
@@ -1379,6 +1393,12 @@
   "Cancellation is being verified.": [
     "resources/js/pages/Admin/Orders/Show.vue",
     "resources/js/pages/Shop/Orders/Show.vue"
+  ],
+  "Cancelled": [
+    "resources/js/components/admin/NetworkNodes.vue",
+    "resources/js/pages/Admin/Orders/Index.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
+    "resources/js/types/orders.ts"
   ],
   "Cancelled [2]": [
     "resources/js/pages/Admin/Orders/Index.vue"
@@ -1430,7 +1450,8 @@
     "resources/js/pages/Admin/Access/Roles.vue",
     "resources/js/pages/Admin/Dashboard.vue",
     "resources/js/pages/Admin/Modules.vue",
-    "resources/js/pages/Admin/Operations.vue"
+    "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Catalogue fees": [
     "resources/js/pages/Admin/Catalog/Attributes.vue"
@@ -1480,6 +1501,7 @@
     "resources/js/pages/Admin/Catalog/References.vue",
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "Category data": [
@@ -1491,7 +1513,8 @@
   "Central": [
     "resources/js/components/admin/EmailTemplate.vue",
     "resources/js/components/admin/ShopOverview.vue",
-    "resources/js/pages/Admin/Shops.vue"
+    "resources/js/pages/Admin/Shops.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Central Configurator and Catalogue together require at least": [
     "resources/js/pages/Admin/Plans.vue"
@@ -1518,7 +1541,8 @@
     "resources/js/components/admin/ShopOverview.vue"
   ],
   "Central price": [
-    "resources/js/pages/Admin/Catalog/Central.vue"
+    "resources/js/pages/Admin/Catalog/Central.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Central ·": [
     "resources/js/pages/Admin/Catalog/Central.vue"
@@ -1951,6 +1975,7 @@
     "resources/js/pages/Admin/Catalog/Colors.vue",
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Orders/StatusEditor.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "Colours": [
@@ -2029,7 +2054,8 @@
     "resources/js/components/admin/NetworkNodes.vue",
     "resources/js/components/admin/VpsInstaller.vue",
     "resources/js/components/dashboard/FirstSteps.vue",
-    "resources/js/pages/Admin/Components.vue"
+    "resources/js/pages/Admin/Components.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Completed [2]": [
     "resources/js/components/media/MediaMaintenance.vue"
@@ -2101,7 +2127,8 @@
     "resources/js/components/admin/KoalaFTP.vue",
     "resources/js/components/admin/LocalShopDetail.vue",
     "resources/js/composables/shopNetwork.ts",
-    "resources/js/pages/Admin/Settings/Koala.vue"
+    "resources/js/pages/Admin/Settings/Koala.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Configured password. Fill to replace it.": [
     "resources/js/components/admin/SMTPTransport.vue"
@@ -2200,7 +2227,8 @@
   ],
   "Connected": [
     "resources/js/components/admin/PaymentConnections.vue",
-    "resources/js/pages/Admin/Catalog/Central.vue"
+    "resources/js/pages/Admin/Catalog/Central.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Connected to": [
     "modules/product-configurator/ui/Customizations.vue"
@@ -2727,6 +2755,7 @@
     "resources/js/pages/Admin/Catalog/References.vue",
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Content/Popups.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/Index.vue",
     "resources/js/pages/Admin/Taxes/Zones.vue"
   ],
@@ -2882,6 +2911,7 @@
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue",
     "resources/js/pages/Admin/Plans.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/EntryForm.vue",
     "resources/js/pages/Admin/Taxes/Index.vue",
     "resources/js/pages/Admin/Taxes/Zones.vue",
@@ -3129,6 +3159,7 @@
     "resources/js/pages/Admin/Plans.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/Index.vue",
     "resources/js/pages/Admin/Taxes/Zones.vue",
     "resources/js/pages/Shop/Account.vue",
@@ -3208,6 +3239,32 @@
   ],
   "Elimination in progress…": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue"
+  ],
+  "Email": [
+    "handlers/admin/emailsettings/notifications.go",
+    "handlers/admin/setup/setup.go",
+    "handlers/configurator/mockups/admin.go",
+    "resources/js/components/customer/AccountPage.vue",
+    "resources/js/layouts/AdminLayout.vue",
+    "resources/js/pages/Admin/Access/Administrators.vue",
+    "resources/js/pages/Admin/Account.vue",
+    "resources/js/pages/Admin/Components.vue",
+    "resources/js/pages/Admin/Customers/Index.vue",
+    "resources/js/pages/Admin/ForgotPassword.vue",
+    "resources/js/pages/Admin/Login.vue",
+    "resources/js/pages/Admin/Orders/Show.vue",
+    "resources/js/pages/Admin/ResetPassword.vue",
+    "resources/js/pages/Admin/Settings/Email.vue",
+    "resources/js/pages/Admin/Settings/Translations.vue",
+    "resources/js/pages/Admin/Setup.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
+    "resources/js/pages/Shop/Account.vue",
+    "resources/js/pages/Shop/Auth/ActivationNotice.vue",
+    "resources/js/pages/Shop/Auth/ForgotPassword.vue",
+    "resources/js/pages/Shop/Auth/Login.vue",
+    "resources/js/pages/Shop/Auth/ResetPassword.vue",
+    "resources/js/pages/Shop/Customer/Profile.vue",
+    "support/customerfields/policy.go"
   ],
   "Email Settings ": [
     "resources/js/components/admin/LocalShopDetail.vue"
@@ -3464,7 +3521,8 @@
     "resources/js/pages/Admin/Catalog/Import.vue",
     "resources/js/pages/Admin/Catalog/ImportJob.vue",
     "resources/js/pages/Admin/Components.vue",
-    "resources/js/pages/Admin/Diagnostics.vue"
+    "resources/js/pages/Admin/Diagnostics.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Error log": [
     "resources/js/layouts/AdminLayout.vue",
@@ -3506,9 +3564,12 @@
     "resources/js/components/admin/ShopContract.vue"
   ],
   "Excluded": [
+    "handlers/admin/suppliers/index.go",
     "resources/js/components/admin/ShopOffer.vue",
     "resources/js/composables/subscriptionPlans.ts",
-    "support/customization/snapshot.go"
+    "resources/js/pages/Admin/Suppliers/Index.vue",
+    "support/customization/snapshot.go",
+    "support/suppliers/preview.go"
   ],
   "Excluding VAT": [
     "modules/product-configurator/ui/Customizations.vue",
@@ -3637,6 +3698,7 @@
     "resources/js/pages/Admin/Coupons/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
     "resources/js/pages/Admin/Settings/Email.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/CoveragePage.vue",
     "resources/js/pages/Admin/Taxes/Directory.vue",
     "resources/js/pages/Shop/Products/Index.vue"
@@ -4367,7 +4429,8 @@
     "resources/js/components/catalog/CatalogOperatorBar.vue",
     "resources/js/components/media/MediaBrowser.vue",
     "resources/js/composables/productTabs.ts",
-    "resources/js/pages/Admin/Catalog/ProductForm.vue"
+    "resources/js/pages/Admin/Catalog/ProductForm.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Images for product": [
     "resources/js/pages/Admin/Catalog/ImportJob.vue"
@@ -4426,7 +4489,8 @@
   "Import products": [
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Catalog/Import.vue",
-    "resources/js/pages/Admin/Catalog/ImportJobs.vue"
+    "resources/js/pages/Admin/Catalog/ImportJobs.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Import products in draft": [
     "resources/js/pages/Admin/Catalog/Import.vue"
@@ -4466,7 +4530,8 @@
   "Imports": [
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Catalog/Import.vue",
-    "resources/js/pages/Admin/Catalog/ImportJobs.vue"
+    "resources/js/pages/Admin/Catalog/ImportJobs.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Imports Koala": [
     "resources/js/pages/Admin/Catalog/KoalaImports.vue"
@@ -5185,7 +5250,8 @@
   ],
   "Manual": [
     "resources/js/pages/Admin/Customers/GroupEditor.vue",
-    "resources/js/pages/Admin/Customers/Groups.vue"
+    "resources/js/pages/Admin/Customers/Groups.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Manual orders and revisions not yet confirmed.": [
     "resources/js/pages/Admin/Orders/Drafts.vue"
@@ -5456,6 +5522,7 @@
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Setup.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/EntryForm.vue",
     "resources/js/pages/Admin/Taxes/Index.vue",
     "resources/js/pages/Admin/Taxes/Zones.vue"
@@ -5526,7 +5593,8 @@
     "resources/js/components/admin/PlanOverview.vue"
   ],
   "New": [
-    "resources/js/pages/Admin/Components.vue"
+    "resources/js/pages/Admin/Components.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "New Administrator": [
     "resources/js/pages/Admin/Access/Administrators.vue"
@@ -5683,6 +5751,7 @@
     "resources/js/pages/Admin/Content/PageForm.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/Coverage.vue"
   ],
   "Next operation": [
@@ -5926,7 +5995,8 @@
   ],
   "No registered operation.": [
     "resources/js/components/admin/NetworkActivity.vue",
-    "resources/js/pages/Admin/Orders/Show.vue"
+    "resources/js/pages/Admin/Orders/Show.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "No registration needed. Already have an account?": [
     "resources/js/components/customer/CheckoutDetailsForm.vue"
@@ -5945,6 +6015,12 @@
   ],
   "No results. Try less words.": [
     "resources/js/pages/Admin/ShopGuide.vue"
+  ],
+  "No selection": [
+    "resources/js/pages/Admin/Catalog/ProductForm.vue",
+    "resources/js/pages/Admin/Catalog/References.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
+    "resources/js/pages/Admin/Taxes/Index.vue"
   ],
   "No sending for this search.": [
     "resources/js/pages/Admin/Settings/Email.vue"
@@ -6216,7 +6292,8 @@
     "resources/js/components/admin/NetworkBackup.vue",
     "resources/js/components/media/MediaLibraryForms.vue",
     "resources/js/components/media/MediaMaintenance.vue",
-    "resources/js/pages/Admin/Orders/Show.vue"
+    "resources/js/pages/Admin/Orders/Show.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Operation log": [
     "resources/js/layouts/AdminLayout.vue",
@@ -6475,6 +6552,7 @@
     "resources/js/pages/Admin/Catalog/KoalaTaxonomy.vue",
     "resources/js/pages/Admin/Settings/Koala.vue",
     "resources/js/pages/Admin/Shops.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/TaxNav.vue"
   ],
   "Overview of rates, classes and tax areas applied at prices and costs.": [
@@ -6520,7 +6598,8 @@
   "Page": [
     "resources/js/components/catalog/CatalogPager.vue",
     "resources/js/pages/Admin/Components.vue",
-    "resources/js/pages/Admin/Operations.vue"
+    "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Page 1": [
     "resources/js/pages/Admin/Catalog/Central.vue"
@@ -6656,7 +6735,8 @@
     "resources/js/components/admin/RichEditor.vue"
   ],
   "Pause": [
-    "resources/js/components/catalog/StoreBanners.vue"
+    "resources/js/components/catalog/StoreBanners.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Pause after this step": [
     "resources/js/components/admin/VpsInstaller.vue"
@@ -6805,6 +6885,7 @@
     "resources/js/pages/Admin/Content/Identity.vue",
     "resources/js/pages/Admin/Orders/Show.vue",
     "resources/js/pages/Admin/Settings/Index.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Shop/Account.vue",
     "support/customerfields/policy.go"
   ],
@@ -6974,6 +7055,7 @@
     "resources/js/pages/Admin/Content/PageForm.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/Coverage.vue"
   ],
   "Previous [2]": [
@@ -6991,7 +7073,8 @@
   "Price": [
     "resources/js/components/catalog/VariantFields.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
-    "resources/js/pages/Admin/Catalog/Variants.vue"
+    "resources/js/pages/Admin/Catalog/Variants.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Price / setup fee in": [
     "modules/product-configurator/ui/PrintDuplicates.vue"
@@ -7042,6 +7125,7 @@
   ],
   "Prices": [
     "modules/product-configurator/ui/Customizations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
   "Prices and VAT settings": [
@@ -7183,6 +7267,7 @@
   "Product": [
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/Preview.vue"
   ],
   "Product Customization": [
@@ -7417,6 +7502,12 @@
   "Quantity tiers": [
     "resources/js/layouts/AdminLayout.vue"
   ],
+  "Queued": [
+    "resources/js/composables/shopProvisioning.ts",
+    "resources/js/pages/Admin/Settings/Email.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
+    "resources/js/types/catalog-import.ts"
+  ],
   "Queued.": [
     "resources/js/components/media/MediaMaintenance.vue"
   ],
@@ -7536,7 +7627,8 @@
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "Redo": [
-    "resources/js/components/admin/RichEditor.vue"
+    "resources/js/components/admin/RichEditor.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Reduce quantities or remove some items from either cart, then try again.": [
     "handlers/shop/cartmerges/cartmerges.go"
@@ -7983,7 +8075,8 @@
   "Resume": [
     "resources/js/components/admin/NetworkNodes.vue",
     "resources/js/components/catalog/StoreBanners.vue",
-    "resources/js/pages/Admin/Catalog/ImportJob.vue"
+    "resources/js/pages/Admin/Catalog/ImportJob.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Resume cancellation": [
     "resources/js/components/admin/NetworkNodes.vue"
@@ -8169,6 +8262,7 @@
     "modules/product-configurator/ui/PrintDirectory.vue",
     "resources/js/components/admin/NetworkNodes.vue",
     "resources/js/pages/Admin/Components.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/EntryForm.vue"
   ],
   "Save Area": [
@@ -8317,6 +8411,7 @@
   ],
   "Save profile": [
     "resources/js/pages/Admin/Account.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Shop/Customer/Profile.vue"
   ],
   "Save quantity": [
@@ -8404,7 +8499,8 @@
     "resources/js/pages/Admin/Content/PageForm.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
-    "resources/js/pages/Admin/Settings/EntryTranslations.vue"
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Search SKU": [
     "resources/js/pages/Admin/Catalog/Variants.vue"
@@ -9117,7 +9213,8 @@
     "resources/js/pages/Admin/Content/Popups.vue"
   ],
   "Start [2]": [
-    "resources/js/components/media/MediaLibraryForms.vue"
+    "resources/js/components/media/MediaLibraryForms.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Start date": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue"
@@ -9181,6 +9278,7 @@
     "resources/js/pages/Admin/Orders/Show.vue",
     "resources/js/pages/Admin/Orders/Statuses.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/Directory.vue"
   ],
   "Status Badge:": [
@@ -9201,7 +9299,9 @@
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/Variants.vue",
-    "resources/js/pages/Admin/Components.vue"
+    "resources/js/pages/Admin/Components.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
+    "support/suppliers/preview.go"
   ],
   "Stock not managed": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
@@ -9378,6 +9478,7 @@
     "resources/js/components/admin/RemoteShop.vue",
     "resources/js/components/admin/RemoteShopDetail.vue",
     "resources/js/components/admin/StorefrontState.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/types/catalog-import.ts"
   ],
   "Suspended shipment": [
@@ -10116,7 +10217,8 @@
   "To check": [
     "resources/js/components/admin/ShopOverview.vue",
     "resources/js/composables/shopNetwork.ts",
-    "resources/js/pages/Admin/Diagnostics.vue"
+    "resources/js/pages/Admin/Diagnostics.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "To create a list at least one needs": [
     "modules/product-configurator/ui/Customizations.vue"
@@ -10155,7 +10257,8 @@
     "resources/js/components/admin/PaymentConnections.vue",
     "resources/js/components/admin/ShopManagement.vue",
     "resources/js/composables/shopNetwork.ts",
-    "resources/js/pages/Admin/Settings/Koala.vue"
+    "resources/js/pages/Admin/Settings/Koala.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "To update an existing code, choose": [
     "modules/product-configurator/ui/PrintDirectory.vue"
@@ -10828,12 +10931,15 @@
     "resources/js/components/orders/CommercialSummary.vue"
   ],
   "Variants": [
+    "handlers/admin/suppliers/index.go",
     "resources/js/components/catalog/CatalogOperatorBar.vue",
     "resources/js/components/catalog/VariantFields.vue",
     "resources/js/composables/productTabs.ts",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/Variants.vue",
-    "resources/js/pages/Admin/Components.vue"
+    "resources/js/pages/Admin/Components.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
+    "support/suppliers/preview.go"
   ],
   "Variants changed. Check quantities.": [
     "handlers/shop/products/native.go"
@@ -10888,7 +10994,8 @@
   ],
   "Verify connection": [
     "resources/js/components/admin/PayPalSettings.vue",
-    "resources/js/components/admin/PaymentConnections.vue"
+    "resources/js/components/admin/PaymentConnections.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Verify email": [
     "mails/customer_auth.go",
@@ -11224,6 +11331,8 @@
     "handlers/admin/productvariants/list.go",
     "handlers/admin/productvariants/productvariants.go",
     "handlers/admin/storesettings/settings.go",
+    "handlers/admin/suppliers/index.go",
+    "handlers/admin/suppliers/store.go",
     "handlers/admin/taxes/charges.go",
     "handlers/admin/taxes/classes.go",
     "handlers/admin/taxes/directory.go",
@@ -11298,7 +11407,9 @@
     "support/shoplocale/registry.go",
     "support/storecontent/banners.go",
     "support/storecontent/popups.go",
-    "support/storefront/listing.go"
+    "support/storefront/listing.go",
+    "support/suppliers/acquisition.go",
+    "support/suppliers/worker.go"
   ],
   "active tiers": [
     "modules/product-configurator/ui/Customizations.vue"
@@ -11323,6 +11434,7 @@
     "resources/js/pages/Admin/Customers/Editor.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
   "adminCatalog.disabled": [
@@ -11427,6 +11539,7 @@
     "resources/js/pages/Admin/Customers/Editor.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
   "adminContent.destination": [
@@ -11501,6 +11614,7 @@
     "resources/js/pages/Admin/Customers/Editor.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
   "adminCustomers.active_2": [
@@ -11544,6 +11658,7 @@
   "adminOrders.cancelled": [
     "resources/js/components/admin/NetworkNodes.vue",
     "resources/js/pages/Admin/Orders/Index.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/types/orders.ts"
   ],
   "adminOrders.confirmed": [
@@ -11626,6 +11741,7 @@
     "resources/js/pages/Admin/Customers/Editor.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
   "adminPanel.active_2": [
@@ -11635,6 +11751,7 @@
   "adminPanel.cancelled": [
     "resources/js/components/admin/NetworkNodes.vue",
     "resources/js/pages/Admin/Orders/Index.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/types/orders.ts"
   ],
   "adminPanel.destination": [
@@ -11835,6 +11952,7 @@
   "category": [
     "handlers/admin/products/list.go",
     "handlers/admin/products/products.go",
+    "handlers/admin/suppliers/store.go",
     "resources/js/components/catalog/CategoryBrowser.vue",
     "resources/js/components/catalog/RelatedFields.vue",
     "resources/js/components/catalog/StoreCatalogNavigation.vue",
@@ -11992,6 +12110,7 @@
     "resources/js/pages/Admin/Modules.vue",
     "resources/js/pages/Admin/Settings/Email.vue",
     "resources/js/pages/Admin/Shops.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Support.vue",
     "resources/js/pages/Shop/Orders/Payment.vue",
     "resources/js/types/catalog-import.ts",
@@ -12004,7 +12123,9 @@
     "support/koalaimport/taxonomy_jobs.go",
     "support/media/maintenance.go",
     "support/paymentgateways/gateway.go",
-    "support/paymentgateways/stripe/actions.go"
+    "support/paymentgateways/stripe/actions.go",
+    "support/suppliers/preview.go",
+    "support/suppliers/worker.go"
   ],
   "for": [
     "modules/product-configurator/ui/Examples.vue",
@@ -12153,6 +12274,7 @@
     "support/storefront/visibility.go"
   ],
   "item": [
+    "handlers/admin/suppliers/index.go",
     "handlers/shop/cartitems/cartitems.go",
     "mails/layout.go",
     "mails/layout.html",
@@ -12160,7 +12282,8 @@
     "resources/js/components/Toaster.vue",
     "resources/js/components/admin/AdminNavItems.vue",
     "resources/js/components/customer/AccountPage.vue",
-    "resources/js/layouts/PublicLayout.vue"
+    "resources/js/layouts/PublicLayout.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "items": [
     "handlers/admin/catalogattributes/attributes.go",
@@ -12168,6 +12291,7 @@
     "handlers/admin/centralimports/centralimports.go",
     "handlers/admin/orderdraftconfigurations/configurations.go",
     "handlers/admin/orderdrafts/editor.go",
+    "handlers/admin/suppliers/index.go",
     "modules/product-configurator/ui/QuantityTable.vue",
     "resources/js/composables/draftSearch.ts",
     "resources/js/pages/Admin/Catalog/AttributeForm.vue",
@@ -12447,6 +12571,7 @@
     "handlers/admin/products/products.go",
     "handlers/admin/products/variants.go",
     "handlers/admin/productvariants/list.go",
+    "handlers/admin/suppliers/index.go",
     "handlers/shop/products/draft.go",
     "handlers/shop/products/products.go",
     "modules/product-configurator/ui/ProductConfigurator.vue",
@@ -12461,7 +12586,10 @@
     "resources/js/pages/Shop/Products/Show.vue",
     "support/catalogimport/central_sync.go",
     "support/catalogimport/external.go",
-    "support/catalogimport/intake.go"
+    "support/catalogimport/intake.go",
+    "support/catalogimport/supplier.go",
+    "support/suppliers/acquisition.go",
+    "support/suppliers/preview.go"
   ],
   "variants ·": [
     "resources/js/components/catalog/VariantFields.vue"

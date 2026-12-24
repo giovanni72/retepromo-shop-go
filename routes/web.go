@@ -67,6 +67,7 @@ import (
 	"app/handlers/admin/storelanguages"
 	"app/handlers/admin/storepresentation"
 	"app/handlers/admin/storesettings"
+	"app/handlers/admin/suppliers"
 	"app/handlers/admin/translations"
 	"app/handlers/admin/updatechecks"
 	"app/handlers/admin/updaterequests"
@@ -233,6 +234,9 @@ func AdminEndpoints(route *routing.Router) {
 			route.Get("/settings/storefront", storepresentation.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("settings.storefront")
 			route.Put("/settings/storefront", storepresentation.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
 			route.Put("/settings/storefront/languages", storelanguages.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Get("/suppliers/image", suppliers.Image).Middleware(web.MiddlewareFunc(suppliers.Guard))
+			route.Get("/suppliers", suppliers.Index).Middleware(web.MiddlewareFunc(suppliers.Guard))
+			route.Post("/suppliers", suppliers.Store).Middleware(web.MiddlewareFunc(suppliers.Guard)).Limits(web.Limits{Uploads: 193 << 20, Files: 1})
 			route.Get("/settings/koala", koalasettings.Edit).Middleware(web.MiddlewareFunc(requireKoala), adminaccess.RequireAny(adminaccess.IntegrationsRead)).Name("settings.koala")
 			route.Put("/settings/koala", koalasettings.Update).Middleware(web.MiddlewareFunc(requireKoala), adminaccess.RequireAny(adminaccess.IntegrationsWrite))
 			route.Put("/settings/koala/ftp", koalaftpsettings.Update).Middleware(web.MiddlewareFunc(requireKoala), adminaccess.RequireAny(adminaccess.IntegrationsWrite))

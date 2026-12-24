@@ -1,4 +1,8 @@
 {
+    "Check the supplier data and mappings.": "Verifica dati e associazioni",
+    "The batch was saved. The scheduler will resume the queue.": "Lotto registrato. La coda verrà ripresa dal pianificatore.",
+    "Incomplete upload.": "Caricamento incompleto",
+    "Invalid or oversized supplier file.": "File non valido o troppo grande",
     "A batch is already active for this Koala brand.": "Esiste già un lotto attivo per questo marchio Koala.",
     "A batch is already active for this source and type.": "C’è già un lotto attivo per questa sorgente e questo tipo.",
     "A batch is already running for this Koala import.": "Esiste già un lotto attivo per questa importazione Koala.",

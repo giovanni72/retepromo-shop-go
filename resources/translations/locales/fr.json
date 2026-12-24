@@ -1,4 +1,11 @@
 {
+    "Suppliers": "Fournisseurs",
+    "Manage suppliers": "Gérer les fournisseurs",
+    "Supplier catalogues, price lists and stock for the central catalogue.": "Catalogues, tarifs et stocks des fournisseurs du catalogue central.",
+    "Check the supplier data and mappings.": "Vérifiez les données et les correspondances.",
+    "The batch was saved. The scheduler will resume the queue.": "Lot enregistré. Le planificateur reprendra la file.",
+    "Incomplete upload.": "Envoi incomplet.",
+    "Invalid or oversized supplier file.": "Fichier non valide ou trop grand.",
     "Encrypted key copy verified": "Copie chiffrée des clés vérifiée",
     "Stop routing all shops on this node and revoke access. Reservations are retained. Remote services may still be running.": "Couper le trafic des boutiques du nœud et révoquer les accès. Les affectations restent réservées. Les services distants peuvent rester actifs.",
     "Mark node lost": "Déclarer le nœud perdu",

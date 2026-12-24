@@ -1,3 +1,3 @@
 package jobs
 
-var All = []any{KoalaImport{}}
+var All = []any{KoalaImport{}, SupplierRun{}}

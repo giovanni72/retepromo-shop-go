@@ -5,13 +5,16 @@ import (
 	"slices"
 	"sync/atomic"
 
+	"app/support/appsecrets"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+	"go.laravel.com/crypt"
 	"go.laravel.com/queue"
 
 	"app/internal/koalaprotocol"
 	"app/internal/shopmodules"
 	"app/internal/shops"
+	"app/internal/supplierconnectors/camac"
 	"app/mails"
 	"app/support/adminaccess"
 	"app/support/appupdates"
@@ -21,6 +24,11 @@ import (
 	"app/support/paymentgateways"
 )
 
+type SupplierConnector interface {
+	Ready(context.Context) error
+	Version() string
+	Fetch(context.Context, camac.Request) ([]byte, error)
+}
 type Services struct {
 	TranslationEditor  func(context.Context, string) int64
 	CustomerAccess     func(context.Context, string, string, bool) (adminaccess.CustomerAccess, bool)
@@ -40,6 +48,8 @@ type Services struct {
 	PaymentBridge      string
 	Updates            appupdates.Catalog
 	ErrorJournal       *errorjournal.Journal
+	Suppliers          SupplierConnector
+	SupplierKey        *crypt.Encrypter
 	ModuleKoala        *shopmodules.KoalaClient
 	ModuleCentral      *shopmodules.CentralClient
 	Central            *CentralCatalog
@@ -56,6 +66,7 @@ func New(env *config.Env, app *laravel.App) Services {
 	shopID := env.String("MANAGED_SHOP")
 	services := Services{
 		SetupComplete: new(atomic.Bool),
+		SupplierKey:   appsecrets.FromEnv(env, "supplier-credentials:v1"),
 		ManagedShopID: shopID, PaymentBridge: env.String("SHOP_PAYMENT_BRIDGE"),
 		Managed:    shopID != "",
 		OwnerEmail: env.String("SHOP_OWNER_EMAIL"), StoreName: env.String("APP_NAME"),
@@ -115,6 +126,12 @@ func (s *Services) loadModules(root string, allowed []string) error {
 		case shopmodules.CatalogImport:
 			s.ModuleCentral, _ = shopmodules.NewCentralClient(root, entry)
 		case shopmodules.CatalogSource:
+			if entry.ID == shopmodules.Suppliers {
+				if client, err := shopmodules.NewSupplierClient(root, entry); err == nil {
+					s.Suppliers = client
+				}
+				continue
+			}
 			s.ModuleKoala, _ = shopmodules.NewKoalaClient(root, entry)
 		}
 	}
@@ -179,6 +196,9 @@ func (s *Services) moduleReady(ctx context.Context, entry shopmodules.Entry) boo
 		module := s.ModuleCentral
 		return module != nil && module.Version() == entry.Version && (shopmodules.Offline(ctx) || module.Ready(ctx) == nil)
 	case shopmodules.CatalogSource:
+		if entry.ID == shopmodules.Suppliers {
+			return s.Suppliers != nil && s.Suppliers.Version() == entry.Version && (shopmodules.Offline(ctx) || s.Suppliers.Ready(ctx) == nil)
+		}
 		module := s.ModuleKoala
 		return module != nil && module.Version() == entry.Version && (shopmodules.Offline(ctx) || module.Ready(ctx) == nil)
 	default:

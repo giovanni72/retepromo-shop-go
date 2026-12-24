@@ -21,6 +21,7 @@ const (
 	Protocol       = 1
 	PayPal         = "payment-paypal"
 	Stripe         = "stripe"
+	Suppliers      = "suppliers"
 	Koala          = "koala-import"
 	PaymentGateway = "payment-gateway"
 	CatalogSource  = "catalog-source"
@@ -70,6 +71,7 @@ var definitions = [...]Definition{
 	{Configurator, "Configuratore prodotti", ProductExtension, true},
 	{CentralCatalog, "Catalogo centrale", CatalogImport, true},
 	{PayPal, "PayPal", PaymentGateway, false},
+	{Suppliers, "Fornitori", CatalogSource, false},
 }
 
 func Builtins() []Definition { return slices.Clone(definitions[:]) }
@@ -108,7 +110,7 @@ func Shared(id string) bool { return definition(id).Shared }
 
 func ValidSelection(add, remove []string) bool {
 	// Allow removal of legacy assignments.
-	if slices.Contains(add, Koala) || len(add)+len(remove) > len(definitions) {
+	if slices.Contains(add, Koala) || slices.Contains(add, Suppliers) || len(add)+len(remove) > len(definitions) {
 		return false
 	}
 	seen := map[string]bool{}

@@ -35,7 +35,7 @@ func difference(a, b []string) []string {
 // Keep commercial entitlements in the registry. Only effective capabilities
 // reach the web, management and queue processes.
 func effectiveModules(s Store) []string {
-	return difference(s.Modules, []string{shopmodules.Koala})
+	return difference(s.Modules, []string{shopmodules.Koala, shopmodules.Suppliers})
 }
 
 func verifiedRuntime(ctx context.Context, site *Instance, s Store, running bool) bool {

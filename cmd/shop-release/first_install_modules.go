@@ -112,6 +112,9 @@ func (i *firstInstall) prepareModules() error {
 func (i firstInstall) moduleUnit(id string) string {
 	args := []string{"--root", i.services.moduleRoot, "--id", id}
 	dependencies := ""
+	if id == "suppliers" {
+		dependencies = "Wants=" + installSupplierQueueUnit + "\n"
+	}
 	if id == "koala-import" {
 		dependencies = "Wants=" + installKoalaQueueUnit + "\n"
 	}

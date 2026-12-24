@@ -58,6 +58,7 @@ func MountAdmin(app *laravel.Options, admin http.Handler) {
 		}
 		route.Handle("/admin", admin)
 		// The outer server also limits the stream passed to the admin application.
+		route.Handle("POST /admin/suppliers", admin).Limits(web.Limits{Uploads: 193 << 20, Files: 1})
 		route.Handle("POST /admin/modules/packages", admin).Limits(modulepackages.UploadLimits())
 		// Forward live validation to the admin kernel, which enforces opt-in on each route.
 		route.Handle("/admin/{path...}", admin).Precognitive()
@@ -303,6 +304,7 @@ func AdminOptions() laravel.Options {
 			props["admin"] = map[string]any{"name": user.Name, "avatar": adminaccess.AvatarURL(user), "owner": *user.AdminRoleID == models.OwnerRoleID}
 			props["centralCatalogEnabled"] = svc.CentralEnabled()
 			props["koalaEnabled"] = svc.Koala.ModuleEnabled()
+			props["suppliersEnabled"] = !svc.Managed && svc.Suppliers != nil
 			props["managedShop"] = svc.Managed
 			if svc.Managed {
 				steps, err := services.LoadFirstSteps(r)

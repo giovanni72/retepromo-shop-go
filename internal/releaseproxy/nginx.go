@@ -108,6 +108,10 @@ location / {
     proxy_hide_header %[6]s;
     add_header %[4]s %[5]s always;
     client_max_body_size 12m;
+    location = /admin/suppliers {
+        client_max_body_size 193m;
+        proxy_pass %[8]s;
+    }
     location = /admin/modules/packages {
         client_max_body_size 131136k;
         proxy_pass %[8]s;

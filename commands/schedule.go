@@ -21,6 +21,9 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Call("payments:register-methods", checkout.RegisterPaymentMethods).EveryMinute()
 	s.Call("orders:reconcile-payments", checkout.RunOnlinePayments).EveryMinute()
 	s.Call("catalog:run-imports", catalogimport.RunLocal).EveryMinute()
+	if !svc.Managed && svc.Suppliers != nil {
+		s.Call("catalog:run-suppliers", jobs.RecoverSuppliers).EveryMinute().WithoutOverlapping()
+	}
 	if svc.Koala.ModuleEnabled() {
 		s.Call("catalog:recover-koala", jobs.RecoverKoala).EveryMinute().WithoutOverlapping()
 	}

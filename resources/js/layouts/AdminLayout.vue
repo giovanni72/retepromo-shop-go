@@ -149,6 +149,20 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
                   ]
                 : [],
     },
+    ...(page.props.suppliersEnabled &&
+    !page.props.managedShop &&
+    can('integrations.write') &&
+    can('products.import') &&
+    can('products.write') &&
+    can('media.write')
+        ? [
+              {
+                  label: tr('Fornitori', 'Suppliers'),
+                  icon: 'box' as const,
+                  children: [{ label: tr('Gestione fornitori', 'Manage suppliers'), href: '/admin/suppliers' }],
+              },
+          ]
+        : []),
     {
         needsKoala: true,
         label: tr('Koala import'),

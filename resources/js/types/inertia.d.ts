@@ -22,6 +22,7 @@ declare module '@inertiajs/core' {
             supportShop?: string;
             centralCatalogEnabled?: boolean;
             koalaEnabled?: boolean;
+            suppliersEnabled?: boolean;
             managedShop?: boolean;
             firstSteps?: {
                 operator: boolean;

@@ -72,7 +72,7 @@ func TestManagedModuleSelection(t *testing.T) {
 		}
 		all = append(all, id)
 	}
-	if len(all) != len(Builtins())-1 || !ValidSelection(all, nil) || !ValidSelection(nil, nil) || Shared(Koala) || Shared(Stripe) || Shared("payment-test") {
+	if len(all) != len(Builtins())-2 || Shared(Suppliers) || ValidSelection([]string{Suppliers}, nil) || ShopLabels()[Suppliers] != "" || !ValidSelection(all, nil) || !ValidSelection(nil, nil) || Shared(Koala) || Shared(Stripe) || Shared("payment-test") {
 		t.Fatal("assegnazioni")
 	}
 	for _, bad := range [][]string{{Stripe, Stripe}, {Koala, Koala}, {"payment-test"}, {"unknown"}} {

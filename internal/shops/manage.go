@@ -265,7 +265,7 @@ func (n *Network) changeModulesLocked(ctx context.Context, s Store, conn *pgx.Co
 		updated.Modules = slices.Delete(updated.Modules, index, index+1)
 	}
 	for _, id := range change.Add {
-		if id == shopmodules.Koala || slices.Contains(updated.Modules, id) {
+		if id == shopmodules.Suppliers || id == shopmodules.Koala || slices.Contains(updated.Modules, id) {
 			return Store{}, ErrDomain
 		}
 		if id == shopmodules.Stripe && !n.StripeAvailable() {

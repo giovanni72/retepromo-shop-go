@@ -101,6 +101,20 @@ func TestFirstInstallModuleRegistry(t *testing.T) {
 		!strings.Contains(string(worker), `"--queue=koala"`) {
 		t.Fatal("Koala worker must follow the module lifecycle and consume the Koala queue", err)
 	}
+	if slices.Contains(i.enabledUnits(), installSupplierQueueUnit) || slices.Contains(i.services.writers, installSupplierQueueUnit) {
+		t.Fatal("Supplier worker must not be started independently")
+	}
+	supplierUnit := launcher.Managed["suppliers"]
+	module, err = os.ReadFile(filepath.Join(i.unitDir, supplierUnit))
+	if err != nil || !strings.Contains(string(module), "Wants="+installSupplierQueueUnit+"\n") {
+		t.Fatal("Supplier must start the dedicated worker", err)
+	}
+	worker, err = os.ReadFile(filepath.Join(i.unitDir, installSupplierQueueUnit))
+	if err != nil || !strings.Contains(string(worker), "After="+supplierUnit+"\n") ||
+		!strings.Contains(string(worker), "BindsTo="+supplierUnit+"\n") || !strings.Contains(string(worker), "PartOf="+supplierUnit+"\n") ||
+		!strings.Contains(string(worker), `"--queue=suppliers"`) {
+		t.Fatal("Supplier worker must follow the module lifecycle and consume the Supplier queue", err)
+	}
 	if err := i.planModules(); err == nil {
 		t.Fatal("existing registry accepted")
 	}
