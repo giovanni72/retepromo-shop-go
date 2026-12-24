@@ -213,7 +213,11 @@ func main() {
 		}
 	}
 	go monitor(context.Background())
-	if err := os.Chmod(path, 0600); err != nil {
+	mode := os.FileMode(0600)
+	if os.Getenv("VPS_BRIDGES") != "" {
+		mode = 0660
+	}
+	if err := os.Chmod(path, mode); err != nil {
 		panic(err)
 	}
 	for {

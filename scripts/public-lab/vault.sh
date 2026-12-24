@@ -65,7 +65,6 @@ umask 077
 cd ~/.local/share/rp-shop
 . ./vault/env
 restic check
-restic forget --host vps-node-4-public --group-by host,tags --keep-last 3 --keep-daily 7 --keep-weekly 4 --keep-monthly 3
 SCRIPT
 chmod 700 vault/check
 printf '[Service]\nType=oneshot\nExecStart=%s/vault/check\n' "$PWD" >"$unit/rp-check.service"
