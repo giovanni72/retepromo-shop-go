@@ -19,3 +19,11 @@ Riservare 10.50.0.0/24 e UDP 51820 al laboratorio. Installare wireguard-tools e 
 Per il primo nodo su hub vuoto, con servizio installatore inattivo fra i lavori, eseguire `bash scripts/public-lab/bootstrap.sh`. Verificare l'impronta da OrbStack. Usare 192.0.2.10, porta 22, giovanni e @profile. Il profilo è temporaneo e sostituisce le destinazioni durante la prova. Consente solo gli script esatti della release corrente da un solo indirizzo per due ore. Dopo 8/8 eseguire `bash scripts/public-lab/end-bootstrap.sh`. La chiave applicativa opera solo tramite tunnel.
 
 Sul laboratorio il servizio ha completato il lavoro dopo una ripresa al gateway. Il peer attende ora un handshake prima di confermare l'aggiunta. Dopo il riavvio del nodo verificare la disponibilità asincrona con `bash scripts/public-lab/test-tunnel.sh`. Test riuscito con risposta TLS via 10.50.0.2, timeout durante l'interruzione e risposta valida dopo il ripristino. Le credenziali iniziali sono state revocate.
+
+## 4. HTTPS e ACME
+
+Compilare per Linux arm64 il comando github.com/letsencrypt/pebble/v2/cmd/pebble@v2.10.3 in una directory Go temporanea. Installarlo in /usr/local/bin/pebble sul router e installare certbot sul nodo. Eseguire in ordine con Bash ca.sh, cert.sh e test-cert.sh dalla directory radice usando i percorsi scripts/public-lab/. La CA di test ha stato in memoria. Dopo il riavvio di Pebble occorre ridistribuire la radice e registrare nuovamente il client con una configurazione dedicata. Non importare la CA nel portachiavi di sistema.
+
+Il validatore DNS interno a Pebble raggiunge direttamente il nodo per HTTP-01. Il centrale usa il NAT e verifica la radice dedicata con curl. Il virtual host negozio.retepromo.test espone solo /health/ready. Il gateway interno continua a usare la sua CA separata. Il timer rp-renew controlla due volte al giorno il rinnovo e ricarica Nginx alla sostituzione. Per gli errori consultare journalctl -u rp-renew e /var/log/rp-certbot.
+
+Verificati emissione, cambio di seriale servito via HTTPS, revoca del precedente, rifiuto del nome errato e scadenza simulata con openssl -attime. Forzando un rinnovo verso una directory ACME irraggiungibile Certbot ha segnalato un errore e il certificato in uso è rimasto valido con HTTP 200. La prova non utilizza una CA pubblica.
