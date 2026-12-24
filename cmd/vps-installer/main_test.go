@@ -1,0 +1,25 @@
+package main
+
+import (
+	"app/internal/vps"
+	"testing"
+)
+
+func TestTarget(t *testing.T) {
+	t.Setenv("VPS_TARGETS", "192.168.10.3/32")
+	r := vps.Request{IP: "192.168.10.3", User: "root", Port: 22}
+	if !allowed(r) {
+		t.Fatal("valid target")
+	}
+	for _, ip := range []string{"127.0.0.1", "169.254.169.254", "192.168.10.4", "server", "::1"} {
+		r.IP = ip
+		if allowed(r) {
+			t.Fatal(ip)
+		}
+	}
+	r.IP = "192.168.10.3"
+	r.User = "root;date"
+	if allowed(r) {
+		t.Fatal("user")
+	}
+}

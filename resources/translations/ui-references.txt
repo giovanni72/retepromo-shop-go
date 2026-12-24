@@ -1594,6 +1594,12 @@
   "Check": [
     "resources/js/components/admin/NetworkNodes.vue"
   ],
+  "Check SSH access and fingerprint": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
+  "Check VPS": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "Check and save the order details before choosing shipping and payment.": [
     "support/checkout/choices.go"
   ],
@@ -1637,6 +1643,9 @@
   ],
   "Check package": [
     "resources/js/pages/Admin/Modules.vue"
+  ],
+  "Check sudo, free ports and Ubuntu 24.04": [
+    "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Check that the differences are desired.": [
     "resources/js/pages/Admin/Orders/Editor.vue"
@@ -1851,6 +1860,7 @@
     "resources/js/components/admin/RichEditor.vue",
     "resources/js/components/admin/ShopDatabaseHistory.vue",
     "resources/js/components/admin/ShopWelcome.vue",
+    "resources/js/components/admin/VpsInstaller.vue",
     "resources/js/components/dashboard/FirstSteps.vue",
     "resources/js/components/media/MediaBrowser.vue",
     "resources/js/components/media/MediaPicker.vue",
@@ -4182,6 +4192,12 @@
   "I verified the customer’s identity": [
     "resources/js/pages/Admin/Customers/Recovery.vue"
   ],
+  "I verified the fingerprint in the provider console": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
+  "IP address": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "Icon in the object (emoji)": [
     "resources/js/pages/Admin/Orders/StatusEditor.vue"
   ],
@@ -4675,6 +4691,9 @@
   ],
   "Installed version of the store and available updates.": [
     "resources/js/pages/Admin/Updates.vue"
+  ],
+  "Installer unavailable": [
+    "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Instant activation": [
     "resources/js/pages/Admin/CustomerFields.vue"
@@ -7388,6 +7407,9 @@
   "Reactivated origin · Cleaning of the expected destination. The central panel will automatically try again.": [
     "resources/js/components/admin/NetworkNodes.vue"
   ],
+  "Read SSH fingerprint": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "Read more": [
     "resources/js/components/catalog/ProductDescriptionPreview.vue",
     "resources/js/pages/Shop/Products/Show.vue"
@@ -8040,6 +8062,15 @@
     "resources/js/components/admin/SMTPTransport.vue",
     "resources/js/pages/Admin/Settings/Email.vue"
   ],
+  "SSH password or private key": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
+  "SSH port": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
+  "SSH user": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "SaaS Guide": [
     "resources/js/pages/Admin/ShopGuide.vue",
     "resources/js/pages/Admin/Shops.vue"
@@ -8651,6 +8682,9 @@
   ],
   "Set prices in the Variants tab. Leave empty those that keep the ordinary price.": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue"
+  ],
+  "Set up a new VPS": [
+    "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Set up an active tax class": [
     "resources/js/pages/Admin/Taxes/Preview.vue"
@@ -9320,6 +9354,9 @@
   ],
   "Table": [
     "resources/js/pages/Admin/Components.vue"
+  ],
+  "Target not allowed": [
+    "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Target pages": [
     "resources/js/pages/Admin/Content/Popups.vue"
@@ -10256,7 +10293,8 @@
   ],
   "Unconfirmed operation.": [
     "resources/js/components/admin/NetworkNodes.vue",
-    "resources/js/components/admin/RemoteShop.vue"
+    "resources/js/components/admin/RemoteShop.vue",
+    "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Under the pieces": [
     "modules/product-configurator/ui/Customizations.vue"

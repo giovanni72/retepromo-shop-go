@@ -1,0 +1,153 @@
+// This user service never accepts arbitrary commands from the web application.
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/netip"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"app/internal/vps"
+	"golang.org/x/crypto/ssh"
+)
+
+var login = regexp.MustCompile("^[a-z_][a-z0-9_-]{0,30}$")
+
+func allowed(r vps.Request) bool {
+	a, e := netip.ParseAddr(r.IP)
+	if e != nil || !a.Is4() || !a.IsGlobalUnicast() || a.String() != r.IP || r.Port < 1 || r.Port > 65535 || !login.MatchString(r.User) {
+		return false
+	}
+	for _, cidr := range strings.Split(os.Getenv("VPS_TARGETS"), ",") {
+		if p, e := netip.ParsePrefix(cidr); e == nil && p.Contains(a) {
+			return true
+		}
+	}
+	return false
+}
+func connect(r vps.Request) (*ssh.Client, string, error) {
+	addr := net.JoinHostPort(r.IP, strconv.Itoa(r.Port))
+	raw, e := net.DialTimeout("tcp", addr, 5*time.Second)
+	if e != nil {
+		return nil, "", e
+	}
+	raw.SetDeadline(time.Now().Add(15 * time.Second))
+	var fp string
+	config := ssh.ClientConfig{HostKeyAlgorithms: []string{ssh.KeyAlgoED25519}, User: r.User, HostKeyCallback: func(_ string, _ net.Addr, key ssh.PublicKey) error {
+		fp = ssh.FingerprintSHA256(key)
+		if r.Action == "identify" || fp != r.Fingerprint {
+			return errors.New("host")
+		}
+		return nil
+	}}
+	if r.Action != "identify" {
+		if strings.HasPrefix(r.Secret, "-----BEGIN") {
+			key, err := ssh.ParsePrivateKey([]byte(r.Secret))
+			if err != nil {
+				raw.Close()
+				return nil, "", err
+			}
+			config.Auth = []ssh.AuthMethod{ssh.PublicKeys(key)}
+		} else {
+			config.Auth = []ssh.AuthMethod{ssh.Password(r.Secret)}
+		}
+	}
+	conn, ch, req, e := ssh.NewClientConn(raw, addr, &config)
+	if e != nil {
+		raw.Close()
+		return nil, fp, e
+	}
+	raw.SetDeadline(time.Now().Add(25 * time.Minute))
+	return ssh.NewClient(conn, ch, req), fp, nil
+}
+func run(c *ssh.Client, user, script string, input io.Reader) (string, error) {
+	session, err := c.NewSession()
+	if err != nil {
+		return "", err
+	}
+	defer session.Close()
+	session.Stdin = input
+	prefix := ""
+	if user != "root" {
+		prefix = "sudo -n "
+	}
+	data, err := session.Output(prefix + "bash -euo pipefail -c '" + strings.ReplaceAll(script, "'", "'\\''") + "'")
+	return strings.TrimSpace(string(data)), err
+}
+
+const inspect = `
+test "$(id -u)" = 0
+. /etc/os-release
+test "$ID:$VERSION_ID" = ubuntu:24.04
+test "$(ps -p 1 -o comm=)" = systemd
+test "$(df -Pm / | awk 'END{print $4}')" -ge 4096
+test -e /sys/fs/cgroup/cgroup.controllers
+test ! -e /opt/retepromo
+! id retepromo >/dev/null 2>&1 || exit 1
+test -z "$(ss -Hlnt '( sport = :80 or sport = :443 or sport = :5432 or sport = :18444 or sport = :18081 or sport = :13714 )')"
+test ! -e /etc/postgresql
+test ! -e /etc/nginx
+printf '%s · %s · %s CPU · %s MiB RAM · %s GiB' "$PRETTY_NAME" "$(dpkg --print-architecture)" "$(nproc)" "$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo)" "$(df -BG /|awk 'END{print $4+0}')"
+`
+
+func handle(r vps.Request) vps.Result {
+	if !allowed(r) {
+		return vps.Result{Error: "target"}
+	}
+	if r.Action != "identify" && (r.Secret == "" || r.Fingerprint == "") {
+		return vps.Result{Error: "auth"}
+	}
+	c, fp, e := connect(r)
+	if r.Action == "identify" && fp != "" {
+		return vps.Result{Fingerprint: fp}
+	}
+	if e != nil {
+		return vps.Result{Error: "auth"}
+	}
+	defer c.Close()
+	if r.Action != "inspect" {
+		return vps.Result{Error: "invalid"}
+	}
+	info, e := run(c, r.User, inspect, nil)
+	if e != nil {
+		return vps.Result{Error: "check"}
+	}
+	return vps.Result{Info: info}
+}
+func serve(c net.Conn) {
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(35 * time.Second))
+	var r vps.Request
+	if json.NewDecoder(io.LimitReader(c, 32768)).Decode(&r) == nil {
+		json.NewEncoder(c).Encode(handle(r))
+	}
+}
+func main() {
+	path := os.Getenv("VPS_INSTALLER_SOCKET")
+	if path == "" || os.Getenv("VPS_TARGETS") == "" {
+		panic("missing installer configuration")
+	}
+	l, e := net.Listen("unix", path)
+	if e != nil {
+		panic(e)
+	}
+	defer l.Close()
+	if err := os.Chmod(path, 0600); err != nil {
+		panic(err)
+	}
+	for {
+		c, e := l.Accept()
+		if e != nil {
+			fmt.Fprintln(os.Stderr, e)
+			return
+		}
+		go serve(c)
+	}
+}

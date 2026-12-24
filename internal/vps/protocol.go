@@ -1,0 +1,40 @@
+// Package vps defines the private, local installer protocol.
+package vps
+
+import (
+	"context"
+	"encoding/json"
+	"net"
+	"os"
+	"time"
+)
+
+type Request struct {
+	Action      string `json:"action"`
+	IP          string `json:"ip"`
+	Port        int    `json:"port"`
+	User        string `json:"user"`
+	Fingerprint string `json:"fingerprint"`
+	Secret      string `json:"secret"`
+}
+type Result struct {
+	Error       string `json:"error,omitempty"`
+	Fingerprint string `json:"fingerprint,omitempty"`
+	Info        string `json:"info,omitempty"`
+}
+
+func Call(ctx context.Context, r Request) Result {
+	fail := Result{Error: "unavailable"}
+	d := net.Dialer{Timeout: time.Second}
+	c, e := d.DialContext(ctx, "unix", os.Getenv("VPS_INSTALLER_SOCKET"))
+	if e != nil {
+		return fail
+	}
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(30 * time.Second))
+	var out Result
+	if json.NewEncoder(c).Encode(r) != nil || json.NewDecoder(c).Decode(&out) != nil {
+		return fail
+	}
+	return out
+}

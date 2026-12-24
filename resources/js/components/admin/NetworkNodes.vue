@@ -8,6 +8,7 @@ import { router } from '@inertiajs/vue3';
 import { shopCount } from '../../composables/networkNodes';
 import { logLine } from '../../composables/shopConsole';
 import { jsonRequest } from '../../types/requests';
+import VpsInstaller from './VpsInstaller.vue';
 import NodeHistory from './NodeHistory.vue';
 import Card from '../Card.vue';
 import Button from '../Button.vue';
@@ -316,6 +317,7 @@ async function submit() {
 </script>
 <template>
     <Card :title="tr('Nodes and transfers')" icon="layers" class="text-sm">
+        <VpsInstaller />
         <div class="flex flex-wrap items-center justify-between gap-2">
             <p>{{ nodes.length }} {{ tr('nodes · Registered fees') }} {{ euro(total) }}{{ tr('/month') }}</p>
             <Button
