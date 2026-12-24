@@ -37,7 +37,7 @@ func clearProfile(j vps.Job) error {
 	if err := hide(j); err != nil {
 		return err
 	}
-	for _, suffix := range []string{".profile", ".profile.ready", ".ssh", ".hosts", ".key", ".key.pub", ".renew", ".renew.pub", ".peer"} {
+	for _, suffix := range []string{".profile", ".profile.ready", ".ssh", ".hosts", ".key", ".key.pub", ".renew", ".renew.pub", ".peer", ".catalog", ".catalog.pub"} {
 		if e := os.Remove(profile(j) + suffix); e != nil && !os.IsNotExist(e) {
 			return e
 		}

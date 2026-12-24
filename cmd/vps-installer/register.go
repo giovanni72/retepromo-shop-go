@@ -54,6 +54,13 @@ func register(c *ssh.Client, j vps.Job) error {
 		return e
 	}
 	entry += extra
+	if os.Getenv("VPS_CATALOG_SOCKET") != "" {
+		feed, err := catalogEntry(path, hub)
+		if err != nil {
+			return err
+		}
+		entry += feed
+	}
 	_, e = run(c, j.User, asService("cat >bin/renew;chmod 700 bin/renew"), strings.NewReader(renewScript))
 	if e != nil {
 		return e

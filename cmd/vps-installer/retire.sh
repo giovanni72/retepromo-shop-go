@@ -3,7 +3,7 @@ test "$(runuser -u postgres -- psql -XAt -d rpnode -c "SELECT NOT EXISTS(SELECT 
 runuser -u retepromo -- env HOME=/home/retepromo XDG_RUNTIME_DIR=/run/user/$(id -u retepromo) bash -eu <<'USER'
 cd "$HOME/.config/systemd/user"
 shopt -s nullglob
-for f in rp-check.timer rp-check.service rp-dist.service rp-shop-{supervisor,edge,web,queue,schedule,ssr}.service rp-module-{product-configurator,central-catalog,payment-paypal,stripe}.service;do
+for f in rp-feed.socket rp-feed.service rp-check.timer rp-check.service rp-dist.service rp-shop-{supervisor,edge,web,queue,schedule,ssr}.service rp-module-{product-configurator,central-catalog,payment-paypal,stripe}.service;do
     if test -f "$f";then
         systemctl --user disable --now "$f"
         mv "$f" "$f.retired"
@@ -11,6 +11,7 @@ for f in rp-check.timer rp-check.service rp-dist.service rp-shop-{supervisor,edg
 done
 systemctl --user daemon-reload
 if test -f "$HOME/.ssh/authorized_keys"; then
+    sed -i '/restrict,port-forwarding,command="\/bin\/false"/d' "$HOME/.ssh/authorized_keys"
     sed -i '\|command="/home/retepromo/.local/share/rp-shop/bin/renew"|d' "$HOME/.ssh/authorized_keys"
     sed -i '\|command="/home/retepromo/.local/share/rp-shop/bin/shop-node /home/retepromo/.local/share/rp-shop/shops/control.sock"|d' "$HOME/.ssh/authorized_keys"
 fi

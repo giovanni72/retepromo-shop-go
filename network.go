@@ -97,7 +97,17 @@ func serveNetwork(env *config.Env, central, admin *laravel.App, renderer *shops.
 		if c.Upstream != nil {
 			return errors.New("origine catalogo circolare")
 		}
-		closeFeed, e := c.ListenFeed(filepath.Join(env.String("SHOPS_ROOT"), "feed.sock"))
+		path := env.String("SHOPS_CATALOG_FEED_SOCKET")
+		if path == "" {
+			path = filepath.Join(env.String("SHOPS_ROOT"), "feed.sock")
+		}
+		closeFeed, e := c.ListenFeed(path)
+		if e == nil && env.String("SHOPS_CATALOG_FEED_SOCKET") != "" {
+			if err := os.Chmod(path, 0660); err != nil {
+				closeFeed()
+				return err
+			}
+		}
 		if e != nil {
 			return e
 		}

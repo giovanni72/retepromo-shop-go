@@ -44,6 +44,12 @@ func services(c *ssh.Client, j vps.Job) error {
 		return err
 	}
 	script := servicesScript
+	if os.Getenv("VPS_CATALOG_SOCKET") != "" {
+		if _, err := run(c, j.User, catalogScript, nil); err != nil {
+			return err
+		}
+		script = "sed -i '/^SHOPS_CATALOG_UPSTREAM=/d' shops.env\necho SHOPS_CATALOG_UPSTREAM=" + upstream + " >>shops.env\n" + script
+	}
 	if feed := os.Getenv("VPS_RELEASE_FEED"); feed != "" {
 		if _, err := releasefeed.FeedURL(feed); err != nil || !regexp.MustCompile(`^https://[a-zA-Z0-9._:/-]+$`).MatchString(feed) {
 			return errors.New("invalid distribution URL")

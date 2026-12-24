@@ -81,6 +81,7 @@ func expose(j vps.Job, addr string) error {
 	if err := bridge(j); err != nil {
 		return err
 	}
+	forwardFeed(j)
 	path := bridgePath(j) + ".profile"
 	f, err := os.OpenFile(path+".ready", os.O_CREATE|os.O_WRONLY, 0600)
 	if err != nil {
@@ -100,6 +101,9 @@ func expose(j vps.Job, addr string) error {
 }
 
 func hide(j vps.Job) error {
+	if cancel, ok := feeds.LoadAndDelete(j.ID); ok {
+		cancel.(context.CancelFunc)()
+	}
 	if v, ok := bridges.LoadAndDelete(j.ID); ok {
 		v.(*net.UnixListener).Close()
 	}
