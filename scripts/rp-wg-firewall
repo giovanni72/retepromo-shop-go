@@ -1,0 +1,24 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+nft -f - <<'RULES'
+table inet rp_guard
+flush table inet rp_guard
+table inet rp_guard {
+ chain input {
+  type filter hook input priority filter; policy accept;
+  iifname "wg-rp" ct state established,related accept
+  iifname "wg-rp" drop
+ }
+ chain forward {
+  type filter hook forward priority filter; policy accept;
+  iifname "wg-rp" drop
+  oifname "wg-rp" drop
+ }
+}
+RULES
+for chain in input forward;do
+ rules=$(nft list chain inet rp_guard "$chain")
+ grep -Fq "hook $chain " <<<"$rules"
+ grep -Fq 'iifname "wg-rp" drop' <<<"$rules"
+done

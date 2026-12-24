@@ -11,7 +11,7 @@ flock -x 9
 peers=$(wg show wg-rp allowed-ips)
 if echo "$peers" | awk -v ip="$2/32" -v key="$3" '($2==ip && $1!=key)||($1==key && $2!=ip){bad=1} END{exit !bad}';then exit 1;fi
 case $1 in
-add) wg set wg-rp peer "$3" allowed-ips "$2/32";;
+add) /usr/local/sbin/rp-wg-firewall; wg set wg-rp peer "$3" allowed-ips "$2/32";;
 remove) wg set wg-rp peer "$3" remove;;
 *) exit 1;;
 esac
