@@ -1,12 +1,23 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, onUnmounted, watch } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import Button from '../Button.vue';
 import Alert from '../Alert.vue';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messages from '../../../translations/ui/adminPanel.json';
 const tr = useInterfaceLanguage(messages);
-type Result = { error?: string; fingerprint?: string; info?: string };
+type Job = {
+    ID: string;
+    IP: string;
+    Port: number;
+    User: string;
+    Fingerprint: string;
+    Step: string;
+    Done: number;
+    Total: number;
+    State: string;
+};
+type Result = { jobs?: Record<string, Job>; error?: string; fingerprint?: string; info?: string };
 const open = ref(false),
     busy = ref(false),
     error = ref(''),
@@ -16,6 +27,30 @@ const open = ref(false),
 const target = ref({ ip: '', user: 'root', port: 22 });
 const fingerprint = ref(''),
     info = ref('');
+const jobs = ref<Job[]>([]);
+let timer: number | undefined;
+async function refresh() {
+    try {
+        const r = await jsonRequest<Result>('/admin/shops/installations');
+        if (r.jobs) jobs.value = Object.values(r.jobs);
+    } catch {
+        /* The web service can restart during registration. */
+    }
+}
+watch(open, (v) => {
+    window.clearInterval(timer);
+    if (v) {
+        void refresh();
+        timer = window.setInterval(refresh, 3500);
+    }
+});
+onUnmounted(() => window.clearInterval(timer));
+function resume(j: Job) {
+    reset();
+    target.value = { ip: j.IP, user: j.User, port: j.Port };
+    fingerprint.value = j.Fingerprint;
+    info.value = j.ID;
+}
 function reset() {
     fingerprint.value = '';
     confirmed.value = false;
@@ -26,7 +61,7 @@ function reset() {
 }
 async function submit() {
     if (busy.value) return;
-    const action = fingerprint.value ? 'inspect' : 'identify';
+    const action = info.value ? 'install' : fingerprint.value ? 'inspect' : 'identify';
     busy.value = true;
     error.value = '';
     try {
@@ -43,13 +78,16 @@ async function submit() {
             };
             error.value = failures[result.error] ?? tr('Unconfirmed operation.');
         } else if (result.fingerprint) fingerprint.value = result.fingerprint;
-        else info.value = result.info ?? '';
+        else if (action === 'install') {
+            reset();
+            await refresh();
+        } else info.value = result.info ?? '';
     } catch (e) {
         error.value = e instanceof Error ? e.message : tr('Unconfirmed operation.');
     } finally {
         busy.value = false;
         password.value = '';
-        secret.value = '';
+        if (action !== 'inspect' || error.value) secret.value = '';
     }
 }
 </script>
@@ -65,6 +103,16 @@ async function submit() {
             "
             >{{ open ? tr('Close') : tr('Set up a new VPS') }}</Button
         >
+        <div v-if="open" class="grid gap-2">
+            <div v-for="j in jobs" :key="j.ID" class="rounded border border-zinc-200 p-3">
+                <strong>{{ j.ID }} · {{ j.IP }}</strong> · {{ j.Step }} · {{ j.Done }}/{{ j.Total }}
+                <progress :max="j.Total" :value="j.Done" class="block w-full"></progress>
+                <Button v-if="j.State === 'paused'" :disabled="busy" size="sm" @click="resume(j)">{{
+                    tr('Resume installation')
+                }}</Button>
+                <span v-else>{{ j.State === 'done' ? tr('Completed') : tr('Installation in progress') }}</span>
+            </div>
+        </div>
         <form v-if="open" class="mt-3 grid gap-3 rounded-lg border border-zinc-200 p-4" @submit.prevent="submit">
             <fieldset :disabled="busy || !!fingerprint" class="grid gap-3 sm:grid-cols-3">
                 <label>{{ tr('IP address') }}<input class="form-field" v-model.trim="target.ip" required /></label>
@@ -102,7 +150,7 @@ async function submit() {
             /></label>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
             <button type="submit" class="justify-self-start rounded bg-mare-800 px-3 py-2 text-white" :disabled="busy">
-                {{ fingerprint ? tr('Check VPS') : tr('Read SSH fingerprint') }}
+                {{ info ? tr('Start installation') : fingerprint ? tr('Check VPS') : tr('Read SSH fingerprint') }}
             </button>
         </form>
     </div>

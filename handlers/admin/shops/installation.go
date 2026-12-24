@@ -22,3 +22,7 @@ func (Installations) Store(r *web.Request) *web.Response {
 	}
 	return web.JSON(vps.Call(r, in.Request)).WithHeader("Cache-Control", "no-store")
 }
+
+func (Installations) Index(r *web.Request) *web.Response {
+	return web.JSON(vps.Call(r, vps.Request{Action: "status"})).WithHeader("Cache-Control", "no-store")
+}

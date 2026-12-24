@@ -2021,6 +2021,7 @@
   ],
   "Completed": [
     "resources/js/components/admin/NetworkNodes.vue",
+    "resources/js/components/admin/VpsInstaller.vue",
     "resources/js/components/dashboard/FirstSteps.vue",
     "resources/js/pages/Admin/Components.vue"
   ],
@@ -4678,6 +4679,9 @@
   ],
   "Installation": [
     "resources/js/pages/Admin/Updates.vue"
+  ],
+  "Installation in progress": [
+    "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Installation mode": [
     "resources/js/pages/Admin/Modules.vue",
@@ -7950,6 +7954,9 @@
   "Resume customizations on the current list": [
     "resources/js/components/admin/ShopOffer.vue"
   ],
+  "Resume installation": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "Resume transfer ": [
     "resources/js/components/admin/NetworkNodes.vue"
   ],
@@ -9065,6 +9072,9 @@
   ],
   "Start date": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue"
+  ],
+  "Start installation": [
+    "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Start maintenance": [
     "resources/js/components/admin/StorefrontState.vue",

@@ -133,6 +133,7 @@ func AdminEndpoints(route *routing.Router) {
 				route.Post("/shops/node-updates", shops.NodeUpdates{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-node-updates"))
 				route.Post("/shops/placement-checks", shops.PlacementChecks{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-placement-checks"))
 				route.Post("/shops/transfers", shops.Transfers{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-transfers"))
+				route.Get("/shops/installations", shops.Installations{}.Index)
 				route.Post("/shops/installations", shops.Installations{}.Store).Limits(web.Limits{Body: 32 << 10}).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-installations"))
 				route.Post("/shops/nodes", shops.Nodes{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-nodes"))
 				route.Put("/shops/nodes", shops.Nodes{}.Update).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-nodes"))

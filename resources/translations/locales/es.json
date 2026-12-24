@@ -1,4 +1,7 @@
 {
+    "Installation in progress": "Instalación en curso",
+    "Resume installation": "Reanudar instalación",
+    "Start installation": "Iniciar instalación",
     "Set up a new VPS": "Configurar un VPS",
     "Read SSH fingerprint": "Leer huella SSH",
     "SSH port": "Puerto SSH",

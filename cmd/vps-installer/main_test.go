@@ -23,3 +23,21 @@ func TestTarget(t *testing.T) {
 		t.Fatal("user")
 	}
 }
+
+func TestRestoreInterrupted(t *testing.T) {
+	dir := t.TempDir()
+	var q queue
+	if err := q.load(dir); err != nil {
+		t.Fatal(err)
+	}
+	j := vps.Job{ID: "vps-test", Step: "SSH", Done: 1, State: "running"}
+	if err := q.save(j); err != nil {
+		t.Fatal(err)
+	}
+	if err := q.load(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := q.list().Jobs[j.ID]; got.State != "paused" || got.Done != 1 {
+		t.Fatal(got)
+	}
+}

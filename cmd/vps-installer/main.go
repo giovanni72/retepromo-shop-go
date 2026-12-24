@@ -98,6 +98,9 @@ printf '%s · %s · %s CPU · %s MiB RAM · %s GiB' "$PRETTY_NAME" "$(dpkg --pri
 `
 
 func handle(r vps.Request) vps.Result {
+	if r.Action == "status" {
+		return jobs.list()
+	}
 	if !allowed(r) {
 		return vps.Result{Error: "target"}
 	}
@@ -110,6 +113,9 @@ func handle(r vps.Request) vps.Result {
 	}
 	if e != nil {
 		return vps.Result{Error: "auth"}
+	}
+	if r.Action == "install" {
+		return jobs.start(c, r)
 	}
 	defer c.Close()
 	if r.Action != "inspect" {
@@ -133,6 +139,9 @@ func main() {
 	path := os.Getenv("VPS_INSTALLER_SOCKET")
 	if path == "" || os.Getenv("VPS_TARGETS") == "" {
 		panic("missing installer configuration")
+	}
+	if e := jobs.load("state"); e != nil {
+		panic(e)
 	}
 	l, e := net.Listen("unix", path)
 	if e != nil {

@@ -17,10 +17,15 @@ type Request struct {
 	Fingerprint string `json:"fingerprint"`
 	Secret      string `json:"secret"`
 }
+type Job struct {
+	ID, IP, User, Fingerprint, State, Step string
+	Port, Done, Total                      int
+}
 type Result struct {
-	Error       string `json:"error,omitempty"`
-	Fingerprint string `json:"fingerprint,omitempty"`
-	Info        string `json:"info,omitempty"`
+	Jobs        map[string]Job `json:"jobs"`
+	Error       string         `json:"error,omitempty"`
+	Fingerprint string         `json:"fingerprint,omitempty"`
+	Info        string         `json:"info,omitempty"`
 }
 
 func Call(ctx context.Context, r Request) Result {
