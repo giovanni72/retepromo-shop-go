@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"app/internal/diskatomic"
 	"app/internal/vps"
@@ -27,6 +28,7 @@ var steps = []step{{"SSH", func(c *ssh.Client, j vps.Job) error {
 type queue struct {
 	sync.Mutex
 	running string
+	pause   bool
 	dir     string
 	jobs    map[string]vps.Job
 }
@@ -99,7 +101,18 @@ func (q *queue) start(c *ssh.Client, r vps.Request) vps.Result {
 	defer q.Unlock()
 	id := alias(r.Fingerprint)
 	j, exists := q.jobs[id]
-	if q.running != "" || exists && (j.IP != r.IP || j.Port != r.Port || j.User != r.User || j.Fingerprint != r.Fingerprint || j.State != "paused") {
+	plan := steps
+	if r.Action == "retire" {
+		if q.running != "" || !mayRetire(j, r) {
+			c.Close()
+			return vps.Result{Error: "busy"}
+		}
+		if !j.Retiring {
+			j.Done = 0
+		}
+		j.Retiring = true
+		plan = retirement
+	} else if q.running != "" || exists && (j.Retiring || j.IP != r.IP || j.Port != r.Port || j.User != r.User || j.Fingerprint != r.Fingerprint || j.State != "paused") {
 		c.Close()
 		return vps.Result{Error: "busy"}
 	}
@@ -114,13 +127,14 @@ func (q *queue) start(c *ssh.Client, r vps.Request) vps.Result {
 		return vps.Result{Error: "target"}
 	}
 	j.State = "running"
-	j.Total = len(steps)
+	j.Total = len(plan)
 	if err := q.save(j); err != nil {
 		c.Close()
 		return vps.Result{Error: "journal"}
 	}
+	q.pause = false
 	q.running = id
-	go q.execute(c, j, steps)
+	go q.execute(c, j, plan)
 	return vps.Result{Info: id}
 }
 func (q *queue) execute(c *ssh.Client, j vps.Job, plan []step) {
@@ -131,6 +145,9 @@ func (q *queue) execute(c *ssh.Client, j vps.Job, plan []step) {
 		q.running = ""
 		if j.Done == len(plan) {
 			j.State = "done"
+			if j.Retiring {
+				j.State = "retired"
+			}
 		} else {
 			j.State = "paused"
 		}
@@ -142,15 +159,22 @@ func (q *queue) execute(c *ssh.Client, j vps.Job, plan []step) {
 		s := plan[j.Done]
 		j.Step = s.name
 		q.Lock()
+		if q.pause {
+			q.Unlock()
+			j.History = append(j.History, "⏸ "+s.name)
+			return
+		}
 		err := q.save(j)
 		q.Unlock()
 		if err != nil {
 			return
 		}
 		if err = s.apply(c, j); err != nil {
+			j.History = append(j.History, time.Now().UTC().Format(time.RFC3339)+" ✗ "+s.name)
 			fmt.Fprintln(os.Stderr, j.ID, s.name, "failed")
 			return
 		}
+		j.History = append(j.History, time.Now().UTC().Format(time.RFC3339)+" ✓ "+s.name)
 		j.Done++
 	}
 }
@@ -158,7 +182,9 @@ func (q *queue) execute(c *ssh.Client, j vps.Job, plan []step) {
 func (q *queue) freeIP() string {
 	used := map[string]bool{}
 	for _, j := range q.jobs {
-		used[j.Tunnel] = true
+		if j.State != "retired" {
+			used[j.Tunnel] = true
+		}
 	}
 	for i := 2; i <= 254; i++ {
 		ip := fmt.Sprintf("10.50.0.%d", i)
@@ -167,4 +193,14 @@ func (q *queue) freeIP() string {
 		}
 	}
 	return ""
+}
+
+func (q *queue) pauseAfterStep(id string) vps.Result {
+	q.Lock()
+	defer q.Unlock()
+	if id == "" || q.running != id || q.jobs[id].Retiring {
+		return vps.Result{Error: "invalid"}
+	}
+	q.pause = true
+	return vps.Result{Info: id}
 }

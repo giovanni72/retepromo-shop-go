@@ -125,3 +125,14 @@ func (n *Network) watchPeer(peer Remote) {
 		}
 	})
 }
+
+func (n *Network) Detached(ctx context.Context, id string) bool {
+	if !nodeAlias.MatchString(id) || id == "local" || n.activePeers()[id].Alias != "" {
+		return false
+	}
+	var ok bool
+	return n.registry.QueryRow(ctx, `SELECT status='disabled'
+ AND NOT EXISTS(SELECT FROM managed_placements WHERE node_id=$1)
+ AND NOT EXISTS(SELECT FROM managed_transfers WHERE (source=$1 OR target=$1) AND (step<>'done' OR cleanup_at IS NOT NULL))
+ FROM managed_nodes WHERE id=$1`, id).Scan(&ok) == nil && ok
+}

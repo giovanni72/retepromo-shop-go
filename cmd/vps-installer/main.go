@@ -98,8 +98,14 @@ printf '%s · %s · %s CPU · %s MiB RAM · %s GiB' "$PRETTY_NAME" "$(dpkg --pri
 `
 
 func handle(r vps.Request) vps.Result {
+	if r.Action == "pause" {
+		return jobs.pauseAfterStep(r.Confirm)
+	}
 	if r.Action == "status" {
 		return jobs.list()
+	}
+	if r.Action != "identify" && r.Action != "inspect" && r.Action != "install" && r.Action != "retire" {
+		return vps.Result{Error: "invalid"}
 	}
 	if !allowed(r) {
 		return vps.Result{Error: "target"}
@@ -114,13 +120,11 @@ func handle(r vps.Request) vps.Result {
 	if e != nil {
 		return vps.Result{Error: "auth"}
 	}
-	if r.Action == "install" {
+	if r.Action == "install" || r.Action == "retire" {
 		return jobs.start(c, r)
 	}
 	defer c.Close()
-	if r.Action != "inspect" {
-		return vps.Result{Error: "invalid"}
-	}
+
 	info, e := run(c, r.User, inspect, nil)
 	if e != nil {
 		return vps.Result{Error: "check"}

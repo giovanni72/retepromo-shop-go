@@ -7,6 +7,8 @@ import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messages from '../../../translations/ui/adminPanel.json';
 const tr = useInterfaceLanguage(messages);
 type Job = {
+    History: string[] | null;
+    Retiring: boolean;
     ID: string;
     IP: string;
     Port: number;
@@ -28,6 +30,10 @@ const target = ref({ ip: '', user: 'root', port: 22 });
 const fingerprint = ref(''),
     info = ref('');
 const emit = defineEmits<{ changed: [] }>();
+const pause = ref(''),
+    useKey = ref(false);
+const retire = ref(''),
+    confirmation = ref('');
 const jobs = ref<Job[]>([]);
 let timer: number | undefined;
 async function refresh() {
@@ -60,8 +66,13 @@ function resume(j: Job) {
     target.value = { ip: j.IP, user: j.User, port: j.Port };
     fingerprint.value = j.Fingerprint;
     info.value = j.ID;
+    if (j.Retiring || j.State === 'done') retire.value = j.ID;
 }
 function reset() {
+    pause.value = '';
+    useKey.value = false;
+    retire.value = '';
+    confirmation.value = '';
     fingerprint.value = '';
     confirmed.value = false;
     info.value = '';
@@ -71,16 +82,31 @@ function reset() {
 }
 async function submit() {
     if (busy.value) return;
-    const action = info.value ? 'install' : fingerprint.value ? 'inspect' : 'identify';
+    const action = pause.value
+        ? 'pause'
+        : retire.value
+          ? 'retire'
+          : info.value
+            ? 'install'
+            : fingerprint.value
+              ? 'inspect'
+              : 'identify';
     busy.value = true;
     error.value = '';
     try {
         const result = await jsonRequest<Result>('/admin/shops/installations', 'post', {
             password: password.value,
-            request: { action, ...target.value, fingerprint: fingerprint.value, secret: secret.value },
+            request: {
+                action,
+                confirm: pause.value || confirmation.value,
+                ...target.value,
+                fingerprint: fingerprint.value,
+                secret: secret.value,
+            },
         });
         if (result.error) {
             const failures: Record<string, string> = {
+                attached: tr('Disconnect the empty node before retiring it'),
                 unavailable: tr('Installer unavailable'),
                 target: tr('Target not allowed'),
                 auth: tr('Check SSH access and fingerprint'),
@@ -88,7 +114,7 @@ async function submit() {
             };
             error.value = failures[result.error] ?? tr('Unconfirmed operation.');
         } else if (result.fingerprint) fingerprint.value = result.fingerprint;
-        else if (action === 'install') {
+        else if (action === 'install' || action === 'pause' || action === 'retire') {
             reset();
             await refresh();
         } else info.value = result.info ?? '';
@@ -116,15 +142,39 @@ async function submit() {
         <div v-if="open" class="grid gap-2">
             <div v-for="j in jobs" :key="j.ID" class="rounded border border-zinc-200 p-3">
                 <strong>{{ j.ID }} · {{ j.IP }}</strong> · {{ j.Step }} · {{ j.Done }}/{{ j.Total }}
+                <details v-if="j.History?.length">
+                    <summary>{{ tr('Installation log') }}</summary>
+                    <p v-for="(line, index) in j.History" :key="index">{{ line }}</p>
+                </details>
+                <Button
+                    v-if="j.State === 'running' && !j.Retiring"
+                    :disabled="busy"
+                    size="sm"
+                    @click="
+                        reset();
+                        pause = j.ID;
+                    "
+                    >{{ tr('Pause after this step') }}</Button
+                >
                 <progress :max="j.Total" :value="j.Done" class="block w-full"></progress>
-                <Button v-if="j.State === 'paused'" :disabled="busy" size="sm" @click="resume(j)">{{
+                <Button
+                    v-if="j.State === 'done' || (j.Retiring && j.State === 'paused')"
+                    :disabled="busy"
+                    size="sm"
+                    variant="secondary"
+                    @click="resume(j)"
+                    >{{ tr('Retire VPS services') }}</Button
+                >
+                <span v-else-if="j.State === 'retired'">{{ tr('Services removed') }}</span>
+                <Button v-else-if="j.State === 'paused'" :disabled="busy" size="sm" @click="resume(j)">{{
                     tr('Resume installation')
                 }}</Button>
                 <span v-else>{{ j.State === 'done' ? tr('Completed') : tr('Installation in progress') }}</span>
             </div>
         </div>
         <form v-if="open" class="mt-3 grid gap-3 rounded-lg border border-zinc-200 p-4" @submit.prevent="submit">
-            <fieldset :disabled="busy || !!fingerprint" class="grid gap-3 sm:grid-cols-3">
+            <p v-if="pause">{{ pause }}</p>
+            <fieldset v-else :disabled="busy || !!fingerprint" class="grid gap-3 sm:grid-cols-3">
                 <label>{{ tr('IP address') }}<input class="form-field" v-model.trim="target.ip" required /></label>
                 <label
                     >{{ tr('SSH port')
@@ -142,8 +192,20 @@ async function submit() {
                     {{ tr('I verified the fingerprint in the provider console') }}</label
                 >
                 <label
+                    ><input type="checkbox" v-model="useKey" @change="secret = ''" />
+                    {{ tr('Use a private key') }}</label
+                >
+                <label
                     >{{ tr('SSH password or private key')
-                    }}<textarea
+                    }}<input
+                        v-if="!useKey"
+                        class="form-field"
+                        type="password"
+                        v-model="secret"
+                        autocomplete="off"
+                        required
+                    /><textarea
+                        v-else
                         v-model="secret"
                         class="form-field"
                         autocomplete="off"
@@ -153,6 +215,10 @@ async function submit() {
                     ></textarea>
                 </label>
             </template>
+            <label v-if="retire"
+                >{{ tr('Confirm the node ID to remove services and revoke access. Data is retained.')
+                }}<input class="form-field" v-model="confirmation" required :pattern="retire"
+            /></label>
             <p v-if="info" role="status">{{ info }}</p>
             <label
                 >{{ tr("Owner's password")
@@ -160,7 +226,17 @@ async function submit() {
             /></label>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
             <button type="submit" class="justify-self-start rounded bg-mare-800 px-3 py-2 text-white" :disabled="busy">
-                {{ info ? tr('Start installation') : fingerprint ? tr('Check VPS') : tr('Read SSH fingerprint') }}
+                {{
+                    pause
+                        ? tr('Pause after this step')
+                        : retire
+                          ? tr('Retire VPS services')
+                          : info
+                            ? tr('Start installation')
+                            : fingerprint
+                              ? tr('Check VPS')
+                              : tr('Read SSH fingerprint')
+                }}
             </button>
         </form>
     </div>

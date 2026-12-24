@@ -3,6 +3,7 @@ package shops
 import (
 	"app/internal/vps"
 	"app/models"
+	"app/services"
 	"app/support/adminaccess"
 	"go.laravel.com/web"
 )
@@ -20,7 +21,15 @@ func (Installations) Store(r *web.Request) *web.Response {
 	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), in.Password); err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(vps.Call(r, in.Request)).WithHeader("Cache-Control", "no-store")
+	n := services.From(r).Network
+	if in.Request.Action == "retire" && !n.Detached(r, in.Request.Confirm) {
+		return web.JSON(vps.Result{Error: "attached"}).WithHeader("Cache-Control", "no-store")
+	}
+	result := vps.Call(r, in.Request)
+	if result.Error == "" && (in.Request.Action == "install" || in.Request.Action == "retire") {
+		n.Record(result.Info, models.CurrentUser(r).ID, "VPS", in.Request.Action)
+	}
+	return web.JSON(result).WithHeader("Cache-Control", "no-store")
 }
 
 func (Installations) Index(r *web.Request) *web.Response {

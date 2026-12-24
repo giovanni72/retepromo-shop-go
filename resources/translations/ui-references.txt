@@ -2148,6 +2148,9 @@
     "handlers/shop/cartitems/guest.go",
     "handlers/shop/orders/orders.go"
   ],
+  "Confirm the node ID to remove services and revoke access. Data is retained.": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "Confirm the password to show a value for 30 seconds. Press the eye again to hide it.": [
     "resources/js/components/admin/PaymentConnections.vue"
   ],
@@ -2968,6 +2971,9 @@
   "Disconnect list": [
     "modules/product-configurator/ui/Customizations.vue",
     "modules/product-configurator/ui/PrintBatch.vue"
+  ],
+  "Disconnect the empty node before retiring it": [
+    "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Discount": [
     "resources/js/pages/Admin/Catalog/Central.vue",
@@ -4681,6 +4687,9 @@
     "resources/js/pages/Admin/Updates.vue"
   ],
   "Installation in progress": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
+  "Installation log": [
     "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Installation mode": [
@@ -6625,6 +6634,9 @@
   "Pause": [
     "resources/js/components/catalog/StoreBanners.vue"
   ],
+  "Pause after this step": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "Pay": [
     "resources/js/pages/Shop/Orders/Payment.vue"
   ],
@@ -7966,6 +7978,9 @@
   "RetePromo · Operating Manual": [
     "resources/js/pages/Admin/ShopGuide.vue"
   ],
+  "Retire VPS services": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "Retry": [
     "resources/js/components/cart/MiniCart.vue",
     "resources/js/pages/Admin/Components.vue",
@@ -8671,6 +8686,9 @@
   ],
   "Service unreachable": [
     "resources/js/pages/errorText.ts"
+  ],
+  "Services removed": [
+    "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Session": [
     "resources/js/pages/Admin/Orders/Show.vue"
@@ -10534,6 +10552,9 @@
   ],
   "Use a MySQL user with read-only permissions on the Koala database.": [
     "resources/js/pages/Admin/Settings/Koala.vue"
+  ],
+  "Use a private key": [
+    "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Use a recovery code": [
     "resources/js/pages/Admin/ForgotPassword.vue",

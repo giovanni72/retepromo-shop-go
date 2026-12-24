@@ -10,6 +10,7 @@ import (
 )
 
 type Request struct {
+	Confirm     string `json:"confirm"`
 	Action      string `json:"action"`
 	IP          string `json:"ip"`
 	Port        int    `json:"port"`
@@ -18,6 +19,8 @@ type Request struct {
 	Secret      string `json:"secret"`
 }
 type Job struct {
+	History                                        []string
+	Retiring                                       bool
 	ID, IP, User, Fingerprint, State, Step, Tunnel string
 	Port, Done, Total                              int
 }

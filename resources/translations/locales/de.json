@@ -1,4 +1,11 @@
 {
+    "Installation log": "Installationsprotokoll",
+    "Pause after this step": "Nach diesem Schritt pausieren",
+    "Use a private key": "Privaten Schlüssel verwenden",
+    "Disconnect the empty node before retiring it": "Leeren Knoten zuerst trennen",
+    "Retire VPS services": "VPS-Dienste deinstallieren",
+    "Services removed": "Dienste deinstalliert",
+    "Confirm the node ID to remove services and revoke access. Data is retained.": "Knoten-ID eingeben, um Dienste zu entfernen und Zugriff zu widerrufen. Daten bleiben erhalten.",
     "Installation in progress": "Installation läuft",
     "Resume installation": "Installation fortsetzen",
     "Start installation": "Installation starten",
