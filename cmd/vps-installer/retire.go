@@ -31,10 +31,13 @@ func revoke(c *ssh.Client, j vps.Job) error {
 			return e
 		}
 	}
+	return clearProfile(j)
+}
+func clearProfile(j vps.Job) error {
 	if err := hide(j); err != nil {
 		return err
 	}
-	for _, suffix := range []string{".profile", ".profile.ready", ".ssh", ".hosts", ".key", ".key.pub", ".renew", ".renew.pub"} {
+	for _, suffix := range []string{".profile", ".profile.ready", ".ssh", ".hosts", ".key", ".key.pub", ".renew", ".renew.pub", ".peer"} {
 		if e := os.Remove(profile(j) + suffix); e != nil && !os.IsNotExist(e) {
 			return e
 		}
@@ -43,4 +46,35 @@ func revoke(c *ssh.Client, j vps.Job) error {
 }
 func mayRetire(j vps.Job, r vps.Request) bool {
 	return r.Confirm == j.ID && strings.HasPrefix(j.ID, "vps-") && j.ID == alias(r.Fingerprint) && j.User == r.User && r.IP == j.IP && j.Port == r.Port && j.Fingerprint == r.Fingerprint && (j.State == "done" || j.Retiring && j.State == "paused")
+}
+
+// A missing machine cannot attest removal. Revoke only our side.
+func (q *queue) abandon(r vps.Request) vps.Result {
+	q.Lock()
+	defer q.Unlock()
+	j, ok := q.jobs[r.Confirm]
+	if !ok || q.running != "" || j.ID != alias(r.Fingerprint) || j.Fingerprint != r.Fingerprint || j.ID != r.Confirm ||
+		!(r.Action == "lost" && j.State == "done" || r.Action == "cancel" && j.State == "paused" && !j.Retiring) {
+		return vps.Result{Error: "invalid"}
+	}
+	if j.Tunnel != "" && j.Done >= 5 {
+		b, e := os.ReadFile(profile(j) + ".peer")
+		if !(os.IsNotExist(e) && j.Done == 5) {
+			if e != nil || !wgKey(string(b)) || exec.Command("sudo", "-n", "/usr/local/sbin/rp-wg-peer", "remove", j.Tunnel, string(b)).Run() != nil {
+				return vps.Result{Error: "tunnel"}
+			}
+		}
+	}
+	if clearProfile(j) != nil {
+		return vps.Result{Error: "journal"}
+	}
+	j.State = "lost"
+	if r.Action == "cancel" {
+		j.State = "cancelled"
+	}
+	j.History = append(j.History, j.State)
+	if q.save(j) != nil {
+		return vps.Result{Error: "journal"}
+	}
+	return vps.Result{Info: j.ID}
 }

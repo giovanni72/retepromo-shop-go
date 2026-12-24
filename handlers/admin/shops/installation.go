@@ -22,11 +22,26 @@ func (Installations) Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	n := services.From(r).Network
-	if in.Request.Action == "retire" && !n.Detached(r, in.Request.Confirm) {
+	action, id := in.Request.Action, in.Request.Confirm
+	if action == "reconnect" {
+		result := vps.Result{Error: "attached"}
+		if j, ok := vps.Call(r, vps.Request{Action: "status"}).Jobs[id]; ok && j.State == "done" && n.ReconnectInstalled(r, id) {
+			result = vps.Result{Info: id}
+			n.Record(id, models.CurrentUser(r).ID, "VPS", action)
+		}
+		return web.JSON(result).WithHeader("Cache-Control", "no-store")
+	}
+	if action == "lost" {
+		j, ok := vps.Call(r, vps.Request{Action: "status"}).Jobs[id]
+		if !ok || j.State != "done" || j.Fingerprint != in.Request.Fingerprint || !n.DisconnectLost(r, id) {
+			return web.JSON(vps.Result{Error: "attached"}).WithHeader("Cache-Control", "no-store")
+		}
+	}
+	if action == "cancel" && !n.Unregistered(r, id) || action == "retire" && !n.Detached(r, id) {
 		return web.JSON(vps.Result{Error: "attached"}).WithHeader("Cache-Control", "no-store")
 	}
 	result := vps.Call(r, in.Request)
-	if result.Error == "" && (in.Request.Action == "install" || in.Request.Action == "retire") {
+	if result.Error == "" && (action == "cancel" || action == "lost" || in.Request.Action == "install" || in.Request.Action == "retire") {
 		n.Record(result.Info, models.CurrentUser(r).ID, "VPS", in.Request.Action)
 	}
 	return web.JSON(result).WithHeader("Cache-Control", "no-store")

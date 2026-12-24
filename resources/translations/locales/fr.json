@@ -1,4 +1,9 @@
 {
+    "Mark node lost": "Déclarer le nœud perdu",
+    "Reconnect node": "Reconnecter le nœud",
+    "Cancel installation": "Annuler l’installation",
+    "Local access revoked": "Accès local révoqué",
+    "Revoke local access only. Remote services may still be running.": "Révoquer seulement l’accès local. Les services distants peuvent rester actifs.",
     "Internal TLS expiry": "Expiration TLS interne",
     "Last check": "Dernier contrôle",
     "Outdated check": "Contrôle à actualiser",

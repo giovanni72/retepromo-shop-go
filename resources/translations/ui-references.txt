@@ -1352,6 +1352,9 @@
   "Cancel change programmed": [
     "resources/js/components/admin/ShopContract.vue"
   ],
+  "Cancel installation": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "Cancel order": [
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Orders/Show.vue"
@@ -5046,6 +5049,9 @@
     "resources/js/components/customer/CheckoutDetailsForm.vue",
     "resources/js/components/media/MediaBrowser.vue"
   ],
+  "Local access revoked": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "Local total": [
     "resources/js/components/admin/NetworkMediaSpace.vue"
   ],
@@ -5186,6 +5192,9 @@
   ],
   "Mark": [
     "resources/js/pages/Admin/Orders/Show.vue"
+  ],
+  "Mark node lost": [
+    "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Markup": [
     "resources/js/pages/Admin/Catalog/Central.vue",
@@ -7498,6 +7507,9 @@
   "Recognize the same intervention": [
     "resources/js/components/admin/ShopContract.vue"
   ],
+  "Reconnect node": [
+    "resources/js/components/admin/VpsInstaller.vue"
+  ],
   "Recorded operations": [
     "resources/js/pages/Admin/Operations.vue"
   ],
@@ -8046,6 +8058,9 @@
   ],
   "Revoke": [
     "resources/js/components/admin/ModulePublishers.vue"
+  ],
+  "Revoke local access only. Remote services may still be running.": [
+    "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Role": [
     "resources/js/pages/Admin/Access/Administrators.vue",

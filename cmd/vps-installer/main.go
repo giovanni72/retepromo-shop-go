@@ -136,6 +136,9 @@ printf '%s · %s · %s CPU · %s MiB RAM · %s GiB' "$PRETTY_NAME" "$(dpkg --pri
 `
 
 func handle(r vps.Request) vps.Result {
+	if r.Action == "lost" || r.Action == "cancel" {
+		return jobs.abandon(r)
+	}
 	if r.Action == "pause" {
 		return jobs.pauseAfterStep(r.Confirm)
 	}

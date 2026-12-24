@@ -93,14 +93,14 @@ func (n *Network) RegisterNode(ctx context.Context, id, name string, cents int) 
 	if name == "" || len([]rune(name)) > 80 || strings.ContainsAny(name, "\r\n\x00") || cents < 0 || cents > 100000000 {
 		return ErrNode
 	}
-	return n.changeMembership(ctx, id, name, cents, true, n.profiles[id])
+	return n.changeMembership(ctx, id, name, cents, true, n.profiles[id], false)
 }
 
 func (n *Network) RemoveNode(ctx context.Context, id string) error {
-	return n.changeMembership(ctx, id, "", 0, false, n.activePeers()[id])
+	return n.changeMembership(ctx, id, "", 0, false, n.activePeers()[id], false)
 }
 
-func (n *Network) changeMembership(ctx context.Context, id, name string, cents int, add bool, p Remote) error {
+func (n *Network) changeMembership(ctx context.Context, id, name string, cents int, add bool, p Remote, lost bool) error {
 	g, ok := n.gateway.(*Gateway)
 	allowed := p.Alias != "" && p.Alias == id
 	if !ok || !allowed || id == "local" || !g.Has(id) {
@@ -114,9 +114,16 @@ func (n *Network) changeMembership(ctx context.Context, id, name string, cents i
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	r, err := p.Call(ctx, Command{Action: "status"}, nil, nil)
-	if err != nil || r.Release != n.release || r.Stores == nil || len(r.Stores) != 0 || len(r.Inventory) != 0 || !g.unused(id) {
+	var r Reply
+	if !g.unused(id) {
 		return ErrNode
+	}
+	if !lost {
+		var err error
+		r, err = p.Call(ctx, Command{Action: "status"}, nil, nil)
+		if err != nil || r.Release != n.release || r.Stores == nil || len(r.Stores) != 0 || len(r.Inventory) != 0 {
+			return ErrNode
+		}
 	}
 	c, err := pgx.Connect(ctx, n.provision.String())
 	if err != nil {

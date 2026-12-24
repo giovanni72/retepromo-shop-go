@@ -46,6 +46,13 @@ const target = ref({ ip: '', user: 'root', port: 22 });
 const fingerprint = ref(''),
     info = ref('');
 const emit = defineEmits<{ changed: [] }>();
+const operation = ref(''),
+    selected = ref<Job>();
+function choose(j: Job, op: string) {
+    reset();
+    selected.value = j;
+    operation.value = op;
+}
 const pause = ref(''),
     useKey = ref(false);
 const retire = ref(''),
@@ -94,6 +101,8 @@ function resume(j: Job) {
     if (j.Retiring || j.State === 'done') retire.value = j.ID;
 }
 function reset() {
+    operation.value = '';
+    selected.value = undefined;
     pause.value = '';
     useKey.value = false;
     retire.value = '';
@@ -107,15 +116,17 @@ function reset() {
 }
 async function submit() {
     if (busy.value) return;
-    const action = pause.value
-        ? 'pause'
-        : retire.value
-          ? 'retire'
-          : info.value
-            ? 'install'
-            : fingerprint.value
-              ? 'inspect'
-              : 'identify';
+    const action =
+        operation.value ||
+        (pause.value
+            ? 'pause'
+            : retire.value
+              ? 'retire'
+              : info.value
+                ? 'install'
+                : fingerprint.value
+                  ? 'inspect'
+                  : 'identify');
     busy.value = true;
     error.value = '';
     try {
@@ -125,7 +136,7 @@ async function submit() {
                 action,
                 confirm: pause.value || confirmation.value,
                 ...target.value,
-                fingerprint: fingerprint.value,
+                fingerprint: selected.value?.Fingerprint ?? fingerprint.value,
                 secret: secret.value,
             },
         });
@@ -139,8 +150,9 @@ async function submit() {
             };
             error.value = failures[result.error] ?? tr('Unconfirmed operation.');
         } else if (result.fingerprint) fingerprint.value = result.fingerprint;
-        else if (action === 'install' || action === 'pause' || action === 'retire') {
+        else if (operation.value || action === 'install' || action === 'pause' || action === 'retire') {
             reset();
+            emit('changed');
             await refresh();
         } else info.value = result.info ?? '';
     } catch (e) {
@@ -246,11 +258,30 @@ async function submit() {
                 <Button v-else-if="j.State === 'paused'" :disabled="busy" size="sm" @click="resume(j)">{{
                     tr('Resume installation')
                 }}</Button>
+                <span v-else-if="['lost', 'cancelled'].includes(j.State)">{{ tr('Local access revoked') }}</span>
                 <span v-else>{{ j.State === 'done' ? tr('Completed') : tr('Installation in progress') }}</span>
+                <Button v-if="j.State === 'done'" size="sm" variant="secondary" @click="choose(j, 'reconnect')">{{
+                    tr('Reconnect node')
+                }}</Button>
+                <Button
+                    v-if="j.State === 'done' || (j.State === 'paused' && !j.Retiring)"
+                    size="sm"
+                    variant="secondary"
+                    @click="choose(j, j.State === 'done' ? 'lost' : 'cancel')"
+                    >{{ j.State === 'done' ? tr('Mark node lost') : tr('Cancel installation') }}</Button
+                >
             </div>
         </div>
         <form v-if="open" class="mt-3 grid gap-3 rounded-lg border border-zinc-200 p-4" @submit.prevent="submit">
-            <p v-if="pause">{{ pause }}</p>
+            <label v-if="selected"
+                >{{
+                    operation === 'reconnect'
+                        ? tr('Reconnect node')
+                        : tr('Revoke local access only. Remote services may still be running.')
+                }}
+                {{ selected.ID }}<input v-model="confirmation" class="form-field" :pattern="selected.ID" required
+            /></label>
+            <p v-else-if="pause">{{ pause }}</p>
             <fieldset v-else :disabled="busy || !!fingerprint" class="grid gap-3 sm:grid-cols-3">
                 <label>{{ tr('IP address') }}<input class="form-field" v-model.trim="target.ip" required /></label>
                 <label
@@ -304,15 +335,21 @@ async function submit() {
             <Alert v-if="error" tone="error">{{ error }}</Alert>
             <button type="submit" class="justify-self-start rounded bg-mare-800 px-3 py-2 text-white" :disabled="busy">
                 {{
-                    pause
-                        ? tr('Pause after this step')
-                        : retire
-                          ? tr('Retire VPS services')
-                          : info
-                            ? tr('Start installation')
-                            : fingerprint
-                              ? tr('Check VPS')
-                              : tr('Read SSH fingerprint')
+                    operation
+                        ? operation === 'reconnect'
+                            ? tr('Reconnect node')
+                            : operation === 'cancel'
+                              ? tr('Cancel installation')
+                              : tr('Mark node lost')
+                        : pause
+                          ? tr('Pause after this step')
+                          : retire
+                            ? tr('Retire VPS services')
+                            : info
+                              ? tr('Start installation')
+                              : fingerprint
+                                ? tr('Check VPS')
+                                : tr('Read SSH fingerprint')
                 }}
             </button>
         </form>

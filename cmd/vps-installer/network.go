@@ -49,6 +49,9 @@ func tunnel(c *ssh.Client, j vps.Job) error {
 	if e != nil || !wgKey(peer) {
 		return errors.New("wireguard peer")
 	}
+	if err := os.WriteFile(profile(j)+".peer", []byte(peer), 0600); err != nil {
+		return err
+	}
 	return exec.Command("sudo", "-n", "/usr/local/sbin/rp-wg-peer", "add", j.Tunnel, peer).Run()
 }
 func edge(c *ssh.Client, j vps.Job) error {
