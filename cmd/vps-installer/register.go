@@ -87,11 +87,8 @@ func publish(j vps.Job, addr string) error {
 	if e != nil || r.Stores == nil || len(r.Stores) != 0 {
 		return errors.New("status")
 	}
-	path := profile(j) + ".profile"
-	if e = os.WriteFile(path+".tmp", []byte(addr), 0600); e != nil {
-		return e
-	}
-	if e = os.Rename(path+".tmp", path); e != nil {
+	path := bridgePath(j) + ".profile"
+	if e = expose(j, addr); e != nil {
 		return e
 	}
 	for {

@@ -1,0 +1,22 @@
+[Unit]
+Description=RetePromo isolated VPS installer
+After=network-online.target
+[Service]
+User=rpinstall
+Group=giovanni
+UMask=0077
+RuntimeDirectory=rp-installer
+RuntimeDirectoryMode=0750
+WorkingDirectory=/var/lib/rp-installer
+Environment=VPS_HOME=/var/lib/rp-installer/app
+Environment=VPS_PROFILES=/var/lib/rp-installer/profiles
+Environment=VPS_BRIDGES=/run/rp-installer
+Environment=VPS_INSTALLER_SOCKET=/run/rp-installer/control.sock
+EnvironmentFile=/etc/rp-installer.env
+ExecStart=/usr/local/libexec/rp-installer
+ProtectHome=yes
+PrivateTmp=yes
+Restart=on-failure
+RestartSec=3
+[Install]
+WantedBy=multi-user.target

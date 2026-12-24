@@ -202,6 +202,16 @@ func main() {
 		panic(e)
 	}
 	defer l.Close()
+	if os.Getenv("VPS_BRIDGES") != "" {
+		for _, j := range jobs.jobs {
+			if j.State == "done" {
+				_, addr, err := addresses(j)
+				if err != nil || expose(j, addr+":18444") != nil {
+					panic("cannot restore node socket")
+				}
+			}
+		}
+	}
 	go monitor(context.Background())
 	if err := os.Chmod(path, 0600); err != nil {
 		panic(err)

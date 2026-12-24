@@ -65,6 +65,10 @@ func (n *Network) WatchInstalled(dir string) {
 				continue
 			}
 			p := Remote{Alias: id, Config: filepath.Join(dir, id+".ssh")}
+			if fi, err := os.Stat(filepath.Join(dir, id+".sock")); err == nil && fi.Mode()&os.ModeSocket != 0 {
+				p.Socket = filepath.Join(dir, id+".sock")
+				p.Config = ""
+			}
 			var status string
 			e = n.registry.QueryRow(n.life, "SELECT status FROM managed_nodes WHERE id=$1", id).Scan(&status)
 			switch {
@@ -114,7 +118,7 @@ func (n *Network) watchPeer(peer Remote) {
 				logProbe(peer)
 			}
 			cancel()
-			if peer.Config != "" && n.activePeers()[peer.Alias].Alias == "" {
+			if (peer.Config != "" || peer.Socket != "") && n.activePeers()[peer.Alias].Alias == "" {
 				return
 			}
 			select {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"app/internal/vps"
+	"os"
 	"os/exec"
 	"testing"
 	"time"
@@ -116,5 +117,31 @@ func TestHealthOnlyForInstalledNodes(t *testing.T) {
 func TestRenewalWindow(t *testing.T) {
 	if !due(time.Now().Add(29*24*time.Hour)) || due(time.Now().Add(31*24*time.Hour)) {
 		t.Fatal("renewal window")
+	}
+}
+
+func TestBridgeReadiness(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("VPS_BRIDGES", dir)
+	j := vps.Job{ID: "vps-test"}
+	defer hide(j)
+	if err := expose(j, "10.50.0.2:18444"); err != nil {
+		t.Fatal(err)
+	}
+	ack := bridgePath(j) + ".profile.ready"
+	if err := os.WriteFile(ack, []byte(j.ID), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := expose(j, "10.50.0.2:18444"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(ack); string(b) != j.ID {
+		t.Fatal("lost ready marker")
+	}
+	if err := hide(j); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(bridgePath(j) + ".sock"); !os.IsNotExist(err) {
+		t.Fatal("socket still active")
 	}
 }

@@ -1,5 +1,7 @@
 # Configurazione di una VPS dal centrale
 
+Per la configurazione isolata dei servizi vedere [Continuità dei nodi](continuita-24.md). Le istruzioni per la vecchia unità utente sono riservate alla migrazione del laboratorio.
+
 ## 1. Identità e verifica
 
 In Negozi → Tutti i nodi → Configura nuova VPS il proprietario indica IPv4, porta e utente. Usare HTTPS o la preview locale. Il servizio separato `cmd/vps-installer` ascolta solo su `VPS_INSTALLER_SOCKET` in una directory privata e accetta le reti IPv4 di `VPS_TARGETS` separate da virgola. Limitare le reti alle VPS amministrate, preferibilmente /32. Nessun comando libero dal browser.
@@ -36,7 +38,7 @@ Il pulsante di sospensione interrompe la sequenza dopo l’operazione corrente. 
 
 ## 8. Attivazione del centrale e collaudo
 
-Sul centrale predisporre una volta il servizio sotto lo stesso utente del web nella distribuzione di preview. Compilare i comandi Go per il sistema e l’architettura Linux della macchina. Installare vps-installer e shop-node in ~/.local/share/rp-shop/bin con permessi 0700. Il servizio di installazione è distribuito separatamente dalla release web. Copiare scripts/rp-vps-installer.service in ~/.config/systemd/user e scripts/rp-installer-web.conf in ~/.config/systemd/user/rp-shop-web.service.d/installer.conf. Creare la directory installer sotto VPS_HOME con permessi 0700 e il suo installer.env con permessi 0600. Esempio per rete privata, da adattare con i propri indirizzi e percorsi assoluti.
+Nella vecchia preview il servizio usava lo stesso utente del web. Per nuove installazioni utilizzare la unità di sistema isolata. Compilare i comandi Go per il sistema e l’architettura Linux della macchina. Installare vps-installer e shop-node in ~/.local/share/rp-shop/bin con permessi 0700. Il servizio di installazione è distribuito separatamente dalla release web. Copiare scripts/rp-vps-installer.service in ~/.config/systemd/user e scripts/rp-installer-web.conf in ~/.config/systemd/user/rp-shop-web.service.d/installer.conf. Creare la directory installer sotto VPS_HOME con permessi 0700 e il suo installer.env con permessi 0600. Esempio per rete privata, da adattare con i propri indirizzi e percorsi assoluti.
 
 ```ini
 VPS_TARGETS=192.168.10.3/32

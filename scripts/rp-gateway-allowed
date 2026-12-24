@@ -7,7 +7,7 @@ from pathlib import Path
 import ipaddress,json,shlex,re
 line=next(line for line in Path('gateway.env').read_text().splitlines() if line.startswith('SHOPS_GATEWAY_ADDRESSES='))
 addresses=set(json.loads(shlex.split(line)[0].split('=',1)[1]).values())
-for path in Path('../installer/profiles').glob('vps-*.profile'):
+for path in (Path('/run/rp-installer') if Path('/run/rp-installer/control.sock').exists() else Path('../installer/profiles')).glob('vps-*.profile'):
     addr=path.read_text().strip()
     host,port=addr.rsplit(':',1)
     if ipaddress.ip_address(host).is_private and port=='18444':

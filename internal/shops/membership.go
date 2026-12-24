@@ -145,7 +145,7 @@ func (n *Network) changeMembership(ctx context.Context, id, name string, cents i
 			return ErrNode
 		}
 		delete(active, id)
-		if p.Config != "" {
+		if p.Config != "" || p.Socket != "" {
 			g.installed.Delete(id)
 		}
 	}
