@@ -143,10 +143,7 @@ watch(
         class="store-shell flex min-h-screen flex-col font-sans text-zinc-700"
     >
         <StorePopups v-if="!page.props.catalogOperator" />
-        <CommercialAssistant
-            v-if="assistantEnabled && !page.props.catalogOperator"
-            :key="locale + String(page.props.customer)"
-        />
+        <CommercialAssistant v-if="assistantEnabled" :key="locale + String(page.props.customer)" />
         <header class="store-header sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur">
             <CatalogOperatorBar v-if="page.props.catalogOperator" :operator="page.props.catalogOperator" />
             <div v-if="page.props.assistance" class="bg-amber-100 text-amber-950 print:hidden">

@@ -73,7 +73,21 @@ func TestPlanRegistry(t *testing.T) {
 					t.Fatal(err)
 				}
 				provision.Path = "/" + db
-				network := Network{provision: provision, stores: map[string]Store{}}
+				network := Network{provision: provision, registry: pool, stores: map[string]Store{}}
+				if got, e := network.CatalogAISettings(ctx); e != nil || got.Model != "" {
+					t.Fatal("catalog default", got, e)
+				}
+				network.catalogModel = shopmodules.Qwen4
+				if got, e := network.CatalogAISettings(ctx); e != nil || got.Model != shopmodules.Qwen4 {
+					t.Fatal(got, e)
+				}
+				central, err := network.SaveCatalogAI(ctx, AISettings{Model: shopmodules.Mistral}, 1)
+				if err != nil || central.Version != 1 {
+					t.Fatal(central, err)
+				}
+				if _, e := network.SaveCatalogAI(ctx, AISettings{Model: shopmodules.Qwen4}, 1); !errors.Is(e, ErrRevision) {
+					t.Fatal("catalog stale write", e)
+				}
 				for _, name := range []string{"a", "b", "c"} {
 					id := "shop_" + strings.Repeat(name, 24)
 					mods := []string{shopmodules.Assistant}
@@ -102,6 +116,9 @@ func TestPlanRegistry(t *testing.T) {
 				}
 				if _, err = network.SaveAI(ctx, b.Domain, b.Reference, AISettings{Model: shopmodules.Mistral}, 1); err != nil {
 					t.Fatal(err)
+				}
+				if got, e := network.CatalogAISettings(ctx); e != nil || got != central {
+					t.Fatal("catalog isolation", got, e)
 				}
 				if got, e := network.AISettings(ctx, a.Domain, a.Reference); e != nil || got != saved {
 					t.Fatal(got, e)

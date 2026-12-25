@@ -274,7 +274,14 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 	if restore != nil {
 		history = restore.History
 	}
-	if err = n.register(ctx, conn, s, task, history); err != nil {
+	var binding AISettings
+	if restore != nil && slices.Contains(s.Modules, shopmodules.Assistant) {
+		binding = restore.AI
+		if binding.Model != "" && !(shopmodules.AIInput{Model: binding.Model}).Valid() {
+			return Store{}, "", ErrDamagedArchive
+		}
+	}
+	if err = n.register(ctx, conn, s, task, history, binding); err != nil {
 		// A timeout can hide a successful commit. Never compensate an unknown outcome.
 		verify, stop := context.WithTimeout(context.Background(), 5*time.Second)
 		defer stop()

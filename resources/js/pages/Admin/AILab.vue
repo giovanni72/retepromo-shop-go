@@ -4,11 +4,14 @@ import { computed, ref, onUnmounted } from 'vue';
 import cases from '../../../../docs/modulo-ai/casi.json';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import ShopAI from '../../components/admin/ShopAI.vue';
+import PropertyGroup from '../../components/PropertyGroup.vue';
 import Alert from '../../components/Alert.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import Button from '../../components/Button.vue';
 import Card from '../../components/Card.vue';
 
+const catalogOpen = ref(false);
 const tr = useInterfaceLanguage(messagesIT);
 type Row = {
     id: string;
@@ -111,6 +114,9 @@ async function compare() {
             :title="tr('AI lab')"
             :description="tr('Compare local models on synthetic catalogue data. No product will be changed.')"
         />
+        <PropertyGroup :title="tr('Central catalogue')" class="rounded-xl border border-zinc-200 bg-white">
+            <ShopAI :open="catalogOpen" @toggle="catalogOpen = !catalogOpen" />
+        </PropertyGroup>
         <Card title="oMLX" :description="tr('Start the lab on your Mac or open a JSONL report in this browser.')">
             <code class="break-all rounded-lg bg-zinc-900 p-3 text-xs text-teal-100">go run ./cmd/ai-lab -serve</code>
             <div class="flex flex-wrap items-end gap-3 text-sm">

@@ -150,7 +150,7 @@ func ShopOptions() laravel.Options {
 		props["storeBranding"] = branding
 		props["siteIcon"] = branding.Favicon
 		props["storeStyle"] = identity.Style()
-		if services.From(r).AISearch {
+		if services.From(r).AISearch || shops.CurrentCatalogOperator(r) != nil && services.From(r).ModuleAI != nil {
 			props["aiSearch"] = true
 		}
 		props["storeLocale"] = storefront.Locale(r)

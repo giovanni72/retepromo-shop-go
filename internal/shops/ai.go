@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"app/internal/shopmodules"
+	"github.com/jackc/pgx/v5"
 )
 
 type AISettings struct {
@@ -61,4 +62,130 @@ func (n *Network) aiSettings(ctx context.Context, domain, ref string, next *AISe
 	}
 	next.Version++
 	return *next, nil
+}
+
+// CatalogAI is outside the DNS namespace and never resolves to a tenant.
+const CatalogAI = "@catalog"
+
+func (n *Network) CatalogAISettings(ctx context.Context) (AISettings, error) {
+	var current AISettings
+	if n.registry == nil {
+		return current, ErrDomain
+	}
+	err := n.registry.QueryRow(ctx, `SELECT model,version FROM public.managed_catalog_ai WHERE singleton`).Scan(&current.Model, &current.Version)
+	if current.Version == 0 && (shopmodules.AIInput{Model: n.catalogModel}).Valid() {
+		current.Model = n.catalogModel
+	}
+	return current, err
+}
+
+func (n *Network) SaveCatalogAI(ctx context.Context, next AISettings, actor int64) (AISettings, error) {
+	if actor <= 0 || next.Revision != 0 || !(shopmodules.AIInput{Model: next.Model}).Valid() {
+		return AISettings{}, ErrDomain
+	}
+	conn, err := pgx.Connect(ctx, n.provision.String())
+	if err != nil {
+		return AISettings{}, err
+	}
+	defer conn.Close(context.Background())
+	tag, err := conn.Exec(ctx, `WITH changed AS (
+ UPDATE public.managed_catalog_ai SET model=$1,version=version+1 WHERE singleton AND version=$2 RETURNING model)
+ INSERT INTO public.managed_activity(domain,actor,action,detail) SELECT $3,$4,'Assistente AI',model FROM changed`, next.Model, next.Version, CatalogAI, actor)
+	if err != nil {
+		return AISettings{}, err
+	}
+	if tag.RowsAffected() != 1 {
+		return AISettings{}, ErrRevision
+	}
+	next.Version++
+	return next, nil
+}
+
+// AICommand contains no credentials. The node hosting the store probes its own
+// inference worker and checks the binding again before returning any output.
+type AICommand struct {
+	Operation string
+	Settings  AISettings
+	Product   string
+}
+type AIResult struct {
+	Settings AISettings
+	Output   shopmodules.AIOutput
+}
+
+func (n *Network) RunAI(ctx context.Context, a Administration, actor int64) (AIResult, error) {
+	if a.AI == nil || actor <= 0 {
+		return AIResult{}, ErrDomain
+	}
+	if a.Node != "" && a.Node != "local" {
+		a.Action = "ai"
+		reply, err := n.Administer(ctx, a, actor)
+		if err != nil || reply.AI == nil {
+			return AIResult{}, ErrNode
+		}
+		return *reply.AI, nil
+	}
+	if a.Generation != 0 {
+		return AIResult{}, ErrDomain
+	}
+	return n.runLocalAI(ctx, a.Domain, a.Reference, *a.AI, actor)
+}
+
+func (n *Network) runLocalAI(ctx context.Context, domain, ref string, cmd AICommand, actor int64) (AIResult, error) {
+	var result AIResult
+	if n.SearchClient == nil {
+		return result, ErrDomain
+	}
+	client := n.SearchClient(ctx)
+	if client == nil {
+		return result, shopmodules.ErrAI
+	}
+	catalog := domain == CatalogAI && ref == ""
+	read := func() (AISettings, error) {
+		if catalog {
+			return n.CatalogAISettings(ctx)
+		}
+		return n.AISettings(ctx, domain, ref)
+	}
+	current, err := read()
+	if err != nil {
+		return result, err
+	}
+	if cmd.Operation == "load" {
+		result.Settings = current
+		return result, nil
+	}
+	if current.Version != cmd.Settings.Version || current.Revision != cmd.Settings.Revision {
+		return result, ErrRevision
+	}
+	in := shopmodules.AIInput{}
+	switch cmd.Operation {
+	case "save":
+		in.Model = cmd.Settings.Model
+	case "preview":
+		if cmd.Product == "" {
+			return result, ErrDomain
+		}
+		in.Model, in.Product = current.Model, cmd.Product
+	default:
+		return result, ErrDomain
+	}
+	if !in.Valid() {
+		return result, ErrDomain
+	}
+	out, err := client.Generate(ctx, in)
+	if err != nil || n.SearchClient(ctx) != client {
+		return result, shopmodules.ErrAI
+	}
+	if cmd.Operation == "preview" {
+		if latest, e := read(); e != nil || latest != current {
+			return result, ErrRevision
+		}
+		result.Output = out
+	} else if catalog {
+		result.Settings, err = n.SaveCatalogAI(ctx, cmd.Settings, actor)
+	} else {
+		result.Settings, err = n.SaveAI(ctx, domain, ref, cmd.Settings, actor)
+	}
+	return result, err
 }

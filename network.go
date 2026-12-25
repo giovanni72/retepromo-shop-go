@@ -116,6 +116,8 @@ func serveNetwork(env *config.Env, central, admin *laravel.App, renderer *shops.
 	if err := network.RefreshBranding(admin.Context(ctx)); err != nil {
 		return err
 	}
+	catalogServices := services.From(central.Context(ctx))
+	network.CatalogConfigurator = func(ctx context.Context) bool { return catalogServices.ConfiguratorReady(central.Context(ctx)) }
 	network.CentralRenderer(renderer)
 	services.From(admin.Context(ctx)).Network = network
 	pools := shops.Pools{"web": db.From(central.Context(ctx)).Pool(), "admin": db.From(admin.Context(ctx)).Pool()}

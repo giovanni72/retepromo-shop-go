@@ -1,19 +1,25 @@
 # Modulo AI di RetePromo Go
 
-## Prima versione locale · 25 dicembre 2026
+## Configurazione multi-negozio · preview 373
 
-Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.1.0) include un worker su socket Unix, la verifica del collegamento a oMLX e una prova di descrizione dalla configurazione del negozio. È distinto dal [laboratorio comparativo](collaudo.md). La preview 359 sulla 8000 include il modulo firmato e la ricerca nella vetrina. Il test di integrazione usa un registro temporaneo e PostgreSQL isolato sul Mac.
+Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.2.0) include il worker su socket Unix per oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
 
 ### Configurazione dal centrale
 
 1. Installare il pacchetto con una versione della base che conosca il modulo e la migrazione del registro. Attivarlo in **Moduli**. Il supervisore gestisce il processo dedicato. Il controllo di salute verifica il processo, mentre la connessione al modello viene provata al salvataggio.
-2. In **Negozi → dettaglio del negozio locale → Gestisci moduli** assegnare **Assistente AI**. La riga compare quando il modulo è disponibile e assegnato. Il proprietario del centrale apre **Configura LLM**. Prima di salvare lo stato è **Da configurare**.
+2. In **Negozi → dettaglio del negozio locale o remoto → Gestisci moduli** assegnare **Assistente AI**. La riga compare quando il modulo è disponibile e assegnato. Il proprietario del centrale apre **Configura LLM**. Prima di salvare lo stato è **Da configurare**.
 3. Selezionare **Qwen4 · 35B** (preselezionato) oppure **Mistral · 95B**, inserire la password del centrale e scegliere **Verifica e attiva**. La prova chiede al modello una conferma sintetica. Se fallisce, il modello precedente rimane invariato. La modifica viene registrata nella cronologia del dominio.
 4. Scrivere pochi fatti sul prodotto e scegliere **Genera anteprima**. La risposta rimane nella pagina. Il server ricava il modello dalla configurazione salvata per quel dominio. Per cambiare modello ripetere la verifica. La rimozione dell'assegnazione cancella la scelta. La disattivazione globale blocca le chiamate.
 
 ### Ricerca AI nella vetrina
 
-Per la prova sulla 8000 il servizio centrale usa `SHOPS_AI_SEARCH_DOMAINS=demo.localhost`. La lista è vuota per impostazione predefinita. Il servizio va riavviato se cambia la lista. Sono necessari anche il modulo abilitato, l’assegnazione al negozio locale e il modello verificato nel pannello centrale.
+Dalla preview 373 la disponibilità dipende dal modulo e dal modello del singolo negozio. Le vecchie liste `SHOPS_AI_SEARCH_DOMAINS` e `SHOPS_AI_ASSISTANT_DOMAINS` sono ignorate. Prima di aggiornare controllare quali negozi hanno già un modello e il modulo assegnato. I nuovi negozi partono senza modello.
+
+**Catalogo centrale**. Il proprietario sceglie il modello in **Laboratorio IA → Catalogo centrale → Configura LLM**. Prima del primo salvataggio è possibile indicare il modello iniziale del servizio web con `SHOPS_CATALOG_AI_MODEL=qwen4-35b`. Senza questa variabile la scelta iniziale è vuota. La prima scelta salvata nel registro prevale sulla variabile anche dopo un riavvio. L’accesso al catalogo richiede una sessione operatore valida.
+
+**Più VPS**. Installare e attivare il modulo sul nodo che ospita il negozio e predisporre su quel nodo il collegamento privato a oMLX. Il centrale invia il comando al nodo assegnato, che verifica il modello tramite il proprio worker. Il trasferimento completo conserva modello e versione. Le credenziali rimangono sul nodo. Verificare la disponibilità del modello sulla destinazione prima del trasferimento.
+
+**Collaudo**. Con oMLX disponibile eseguire `NETWORK_TEST_OMLX=1 bash scripts/test-shop-network.sh` per provare assegnazione, ricerca, suggerimenti, Remo, revoca e accesso operatore su un registro temporaneo. Eseguire `bash scripts/test-transfer.sh` per controllare il trasporto della configurazione e il rifiuto di riferimenti obsoleti.
 
 La lente nell’intestazione cerca nell’intero negozio, senza ereditare i filtri della pagina precedente. Dopo tre caratteri e 280 ms di pausa mostra fino a cinque prodotti pubblici con immagine, nome, codice e prezzo del gruppo cliente. Il limite dei suggerimenti è di 90 richieste al minuto. Un codice esatto precede le corrispondenze parziali, anche per le varianti attive. I termini singoli passano direttamente al catalogo. In assenza di risultati, per alcune famiglie di prodotti il negozio prova sinonimi, singolari e plurali e riconosce un errore di battitura nei termini di almeno cinque lettere. Il termine effettivo compare nel titolo e nell’indirizzo dei risultati.
 
@@ -39,9 +45,9 @@ Dalla radice del progetto, per il test HTTP con un negozio temporaneo e oMLX gi�
 NETWORK_TEST_OMLX=1 bash scripts/test-shop-network.sh
 ```
 
-Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.1.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
+Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.2.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
 
-Il resto del documento descrive il progetto esteso. API dedicate, provider cloud, negozi su altri nodi, crediti, lavorazioni in coda e integrazione nell'editor prodotto sono ancora da implementare. Il selettore locale non richiede al negoziante di configurare nulla.
+Il resto del documento descrive il progetto esteso. API dedicate, provider cloud, crediti, lavorazioni in coda e integrazione nell'editor prodotto sono ancora da implementare. Il selettore locale non richiede al negoziante di configurare nulla.
 
 ## Un solo LLM attivo per dominio
 
@@ -209,7 +215,7 @@ Per gli agenti futuri, eseguire gli strumenti nel dominio di origine con argomen
 
 ## Remo nella vetrina
 
-La preview 368 usa il configuratore 4.8.14, il modulo AI 1.2.0 e il modello del singolo negozio. Occorrono AI e configuratore assegnati, il modello configurato dal centrale e il dominio sia in `SHOPS_AI_SEARCH_DOMAINS` sia in `SHOPS_AI_ASSISTANT_DOMAINS`. Sulla 8000 il secondo elenco contiene soltanto `demo.localhost`. La lente di ricerca rimane indipendente. In modalità operatore del catalogo Remo è nascosto.
+Remo richiede il modello configurato, il modulo AI e il configuratore. Nei negozi assegnare entrambi i moduli. La ricerca IA nella barra superiore funziona anche senza configuratore. Nel catalogo centrale gli operatori possono cercare, selezionare varianti e confrontare preventivi. Carrello e checkout restano riservati ai negozi.
 
 1. **Prodotto**. Il cliente apre il modal dal personaggio e scrive una richiesta. Remo risponde localmente a domande frequenti sul preventivo, sulla differenza tra neutro e personalizzato e sul caricamento dei file. Il modello interpreta la ricerca. Il negozio mostra sei schede per pagina con la foto principale di ogni prodotto. Le caratteristiche ricavate dai nomi permettono di evidenziare modelli della pagina corrente. Il cliente sceglie una scheda, ne scrive il codice oppure indica la sua posizione nella griglia.
 2. **Fornitura e quantità**. La scelta chiude il modal e apre la scheda prodotto. Per gli articoli con varianti configurabili, Remo e il configuratore classico occupano lo stesso spazio sotto le informazioni prodotto, con un selettore comune. Su desktop Remo mostra la conversazione a sinistra, le scelte al centro e il riepilogo a destra. Se è disponibile un codice stampa, Remo chiede se la fornitura è neutra o personalizzata, salvo preferenza già espressa. In assenza di stampa propone solo la merce neutra. Il riepilogo aggiorna il costo della merce al variare delle quantità e attende la scelta della personalizzazione per mostrare il totale della fornitura stampata. Chiede poi colore e ripartizione. Le quantità possono essere inserite per variante o con messaggi come «50 M e 50 L». Le disponibilità tengono conto del carrello, dei minimi e delle confezioni.

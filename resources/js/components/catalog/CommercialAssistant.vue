@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import quoteMessages from '../../../translations/ui/configurator.json';
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { useRemoDock } from '../../composables/remoDock';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useCommercialAssistant } from '../../composables/commercialAssistant';
@@ -74,6 +74,7 @@ const {
 const { money } = useRegionalFormat();
 const { priceParts } = useStoreMoney();
 const dock = useRemoDock();
+const page = usePage();
 const reviewHost = ref<HTMLElement>();
 const addingPrint = ref(false);
 watch(stage, () => {
@@ -876,7 +877,7 @@ function updateComparison(e: Event) {
                                     >
                                 </div>
                                 <small>{{ tr('Shipping excluded.') }}</small>
-                                <div v-if="embedded" class="checkout">
+                                <div v-if="embedded && !page.props.catalogOperator" class="checkout">
                                     <b>{{ tr('Add to cart') }} · {{ total }} {{ tr('pcs') }}</b>
                                     <div ref="reviewHost"></div>
                                 </div>

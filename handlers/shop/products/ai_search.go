@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/shopmodules"
+	"app/internal/shops"
 	"app/services"
 	"app/support/catalog"
 	"app/support/shoplocale"
@@ -55,7 +56,7 @@ func choices(items []catalog.TaxonomyChoice, query string, limit int, exact bool
 }
 
 func (SearchVocabulary) Store(r *web.Request) *web.Response {
-	if !services.From(r).AISearch {
+	if !services.From(r).AISearch && shops.CurrentCatalogOperator(r) == nil {
 		return web.Abort(404)
 	}
 	f, err := r.Bind[struct {
@@ -66,7 +67,7 @@ func (SearchVocabulary) Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if f.Chat != "" && !services.From(r).CommercialAssistant {
+	if f.Chat != "" && !services.From(r).CommercialAssistant && shops.CurrentCatalogOperator(r) == nil {
 		return web.Abort(404)
 	}
 	in := shopmodules.SearchInput{Chat: f.Chat, Query: strings.TrimSpace(f.Query), Terms: []string{}}

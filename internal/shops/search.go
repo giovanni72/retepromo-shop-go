@@ -33,8 +33,8 @@ type searchCache struct {
 	items map[[32]byte]cachedSearch
 }
 
-func (c *searchCache) interpret(ctx context.Context, client *shopmodules.AIClient, store Store, settings AISettings, input shopmodules.SearchInput) (shopmodules.SearchFilters, error) {
-	data, _ := json.Marshal([]any{store.ID, settings, client.Version(), input})
+func (c *searchCache) interpret(ctx context.Context, client *shopmodules.AIClient, scope string, settings AISettings, input shopmodules.SearchInput) (shopmodules.SearchFilters, error) {
+	data, _ := json.Marshal([]any{scope, settings, client.Version(), input})
 	key := sha256.Sum256(data)
 	c.mu.Lock()
 	hit, ok := c.items[key]
@@ -56,11 +56,11 @@ func (c *searchCache) interpret(ctx context.Context, client *shopmodules.AIClien
 }
 
 func (n *Network) assistantEnabled(s Store) bool {
-	return n.searchEnabled(s) && slices.Contains(n.assistantDomains, s.Domain) && slices.Contains(s.Modules, shopmodules.Configurator)
+	return n.searchEnabled(s) && slices.Contains(s.Modules, shopmodules.Configurator)
 }
 
 func (n *Network) searchEnabled(s Store) bool {
-	return slices.Contains(n.searchDomains, s.Domain) && slices.Contains(effectiveModules(s), shopmodules.Assistant)
+	return slices.Contains(s.Modules, shopmodules.Assistant)
 }
 
 func (n *Network) searchSettings(ctx context.Context, s Store) (AISettings, error) {
@@ -71,12 +71,42 @@ func (n *Network) searchSettings(ctx context.Context, s Store) (AISettings, erro
 	return current, err
 }
 
+type searchTarget struct {
+	key, origin string
+	assistant   bool
+	settings    func(context.Context) (AISettings, error)
+}
+
+func (n *Network) assistantReady(ctx context.Context, settings func(context.Context) (AISettings, error)) bool {
+	if n.SearchClient == nil {
+		return false
+	}
+	current, err := settings(ctx)
+	return err == nil && (shopmodules.AIInput{Model: current.Model}).Valid() && n.SearchClient(ctx) != nil
+}
+
+func (n *Network) catalogAssistantReady(ctx context.Context) bool {
+	return n.CatalogConfigurator != nil && n.CatalogConfigurator(ctx) && n.assistantReady(ctx, n.CatalogAISettings)
+}
+
+func (n *Network) catalogSearch(w http.ResponseWriter, r *http.Request, t *traffic, next http.Handler) {
+	if CurrentCatalogOperator(r.Context()) == nil {
+		http.NotFound(w, r)
+		return
+	}
+	n.searchRequest(w, r, searchTarget{
+		key: CatalogAI, origin: n.surfaces.scheme + "catalogo." + n.surfaces.base,
+		assistant: n.CatalogConfigurator != nil && n.CatalogConfigurator(r.Context()),
+		settings:  n.CatalogAISettings,
+	}, t, next)
+}
+
 // The tenant handles CSRF, throttling and its public vocabulary. Only the
 // coordinator can bind a model and return a restricted set of search filters.
-func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, s Store, site *Instance) {
+func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, target searchTarget, t *traffic, next http.Handler) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Content-Type", "application/json")
-	if !n.searchEnabled(s) || n.SearchClient == nil || s.hold != "" || s.Removal != "" {
+	if n.SearchClient == nil {
 		w.WriteHeader(404)
 		return
 	}
@@ -91,7 +121,7 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, s Store,
 		Categories, Brands map[string]string
 	}
 	if r.Method == "POST" {
-		if r.Header.Get("Origin") != n.origin(s.Domain) {
+		if r.Header.Get("Origin") != target.origin {
 			w.WriteHeader(403)
 			return
 		}
@@ -100,7 +130,7 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, s Store,
 		r.Header.Del("Accept-Encoding")
 		r.Header.Set("Accept", "application/json")
 		rec := httptest.NewRecorder()
-		site.traffic.serve(rec, r, site)
+		t.serve(rec, r, next)
 		for _, cookie := range rec.Header().Values("Set-Cookie") {
 			w.Header().Add("Set-Cookie", cookie)
 		}
@@ -117,8 +147,8 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, s Store,
 			return
 		}
 	}
-	current, err := n.searchSettings(ctx, s)
-	if err != nil {
+	current, err := target.settings(ctx)
+	if err != nil || !(shopmodules.AIInput{Model: current.Model}).Valid() {
 		w.WriteHeader(404)
 		return
 	}
@@ -128,19 +158,19 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, s Store,
 		return
 	}
 	if r.Method == "GET" {
-		json.NewEncoder(w).Encode(map[string]bool{"enabled": true, "assistant": n.assistantEnabled(s)})
+		json.NewEncoder(w).Encode(map[string]bool{"enabled": true, "assistant": target.assistant})
 		return
 	}
-	if vocab.Input.Chat != "" && !n.assistantEnabled(s) {
+	if vocab.Input.Chat != "" && !target.assistant {
 		w.WriteHeader(404)
 		return
 	}
-	f, err := n.searchCache.interpret(ctx, client, s, current, vocab.Input)
+	f, err := n.searchCache.interpret(ctx, client, target.key, current, vocab.Input)
 	if err != nil {
 		w.WriteHeader(503)
 		return
 	}
-	latest, err := n.searchSettings(ctx, s)
+	latest, err := target.settings(ctx)
 	if err != nil || latest != current || n.SearchClient(ctx) != client {
 		w.WriteHeader(409)
 		return

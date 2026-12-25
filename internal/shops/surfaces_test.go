@@ -75,15 +75,17 @@ func TestCatalogAccess(t *testing.T) {
 		t.Fatal("cookie scope")
 	}
 	get(link, nil, 403)
-	for _, p := range []string{"/products", "/catalog-media/a/b", "/en/products/x/price"} {
+	for _, p := range []string{"/products", "/search-suggestions?q=penna", "/en/search-suggestions?q=pen", "/catalog-media/a/b", "/en/products/x/price"} {
 		get(catalog+p, nil, 403)
 		if get(catalog+p, c, 204).Header().Get("Cache-Control") != "private, no-store" {
 			t.Fatal("cache")
 		}
 	}
-	for _, p := range []string{"/admin", "/checkout", "/it/register", "/sitemap.xml", "/api/orders"} {
+	for _, p := range []string{"/admin", "/cart", "/assistant/admin", "/en/ai-search", "/checkout", "/it/register", "/sitemap.xml", "/api/orders"} {
 		get(catalog+p, c, 404)
 	}
+	get(catalog+"/ai-search", nil, 403)
+	get(catalog+"/ai-search", c, 404)
 	live = false
 	get(catalog+"/products", c, 403)
 }

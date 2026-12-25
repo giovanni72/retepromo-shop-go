@@ -10,6 +10,7 @@ import (
 )
 
 type Administration struct {
+	AI                                                      *AICommand `json:"ai,omitempty"`
 	Change                                                  ContractChange
 	SendInvite                                              bool
 	Stripe                                                  *shopmodules.TenantStripe `json:"stripe,omitempty"`
@@ -22,6 +23,7 @@ type Administration struct {
 	Add, Remove                                             []string
 }
 type AdminResult struct {
+	AI           *AIResult        `json:"ai,omitempty"`
 	Contract     *Contract        `json:"contract,omitempty"`
 	Usage        *ResourceUsage   `json:"usage,omitempty"`
 	Records      []ContractRecord `json:"records,omitempty"`
@@ -36,7 +38,7 @@ type AdminResult struct {
 	History      *HistoryPage     `json:"history,omitempty"`
 }
 
-var adminActions = map[string]string{"subscription": "Piano", "resources": "Consumi", "records": "Storico contratto", "check": "Verifica servizi", "restart": "Riavvio", "support": "Assistenza", "revoke": "Revoca assistenza", "contract": "Contratto", "modules": "Moduli", "ssr": "Rendering SSR", "storefront": "Vetrina", "backup": "Backup", "handover": "Consegna", "setup": "Codice iniziale", "history": "Storico"}
+var adminActions = map[string]string{"ai": "Assistente AI", "subscription": "Piano", "resources": "Consumi", "records": "Storico contratto", "check": "Verifica servizi", "restart": "Riavvio", "support": "Assistenza", "revoke": "Revoca assistenza", "contract": "Contratto", "modules": "Moduli", "ssr": "Rendering SSR", "storefront": "Vetrina", "backup": "Backup", "handover": "Consegna", "setup": "Codice iniziale", "history": "Storico"}
 
 func (n *Network) Administer(ctx context.Context, a Administration, actor int64) (AdminResult, error) {
 	var empty AdminResult
@@ -59,7 +61,7 @@ func (n *Network) Administer(ctx context.Context, a Administration, actor int64)
 	if _, e = conn.Exec(ctx, "SET idle_session_timeout=0"); e != nil {
 		return empty, e
 	}
-	readOnly := a.Action == "records" || a.Action == "resources"
+	readOnly := a.Action == "ai" && a.AI != nil && a.AI.Operation != "save" || a.Action == "records" || a.Action == "resources"
 	if (!readOnly && !lockArchiveDomain(ctx, conn, d)) || !n.gateway.Assigned(d, a.Node) {
 		return empty, ErrDomain
 	}
@@ -69,7 +71,9 @@ func (n *Network) Administer(ctx context.Context, a Administration, actor int64)
 		return empty, ErrDomain
 	}
 	timeout := 25 * time.Minute
-	if readOnly {
+	if a.Action == "ai" {
+		timeout = 60 * time.Second
+	} else if readOnly {
 		timeout = 30 * time.Second
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -97,6 +101,9 @@ func (n *Network) Administer(ctx context.Context, a Administration, actor int64)
 		return empty, ErrNode
 	}
 	result := *reply.Admin
+	if a.Action == "ai" && readOnly {
+		return result, nil
+	}
 	if a.SendInvite {
 		result.Message = n.deliverInvitation(Store{Domain: d, Email: result.Recipient, Name: result.StoreName, InviteExpiry: result.InviteExpiry}, result.Code, a.Action == "handover", actor)
 		result.Code = ""
@@ -131,6 +138,16 @@ func (n *Network) applyAdmin(ctx context.Context, a *Administration, actor int64
 	out := &AdminResult{Message: "Operazione completata."}
 	var err error
 	switch a.Action {
+	case "ai":
+		if a.AI == nil {
+			return nil, ErrDomain
+		}
+		result, e := n.runLocalAI(ctx, d, ref, *a.AI, actor)
+		if e != nil {
+			return nil, e
+		}
+		out.AI = &result
+		return out, nil
 	case "check":
 		var checked Store
 		checked, err = n.Refresh(ctx, s)

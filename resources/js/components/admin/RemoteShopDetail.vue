@@ -7,6 +7,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import type { FleetRow } from '../../composables/fleetDirectory';
 import { commercialLabel, fleetStatus, rowIssues } from '../../composables/shopNetwork';
 import RemoteShop, { type RemoteAction as CommandAction } from './RemoteShop.vue';
+import ShopAI from './ShopAI.vue';
 import ShopContract from './ShopContract.vue';
 import ShopHeader from './ShopHeader.vue';
 import Button from '../Button.vue';
@@ -26,11 +27,13 @@ const emit = defineEmits<{ changed: []; transfer: [] }>();
 
 type RemoteAction = CommandAction | 'contract';
 const action = ref<RemoteAction>();
+const aiOpen = ref(false);
 const panel = ref<HTMLElement>();
 watch(
     () => props.row.reference,
     () => {
         action.value = undefined;
+        aiOpen.value = false;
     },
 );
 async function run(next: RemoteAction) {
@@ -195,6 +198,15 @@ const traffic = computed(() => {
                     }}</Button>
                 </template>
             </PropertyRow>
+            <ShopAI
+                v-if="manageable && row.modules?.includes('ai-assistant')"
+                :key="row.node + row.reference + row.generation + ':' + row.revision"
+                :store="row"
+                :node="row.node"
+                :generation="row.generation"
+                :open="aiOpen"
+                @toggle="aiOpen = !aiOpen"
+            />
             <PropertyRow :label="tr('Media storage')">
                 {{ row.space ? mib(row.space.used) : '—' }}
                 <template v-if="row.space?.limit"> {{ tr('of') }} {{ mib(row.space.limit) }}</template>

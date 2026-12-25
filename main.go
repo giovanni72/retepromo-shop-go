@@ -90,6 +90,7 @@ func run() error {
 		}
 		defer renderer.Close()
 		adminOptions.Env = shopOptions.Env
+		bootstrap.TrustCentralHosts(&shopOptions, &adminOptions)
 	}
 	if env.String(releaseproxy.ConfigEnv) != "" {
 		bootstrap.TrustReleaseProxy(&shopOptions)

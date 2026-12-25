@@ -72,6 +72,30 @@ func registerMailers(app *laravel.Registrar) error {
 	return nil
 }
 
+// Only the coordinator serves the authenticated catalogue and the separate panel.
+// Tenant kernels keep the single host from their own APP_URL.
+func TrustCentralHosts(shop, admin *laravel.Options) {
+	for _, app := range []*laravel.Options{shop, admin} {
+		configure := app.Middleware
+		app.Middleware = func(m *laravel.Middleware, cfg *config.Config) {
+			configure(m, cfg)
+			u, err := url.Parse(cfg.App.URL)
+			if err != nil || u.Hostname() == "" {
+				return
+			}
+			base := strings.ToLower(u.Hostname())
+			if base == "localhost" {
+				base = "retepromo.localhost"
+			}
+			hosts := []string{u.Hostname(), "admin." + base}
+			if app == shop {
+				hosts = append(hosts, "catalogo."+base)
+			}
+			m.Replace(middleware.TrustHosts{Hosts: hosts})
+		}
+	}
+}
+
 func inertiaMiddleware[U auth.Authenticatable](share func(*web.Request) (inertia.Props, error), afterAuth ...web.Middleware) func(*laravel.Middleware, *config.Config) {
 	return func(m *laravel.Middleware, cfg *config.Config) {
 		if appURL, err := url.Parse(cfg.App.URL); err == nil && appURL.Hostname() != "" {

@@ -58,6 +58,15 @@ func TestTransferNodes(t *testing.T) {
 		env := config.NewEnv(map[string]string{"APP_ENV": "production", "APP_URL": "http://central.test", "APP_KEY": crypt.GenerateKey(crypt.AES256CBC), "DATABASE_URL": dsn, "SHOPS_PROVISION_URL": u.String(), "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC), "SHOPS_ROOT": root, "SHOP_MODULE_ROOT": os.Getenv("NETWORK_" + side + "_MODULES"), "SHOPS_ISOLATION": os.Getenv("NETWORK_TEST_ISOLATION"), "RELEASE_PROXY_CONFIG": "test"})
 		n, e := shops.New(ctx, env, load.open)
 		check(e)
+		entries, e := shopmodules.Load(env.String("SHOP_MODULE_ROOT"))
+		check(e)
+		for _, entry := range entries {
+			if entry.ID == shopmodules.Assistant {
+				client, err := shopmodules.NewAIClient(env.String("SHOP_MODULE_ROOT"), entry)
+				check(err)
+				n.SearchClient = func(context.Context) *shopmodules.AIClient { return client }
+			}
+		}
 		configs = append(configs, env)
 		return n
 	}
@@ -73,7 +82,9 @@ func TestTransferNodes(t *testing.T) {
 	}()
 	s, _, e := a.Create(ctx, shops.Store{Domain: "transfer.test", Name: "Prova", Email: "info@transfer.test"}, nil)
 	check(e)
-	s, e = a.ChangeModules(ctx, s.Domain, s.Reference, shops.ModuleChange{Revision: &s.Revision, Actor: 1, Add: []string{shopmodules.Stripe, shopmodules.PayPal}, Stripe: &shopmodules.TenantStripe{Account: "acct_transfer", Secret: "sk_test_fixture", Webhook: "whsec_fixture"}})
+	s, e = a.ChangeModules(ctx, s.Domain, s.Reference, shops.ModuleChange{Revision: &s.Revision, Actor: 1, Add: []string{shopmodules.Stripe, shopmodules.PayPal, shopmodules.Assistant}, Stripe: &shopmodules.TenantStripe{Account: "acct_transfer", Secret: "sk_test_fixture", Webhook: "whsec_fixture"}})
+	check(e)
+	binding, e := a.SaveAI(ctx, s.Domain, s.Reference, shops.AISettings{Model: shopmodules.Qwen4, Revision: s.Revision}, 1)
 	check(e)
 	for _, hours := range []int{24, 168} {
 		rows, e := a.Samples(ctx, "local", hours)
@@ -219,6 +230,17 @@ func TestTransferNodes(t *testing.T) {
 	}
 	if moved := b.Panel()[0]; !moved.StripeConfigured || moved.StripeUnavailable || moved.PayPalConfigured || !slices.Contains(moved.Modules, shopmodules.PayPal) {
 		t.Fatal("collegamento o assegnazione persi nel trasferimento")
+	}
+	movedStore := b.Panel()[0]
+	aiRead := shops.Administration{Action: "ai", Domain: movedStore.Domain, Reference: movedStore.Reference, Generation: movedStore.Generation, AI: &shops.AICommand{Operation: "load"}}
+	response, e := target.Call(ctx, shops.Command{Action: "admin", Admin: &aiRead, Actor: 1}, nil, nil)
+	check(e)
+	if response.Admin == nil || response.Admin.AI == nil || response.Admin.AI.Settings != binding {
+		t.Fatal("modello AI perso durante il trasferimento")
+	}
+	aiRead.Generation--
+	if _, e = target.Call(ctx, shops.Command{Action: "admin", Admin: &aiRead, Actor: 1}, nil, nil); e == nil {
+		t.Fatal("configurazione AI letta con generazione precedente")
 	}
 	if _, err := target.Call(ctx, shops.Command{Action: "payment-free", Operation: shopmodules.Stripe, Domain: "other.test", Reference: shopmodules.Digest([]byte("acct_transfer"))}, nil, nil); err == nil {
 		t.Fatal("conto già usato accettato da altro nodo")

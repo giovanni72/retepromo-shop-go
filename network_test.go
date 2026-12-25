@@ -96,12 +96,10 @@ func TestShopNetwork(t *testing.T) {
 	env := config.NewEnv(map[string]string{
 		"APP_ENV": "production", "BCRYPT_ROUNDS": "4", "APP_URL": "http://central.test", "APP_KEY": crypt.GenerateKey(crypt.AES256CBC),
 		"DATABASE_URL": dsn, "SHOP_MODULE_ROOT": os.Getenv("NETWORK_TEST_MODULES"),
-		"RELEASE_PROXY_CONFIG":       "test",
-		"SHOPS_ISOLATION":            os.Getenv("NETWORK_TEST_ISOLATION"),
-		"SHOPS_AI_ASSISTANT_DOMAINS": "uno.central.test",
-		"SHOPS_AI_SEARCH_DOMAINS":    "uno.central.test",
-		"SHOPS_RUNTIME":              `{"*":{"ssr":false},"uno.central.test":{"pool":8,"background_pool":2}}`,
-		"SHOPS_ROOT":                 t.TempDir() + "/private", "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC),
+		"RELEASE_PROXY_CONFIG": "test",
+		"SHOPS_ISOLATION":      os.Getenv("NETWORK_TEST_ISOLATION"),
+		"SHOPS_RUNTIME":        `{"*":{"ssr":false},"uno.central.test":{"pool":8,"background_pool":2}}`,
+		"SHOPS_ROOT":           t.TempDir() + "/private", "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC),
 		"SHOPS_PROVISION_URL": provisionURL.String(), "INERTIA_SSR": "false",
 		"SESSION_DRIVER": "database", "CACHE_STORE": "database", "QUEUE_CONNECTION": "database",
 		"CATALOG_MEDIA_ROOT": t.TempDir(), "OTEL_SDK_DISABLED": "true",
@@ -120,11 +118,12 @@ func TestShopNetwork(t *testing.T) {
 	}
 	opts := bootstrap.AdminOptions()
 	opts.Env = centralEnv
+	options := bootstrap.ShopOptions()
+	bootstrap.TrustCentralHosts(&options, &opts)
 	admin, err := laravel.New(opts)
 	check(err)
 	defer admin.Close()
 	check(admin.Call(ctx, console.New(nil, io.Discard, io.Discard), "migrate", "--force"))
-	options := bootstrap.ShopOptions()
 	options.Env = centralEnv
 	bootstrap.MountAdmin(&options, admin)
 	app, err := laravel.New(options)
@@ -444,6 +443,8 @@ func TestShopNetwork(t *testing.T) {
 		request("central.test", "/admin/shops/modules", payload, 200)
 		var current shops.AISettings
 		check(json.Unmarshal([]byte(request("central.test", path, nil, 200)), &current))
+		request(store.Domain, "/assistant/products", nil, 404)
+		request(store.Domain, "/ai-search", nil, 404)
 		if current.Model != "" {
 			t.Fatal("unexpected default", current)
 		}
@@ -509,6 +510,46 @@ func TestShopNetwork(t *testing.T) {
 		request("central.test", "/admin/shops/ai/preview", preview, 404)
 		request(store.Domain, "/ai-search", query, 404)
 		request(store.Domain, "/assistant/products", nil, 404)
+		// A separate model binding survives tenant revocation. Exercise the
+		// real central kernel and worker behind a simulated operator session.
+		centralForm := map[string]any{"domain": shops.CatalogAI, "reference": "", "version": 0, "revision": 0, "model": shopmodules.Qwen4, "password": password}
+		perform("PUT", "central.test", "/admin/shops/ai", centralForm, 200)
+		perform("PUT", "central.test", "/admin/shops/ai", centralForm, 409)
+		request("central.test", "/admin/shops/ai?domain=%40catalog", nil, 200)
+		n.CatalogConfigurator = func(ctx context.Context) bool {
+			return services.From(app.Context(ctx)).ConfiguratorReady(app.Context(ctx))
+		}
+		check(n.SplitCentral(&shops.CatalogGate{Cookie: "test-operator", Check: func(_ context.Context, v string) *shops.CatalogOperator {
+			if v == "valid" {
+				return &shops.CatalogOperator{Name: "Test"}
+			}
+			return nil
+		}}))
+		const catalogHost = "catalogo.central.test"
+		request(catalogHost, "/ai-search", nil, 403)
+		target, _ := url.Parse("http://" + catalogHost)
+		jar.SetCookies(target, []*http.Cookie{{Name: "test-operator", Value: "valid", Path: "/"}})
+		page := request(catalogHost, "/products", nil, 200)
+		if !strings.Contains(page, "aiSearch") || !strings.Contains(page, "catalogOperator") {
+			t.Fatal("missing central AI props")
+		}
+		result = request(catalogHost, "/ai-search", nil, 200)
+		if !strings.Contains(result, `"assistant":true`) {
+			t.Fatal(result)
+		}
+		request(catalogHost, "/search-suggestions?q=blu", nil, 200)
+		request(catalogHost, "/assistant/products", nil, 200)
+		result = request(catalogHost, "/ai-search", query, 200)
+		if !strings.Contains(result, `"color":"blue"`) {
+			t.Fatal(result)
+		}
+		result = request(catalogHost, "/ai-search", map[string]any{"q": "Ne vorrei 50 oppure 100", "locale": "it", "chat": "selected"}, 200)
+		if !strings.Contains(result, `"quantity":50`) || !strings.Contains(result, `"compare":100`) {
+			t.Fatal(result)
+		}
+		request(catalogHost, "/checkout", nil, 404)
+		request(catalogHost, "/cart", nil, 404)
+		t.Log("catalogo centrale: ricerca, suggerimenti, Remo e isolamento verificati")
 		return
 	}
 	startPlan := shops.InitialPlanDrafts()["start"]

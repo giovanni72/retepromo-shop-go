@@ -20,6 +20,7 @@ import (
 )
 
 type snapshot struct {
+	AI                        AISettings       `json:"ai,omitempty"`
 	History                   []ContractRecord `json:",omitempty"`
 	Hold                      string
 	Generation                int64

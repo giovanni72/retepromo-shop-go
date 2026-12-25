@@ -123,18 +123,33 @@ func (s *centralSites) catalog(w http.ResponseWriter, r *http.Request, next http
 	_, p := shoplocale.Split(r.URL.Path)
 	section, _, _ := strings.Cut(strings.TrimPrefix(p, "/"), "/")
 	switch section {
-	case "", "products", "catalog", "search", "brands", "pages", "promotions", "build", "catalog-media", "module-assets", "storage", "images", "favicon.ico":
+	case "ai-search":
+		if r.URL.Path != "/ai-search" || s.search == nil || (r.Method != "GET" && r.Method != "POST") {
+			http.NotFound(w, r)
+			return
+		}
+	case "assistant":
+		if (p != "/assistant/products" && !strings.HasPrefix(p, "/assistant/products/")) || s.assistantReady == nil || !s.assistantReady(r.Context()) {
+			http.NotFound(w, r)
+			return
+		}
+	case "", "products", "catalog", "search", "search-suggestions", "brands", "pages", "promotions", "build", "catalog-media", "module-assets", "storage", "images", "favicon.ico":
 	default:
 		http.NotFound(w, r)
 		return
 	}
-	if r.Method != "GET" && r.Method != "HEAD" && !(r.Method == "POST" && section == "products") {
+	if r.Method != "GET" && r.Method != "HEAD" && !(r.Method == "POST" && (section == "products" || section == "ai-search")) {
 		http.NotFound(w, r)
 		return
 	}
 	current := *operator
 	current.Panel = s.scheme + "admin." + s.base + "/admin"
-	t.serve(&privateCatalogResponse{w}, r.WithContext(WithCatalogOperator(r.Context(), current)), next)
+	r = r.WithContext(WithCatalogOperator(r.Context(), current))
+	if section == "ai-search" {
+		s.search(&privateCatalogResponse{w}, r, t, next)
+		return
+	}
+	t.serve(&privateCatalogResponse{w}, r, next)
 }
 
 type privateCatalogResponse struct{ http.ResponseWriter }

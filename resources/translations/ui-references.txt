@@ -1573,8 +1573,10 @@
   ],
   "Central catalogue": [
     "resources/js/components/admin/CentralImportProgress.vue",
+    "resources/js/components/admin/ShopAI.vue",
     "resources/js/components/catalog/CatalogOperatorBar.vue",
     "resources/js/layouts/AdminLayout.vue",
+    "resources/js/pages/Admin/AILab.vue",
     "resources/js/pages/Admin/Catalog/Central.vue",
     "resources/js/pages/Admin/Dashboard.vue"
   ],

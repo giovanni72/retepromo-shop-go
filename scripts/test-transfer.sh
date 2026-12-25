@@ -16,8 +16,9 @@ export NETWORK_TEST_AGENT="$work/shop-node"
 go build -o "$NETWORK_TEST_AGENT" ./cmd/shop-node
 go build -o "$work/tool" ./cmd/shop-module
 PILOT_VERSION=4.0.0 npm run build:configurator >"$work/config-build.log"
-for module in product-configurator central-catalog stripe payment-paypal; do
+for module in product-configurator central-catalog stripe payment-paypal ai-assistant; do
  version=4.0.0
+ if [[ "$module" == ai-assistant ]]; then version=1.2.0; fi
  if [[ "$module" == central-catalog ]]; then version=1.1.0; fi
  if [[ "$module" == stripe || "$module" == payment-paypal ]]; then version=1.0.0; fi
  go build -o "$work/$module" "./modules/$module"

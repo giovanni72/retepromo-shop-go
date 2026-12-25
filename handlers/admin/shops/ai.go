@@ -1,6 +1,7 @@
 package shops
 
 import (
+	"errors"
 	"strings"
 
 	"go.laravel.com/web"
@@ -14,99 +15,91 @@ import (
 
 type AI struct{}
 type AIPreview struct{}
-type aiStore struct {
-	Domain    string `json:"domain"`
-	Reference string `json:"reference"`
+
+type AITarget struct {
+	Domain     string `json:"domain"`
+	Reference  string `json:"reference"`
+	Node       string `json:"node"`
+	Generation int64  `json:"generation"`
 }
 
-func (s aiStore) settings(r *web.Request) (shops.AISettings, error) {
+func (in AITarget) run(r *web.Request, cmd shops.AICommand) *web.Response {
 	svc := services.From(r)
-	if len(s.Domain) > 253 || len(s.Reference) != 32 || svc.Network == nil || svc.Managed || !svc.AIReady(r) {
-		return shops.AISettings{}, shops.ErrDomain
+	if svc.Network == nil || svc.Managed || len(in.Domain) > 253 || len(in.Node) > 48 {
+		return web.Abort(404)
 	}
-	return svc.Network.AISettings(r, s.Domain, s.Reference)
+	if in.Domain == shops.CatalogAI {
+		if in.Node != "" || in.Reference != "" || in.Generation != 0 {
+			return web.Abort(404)
+		}
+	} else if len(in.Reference) != 32 {
+		return web.Abort(404)
+	}
+	result, err := svc.Network.RunAI(r, shops.Administration{Domain: in.Domain, Reference: in.Reference, Node: in.Node, Generation: in.Generation, AI: &cmd}, models.CurrentUser(r).ID)
+	switch {
+	case errors.Is(err, shops.ErrRevision):
+		return web.Abort(409)
+	case errors.Is(err, shopmodules.ErrAI), errors.Is(err, shops.ErrNode):
+		return web.Abort(503)
+	case err != nil:
+		return web.Abort(404)
+	}
+	if cmd.Operation == "preview" {
+		return web.JSON(result.Output).WithHeader("Cache-Control", "no-store")
+	}
+	return web.JSON(result.Settings).WithHeader("Cache-Control", "no-store")
 }
 
 func (AI) Show(r *web.Request) *web.Response {
-	in, err := r.Query[aiStore]()
+	in, err := r.Query[AITarget]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	current, err := in.settings(r)
-	if err != nil {
-		return web.Abort(404)
-	}
-	return web.JSON(current).WithHeader("Cache-Control", "no-store")
+	return in.run(r, shops.AICommand{Operation: "load"})
+}
+
+type AIChange struct {
+	AITarget
+	Version  *int64 `json:"version"`
+	Revision *int64 `json:"revision"`
 }
 
 func (AI) Update(r *web.Request) *web.Response {
 	f, err := r.Bind[struct {
-		Domain    string `json:"domain"`
-		Reference string `json:"reference"`
-		Password  string `json:"password"`
-		Model     string `json:"model"`
-		Version   *int64 `json:"version"`
-		Revision  *int64 `json:"revision"`
+		AIChange
+		Password string `json:"password"`
+		Model    string `json:"model"`
 	}]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	in := shopmodules.AIInput{Model: f.Model}
-	if !in.Valid() || len(f.Password) > 1024 || f.Version == nil || f.Revision == nil {
+	if !(shopmodules.AIInput{Model: f.Model}).Valid() || len(f.Password) > 1024 || f.Version == nil || f.Revision == nil {
 		return web.Abort(422)
 	}
-	current, err := (aiStore{f.Domain, f.Reference}).settings(r)
-	if err != nil {
-		return web.Abort(404)
-	}
-	if *f.Version != current.Version || *f.Revision != current.Revision {
-		return web.Abort(409)
-	}
-	user := models.CurrentUser(r)
-	if err = adminaccess.ConfirmOwner(r, user, f.Password); err != nil {
+	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), f.Password); err != nil {
 		return web.Fail(err)
 	}
-	svc := services.From(r)
-	if _, err = svc.ModuleAI.Generate(r, in); err != nil || !svc.AIReady(r) {
-		return web.Abort(503)
-	}
-	current.Model = f.Model
-	saved, err := svc.Network.SaveAI(r, f.Domain, f.Reference, current, user.ID)
-	if err != nil {
-		return web.Abort(409)
-	}
-	return web.JSON(saved).WithHeader("Cache-Control", "no-store")
+	return f.run(r, shops.AICommand{Operation: "save", Settings: shops.AISettings{Model: f.Model, Version: *f.Version, Revision: *f.Revision}})
 }
 
 func (AIPreview) Store(r *web.Request) *web.Response {
 	f, err := r.Bind[struct {
-		Domain    string `json:"domain"`
-		Reference string `json:"reference"`
-		Product   string `json:"product"`
-		Version   *int64 `json:"version"`
-		Revision  *int64 `json:"revision"`
+		AIChange
+		Product string `json:"product"`
 	}]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	scope := aiStore{f.Domain, f.Reference}
-	current, err := scope.settings(r)
-	if err != nil {
+	// Remote previews use the worker of the assigned node.
+	if (f.Node == "" || f.Node == "local") && !services.From(r).AIReady(r) {
 		return web.Abort(404)
 	}
-	if f.Version == nil || f.Revision == nil || current.Version != *f.Version || current.Revision != *f.Revision {
-		return web.Abort(409)
-	}
-	in := shopmodules.AIInput{Model: current.Model, Product: strings.TrimSpace(f.Product)}
-	if !in.Valid() || in.Product == "" {
+	f.Product = strings.TrimSpace(f.Product)
+	if f.Product == "" || len(f.Product) > 1200 {
 		return web.Abort(422)
 	}
-	out, err := services.From(r).ModuleAI.Generate(r, in)
-	if err != nil {
-		return web.Abort(503)
-	}
-	if latest, err := scope.settings(r); err != nil || latest != current {
+	if f.Version == nil || f.Revision == nil {
 		return web.Abort(409)
 	}
-	return web.JSON(out).WithHeader("Cache-Control", "no-store")
+	return f.run(r, shops.AICommand{Operation: "preview", Settings: shops.AISettings{Version: *f.Version, Revision: *f.Revision}, Product: f.Product})
 }

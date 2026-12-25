@@ -2,13 +2,17 @@
 import { onMounted, ref } from 'vue';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
-import type { Store } from '../../composables/shopProvisioning';
 import { jsonRequest } from '../../types/requests';
 import Alert from '../Alert.vue';
 import Button from '../Button.vue';
 import PropertyRow from '../PropertyRow.vue';
 
-const props = defineProps<{ store: Store; open: boolean }>();
+const props = defineProps<{
+    store?: { domain: string; reference: string };
+    node?: string;
+    generation?: number;
+    open: boolean;
+}>();
 defineEmits<{ toggle: [] }>();
 const tr = useInterfaceLanguage(messagesIT);
 type Settings = { model: string; version: number; revision: number };
@@ -24,7 +28,13 @@ const output = ref('');
 const error = ref('');
 const busy = ref(false);
 const saved = ref(false);
-const scope = { domain: props.store.domain, reference: props.store.reference };
+const scope: Record<string, string> = props.store
+    ? { domain: props.store.domain, reference: props.store.reference }
+    : { domain: '@catalog', reference: '' };
+if (props.node && props.generation) {
+    scope.node = props.node;
+    scope.generation = String(props.generation);
+}
 
 async function execute(action: 'load' | 'save' | 'preview') {
     if (busy.value) return;
@@ -37,7 +47,12 @@ async function execute(action: 'load' | 'save' | 'preview') {
             state.value = await jsonRequest<Settings>('/admin/shops/ai?' + new URLSearchParams(scope));
             selected.value = state.value.model || 'qwen4-35b';
         } else if (state.value) {
-            const data = { ...scope, revision: state.value.revision, version: state.value.version };
+            const data = {
+                ...scope,
+                generation: props.generation ?? 0,
+                revision: state.value.revision,
+                version: state.value.version,
+            };
             if (action === 'save') {
                 state.value = await jsonRequest<Settings>('/admin/shops/ai', 'put', {
                     ...data,
@@ -82,8 +97,10 @@ onMounted(() => execute('load'));
             <div class="grid gap-4">
                 <form v-if="state" class="grid gap-3" @submit.prevent="execute('save')">
                     <p>
-                        {{ tr('One local model for all AI operations in this store.') }}
-                        <strong>{{ store.domain }}</strong>
+                        <template v-if="store">{{
+                            tr('One local model for all AI operations in this store.')
+                        }}</template>
+                        <strong>{{ store?.domain ?? tr('Central catalogue') }}</strong>
                     </p>
                     <fieldset class="flex flex-wrap items-end gap-3" :disabled="busy">
                         <label

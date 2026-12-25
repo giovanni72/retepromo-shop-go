@@ -1,6 +1,7 @@
 package shops
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -13,6 +14,8 @@ import (
 type centralSites struct {
 	base, legacy, scheme string
 	gate                 *CatalogGate
+	assistantReady       func(context.Context) bool
+	search               func(http.ResponseWriter, *http.Request, *traffic, http.Handler)
 	landing              atomic.Pointer[landingSnapshot]
 	branding             atomic.Pointer[centralBranding]
 	publish              sync.Mutex
@@ -24,7 +27,7 @@ func (n *Network) SplitCentral(gate *CatalogGate) error {
 	if n.central.Hostname() == "localhost" {
 		base = "retepromo." + base
 	}
-	n.surfaces = &centralSites{base: base, legacy: strings.ToLower(n.central.Host), scheme: n.central.Scheme + "://", gate: gate}
+	n.surfaces = &centralSites{base: base, legacy: strings.ToLower(n.central.Host), scheme: n.central.Scheme + "://", gate: gate, search: n.catalogSearch, assistantReady: n.catalogAssistantReady}
 	snapshot, err := n.renderLanding(n.life)
 	if err != nil {
 		return err

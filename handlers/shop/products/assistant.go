@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
+	"app/internal/shops"
 	"app/services"
 	"app/support/cart"
 	"app/support/catalog"
@@ -14,7 +15,7 @@ import (
 type AssistantProducts struct{}
 
 func (AssistantProducts) Index(r *web.Request) *web.Response {
-	if !services.From(r).CommercialAssistant {
+	if !services.From(r).CommercialAssistant && shops.CurrentCatalogOperator(r) == nil {
 		return web.Abort(404)
 	}
 	input, err := r.Query[searchInput]()
@@ -37,7 +38,7 @@ func (AssistantProducts) Index(r *web.Request) *web.Response {
 
 func (AssistantProducts) Show(r *web.Request) *web.Response {
 	svc := services.From(r)
-	if !svc.CommercialAssistant {
+	if !svc.CommercialAssistant && shops.CurrentCatalogOperator(r) == nil {
 		return web.Abort(404)
 	}
 	if !svc.ConfiguratorReady(r) {

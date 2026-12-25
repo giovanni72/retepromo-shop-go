@@ -32,6 +32,7 @@ import (
 	"app/internal/releaseagent"
 	"app/internal/releaseproxy"
 	"app/internal/shopmodules"
+	"app/support/shoplocale"
 )
 
 const Name = "Retepromo Go SaaS"
@@ -136,8 +137,8 @@ type Instance struct {
 type Factory func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error)
 
 type Network struct {
-	searchDomains       []string
-	assistantDomains    []string
+	catalogModel        string
+	CatalogConfigurator func(context.Context) bool
 	searchCache         searchCache
 	SearchClient        func(context.Context) *shopmodules.AIClient
 	cleanupWake         chan struct{}
@@ -278,8 +279,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 		}
 	}
 	n := &Network{
-		assistantDomains:    env.List("SHOPS_AI_ASSISTANT_DOMAINS"),
-		searchDomains:       env.List("SHOPS_AI_SEARCH_DOMAINS"),
+		catalogModel:        env.String("SHOPS_CATALOG_AI_MODEL"),
 		thresholds:          threshold,
 		isolate:             isolation == "linux",
 		trustedProxy:        env.String(releaseproxy.ConfigEnv) != "",
@@ -582,8 +582,21 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 			http.Error(w, message, http.StatusServiceUnavailable)
 			return
 		}
+		if _, path := shoplocale.Split(r.URL.Path); strings.HasPrefix(path, "/assistant/") {
+			if !n.assistantEnabled(store) || !n.assistantReady(r.Context(), func(ctx context.Context) (AISettings, error) { return n.searchSettings(ctx, store) }) {
+				http.NotFound(w, r)
+				return
+			}
+		}
 		if r.URL.Path == "/ai-search" {
-			n.searchRequest(w, r, store, site)
+			if !n.searchEnabled(store) || store.hold != "" || store.Removal != "" {
+				http.NotFound(w, r)
+				return
+			}
+			n.searchRequest(w, r, searchTarget{
+				key: store.ID, origin: n.origin(store.Domain), assistant: n.assistantEnabled(store),
+				settings: func(ctx context.Context) (AISettings, error) { return n.searchSettings(ctx, store) },
+			}, site.traffic, site)
 			return
 		}
 		if r.URL.Path == PaymentConnectionPath && (r.Method == http.MethodGet || r.Method == http.MethodPost) {
