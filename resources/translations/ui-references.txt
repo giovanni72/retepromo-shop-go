@@ -1237,6 +1237,7 @@
     "resources/js/pages/Admin/Catalog/Import.vue",
     "resources/js/pages/Admin/Catalog/KoalaImports.vue",
     "resources/js/pages/Admin/Catalog/KoalaTaxonomy.vue",
+    "resources/js/pages/Admin/Catalog/Menu.vue",
     "resources/js/pages/Admin/Catalog/References.vue",
     "resources/js/pages/Admin/Catalog/Taxonomy.vue",
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue",
@@ -1469,6 +1470,7 @@
     "resources/js/pages/Admin/Catalog/Import.vue",
     "resources/js/pages/Admin/Catalog/KoalaImports.vue",
     "resources/js/pages/Admin/Catalog/KoalaTaxonomy.vue",
+    "resources/js/pages/Admin/Catalog/Menu.vue",
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/References.vue",
@@ -2995,7 +2997,8 @@
     "resources/js/components/admin/ShopManagement.vue"
   ],
   "Discard changes": [
-    "resources/js/components/customer/CheckoutDetailsForm.vue"
+    "resources/js/components/customer/CheckoutDetailsForm.vue",
+    "resources/js/pages/Admin/Catalog/Menu.vue"
   ],
   "Disconnect list": [
     "modules/product-configurator/ui/Customizations.vue",
@@ -8611,6 +8614,7 @@
     "resources/js/pages/Admin/Settings/Koala.vue"
   ],
   "See all products": [
+    "resources/js/components/catalog/MenuBranches.vue",
     "resources/js/components/catalog/StoreCatalogMobileMenu.vue",
     "resources/js/components/catalog/StoreCatalogNavigation.vue",
     "resources/js/pages/Shop/Products/Index.vue"
@@ -11359,6 +11363,7 @@
     "resources/js/composables/shopProvisioning.ts",
     "resources/js/composables/subscriptionPlans.ts",
     "resources/js/pages/Admin/Catalog/ImportJob.vue",
+    "resources/js/pages/Admin/Catalog/Menu.vue",
     "resources/js/pages/Admin/Catalog/Taxonomy.vue",
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue",
     "resources/js/pages/Admin/Catalog/Variants.vue",
@@ -11940,13 +11945,16 @@
   "categories": [
     "handlers/admin/catalogreferences/catalogreferences.go",
     "handlers/admin/catalogreferences/directory.go",
+    "handlers/admin/catalogreferences/menu.go",
     "handlers/admin/productbatches/preview.go",
     "handlers/admin/translations/entries.go",
     "handlers/shop/products/index.go",
     "resources/js/components/catalog/CategoryBrowser.vue",
     "resources/js/components/catalog/StoreCatalogNavigation.vue",
+    "resources/js/components/catalog/catalogMenu.ts",
     "resources/js/pages/Admin/Access/Roles.vue",
     "resources/js/pages/Admin/Catalog/KoalaTaxonomy.vue",
+    "resources/js/pages/Admin/Catalog/Menu.vue",
     "resources/js/pages/Admin/Catalog/ProductBatch.vue",
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Catalog/References.vue",
@@ -11955,7 +11963,9 @@
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Shop/Products/Index.vue",
     "resources/js/types/catalog-import.ts",
+    "resources/js/types/catalog.ts",
     "support/catalog/catalog.go",
+    "support/catalog/menu.go",
     "support/catalog/navigation.go",
     "support/catalogimport/jobs.go"
   ],
@@ -12043,6 +12053,7 @@
     "resources/js/components/StorePopups.vue",
     "resources/js/components/cart/MiniCart.vue",
     "resources/js/components/cart/PendingGuestCart.vue",
+    "resources/js/components/catalog/catalogMenu.ts",
     "resources/js/composables/guideCatalog.ts",
     "resources/js/composables/guideLanguage.ts",
     "resources/js/composables/storeLanguage.ts",
@@ -12220,6 +12231,7 @@
     "resources/js/pages/Admin/Components.vue"
   ],
   "it": [
+    "handlers/admin/catalogreferences/menu.go",
     "handlers/admin/emailsettings/notifications.go",
     "handlers/admin/informationpages/editor.go",
     "handlers/admin/informationpages/picker.go",
@@ -12303,6 +12315,7 @@
   "items": [
     "handlers/admin/catalogattributes/attributes.go",
     "handlers/admin/catalogimportjobs/jobs.go",
+    "handlers/admin/catalogreferences/menu.go",
     "handlers/admin/centralimports/centralimports.go",
     "handlers/admin/orderdraftconfigurations/configurations.go",
     "handlers/admin/orderdrafts/editor.go",
@@ -12313,7 +12326,8 @@
     "resources/js/pages/Admin/Catalog/Attributes.vue",
     "resources/js/pages/Admin/Catalog/Central.vue",
     "resources/js/pages/Admin/Catalog/ImportJob.vue",
-    "resources/js/pages/Admin/Orders/Editor.vue"
+    "resources/js/pages/Admin/Orders/Editor.vue",
+    "support/catalog/menu.go"
   ],
   "migration": [
     "resources/js/components/admin/LocalShopDetail.vue",

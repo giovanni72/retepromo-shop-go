@@ -81,6 +81,8 @@ func (c *CentralCatalog) PublicFeed() http.Handler {
 		ctx, done := c.read(r.Context())
 		defer done()
 		switch {
+		case q.Action == "menu":
+			result, err = catalog.MenuTemplate(ctx)
 		case q.Action == "categories":
 			result, err = catalog.CentralCategories(ctx)
 		case q.Action == "offers" && q.PerPage > 0 && q.PerPage <= 100 && q.After >= 0 && len(q.Search) <= 240 && (q.Status == "pending" || q.Status == "imported"):

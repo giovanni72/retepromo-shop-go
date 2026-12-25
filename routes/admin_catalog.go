@@ -161,6 +161,8 @@ func adminCatalog(route *routing.Router) {
 		route.Post("/references/{kind}", catalogreferences.Store)
 		route.Put("/references/{kind}/{reference}", catalogreferences.Update)
 		route.Delete("/references/{kind}/{reference}", catalogreferences.Destroy)
+		route.Get("/menu", catalogreferences.StoreMenu{}.Edit).Middleware(adminaccess.RequireAny(adminaccess.CategoriesWrite))
+		route.Put("/menu", catalogreferences.StoreMenu{}.Update).Middleware(adminaccess.RequireAny(adminaccess.CategoriesWrite))
 		route.Post("/references/import/central-categories", catalogreferences.CategoryTemplate{}.Store).Middleware(adminaccess.RequireAny(adminaccess.CategoriesWrite), middleware.ThrottlePerMinute(6).WithBucket("category-template"))
 		for _, directory := range []catalogreferences.Directory{catalogreferences.Categories, catalogreferences.Brands} {
 			path := "/" + string(directory)

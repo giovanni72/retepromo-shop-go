@@ -16,6 +16,7 @@ const (
 )
 
 type StoreNavigation struct {
+	Menu           []MenuItem                    `json:"menu"`
 	Categories     []TaxonomyChoice              `json:"categories"`
 	CategoryPhotos map[string]NavigationCategory `json:"category_photos"`
 	Brands         []PublicBrand                 `json:"brands"`
@@ -48,7 +49,11 @@ func LoadNavigation(ctx context.Context, locale string) (StoreNavigation, error)
 	if err := prepareBrandLogos(ctx, brands); err != nil {
 		return StoreNavigation{}, err
 	}
-	return StoreNavigation{Categories: categories, CategoryPhotos: photos, Brands: brands, MoreBrands: more}, nil
+	menu, err := MenuTemplate(ctx)
+	if err != nil {
+		return StoreNavigation{}, err
+	}
+	return StoreNavigation{Menu: menu, Categories: categories, CategoryPhotos: photos, Brands: brands, MoreBrands: more}, nil
 }
 
 // navigationCategoryPhotos gives each childless second-level category the photo of one of its

@@ -1043,5 +1043,7 @@
     "Confirm the bulk change to draft status.": "Conferma straordinaria outlet richiesta.",
     "Select a price list CSV.": "Seleziona il CSV del listino.",
     "Select a brand.": "Seleziona un marchio.",
-    "You can assign up to 1000 categories.": "Puoi assegnare fino a 1000 categorie."
+    "You can assign up to 1000 categories.": "Puoi assegnare fino a 1000 categorie.",
+    "Menu changed elsewhere. Reload the page.": "Menu modificato altrove. Ricarica la pagina.",
+    "Check names, categories and links. Brands can appear only once.": "Controlla nomi, categorie e link. Marchi può comparire una sola volta."
 }

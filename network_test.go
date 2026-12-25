@@ -1202,11 +1202,13 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_25_000164_supplier_connections",
 		"2026_12_25_000165_supplier_stock_limit",
 		"2026_12_25_000166_equal_categories",
+		"2026_12_25_000167_store_menu",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
 DROP TRIGGER record_publication ON jobs;
 DROP FUNCTION record_queue_publication();
+DROP TABLE catalog_menu;
 ALTER TABLE catalog_products ADD COLUMN category_id bigint REFERENCES catalog_categories(id);
 UPDATE catalog_products SET category_id=(SELECT id FROM catalog_categories WHERE slug='demo-cancelleria') WHERE model='DEMO-MUG';
 DELETE FROM catalog_product_categories WHERE product_id=(SELECT id FROM catalog_products WHERE model='DEMO-MUG') AND category_id=(SELECT id FROM catalog_categories WHERE slug='demo-cancelleria');

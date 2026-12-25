@@ -49,6 +49,26 @@ func (c *CentralCatalog) Categories(ctx context.Context) ([]catalog.TemplateCate
 	return catalog.CentralCategories(central)
 }
 
+func (c *CentralCatalog) Menu(ctx context.Context) ([]catalog.MenuItem, error) {
+	if c == nil {
+		return nil, shopmodules.ErrCentral
+	}
+	if c.Upstream != nil {
+		return c.Upstream.Menu(ctx)
+	}
+	if c.remote != nil {
+		var rows []catalog.MenuItem
+		err := c.call(ctx, catalogRequest{Action: "menu"}, &rows)
+		return rows, err
+	}
+	if c.Context == nil {
+		return nil, shopmodules.ErrCentral
+	}
+	central, done := c.read(ctx)
+	defer done()
+	return catalog.MenuTemplate(central)
+}
+
 type CentralRow struct {
 	BasisPoints int64  `json:"basis_points"`
 	ID          int64  `json:"id"`

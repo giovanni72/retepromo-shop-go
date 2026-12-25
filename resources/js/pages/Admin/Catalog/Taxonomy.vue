@@ -71,6 +71,9 @@ const children = computed(() => {
         "
     >
         <template #actions>
+            <ButtonLink v-if="category && can('categories.write')" href="/admin/catalog/menu" variant="secondary">{{
+                tr('Menu vetrina', 'Storefront menu')
+            }}</ButtonLink>
             <ButtonLink
                 v-if="$page.props.koalaEnabled && can('categories.write', 'brands.write')"
                 href="/admin/catalog/references/import/koala"

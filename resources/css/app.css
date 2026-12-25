@@ -282,3 +282,15 @@ main.admin-gutter input.form-field:is([type='tel'], [autocomplete~='postal-code'
 .store-shell[data-theme='essential'] :is(.store-product-card, .store-action) {
     border-radius: 0.25rem;
 }
+
+.catalog-compact {
+    position: absolute;
+    inset-inline: 0;
+    visibility: hidden;
+    overflow: hidden;
+    height: 0;
+}
+
+header:has(> .catalog-compact) details:has(> #mobile-menu) {
+    display: block;
+}

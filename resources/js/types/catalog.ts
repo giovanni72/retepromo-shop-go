@@ -15,7 +15,16 @@ export type PublicBrand = PublicTaxonomy & {
 };
 export type TaxonomyChoice = { name: string; slug: string; depth: number; parent_slug?: string };
 export type NavigationPhoto = { image: string; photo?: PhotoPresentation };
+export type MenuItem = {
+    label: string;
+    english: string;
+    kind: 'categories' | 'brands' | 'link';
+    slugs: string[];
+    href: string;
+    hidden: boolean;
+};
 export type StoreNavigation = {
+    menu?: MenuItem[] | null;
     categories: TaxonomyChoice[];
     category_photos?: Record<string, NavigationPhoto>;
     brands: PublicBrand[];

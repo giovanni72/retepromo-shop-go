@@ -832,5 +832,22 @@
     "Central category template": "Modello categorie del centrale",
     "Copy active categories directly from the central catalog. Conflicting branches are skipped. Local products and categories stay unchanged. The copy is independent.": "Copia le categorie attive direttamente dal centrale. I rami in conflitto vengono saltati. Prodotti e categorie locali restano invariati. La copia è indipendente.",
     "Central category tree temporarily unavailable.": "Albero del centrale temporaneamente non disponibile.",
-    "Copy missing categories": "Copia le categorie mancanti"
+    "Copy missing categories": "Copia le categorie mancanti",
+    "Storefront menu": "Menu vetrina",
+    "Changes affect navigation only. Save to publish the draft.": "Le modifiche riguardano solo la navigazione. Salva per pubblicare la bozza.",
+    "Navigation preview": "Anteprima della barra",
+    "Automatic menu from categories": "Menu automatico dalle categorie",
+    "Copy central menu": "Copia menu dal centrale",
+    "Central menu unavailable": "Menu centrale non disponibile",
+    "Discard changes": "Annulla modifiche",
+    "Menu entries": "Voci del menu",
+    "Hidden entry": "Nascosta",
+    "Add menu entry": "Aggiungi voce",
+    "Move down": "Sposta giù",
+    "Menu destination": "Destinazione",
+    "Internal link": "Link interno",
+    "Remove menu entry": "Rimuovi voce",
+    "Missing or inactive categories are highlighted and will not appear in the store.": "Le categorie mancanti o inattive sono evidenziate e non appariranno in vetrina.",
+    "Menu saved": "Menu salvato",
+    "Save menu": "Salva menu"
 }
