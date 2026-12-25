@@ -123,6 +123,22 @@ func TransferBrand(ctx context.Context, id int64, from, to string) error {
 	if err != nil {
 		return err
 	}
+	if len(linked) == 0 {
+		product, err := db.Table("catalog_products").WhereEq("model", item.Model).LockForUpdate().Select("id").Get[int64](ctx)
+		if err != nil {
+			return err
+		}
+		if len(product) > 0 {
+			busy, err := Links.WhereEq("product_id", product[0]).Exists(ctx)
+			if err != nil {
+				return err
+			}
+			if busy {
+				return invalid
+			}
+			linked = append(linked, Link{ProductID: product[0]})
+		}
+	}
 	if len(linked) > 0 {
 		if old == nil {
 			return invalid

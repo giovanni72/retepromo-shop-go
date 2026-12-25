@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"go.laravel.com/lang"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -71,14 +72,14 @@ func resource(tab string, fn action, allowed ...string) func(*web.Request) *web.
 			if e := s.ValidateFields(i.Fields); e != nil {
 				return e
 			}
-			if (i.Action == "transfer" || i.Action == "brand" || i.Action == "direct") && !role.Has(adminaccess.BrandsWrite) {
+			if (i.Action == "confirm_mass" || i.Action == "transfer" || i.Action == "brand" || i.Action == "direct") && !role.Has(adminaccess.BrandsWrite) {
 				return errors.New("permesso marchi richiesto")
 			}
 			id, err = fn(ctx, i, actor)
 			return err
 		})
 		if err != nil {
-			return web.Invalid("action", lang.Get(r, "Check the supplier data and mappings."))
+			return web.Invalid("action", supplierError(r, err))
 		}
 		if id > 0 {
 			if i.Action != "pause" && i.Action != "cancel" {
@@ -99,7 +100,7 @@ var (
 	Profiles  = resource("schedule", saveProfile, "profile", "delete")
 	Products  = resource("catalog", saveProduct, "exclude", "protect")
 	Transfers = resource("catalog", transferBrand, "transfer")
-	Controls  = resource("history", controlBatch, "pause", "resume", "cancel", "confirm")
+	Controls  = resource("history", controlBatch, "pause", "resume", "cancel", "confirm", "confirm_mass", "retry")
 )
 
 func saveSettings(ctx context.Context, i input, actor int64) (int64, error) {
@@ -148,7 +149,7 @@ func saveProfile(ctx context.Context, i input, actor int64) (int64, error) {
 	if e := s.Validate(i.Operation, i.Options, false, i.Automatic); e != nil {
 		return 0, e
 	}
-	_, err = s.Profiles.Upsert(ctx, []db.Values{{"name": i.Name, "supplier": "camac", "actor": actor, "operation": i.Operation, "options": db.NewJSON(i.Options), "frequency": i.Frequency, "next_at": time.Now().Add(time.Duration(i.Frequency) * time.Minute), "automatic": i.Automatic}}, []string{"supplier", "name"}, []string{"actor", "operation", "options", "frequency", "automatic", "next_at"})
+	_, err = s.Profiles.Upsert(ctx, []db.Values{{"name": i.Name, "suspension": "", "supplier": "camac", "actor": actor, "operation": i.Operation, "options": db.NewJSON(i.Options), "frequency": i.Frequency, "next_at": time.Now().Add(time.Duration(i.Frequency) * time.Minute), "automatic": i.Automatic}}, []string{"supplier", "name"}, []string{"actor", "operation", "options", "frequency", "automatic", "next_at", "suspension"})
 
 	return 0, err
 }
@@ -190,4 +191,53 @@ func startBatch(ctx context.Context, i input, actor int64) (int64, error) {
 }
 func transferBrand(ctx context.Context, i input, _ int64) (int64, error) {
 	return 0, s.TransferBrand(ctx, i.ID, i.From, i.Brand)
+}
+
+func supplierError(ctx context.Context, err error) string {
+	switch err.Error() {
+	case "operazione già in corso con la stessa selezione":
+		return lang.Get(ctx, "A batch is already running for this selection.")
+	case "operazione già in corso per questo marchio":
+		return lang.Get(ctx, "A batch is already running for this brand.")
+	case "permessi insufficienti":
+		return lang.Get(ctx, "Check your supplier permissions.")
+	case "permessi insufficienti per Fornitori":
+		return lang.Get(ctx, "Check your supplier permissions.")
+	case "permesso marchi richiesto":
+		return lang.Get(ctx, "Brand management permission is required.")
+	case "seleziona l’IVA per i nuovi prodotti":
+		return lang.Get(ctx, "Select a tax class for new products.")
+	case "seleziona un marchio centrale abilitato":
+		return lang.Get(ctx, "Select an enabled central brand.")
+	case "configura Camac prima di procedere":
+		return lang.Get(ctx, "Configure Camac first.")
+	case "attiva Camac prima di procedere":
+		return lang.Get(ctx, "Activate Camac first.")
+	case "campo non valido":
+		return lang.Get(ctx, "Check the selected fields.")
+	case "seleziona i dati da importare":
+		return lang.Get(ctx, "Select the fields to import.")
+	case "profilo o frequenza non validi":
+		return lang.Get(ctx, "Check the profile name and schedule.")
+	case "verifica nome e credenziali":
+		return lang.Get(ctx, "Check the name and credentials.")
+	case "trasferimento marchio non consentito":
+		return lang.Get(ctx, "Check the source brand, destination and product link.")
+	case "operazione non consentita nello stato corrente":
+		return lang.Get(ctx, "This action is no longer available. Reload the batch.")
+	case "conferma straordinaria outlet richiesta":
+		return lang.Get(ctx, "Confirm the bulk change to draft status.")
+	case "seleziona il CSV del listino":
+		return lang.Get(ctx, "Select a price list CSV.")
+	case "seleziona un marchio":
+		return lang.Get(ctx, "Select a brand.")
+
+	}
+	var sqlErr interface{ SQLState() string }
+	code := ""
+	if errors.As(err, &sqlErr) {
+		code = sqlErr.SQLState()
+	}
+	slog.ErrorContext(ctx, "Operazione Fornitori non riuscita", "tipo", fmt.Sprintf("%T", err), "sql_state", code)
+	return lang.Get(ctx, "Check the supplier data and mappings.")
 }

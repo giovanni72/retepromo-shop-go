@@ -77,7 +77,7 @@ func TestSupplierAdministration(t *testing.T) {
 	admin.PostJSON(path, map[string]any{"action": "start", "operation": "brands"}).AssertNotFound()
 }
 
-func TestSupplierScheduleReplacesOnlyItsOwnReview(t *testing.T) {
+func TestSupplierScheduleKeepsReviewUntilReplacementIsReady(t *testing.T) {
 	c := tests.NewAdmin(t)
 	u := c.Create(factories.User.State(factories.Admin))
 	ctx := c.ActingAs(&u).Context()
@@ -96,19 +96,31 @@ func TestSupplierScheduleReplacesOnlyItsOwnReview(t *testing.T) {
 	id, e := suppliers.Profiles.InsertGetID(ctx, db.Values{"name": "Stock", "actor": u.ID, "supplier": "camac", "operation": "stock", "frequency": 60, "automatic": true, "options": db.NewJSON(suppliers.Options{Brand: "456"})})
 	check(e)
 	var last int64
-	for range 3 {
+	for attempt := 0; attempt < 3; attempt++ {
 		_, e = suppliers.Profiles.WhereEq("id", id).Update(ctx, db.Values{"next_at": db.Raw("now()")})
 		check(e)
 		check(suppliers.Schedule(ctx))
 		next, e := suppliers.Runs.WhereEq("profile_id", id).WhereEq("state", "queued").First[suppliers.Run](ctx)
 		check(e)
 		if last != 0 {
-			c.AssertDatabaseHas("supplier_runs", db.Values{"id": last, "state": "cancelled"})
+			c.AssertDatabaseHas("supplier_runs", db.Values{"id": last, "state": "review"})
 		}
 		c.AssertDatabaseHas("supplier_runs", db.Values{"id": manual, "state": "review"})
-		last = next.ID
-		_, e = suppliers.Runs.WhereEq("id", last).Update(ctx, db.Values{"state": "review"})
-		check(e)
+		if attempt == 0 {
+			last = next.ID
+			_, e = suppliers.Runs.WhereEq("id", last).Update(ctx, db.Values{"state": "review"})
+			check(e)
+		} else if attempt == 1 {
+			_, e = suppliers.Runs.WhereEq("id", next.ID).Update(ctx, db.Values{"state": "failed"})
+			check(e)
+		} else {
+			_, e = suppliers.Runs.WhereEq("id", next.ID).Update(ctx, db.Values{"state": "previewing"})
+			check(e)
+			_, e = suppliers.Step(ctx, next.ID)
+			check(e)
+			c.AssertDatabaseHas("supplier_runs", db.Values{"id": last, "state": "cancelled"})
+			c.AssertDatabaseHas("supplier_runs", db.Values{"id": manual, "state": "review"})
+		}
 	}
 }
 
@@ -161,7 +173,14 @@ func TestSupplierRetryParentAndBrandConflict(t *testing.T) {
 		t.Fatal("attesa non rispettata")
 	}
 	admin.AssertDatabaseHas("supplier_runs", db.Values{"id": id, "attempts": 1, "state": "queued"})
-	_, e = suppliers.Runs.WhereEq("id", id).Update(ctx, db.Values{"retry_at": db.Raw("now()-interval '1 minute'")})
+	_, e = suppliers.Runs.WhereEq("id", id).Update(ctx, db.Values{"retry_at": nil, "attempts": 3})
+	check(e)
+	api.calls = 0
+	_, e = suppliers.Step(ctx, id)
+	check(e)
+	admin.AssertDatabaseHas("supplier_runs", db.Values{"id": id, "retryable": true, "state": "failed"})
+	check(suppliers.Schedule(ctx))
+	e = db.Transaction(ctx, func(tx context.Context) error { return suppliers.Control(tx, id, "retry") })
 	check(e)
 	for range 8 {
 		more, e := suppliers.Step(ctx, id)

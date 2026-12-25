@@ -124,7 +124,13 @@ func TestSupplierDirectBrand(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	admin.PostJSON(path+"/controls", map[string]any{"action": "confirm", "id": last.ID}).AssertRedirectContains("run=")
+	if !last.MassOutlet {
+		t.Fatal("manca soglia outlet")
+	}
+	if suppliers.Control(ctx, last.ID, "confirm") == nil {
+		t.Fatal("conferma ordinaria accettata")
+	}
+	admin.PostJSON(path+"/controls", map[string]any{"action": "confirm_mass", "id": last.ID}).AssertRedirectContains("run=")
 	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "CMC-ABC", "status": "draft"})
 
 	admin.PostJSON(path, map[string]any{"action": "start", "operation": "restore", "options": map[string]any{"restore": last.ID}}).AssertRedirectContains("run=")

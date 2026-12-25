@@ -816,5 +816,10 @@
     "unreachable": "irraggiungibile",
     "warning at": "avviso",
     "with errors": "con errori",
-    "with warnings": "con avvisi"
+    "with warnings": "con avvisi",
+    "Supplier schedules": "Pianificazioni fornitori",
+    "Supplier brands": "Marchi fornitori",
+    "Supplier links": "Collegamenti fornitori",
+    "Supplier products": "Prodotti fornitori",
+    "Supplier batches": "Lotti fornitori"
 }

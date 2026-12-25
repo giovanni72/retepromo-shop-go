@@ -721,15 +721,15 @@ i risultati dei collaudi e le procedure delle versioni precedenti.
 #### Fornitori e Camac sul centrale
 
 Il modulo `suppliers` è riservato al centrale. Installa base e connettore
-dalla stessa revisione. Esegui le migrazioni della base fino alla 000162
+dalla stessa revisione. Esegui le migrazioni della base fino alla 000163
 prima di avviare i nuovi worker. Durante l’aggiornamento sospendi il vecchio
-worker e lo scheduler. La migrazione separa le proposte in corso dai dati
-confermati. Se in una versione precedente un file annullato aveva già
+worker e lo scheduler. Le migrazioni separano le proposte dai dati confermati
+e registrano le sospensioni dei profili. Se un file annullato aveva già
 sovrascritto un valore, occorre riacquisire quel dato.
 
 ```sh
-go build -trimpath -ldflags '-X main.version=1.0.1' -o /percorso/suppliers ./modules/suppliers
-shop-module pack --id suppliers --version 1.0.1 --executable /percorso/suppliers --output suppliers.rpmodule
+go build -trimpath -ldflags '-X main.version=1.0.2' -o /percorso/suppliers ./modules/suppliers
+shop-module pack --id suppliers --version 1.0.2 --executable /percorso/suppliers --output suppliers.rpmodule
 shop-module verify --artifact suppliers.rpmodule
 shop-module install --root /percorso/moduli --artifact suppliers.rpmodule --expect IMPRONTA_MANIFEST
 ```
@@ -773,18 +773,43 @@ centrale collegato. Acquisisci di nuovo il catalogo di destinazione per
 rendere disponibile la scheda. Se il vecchio catalogo è vuoto, l’acquisizione
 viene rifiutata per evitare disattivazioni massive accidentali.
 
-Per le giacenze uno zero esplicito può azzerare anche varianti escluse dal
-catalogo Camac. I dati assenti conservano la quantità locale. Oltre il 20%
-di quantità anomale il file viene respinto. Oltre il 20% di azzeramenti
-serve conferma. Ogni nuova scadenza di giacenze o aggiornamento prezzi
-sostituisce le anteprime in attesa dello stesso profilo. Gli errori temporanei
-di acquisizione prevedono tre tentativi aggiuntivi dopo 1, 2 e 4 minuti.
-Per **Disabilita outlet** controlla l’elenco e conferma il passaggio in bozza.
-Il ripristino verifica che le schede siano rimaste invariate.
+Il file giacenze ha precedenza per SKU esatto. Per Fruit of the Loom, taglie
+3XL, 4XL e 5XL, il sistema cerca anche il codice senza il + finale del colore
+se non ci sono conflitti. Riacquisisci il catalogo dei marchi già presenti
+per includere nel controllo anche i codici esclusi dal fornitore.
 
-Lo scheduler elimina i file e le proposte dei lotti conclusi. Dopo 90 giorni
-rimuove progressivamente i dettagli di modifica e con essi la possibilità
-di ripristino. Restano i riepiloghi dei lotti.
+Uno zero esplicito vale anche per le varianti ritirate. Per quelle escluse
+da Camac sono consentite solo diminuzioni. Le righe non valide conservano
+il valore locale e interrompono il conteggio delle assenze. Oltre il 20%
+di quantità non valide il file viene respinto. Nel registro, **Solo anomalie**
+elenca anche gli SKU assenti o esclusi.
+
+Con un profilo automatico, alla terza assenza consecutiva il sistema propone
+zero se i due lotti precedenti dello stesso profilo sono completati con le
+stesse opzioni e nessun dato più recente ha confermato lo SKU. Con file
+manuale conserva le quantità mancanti. Serve conferma oltre il 20% di
+azzeramenti sulle giacenze positive, di prodotti senza corrispondenze o di
+varianti assenti, non valide o escluse. Un lotto senza alcuna corrispondenza
+non viene applicato. Gli altri avvisi di copertura lasciano procedere i dati validi.
+
+Una nuova anteprima valida o il completamento sostituisce le anteprime
+precedenti del medesimo profilo per giacenze o prezzi. In **Pianificazioni**
+correggi e salva i profili sospesi prima di riattivarli. I prezzi dei prodotti
+applicati sono confermati anche se un altro prodotto del CSV va in conflitto.
+Prevale il dato confermato di acquisizione più recente.
+
+Dopo tre nuovi tentativi a 1, 2 e 4 minuti, un errore temporaneo di
+acquisizione permette di riprendere lo stesso lotto entro 24 ore, se non
+è già partita un’altra operazione dello stesso tipo. Le pagine scaricate
+restano disponibili per la ripresa. Per **Disabilita outlet** verifica
+l’elenco prima della conferma. Oltre il 20% dei prodotti Camac pubblicati
+del marchio serve una conferma aggiuntiva. Per un marchio completamente
+ritirato usa il collegamento al catalogo centrale e verifica i prodotti
+manualmente. Il ripristino di un prezzo non annulla le vendite successive.
+
+Lo scheduler elimina i file e le proposte dei lotti conclusi, tranne i
+file ancora utili alla ripresa. Dopo 90 giorni rimuove progressivamente
+i dettagli di modifica e la possibilità di ripristino. Restano i riepiloghi.
 
 #### Importazione Koala
 

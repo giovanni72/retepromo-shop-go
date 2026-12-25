@@ -1030,7 +1030,10 @@
         "id": "suppliers.API token"
     },
     "Edit": "Modifica",
-    "Start [2]": { "en": "Start", "it": "Avvia" },
+    "Start [2]": {
+        "en": "Start",
+        "it": "Avvia"
+    },
     "No registered operation.": "Nessuna operazione registrata.",
     "Verify connection": "Verifica connessione",
     "Import products": "Importa prodotti",
@@ -1082,5 +1085,55 @@
     "New": "Nuovo",
     "Pause": "Pausa",
     "Email": "Email",
-    "Name": "Nome"
+    "Name": "Nome",
+    "supplier.Schedule suspended": {
+        "en": "Schedule suspended",
+        "it": "Pianificazione sospesa",
+        "id": "suppliers.Schedule suspended"
+    },
+    "supplier.Retry download": {
+        "en": "Retry download",
+        "it": "Riprendi acquisizione",
+        "id": "suppliers.Retry download"
+    },
+    "supplier.Over 20% of published products in this brand will move to drafts.": {
+        "en": "Over 20% of published products in this brand will move to drafts.",
+        "it": "Oltre il 20% dei prodotti Camac pubblicati del marchio passerà in bozza.",
+        "id": "suppliers.Over 20% of published products in this brand will move to drafts."
+    },
+    "suppliers.log.missing SKUs": {
+        "en": "missing SKUs",
+        "it": "SKU assenti",
+        "id": "suppliers.log.missing SKUs"
+    },
+    "suppliers.log.excluded or invalid SKUs": {
+        "en": "excluded or invalid SKUs",
+        "it": "SKU esclusi o non validi",
+        "id": "suppliers.log.excluded or invalid SKUs"
+    },
+    "suppliers.log.Missing for three batches": {
+        "en": "Missing for three batches",
+        "it": "Assenti da tre lotti",
+        "id": "suppliers.log.Missing for three batches"
+    },
+    "suppliers.log.invalid field": {
+        "en": "invalid field",
+        "it": "campo non valido",
+        "id": "suppliers.log.invalid field"
+    },
+    "suppliers.log.administrator disabled": {
+        "en": "administrator disabled",
+        "it": "amministratore disabilitato",
+        "id": "suppliers.log.administrator disabled"
+    },
+    "suppliers.log.insufficient supplier permissions": {
+        "en": "insufficient supplier permissions",
+        "it": "permessi insufficienti per Fornitori",
+        "id": "suppliers.log.insufficient supplier permissions"
+    },
+    "suppliers.log.Fruit of the Loom matches recovered (+)": {
+        "en": "Fruit of the Loom matches recovered (+)",
+        "it": "corrispondenze Fruit of the Loom recuperate (+)",
+        "id": "suppliers.log.Fruit of the Loom matches recovered (+)"
+    }
 }

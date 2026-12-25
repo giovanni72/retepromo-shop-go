@@ -174,7 +174,7 @@ func Index(r *web.Request) *web.Response {
 		}
 		q := s.Changes.WhereEq("run_id", run.ID)
 		if f.Filter == "error" {
-			q = q.WhereRaw("(state IN ('error','warning') OR (state='unchanged' AND message='Nessuno SKU aggiornabile'))")
+			q = q.WhereRaw("(state IN ('error','warning') OR (state='unchanged' AND message='Nessuno SKU aggiornabile') OR (after_data->'StockCheck'->>'Checked' IS NOT NULL AND message<>''))")
 		} else if f.Filter != "" {
 			q = q.WhereEq("state", f.Filter)
 		}

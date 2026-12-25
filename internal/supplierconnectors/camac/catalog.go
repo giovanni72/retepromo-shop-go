@@ -34,6 +34,7 @@ type Page struct {
 	Total int `json:"total_count"`
 }
 type Product struct {
+	ExcludedSKUs                                []string `json:",omitempty"`
 	Model, Name, Description, Problem, Excluded string
 	Weight                                      string
 	Packs                                       int64
@@ -212,6 +213,7 @@ func Normalize(base Item, children []Item, opts Options) Product {
 	for _, child := range children {
 		attrs := child.attrs()
 		if exclude(child, attrs) != "" {
+			p.ExcludedSKUs = append(p.ExcludedSKUs, Prefix+strings.ToUpper(child.SKU))
 			continue
 		}
 		parts := strings.SplitN(child.SKU, "-", 3)

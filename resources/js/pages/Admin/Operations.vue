@@ -68,6 +68,12 @@ const actions = {
 const resources: Record<string, string> = {
     users: tr('Amministratore', 'Administrator'),
     admin_roles: tr('Ruolo', 'Role'),
+    suppliers: tr('Fornitori', 'Suppliers'),
+    supplier_profiles: tr('Pianificazioni fornitori', 'Supplier schedules'),
+    supplier_brands: tr('Marchi fornitori', 'Supplier brands'),
+    supplier_links: tr('Collegamenti fornitori', 'Supplier links'),
+    supplier_products: tr('Prodotti fornitori', 'Supplier products'),
+    supplier_runs: tr('Lotti fornitori', 'Supplier batches'),
     catalog_products: tr('Prodotto', 'Product'),
     catalog_products_translations: tr('Traduzione prodotto', 'Product translation'),
     catalog_variants: tr('Variante', 'Variant'),

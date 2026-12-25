@@ -34,6 +34,13 @@ type Brand struct {
 	Excluded   bool              `json:"excluded"`
 	Rules      db.JSON[[]string] `json:"rules"`
 }
+type offer struct {
+	Invalid    bool
+	SKU        string `json:"sku"`
+	Net, Stock *int64
+
+	PriceRun *int64 `json:"price_run" db:"price_run"`
+}
 type Amount struct {
 	ID            int64
 	Price         int64
@@ -46,6 +53,7 @@ type Amount struct {
 	Color, Size   string
 }
 type State struct {
+	StockCheck                  *stockCheck `json:",omitempty"`
 	Status                      string
 	ID, Revision, Source        int64
 	Model, Name, Description    string
@@ -198,7 +206,7 @@ func (r Run) preview(ctx context.Context) error {
 					positive++
 				}
 			}
-			compact := db.NewJSON(map[string]any{"Model": item.Model, "Positive": positive})
+			compact := db.NewJSON(map[string]any{"Model": item.Model, "Positive": positive, "StockCheck": after.StockCheck})
 			rows = append(rows, db.Values{"run_id": r.ID, "item_id": item.ID, "before_data": compact, "after_data": compact, "state": state, "message": msg})
 			continue
 		}
@@ -230,7 +238,12 @@ func (r Run) finishPreview(ctx context.Context) error {
 	}
 	if r.direct() {
 		if r.Operation == "outlet" && ready > 0 {
-			return r.progress(ctx, "review", 0, ready, fmt.Sprintf("%d prodotti da riportare in bozza · %d anomalie · verifica l’elenco prima di confermare", ready, issues))
+			published, e := db.Table("catalog_products").WhereEq("brand_id", r.Options.V.DirectBrand).WhereEq("status", models.CatalogPublished).WhereRaw("model ~ '^CMC-[A-Z0-9]+$'").Count(ctx)
+			if e != nil {
+				return e
+			}
+			r.MassOutlet = ready*5 > published
+			return r.progress(ctx, "review", 0, ready, fmt.Sprintf("%d prodotti da riportare in bozza su %d · %d anomalie · verifica l’elenco prima di confermare", ready, published, issues))
 		}
 		state := "applying"
 		if ready == 0 {
@@ -244,17 +257,23 @@ func (r Run) finishPreview(ctx context.Context) error {
 	summary := r.Message
 	if (r.Operation == "stock" || r.Operation == "prices" || r.Operation == "import" && slices.Contains(r.Options.V.Fields, "stock")) && len(states) > 0 {
 		stats, e := Changes.WhereEq("run_id", r.ID).SelectRaw(`count(*) AS total,
- count(*) FILTER(WHERE message='Nessuno SKU aggiornabile') AS unmatched,
+ count(*) FILTER(WHERE (after_data->'StockCheck'->>'Unmatched')::boolean OR message='Nessuno SKU aggiornabile') AS unmatched,
+ coalesce(sum((after_data->'StockCheck'->>'Checked')::int),0) AS checked,
+ coalesce(sum(jsonb_array_length(after_data->'StockCheck'->'Missing')),0) AS missing,
+ coalesce(sum(jsonb_array_length(after_data->'StockCheck'->'Limited')),0) AS limited,
  coalesce(sum(coalesce((before_data->>'Positive')::bigint,(SELECT count(*) FROM jsonb_each(nullif(before_data->'Variants','null'::jsonb)) AS v WHERE (v.value->>'Stock')::int>0))),0) AS positive,
- coalesce(sum((SELECT count(*) FROM jsonb_each(nullif(before_data->'Variants','null'::jsonb)) AS v WHERE (v.value->>'Stock')::int>0 AND (after_data->'Variants'->v.key->>'Stock')::int=0)),0) AS cleared`).First[struct{ Total, Unmatched, Positive, Cleared int64 }](ctx)
+ coalesce(sum((SELECT count(*) FROM jsonb_each(nullif(before_data->'Variants','null'::jsonb)) AS v WHERE (v.value->>'Stock')::int>0 AND (after_data->'Variants'->v.key->>'Stock')::int=0)),0) AS cleared`).First[struct{ Total, Unmatched, Positive, Cleared, Checked, Missing, Limited int64 }](ctx)
 		if e != nil {
 			return e
 		}
 		summary += fmt.Sprintf(" · %d prodotti senza corrispondenze · %d azzeramenti", stats.Unmatched, stats.Cleared)
+		if stats.Missing+stats.Limited > 0 {
+			summary += fmt.Sprintf(" · %d SKU assenti · %d SKU esclusi o non validi", stats.Missing, stats.Limited)
+		}
 		if stats.Unmatched == stats.Total {
 			return r.progress(ctx, "failed", 0, 0, summary)
 		}
-		if stats.Cleared*5 > stats.Positive || stats.Unmatched*5 > stats.Total {
+		if stats.Cleared*5 > stats.Positive || stats.Unmatched*5 > stats.Total || (stats.Missing+stats.Limited)*5 > stats.Checked {
 			issues++
 			summary += " · controllo manuale richiesto"
 		}
@@ -290,6 +309,20 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 		if ch.Applied != nil && ch.Applied.V.Status == "" {
 			ch.Applied.V.Status = before.Status
 			ch.Before.V.Status = before.Status
+		}
+		if ch.Applied != nil {
+			// A sale must not be reversed when restoring a non-stock change.
+			for sku, current := range before.Variants {
+				old, ok := ch.Before.V.Variants[sku]
+				applied, exists := ch.Applied.V.Variants[sku]
+				if ok && exists && old.Stock == applied.Stock && current.ID == applied.ID {
+					old.Stock = current.Stock
+					applied.Stock = current.Stock
+					applied.StockRevision = current.StockRevision
+					ch.Before.V.Variants[sku] = old
+					ch.Applied.V.Variants[sku] = applied
+				}
+			}
 		}
 		if ch.Applied == nil || !reflect.DeepEqual(before, ch.Applied.V) {
 			return problem("Modificato dopo il lotto")
@@ -442,12 +475,6 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 	for _, v := range p.Variants {
 		skus = append(skus, v.SKU)
 	}
-	type offer struct {
-		SKU        string `json:"sku"`
-		Net, Stock *int64
-
-		PriceRun *int64 `json:"price_run" db:"price_run"`
-	}
 	if r.Operation == "stock" {
 		skus = slices.Sorted(maps.Keys(before.Variants))
 	}
@@ -458,9 +485,9 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 		if r.Operation == "prices" {
 			col, ref = "net", "price_run"
 		}
-		offers, err = db.Table("supplier_proposals").SelectRaw("sku,amount AS "+col+",run_id AS "+ref).WhereEq("run_id", r.ID).WhereIn("sku", skus).WhereRaw("NOT EXISTS(SELECT FROM supplier_values v WHERE v.supplier=? AND v.sku=supplier_proposals.sku AND v."+ref+">supplier_proposals.run_id)", r.Supplier).Get[offer](ctx)
+		offers, err = db.Table("supplier_proposals").SelectRaw("sku,invalid,amount AS "+col+",run_id AS "+ref).WhereEq("run_id", r.ID).WhereIn("sku", skus).WhereRaw("NOT EXISTS(SELECT FROM supplier_values v WHERE v.supplier=? AND v.sku=supplier_proposals.sku AND v."+ref+">supplier_proposals.run_id)", r.Supplier).Get[offer](ctx)
 	} else {
-		offers, err = db.Table("supplier_values").WhereEq("supplier", r.Supplier).WhereIn("sku", skus).Get[offer](ctx)
+		offers, err = db.Table("supplier_values").SelectRaw("sku,net,stock,price_run,false AS invalid").WhereEq("supplier", r.Supplier).WhereIn("sku", skus).Get[offer](ctx)
 	}
 
 	if err != nil {
@@ -476,36 +503,7 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 		if !field("stock") || !next.Managed {
 			return before, "unchanged", "Giacenze protette o non gestite", nil
 		}
-		active := map[string]bool{}
-		for _, v := range p.Variants {
-			active[v.SKU] = !item.Missing && p.Excluded == ""
-		}
-		for sku, a := range next.Variants {
-			x := index[sku]
-			if x.Stock == nil || !strings.HasPrefix(sku, item.Model+"-") || (!active[sku] && *x.Stock != 0) {
-				continue
-			}
-			a.Stock = int(*x.Stock)
-			next.Variants[sku] = a
-			matched++
-		}
-		if matched == 0 {
-			return before, "unchanged", "Nessuno SKU aggiornabile", nil
-		}
-		if matched < len(next.Variants) {
-			warning = fmt.Sprintf("%d SKU assenti o esclusi, giacenza conservata", len(next.Variants)-matched)
-		}
-		if reflect.DeepEqual(next, before) {
-			if warning != "" {
-				return before, "error", warning, nil
-			}
-			return before, "unchanged", warning, nil
-		}
-		next.Source = item.RunID
-		if warning != "" {
-			return next, "warning", warning, nil
-		}
-		return next, "ready", "Aggiornamento", nil
+		return r.stockPlan(ctx, item, before, next, index)
 	}
 	for _, v := range p.Variants {
 		a, exists := next.Variants[v.SKU]

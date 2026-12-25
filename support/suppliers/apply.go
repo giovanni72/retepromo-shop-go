@@ -23,7 +23,7 @@ import (
 func (r Run) apply(ctx context.Context) error {
 	ch, err := Changes.WhereEq("run_id", r.ID).WhereIn("state", []string{"ready", "warning"}).OrderBy("item_id").First[Change](ctx)
 	if errors.Is(err, sql.ErrNoRows) {
-		failures, err := Changes.WhereEq("run_id", r.ID).WhereRaw("(state='error' OR (state='applied' AND message<>''))").Count(ctx)
+		failures, err := Changes.WhereEq("run_id", r.ID).WhereRaw("(state='error' OR (state='applied' AND message<>'' AND after_data->'StockCheck' IS NULL))").Count(ctx)
 		if err != nil {
 			return err
 		}
@@ -59,6 +59,9 @@ func (r Run) apply(ctx context.Context) error {
 		}
 	}
 	warning := ""
+	if next.StockCheck != nil {
+		warning = ch.Message
+	}
 	if next.Images {
 		if err := r.attach(ctx, item, &next); err != nil {
 			if r.direct() && r.Operation == "images" {
@@ -96,6 +99,26 @@ func (r Run) apply(ctx context.Context) error {
 		if r.Operation != "reconcile" {
 			if err := save(tx, actual, next); err != nil {
 				return err
+			}
+		}
+		if r.Operation == "prices" {
+			_, err = db.Exec(tx, `INSERT INTO supplier_values(supplier,sku,net,price_run)
+ SELECT ?,q.sku,q.amount,q.run_id FROM supplier_proposals q JOIN catalog_variants v ON v.sku=q.sku
+ WHERE v.product_id=? AND q.run_id=? AND NOT q.invalid
+ ON CONFLICT(supplier,sku) DO UPDATE SET net=excluded.net,price_run=excluded.price_run
+ WHERE supplier_values.price_run IS NULL OR supplier_values.price_run<excluded.price_run`, r.Supplier, actual.ID, r.ID)
+			if err != nil {
+				return err
+			}
+		}
+		if next.StockCheck != nil {
+			for _, sku := range next.StockCheck.Expired {
+				_, err = db.Exec(tx, `INSERT INTO supplier_values(supplier,sku,stock,stock_run) VALUES(?,?,0,?)
+ ON CONFLICT(supplier,sku) DO UPDATE SET stock=0,stock_run=excluded.stock_run
+ WHERE supplier_values.stock_run IS NULL OR supplier_values.stock_run<excluded.stock_run`, r.Supplier, sku, r.ID)
+				if err != nil {
+					return err
+				}
 			}
 		}
 		applied, err := Current(tx, item, true)

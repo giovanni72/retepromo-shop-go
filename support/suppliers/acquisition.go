@@ -15,6 +15,7 @@ import (
 	"app/services"
 	"app/support/adminaccess"
 	"go.laravel.com/db"
+	"go.laravel.com/lang"
 )
 
 type Options struct {
@@ -30,21 +31,23 @@ type Options struct {
 	Force       bool     `json:"force"`
 }
 type Run struct {
-	Attempts  int              `json:"attempts"`
-	RetryAt   *time.Time       `json:"retry_at" db:"retry_at"`
-	ProfileID *int64           `json:"profile_id" db:"profile_id"`
-	ID        int64            `json:"id"`
-	Supplier  string           `json:"supplier"`
-	Actor     int64            `json:"actor"`
-	Operation string           `json:"operation"`
-	State     string           `json:"state"`
-	Options   db.JSON[Options] `json:"options"`
-	Cursor    int              `json:"cursor"`
-	Total     int              `json:"total"`
-	Message   string           `json:"message"`
-	Automatic bool             `json:"automatic"`
-	Created   time.Time        `json:"created_at" db:"created_at"`
-	Updated   time.Time        `json:"updated_at" db:"updated_at"`
+	Retryable  bool             `json:"retryable"`
+	MassOutlet bool             `json:"mass_outlet" db:"mass_outlet"`
+	Attempts   int              `json:"attempts"`
+	RetryAt    *time.Time       `json:"retry_at" db:"retry_at"`
+	ProfileID  *int64           `json:"profile_id" db:"profile_id"`
+	ID         int64            `json:"id"`
+	Supplier   string           `json:"supplier"`
+	Actor      int64            `json:"actor"`
+	Operation  string           `json:"operation"`
+	State      string           `json:"state"`
+	Options    db.JSON[Options] `json:"options"`
+	Cursor     int              `json:"cursor"`
+	Total      int              `json:"total"`
+	Message    string           `json:"message"`
+	Automatic  bool             `json:"automatic"`
+	Created    time.Time        `json:"created_at" db:"created_at"`
+	Updated    time.Time        `json:"updated_at" db:"updated_at"`
 }
 
 var Runs = db.Table("supplier_runs")
@@ -142,19 +145,40 @@ func (r Run) progress(ctx context.Context, state string, cursor, total int, msg 
 				col, ref = "net", "price_run"
 			}
 			_, err := db.Exec(tx, fmt.Sprintf(`INSERT INTO supplier_values (supplier,sku,%s,%s)
- SELECT ?,sku,amount,run_id FROM supplier_proposals WHERE run_id=?
+ SELECT ?,sku,amount,run_id FROM supplier_proposals WHERE run_id=? AND NOT invalid
  ON CONFLICT(supplier,sku) DO UPDATE SET %s=excluded.%s,%s=excluded.%s
  WHERE supplier_values.%s IS NULL OR supplier_values.%s<excluded.%s`, col, ref, col, col, ref, ref, ref, ref, ref), r.Supplier, r.ID)
 			if err != nil {
 				return err
 			}
+			if r.Operation == "stock" && r.ProfileID != nil {
+				// A SKU may already be zero locally after a sale, but still have a positive cached quantity.
+				_, err = db.Exec(tx, `INSERT INTO supplier_values(supplier,sku,stock,stock_run)
+ SELECT ?,expired.sku,0,c.run_id FROM supplier_changes c
+ CROSS JOIN LATERAL jsonb_array_elements_text(c.after_data->'StockCheck'->'Expired') AS expired(sku)
+ WHERE c.run_id=? AND c.state='unchanged'
+ ON CONFLICT(supplier,sku) DO UPDATE SET stock=0,stock_run=excluded.stock_run
+ WHERE supplier_values.stock_run IS NULL OR supplier_values.stock_run<excluded.stock_run`, r.Supplier, r.ID)
+				if err != nil {
+					return err
+				}
+			}
 			return r.setProgress(tx, state, cursor, total, msg)
 		})
+	}
+	if r.ProfileID != nil && state == "review" {
+		return db.Transaction(ctx, func(tx context.Context) error { return r.setProgress(tx, state, cursor, total, msg) })
 	}
 	return r.setProgress(ctx, state, cursor, total, msg)
 }
 func (r Run) setProgress(ctx context.Context, state string, cursor, total int, msg string) error {
-	n, err := Runs.WhereEq("id", r.ID).WhereEq("state", r.State).Update(ctx, db.Values{"state": state, "message": msg, "retry_at": nil, "attempts": 0, "cursor": cursor, "total": total, "updated_at": db.Raw("now()")})
+	if r.ProfileID != nil && (r.Operation == "stock" || r.Operation == "refresh") && (state == "review" || state == "completed") {
+		_, err := Runs.WhereEq("profile_id", *r.ProfileID).WhereEq("operation", r.Operation).WhereEq("state", "review").WhereRaw("id<?", r.ID).Update(ctx, db.Values{"state": "cancelled", "message": fmt.Sprintf(lang.Get(ctx, "Preview replaced by batch %d."), r.ID), "updated_at": db.Raw("now()")})
+		if err != nil {
+			return err
+		}
+	}
+	n, err := Runs.WhereEq("id", r.ID).WhereEq("state", r.State).Update(ctx, db.Values{"state": state, "message": msg, "mass_outlet": r.MassOutlet, "retryable": state == "failed" && r.State == "queued" && r.Retryable, "retry_at": nil, "attempts": 0, "cursor": cursor, "total": total, "updated_at": db.Raw("now()")})
 	if err == nil && n != 1 {
 		return errors.New("operazione sospesa")
 	}
@@ -233,6 +257,15 @@ func (r Run) acquire(ctx context.Context) error {
 					msg += fmt.Sprintf(" · %d corrispondenze Fruit of the Loom recuperate (+)", n)
 				}
 			}
+			for batch := range slices.Chunk(invalid, 2000) {
+				rows := make([]db.Values, 0, len(batch))
+				for _, sku := range batch {
+					rows = append(rows, db.Values{"run_id": r.ID, "sku": sku, "amount": 0, "invalid": true})
+				}
+				if err := db.Table("supplier_proposals").Insert(tx, rows...); err != nil {
+					return err
+				}
+			}
 			keys := slices.Sorted(maps.Keys(values))
 			for batch := range slices.Chunk(keys, 2000) {
 				rows := make([]db.Values, 0, len(batch))
@@ -252,13 +285,14 @@ func (r Run) acquire(ctx context.Context) error {
 
 // Camac omette talvolta il + del colore nel file giacenze delle taglie maggiorate.
 func recoverFruitStock(ctx context.Context, values map[string]int64, invalid []string) (int, error) {
-	const fruitOfTheLoom = "379431"
+
 	linked, err := db.Table("catalog_variants as v").
 		Join("supplier_links as l", "l.product_id", "=", "v.product_id").
 		Join("supplier_products as p", "p.id", "=", "l.item_id").
-		WhereEq("l.primary_source", true).WhereEq("p.supplier", "camac").WhereEq("p.brand", fruitOfTheLoom).
+		WhereEq("l.primary_source", true).WhereEq("p.supplier", "camac").WhereRaw("EXISTS (SELECT FROM supplier_brands b WHERE b.supplier=p.supplier AND b.code=p.brand AND lower(trim(b.name))='fruit of the loom')").
 		WhereRaw(`v.sku ~ '^CMC-FR[0-9]+-[A-Z0-9]+[+]-[345]XL$' AND starts_with(v.sku,p.model || '-')
  AND NOT EXISTS (SELECT FROM catalog_variants c WHERE c.sku=replace(v.sku,'+',''))
+ AND NOT (coalesce(p.data->'ExcludedSKUs','[]'::jsonb) @> jsonb_build_array(replace(v.sku,'+','')))
  AND NOT (coalesce(p.data->'Variants','[]'::jsonb) @> jsonb_build_array(jsonb_build_object('SKU',replace(v.sku,'+',''))))`).
 		Select("v.sku").Get[string](ctx)
 	if err != nil {
@@ -297,6 +331,13 @@ func (r Run) catalog(ctx context.Context) error {
 			return err
 		}
 		return r.progress(ctx, r.State, r.Cursor+len(page.Items), page.Total, "Acquisizione catalogo")
+	}
+	pending, err := Snapshots.WhereEq("run_id", r.ID).WhereRaw("part LIKE 'parent:%'").OrderBy("part").Limit(1).Select("part").Get[string](ctx)
+	if err != nil {
+		return err
+	}
+	if len(pending) > 0 {
+		return r.fetchParent(ctx, strings.TrimPrefix(pending[0], "parent:"))
 	}
 	bases := map[string]camac.Item{}
 	children := map[string][]camac.Item{}
@@ -344,21 +385,21 @@ func (r Run) catalog(ctx context.Context) error {
 		}
 		bases[code] = parent
 	}
-	for _, code := range slices.Sorted(maps.Keys(children)) {
-		if _, ok := bases[code]; ok {
-			continue
+	var missing []db.Values
+	for code := range children {
+		if _, ok := bases[code]; !ok {
+			missing = append(missing, db.Values{"run_id": r.ID, "part": "parent:" + code, "content": []byte{}})
 		}
-		b, e := r.fetch(ctx, camac.Request{Operation: "base", Path: code})
-		if e != nil {
-			if strings.TrimSpace(e.Error()) != "Camac HTTP 404" {
-				return fmt.Errorf("scheda padre %s: %w", code, e)
+	}
+	if len(missing) > 0 {
+		return db.Transaction(ctx, func(tx context.Context) error {
+			for batch := range slices.Chunk(missing, 1000) {
+				if err := Snapshots.Insert(tx, batch...); err != nil {
+					return err
+				}
 			}
-			b = []byte{}
-		}
-		if err := saveFile(ctx, r.ID, "base:"+code, b); err != nil {
-			return err
-		}
-		return r.progress(ctx, r.State, r.Cursor, r.Total, fmt.Sprintf("Schede padre recuperate: %d", len(cached)+1))
+			return r.progress(tx, r.State, r.Cursor, r.Total, fmt.Sprintf("Schede padre da recuperare: %d", len(missing)))
+		})
 	}
 	opts := camac.Options{}
 	for _, attr := range camac.OptionNames {
@@ -472,4 +513,23 @@ func ValidateFields(fields []string) error {
 		}
 	}
 	return nil
+}
+
+func (r Run) fetchParent(ctx context.Context, code string) error {
+	b, e := r.fetch(ctx, camac.Request{Operation: "base", Path: code})
+	if e != nil {
+		if strings.TrimSpace(e.Error()) != "Camac HTTP 404" {
+			return fmt.Errorf("scheda padre %s: %w", code, e)
+		}
+		b = []byte{}
+	}
+	return db.Transaction(ctx, func(tx context.Context) error {
+		if err := saveFile(tx, r.ID, "base:"+code, b); err != nil {
+			return err
+		}
+		if _, err := Snapshots.WhereEq("run_id", r.ID).WhereEq("part", "parent:"+code).Delete(tx); err != nil {
+			return err
+		}
+		return r.progress(tx, r.State, r.Cursor, r.Total, "Scheda padre verificata: "+code)
+	})
 }

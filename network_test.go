@@ -1198,6 +1198,7 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_23_000160_queue_receipts",
 		"2026_12_24_000161_supplier_catalog",
 		"2026_12_25_000162_supplier_batches",
+		"2026_12_25_000163_supplier_safety",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `

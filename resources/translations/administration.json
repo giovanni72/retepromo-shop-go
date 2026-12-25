@@ -1025,5 +1025,22 @@
     "sender rejected": "mittente rifiutato",
     "session could not be opened": "apertura della sessione non riuscita",
     "the server did not respond to the check": "il server non ha risposto alla verifica",
-    "updated order states.": "Stati ordine aggiornati."
+    "updated order states.": "Stati ordine aggiornati.",
+    "A batch is already running for this selection.": "Operazione già in corso con la stessa selezione.",
+    "A batch is already running for this brand.": "Operazione già in corso per questo marchio.",
+    "Check your supplier permissions.": "Permessi insufficienti.",
+    "Brand management permission is required.": "Permesso marchi richiesto.",
+    "Select a tax class for new products.": "Seleziona l’IVA per i nuovi prodotti.",
+    "Select an enabled central brand.": "Seleziona un marchio centrale abilitato.",
+    "Configure Camac first.": "Configura Camac prima di procedere.",
+    "Activate Camac first.": "Attiva Camac prima di procedere.",
+    "Check the selected fields.": "Campo non valido.",
+    "Select the fields to import.": "Seleziona i dati da importare.",
+    "Check the profile name and schedule.": "Profilo o frequenza non validi.",
+    "Check the name and credentials.": "Verifica nome e credenziali.",
+    "Check the source brand, destination and product link.": "Trasferimento marchio non consentito.",
+    "This action is no longer available. Reload the batch.": "Operazione non consentita nello stato corrente.",
+    "Confirm the bulk change to draft status.": "Conferma straordinaria outlet richiesta.",
+    "Select a price list CSV.": "Seleziona il CSV del listino.",
+    "Select a brand.": "Seleziona un marchio."
 }

@@ -88,9 +88,12 @@ func TestSupplierCamacLifecycle(t *testing.T) {
 	step(cancelled, "review")
 	check(db.Transaction(ctx, func(tx context.Context) error { return suppliers.Control(tx, cancelled, "cancel") }))
 	admin.AssertDatabaseHas("supplier_values", db.Values{"sku": sku, "net": 30000, "price_run": id})
+	_, e = db.Table("catalog_variants").WhereEq("sku", sku).Update(ctx, db.Values{"stock": 7, "stock_revision": db.Raw("stock_revision+1")})
+	check(e)
 	restore := start("restore", suppliers.Options{Restore: id}, nil)
 	step(restore, "review")
 	confirm(restore)
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": sku, "stock": 7})
 	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": sku, "price_cents": old})
 
 	archive := func(n int) []byte {
@@ -205,8 +208,8 @@ func TestSupplierCamacFruitPlusStock(t *testing.T) {
 	check(suppliers.Brands.Insert(ctx, db.Values{"supplier": "camac", "code": "379431", "name": "Fruit of the Loom", "brand_id": brand}))
 	source, err := suppliers.Runs.InsertGetID(ctx, db.Values{"supplier": "camac", "actor": u.ID, "operation": "catalog", "state": "completed"})
 	check(err)
-	p := camac.Product{Model: "CMC-FR610360", Name: "Valueweight", Packs: 1}
-	for _, suffix := range []string{"30+-3XL", "30+-4XL", "30+-5XL", "30+-XL", "36+-3XL", "36-3XL", "59+-3XL"} {
+	p := camac.Product{Model: "CMC-FR610360", Name: "Valueweight", Packs: 1, ExcludedSKUs: []string{"CMC-FR610360-88-3XL"}}
+	for _, suffix := range []string{"30+-3XL", "30+-4XL", "30+-5XL", "30+-XL", "36+-3XL", "36-3XL", "59+-3XL", "88+-3XL"} {
 		color, size, _ := strings.Cut(suffix, "-")
 		p.Variants = append(p.Variants, camac.Variant{SKU: p.Model + "-" + suffix, Color: color, Size: size, Net: 22000})
 	}
@@ -248,6 +251,7 @@ func TestSupplierCamacFruitPlusStock(t *testing.T) {
  "FR610360-30+-5XL":{"sku":"FR610360-30+-5XL","available":9},
  "FR610360-30-XL":{"sku":"FR610360-30-XL","available":12},
  "FR610360-36-3XL":{"sku":"FR610360-36-3XL","available":19},
+ "FR610360-88-3XL":{"sku":"FR610360-88-3XL","available":50},
  "FR610360-59-3XL":{"sku":"FR610360-59-3XL","available":28},
  "FR610360-59+-3XL":{"sku":"FR610360-59+-3XL","available":null}}}`)
 	check(err)
@@ -256,7 +260,7 @@ func TestSupplierCamacFruitPlusStock(t *testing.T) {
 	if !strings.Contains(r.Message, "2 corrispondenze Fruit") {
 		t.Fatal(r.Message)
 	}
-	for suffix, want := range map[string]int{"30+-3XL": 205, "30+-4XL": 0, "30+-5XL": 9, "30+-XL": 40, "36+-3XL": 40, "36-3XL": 19, "59+-3XL": 40} {
+	for suffix, want := range map[string]int{"30+-3XL": 205, "30+-4XL": 0, "30+-5XL": 9, "30+-XL": 40, "36+-3XL": 40, "36-3XL": 19, "59+-3XL": 40, "88+-3XL": 40} {
 		admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": p.Model + "-" + suffix, "stock": want})
 	}
 	admin.AssertDatabaseHas("supplier_values", db.Values{"sku": "CMC-FR610360-30+-4XL", "stock": 0, "stock_run": r.ID})

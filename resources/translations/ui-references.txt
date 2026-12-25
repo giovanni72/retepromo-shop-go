@@ -154,7 +154,8 @@
     "modules/product-configurator/ui/PrintDirectory.vue"
   ],
   "24 hours": [
-    "resources/js/components/admin/NodeHistory.vue"
+    "resources/js/components/admin/NodeHistory.vue",
+    "support/suppliers/worker.go"
   ],
   "3. Save and complete prices": [
     "modules/product-configurator/ui/PrintDirectory.vue"
@@ -1356,7 +1357,7 @@
     "resources/js/pages/Admin/Plans.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Admin/Shops.vue",
-    "resources/js/pages/Admin/Suppliers/Index.vue",
+    "resources/js/pages/Admin/Suppliers/BatchControls.vue",
     "resources/js/pages/Admin/Taxes/Index.vue",
     "resources/js/pages/Admin/Taxes/Zones.vue"
   ],
@@ -3596,7 +3597,8 @@
     "resources/js/components/admin/ShopContract.vue"
   ],
   "Expired": [
-    "resources/js/components/admin/NodeArchives.vue"
+    "resources/js/components/admin/NodeArchives.vue",
+    "support/suppliers/acquisition.go"
   ],
   "Expires": [
     "resources/js/components/admin/NodeArchives.vue"
@@ -5374,7 +5376,9 @@
   ],
   "Missing": [
     "resources/js/components/catalog/CatalogOperatorBar.vue",
-    "resources/js/pages/Admin/Settings/Translations.vue"
+    "resources/js/pages/Admin/Settings/Translations.vue",
+    "support/suppliers/preview.go",
+    "support/suppliers/stock.go"
   ],
   "Missing data": [
     "resources/js/components/admin/NetworkMediaSpace.vue"
@@ -6737,7 +6741,7 @@
   ],
   "Pause": [
     "resources/js/components/catalog/StoreBanners.vue",
-    "resources/js/pages/Admin/Suppliers/Index.vue"
+    "resources/js/pages/Admin/Suppliers/BatchControls.vue"
   ],
   "Pause after this step": [
     "resources/js/components/admin/VpsInstaller.vue"
@@ -8077,7 +8081,7 @@
     "resources/js/components/admin/NetworkNodes.vue",
     "resources/js/components/catalog/StoreBanners.vue",
     "resources/js/pages/Admin/Catalog/ImportJob.vue",
-    "resources/js/pages/Admin/Suppliers/Index.vue"
+    "resources/js/pages/Admin/Suppliers/BatchControls.vue"
   ],
   "Resume cancellation": [
     "resources/js/components/admin/NetworkNodes.vue"
@@ -11375,6 +11379,7 @@
     "resources/js/pages/Admin/Customers/Recovery.vue",
     "resources/js/pages/Admin/Plans.vue",
     "resources/js/pages/Admin/Shops.vue",
+    "resources/js/pages/Admin/Suppliers/BatchControls.vue",
     "resources/js/pages/Admin/Taxes/Directory.vue",
     "resources/js/pages/Admin/Taxes/EntryForm.vue",
     "support/adminsetup/demo.go",
@@ -12113,6 +12118,7 @@
     "resources/js/pages/Admin/Modules.vue",
     "resources/js/pages/Admin/Settings/Email.vue",
     "resources/js/pages/Admin/Shops.vue",
+    "resources/js/pages/Admin/Suppliers/BatchControls.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Support.vue",
     "resources/js/pages/Shop/Orders/Payment.vue",
@@ -12127,6 +12133,7 @@
     "support/media/maintenance.go",
     "support/paymentgateways/gateway.go",
     "support/paymentgateways/stripe/actions.go",
+    "support/suppliers/acquisition.go",
     "support/suppliers/preview.go",
     "support/suppliers/worker.go"
   ],
@@ -12608,7 +12615,7 @@
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.Confirm": [
-    "resources/js/pages/Admin/Suppliers/Index.vue"
+    "resources/js/pages/Admin/Suppliers/BatchControls.vue"
   ],
   "suppliers.Connect Camac to fetch brands and products. You can also upload price lists and stock files.": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
@@ -12748,6 +12755,9 @@
   "suppliers.Operations": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
+  "suppliers.Over 20% of published products in this brand will move to drafts.": [
+    "resources/js/pages/Admin/Suppliers/BatchControls.vue"
+  ],
   "suppliers.Packs": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
@@ -12770,7 +12780,7 @@
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.Preview restore": [
-    "resources/js/pages/Admin/Suppliers/Index.vue"
+    "resources/js/pages/Admin/Suppliers/BatchControls.vue"
   ],
   "suppliers.Products fetched": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
@@ -12796,6 +12806,9 @@
   "suppliers.Restore values": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
+  "suppliers.Retry download": [
+    "resources/js/pages/Admin/Suppliers/BatchControls.vue"
+  ],
   "suppliers.Running": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
@@ -12803,6 +12816,9 @@
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.Save mapping": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.Schedule suspended": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.Schedules": [
@@ -12893,7 +12909,7 @@
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.changes": [
-    "resources/js/pages/Admin/Suppliers/Index.vue"
+    "resources/js/pages/Admin/Suppliers/BatchControls.vue"
   ],
   "suppliers.none": [
     "resources/js/pages/Admin/Suppliers/Index.vue"

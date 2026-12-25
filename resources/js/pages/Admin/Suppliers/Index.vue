@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BatchControls from './BatchControls.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import Alert from '../../../components/Alert.vue';
@@ -35,6 +36,8 @@ type Options = {
     restore: number;
 };
 type Run = {
+    retryable: boolean;
+    mass_outlet: boolean;
     id: number;
     actor: number;
     state: string;
@@ -69,6 +72,7 @@ type Entry = {
     variants: number;
 };
 type Profile = {
+    suspension: string;
     id: number;
     operation: string;
     name: string;
@@ -239,6 +243,8 @@ const destinations: Record<string, string> = {
     resume: 'controls',
     cancel: 'controls',
     confirm: 'controls',
+    confirm_mass: 'controls',
+    retry: 'controls',
 };
 const targetBrand = ref('');
 function post(action: string, data: Record<string, unknown> = {}) {
@@ -430,6 +436,11 @@ onUnmounted(() => clearInterval(timer));
             tone="warning"
             >{{ tr('supplier.Queued for over 5 minutes. Check the supplier worker and scheduler.') }}</Alert
         >
+        <Alert v-for="p in profiles.filter((p) => p.suspension)" :key="p.id" tone="warning">
+            <Link :href="path + '?tab=schedule'"
+                >{{ p.name }} · {{ tr('supplier.Schedule suspended') }} · {{ message(p.suspension) }}</Link
+            >
+        </Alert>
         <Alert v-if="form.hasErrors || config.hasErrors" tone="error">
             {{ Object.values(form.errors)[0] ?? Object.values(config.errors)[0] }}
         </Alert>
@@ -612,6 +623,16 @@ onUnmounted(() => clearInterval(timer));
                                         >
                                     </div>
                                     <div class="flex gap-2">
+                                        <Link
+                                            v-if="b.brand_id && brandMode[b.code] === 'outlet'"
+                                            class="secondary"
+                                            :href="
+                                                '/admin/catalog/products?brand_id=' +
+                                                b.brand_id +
+                                                '&status=published&model=CMC-'
+                                            "
+                                            >{{ tr('Catalogue') }}</Link
+                                        >
                                         <Button size="sm" variant="text" @click="mapBrand(b)">{{
                                             tr('supplier.Save mapping')
                                         }}</Button>
@@ -998,43 +1019,14 @@ onUnmounted(() => clearInterval(timer));
                         tr('supplier.All batches')
                     }}</Link></template
                 >
-                <progress
-                    v-if="running(run.state)"
-                    class="w-full accent-teal-700"
-                    :value="run.total ? run.cursor : undefined"
-                    :max="run.total || 1"
+                <BatchControls
+                    :run="run"
+                    :active="running(run.state)"
+                    :processing="form.processing"
+                    :restorable="!!restorable"
+                    @action="post($event, { id: run.id })"
+                    @restore="start('restore', { ...options, restore: run.id })"
                 />
-                <div class="flex flex-wrap items-center gap-2">
-                    <span v-if="running(run.state)">{{ run.cursor }} {{ run.total ? ' / ' + run.total : '' }}</span>
-                    <Button
-                        v-if="run.state === 'review' && run.total"
-                        :disabled="form.processing"
-                        @click="post('confirm', { id: run.id })"
-                        >{{ tr('supplier.Confirm') }} {{ run.total }} {{ tr('supplier.changes') }}</Button
-                    >
-                    <Button v-if="running(run.state)" variant="secondary" @click="post('pause', { id: run.id })">{{
-                        tr('Pause')
-                    }}</Button>
-                    <Button v-if="run.state.startsWith('paused')" @click="post('resume', { id: run.id })">{{
-                        tr('Resume')
-                    }}</Button>
-                    <Button
-                        v-if="running(run.state) || run.state.startsWith('paused') || run.state === 'review'"
-                        variant="danger-text"
-                        @click="post('cancel', { id: run.id })"
-                        >{{ tr('Cancel') }}</Button
-                    >
-                    <Button
-                        v-if="
-                            ['completed', 'partial', 'failed', 'cancelled'].includes(run.state) &&
-                            run.operation !== 'reconcile' &&
-                            restorable
-                        "
-                        variant="secondary"
-                        @click="start('restore', { ...options, restore: run.id })"
-                        >{{ tr('supplier.Preview restore') }}</Button
-                    >
-                </div>
                 <div class="flex gap-3 text-mare-800">
                     <Link :href="path + '?tab=history&run=' + run.id + '&filter=error'">{{
                         tr('supplier.Issues only')
