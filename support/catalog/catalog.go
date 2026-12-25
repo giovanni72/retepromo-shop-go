@@ -114,6 +114,7 @@ func OptionIDs(ctx context.Context, productID int64) ([]int64, error) {
 const ProductBatchLimit = 500
 
 type Choice struct {
+	Path   string `json:"path,omitempty"`
 	ID     int64  `json:"id"`
 	Name   string `json:"name"`
 	Active bool   `json:"active"`
@@ -121,8 +122,16 @@ type Choice struct {
 
 func Choices(ctx context.Context) (map[string][]Choice, error) {
 	choices := make(map[string][]Choice, 3)
+	categories, err := db.Select[Choice](ctx, `WITH RECURSIVE tree AS (
+ SELECT id,name,active,name::text AS path FROM catalog_categories WHERE parent_id IS NULL
+ UNION ALL SELECT c.id,c.name,c.active,t.path || ' / ' || c.name FROM catalog_categories c JOIN tree t ON t.id=c.parent_id
+ ) SELECT * FROM tree ORDER BY lower(path),id`)
+	if err != nil {
+		return nil, err
+	}
+	choices["categories"] = categories
 	for key, table := range map[string]string{
-		"categories": "catalog_categories", "brands": "catalog_brands", "taxClasses": "catalog_tax_classes",
+		"brands": "catalog_brands", "taxClasses": "catalog_tax_classes",
 	} {
 		rows, err := db.Table(table).Select("id", "name", "active").OrderBy("name").OrderBy("id").Get[Choice](ctx)
 		if err != nil {

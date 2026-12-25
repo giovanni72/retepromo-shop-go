@@ -48,16 +48,16 @@ type ProductForm struct {
 	BestSeller   *bool                          `json:"best_seller"`
 	Promo        *bool                          `json:"promo"`
 	catalog.ProductFields
-	Printing             *p.Assignment             `json:"printing"`
-	Variants             []variantChange           `json:"variants"`
-	SecondaryCategoryIDs *[]int64                  `json:"category_ids"`
-	Attributes           *[]catalog.AttributeValue `json:"attributes"`
-	RelatedIDs           *[]int64                  `json:"related_ids"`
-	RelatedMode          *string                   `json:"related_mode"`
-	Currency             string                    `json:"currency"`
-	PriceMode            string                    `json:"price_mode"`
-	Revision             *int64                    `json:"revision"`
-	OptionIDs            *[]int64                  `json:"option_ids"`
+	Printing         *p.Assignment             `json:"printing"`
+	Variants         []variantChange           `json:"variants"`
+	LegacyCategoryID *int64                    `json:"category_id,omitempty"`
+	Attributes       *[]catalog.AttributeValue `json:"attributes"`
+	RelatedIDs       *[]int64                  `json:"related_ids"`
+	RelatedMode      *string                   `json:"related_mode"`
+	Currency         string                    `json:"currency"`
+	PriceMode        string                    `json:"price_mode"`
+	Revision         *int64                    `json:"revision"`
+	OptionIDs        *[]int64                  `json:"option_ids"`
 }
 
 func (f ProductForm) applyDetails(ctx context.Context, values db.Values) error {
@@ -148,7 +148,7 @@ func renderEditor(r *web.Request, product models.CatalogProduct, draft *editorDr
 	var commerce *variantCommerce
 	var publicURL string
 	attributes := []catalog.AttributeValue{}
-	secondary := []int64{}
+	categoryIDs := []int64{}
 	related := []catalog.ProductChoice{}
 	definitions, err := catalog.Attributes.OrderBy("sort_order").OrderBy("name").OrderBy("id").Get[catalog.Attribute](r)
 	if err != nil {
@@ -159,7 +159,7 @@ func renderEditor(r *web.Request, product models.CatalogProduct, draft *editorDr
 		return web.Fail(err)
 	}
 	if product.ID != 0 {
-		secondary, err = catalog.SecondaryCategories(r, product.ID)
+		categoryIDs, err = catalog.CategoryIDs(r, product.ID)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -230,7 +230,7 @@ func renderEditor(r *web.Request, product models.CatalogProduct, draft *editorDr
 	}
 	props := inertia.Props{
 		"priceMode": settings.PriceMode, "currency": settings.Currency, "product": product, "references": references, "options": options,
-		"categoryIds": secondary, "attributes": attributes, "attributeDefinitions": definitions, "attributeGroups": groups, "related": related, "optionIds": optionIDs, "variantCount": len(variants), "variants": variants, "gallery": gallery, "english": english, "translations": translations,
+		"categoryIds": categoryIDs, "attributes": attributes, "attributeDefinitions": definitions, "attributeGroups": groups, "related": related, "optionIds": optionIDs, "variantCount": len(variants), "variants": variants, "gallery": gallery, "english": english, "translations": translations,
 		"variantCommerce": commerce, "publicUrl": publicURL, "csrfToken": r.Session().Token(),
 		"section": editorSection(r.URL.Query().Get("section")),
 	}
@@ -359,6 +359,13 @@ func save(r *web.Request, id int64) *web.Response {
 		}
 		variable := len(optionIDs) != 0
 		wasVariable := len(previousOptions) != 0
+		if form.CategoryIDs == nil && id != 0 {
+			form.CategoryIDs, err = catalog.CategoryIDs(ctx, id)
+			if err != nil {
+				return err
+			}
+		}
+		form.CategoryIDs = catalog.CategorySet(form.CategoryIDs, form.LegacyCategoryID)
 		values, err := form.ValidateFields(ctx, variable, wasVariable)
 		if err != nil {
 			return err
@@ -429,7 +436,7 @@ func save(r *web.Request, id int64) *web.Response {
 				return err
 			}
 		}
-		if err := catalog.SaveSecondaryCategories(ctx, productID, form.CategoryID, form.SecondaryCategoryIDs); err != nil {
+		if err := catalog.ReplaceCategoryIDs(ctx, productID, form.CategoryIDs); err != nil {
 			return err
 		}
 		if err := catalog.SaveProductDetails(ctx, productID, form.Attributes, form.RelatedIDs); err != nil {

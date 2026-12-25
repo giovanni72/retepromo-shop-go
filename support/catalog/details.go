@@ -108,15 +108,18 @@ func PublicRelated(ctx context.Context, source models.CatalogProduct) (*db.Query
 		return query.WhereIn("id", manual.Select("related_id")).
 			OrderBySub(manual.WhereColumn("related_id", "=", "catalog_products.id").Select("position")).Limit(4), nil
 	}
-	useCategory := (source.RelatedMode == "category" || source.RelatedMode == "either") && source.CategoryID != nil
+	useCategory := source.RelatedMode == "category" || source.RelatedMode == "either"
 	useBrand := (source.RelatedMode == "brand" || source.RelatedMode == "either") && source.BrandID != nil
+	assigned := ProductCategories.WhereEq("product_id", source.ID).Select("category_id")
+	active := ActiveCategories.WhereIn("id", assigned).Select("id")
+	shared := ProductCategories.WhereIn("category_id", active).Select("product_id")
 	switch {
 	case useCategory && useBrand:
 		query = query.WhereGroup(func(q *db.Query) *db.Query {
-			return q.WhereEq("category_id", *source.CategoryID).OrWhere("brand_id", "=", *source.BrandID)
+			return q.WhereIn("id", shared).OrWhere("brand_id", "=", *source.BrandID)
 		})
 	case useCategory:
-		query = query.WhereEq("category_id", *source.CategoryID)
+		query = query.WhereIn("id", shared)
 	case useBrand:
 		query = query.WhereEq("brand_id", *source.BrandID)
 	default:

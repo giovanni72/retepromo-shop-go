@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CategoryPicker from '../../../components/catalog/CategoryPicker.vue';
 import Connections, { type SupplierCard } from './Connections.vue';
 import BatchControls from './BatchControls.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
@@ -20,7 +21,7 @@ type Brand = {
     code: string;
     name: string;
     brand_id: number | null;
-    category_id: number | null;
+    category_ids: number[];
     excluded: boolean;
     rules: string[];
 };
@@ -383,7 +384,13 @@ function editProfile(p: Profile) {
     file.value = null;
 }
 function mapBrand(b: Brand) {
-    post('brand', { brand: b.code, local: b.brand_id, category: b.category_id, excluded: b.excluded, fields: b.rules });
+    post('brand', {
+        brand: b.code,
+        local: b.brand_id,
+        category_ids: b.category_ids,
+        excluded: b.excluded,
+        fields: b.rules,
+    });
 }
 const mappings = ref(
     props.brands.map((b) => ({
@@ -430,7 +437,7 @@ function direct(b: Brand) {
     post('direct', {
         brand: b.code,
         local: b.brand_id,
-        category: b.category_id,
+        category_ids: b.category_ids,
         fields: b.rules,
         excluded: b.excluded,
         operation: op,
@@ -775,7 +782,7 @@ onUnmounted(() => clearInterval(timer));
                             <tr>
                                 <th>{{ supplierName }}</th>
                                 <th>{{ tr('supplier.Central brand') }}</th>
-                                <th>{{ tr('Category') }}</th>
+                                <th>{{ tr('Categorie', 'Categories') }}</th>
                                 <th>{{ tr('supplier.Exclude') }}</th>
                                 <th>{{ tr('supplier.Operations') }}</th>
                             </tr>
@@ -795,12 +802,11 @@ onUnmounted(() => clearInterval(timer));
                                     </select>
                                 </td>
                                 <td>
-                                    <select v-model="b.category_id" :aria-label="tr('Category')">
-                                        <option :value="null">{{ tr('No selection') }}</option>
-                                        <option v-for="c in references.categories" :key="c.id" :value="c.id">
-                                            {{ c.name }}
-                                        </option>
-                                    </select>
+                                    <CategoryPicker
+                                        :options="references.categories"
+                                        :label="tr('Categorie', 'Categories')"
+                                        v-model="b.category_ids"
+                                    />
                                 </td>
                                 <td>
                                     <input v-model="b.excluded" type="checkbox" :aria-label="tr('supplier.Exclude')" />

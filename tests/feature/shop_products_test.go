@@ -77,7 +77,10 @@ func TestShopProductVisibilityAndVariantMedia(t *testing.T) {
 	child := insert("catalog_categories", db.Values{"name": "Polo e maglie", "slug": "maglie", "parent_id": parent})
 	brand := insert("catalog_brands", db.Values{"name": "Marca demo", "slug": "marca-demo"})
 	insert("catalog_brands", db.Values{"name": "Marchio estraneo", "slug": "marchio-estraneo"})
-	if _, err := db.Table("catalog_products").WhereEq("id", id).Update(ctx, db.Values{"category_id": child, "brand_id": brand}); err != nil {
+	if _, err := db.Table("catalog_products").WhereEq("id", id).Update(ctx, db.Values{"brand_id": brand}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Table("catalog_product_categories").Insert(ctx, db.Values{"product_id": id, "category_id": child}); err != nil {
 		t.Fatal(err)
 	}
 	shop.Get("/products?q=polo&category=abbigliamento&brand=marca-demo&available=true").

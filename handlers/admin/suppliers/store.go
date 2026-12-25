@@ -15,6 +15,7 @@ import (
 	"app/jobs"
 	"app/models"
 	"app/support/adminaccess"
+	"app/support/catalog"
 	"app/support/operationlog"
 	s "app/support/suppliers"
 	"go.laravel.com/db"
@@ -24,26 +25,27 @@ import (
 const root = "/admin/suppliers"
 
 type input struct {
-	Supplier   string      `json:"supplier"`
-	From       string      `json:"from"`
-	Action     string      `json:"action"`
-	Name       string      `json:"name"`
-	ID         int64       `json:"id"`
-	Active     bool        `json:"active"`
-	Token      string      `json:"token"`
-	StockToken string      `json:"stock_token"`
-	Settings   settings    `json:"settings"`
-	Brand      string      `json:"brand"`
-	Local      *int64      `json:"local"`
-	Category   *int64      `json:"category"`
-	Excluded   bool        `json:"excluded"`
-	Fields     []string    `json:"fields"`
-	Frequency  int         `json:"frequency"`
-	Automatic  bool        `json:"automatic"`
-	Operation  string      `json:"operation"`
-	Options    s.Options   `json:"options"`
-	Workbook   *web.Upload `json:"workbook"`
-	File       *web.Upload `json:"file"`
+	Supplier    string      `json:"supplier"`
+	From        string      `json:"from"`
+	Action      string      `json:"action"`
+	Name        string      `json:"name"`
+	ID          int64       `json:"id"`
+	Active      bool        `json:"active"`
+	Token       string      `json:"token"`
+	StockToken  string      `json:"stock_token"`
+	Settings    settings    `json:"settings"`
+	Brand       string      `json:"brand"`
+	Local       *int64      `json:"local"`
+	CategoryIDs []int64     `json:"category_ids"`
+	Category    *int64      `json:"category"`
+	Excluded    bool        `json:"excluded"`
+	Fields      []string    `json:"fields"`
+	Frequency   int         `json:"frequency"`
+	Automatic   bool        `json:"automatic"`
+	Operation   string      `json:"operation"`
+	Options     s.Options   `json:"options"`
+	Workbook    *web.Upload `json:"workbook"`
+	File        *web.Upload `json:"file"`
 }
 
 type action func(context.Context, input, int64) (int64, error)
@@ -128,8 +130,26 @@ func saveSettings(ctx context.Context, i input, actor int64) (int64, error) {
 func saveBrand(ctx context.Context, i input, actor int64) (int64, error) {
 	var id int64
 	var err error
-	_, err = s.Brands.WhereEq("supplier", i.Supplier).WhereEq("code", i.Brand).Update(ctx, db.Values{"brand_id": i.Local, "category_id": i.Category, "excluded": i.Excluded, "rules": db.NewJSON(i.Fields)})
-	if err == nil && i.Action == "direct" {
+	_, err = s.Brands.WhereEq("supplier", i.Supplier).WhereEq("code", i.Brand).Update(ctx, db.Values{"brand_id": i.Local, "excluded": i.Excluded, "rules": db.NewJSON(i.Fields)})
+	if err != nil {
+		return 0, err
+	}
+	if i.CategoryIDs != nil || i.Category != nil {
+		ids := catalog.CategorySet(i.CategoryIDs, i.Category)
+		if err := catalog.ValidateCategories(ctx, ids, false); err != nil {
+			return 0, err
+		}
+		_, err = db.Exec(ctx, `WITH removed AS (
+ DELETE FROM supplier_brand_categories WHERE supplier=? AND code=? AND NOT (category_id=ANY(?::bigint[]))
+ )
+ INSERT INTO supplier_brand_categories(supplier,code,category_id)
+ SELECT ?,?,category_id FROM unnest(?::bigint[]) AS selected(category_id)
+ ON CONFLICT DO NOTHING`, i.Supplier, i.Brand, ids, i.Supplier, i.Brand, ids)
+		if err != nil {
+			return 0, err
+		}
+	}
+	if i.Action == "direct" {
 		id, err = s.StartBrand(ctx, actor, i.Operation, i.Brand, i.Options.TaxID)
 	}
 

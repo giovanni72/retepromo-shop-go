@@ -475,9 +475,6 @@
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Customers/GroupEditor.vue"
   ],
-  "Add category": [
-    "resources/js/pages/Admin/Catalog/ProductForm.vue"
-  ],
   "Add combinations in the Variants tab and save the product.": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue"
   ],
@@ -525,12 +522,6 @@
   ],
   "Added": [
     "resources/js/pages/Admin/Orders/Editor.vue"
-  ],
-  "Added category": [
-    "resources/js/pages/Admin/Catalog/ProductForm.vue"
-  ],
-  "Additional Categories": [
-    "resources/js/pages/Admin/Catalog/ProductForm.vue"
   ],
   "Additional amount": [
     "resources/js/pages/Admin/Plans.vue"
@@ -1478,11 +1469,14 @@
     "resources/js/pages/Admin/Catalog/Import.vue",
     "resources/js/pages/Admin/Catalog/KoalaImports.vue",
     "resources/js/pages/Admin/Catalog/KoalaTaxonomy.vue",
+    "resources/js/pages/Admin/Catalog/ProductForm.vue",
+    "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/References.vue",
     "resources/js/pages/Admin/Catalog/Taxonomy.vue",
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue",
     "resources/js/pages/Admin/SEO.vue",
-    "resources/js/pages/Admin/Settings/EntryTranslations.vue"
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Categories and brands": [
     "resources/js/pages/Admin/Catalog/KoalaImport.vue",
@@ -1504,14 +1498,10 @@
     "resources/js/pages/Admin/Catalog/References.vue",
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Operations.vue",
-    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "Category data": [
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue"
-  ],
-  "Category in the store": [
-    "resources/js/pages/Admin/Catalog/KoalaImport.vue"
   ],
   "Central": [
     "resources/js/components/admin/EmailTemplate.vue",
@@ -1755,7 +1745,6 @@
     "modules/product-configurator/ui/Customizations.vue",
     "resources/js/components/catalog/AttributeFields.vue",
     "resources/js/components/catalog/VariantFields.vue",
-    "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Content/BannerEditor.vue",
     "resources/js/pages/Admin/Content/PageForm.vue"
   ],
@@ -6030,7 +6019,6 @@
   "No selection": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Catalog/References.vue",
-    "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/Index.vue"
   ],
   "No sending for this search.": [
@@ -7172,10 +7160,6 @@
   "Primary": [
     "resources/js/pages/Admin/Components.vue"
   ],
-  "Primary category": [
-    "resources/js/pages/Admin/Catalog/ProductBatch.vue",
-    "resources/js/pages/Admin/Catalog/ProductForm.vue"
-  ],
   "Primary language": [
     "handlers/admin/setup/setup.go",
     "resources/js/pages/Admin/Settings/Index.vue",
@@ -7773,6 +7757,7 @@
     "resources/js/components/FormFile.vue",
     "resources/js/components/cart/PendingGuestCart.vue",
     "resources/js/components/catalog/AttributeFields.vue",
+    "resources/js/components/catalog/CategoryPicker.vue",
     "resources/js/components/catalog/RelatedFields.vue",
     "resources/js/components/orders/OrderDocuments.vue",
     "resources/js/pages/Admin/Catalog/Colors.vue",
@@ -8247,12 +8232,6 @@
     "resources/js/components/dashboard/SalesHistory.vue"
   ],
   "Same brand": [
-    "resources/js/components/catalog/RelatedFields.vue"
-  ],
-  "Same primary category": [
-    "resources/js/components/catalog/RelatedFields.vue"
-  ],
-  "Same primary category or same trademark": [
     "resources/js/components/catalog/RelatedFields.vue"
   ],
   "Same variants of Button, for actions opening a page.": [
@@ -11398,6 +11377,8 @@
     "support/adminsetup/demo.go",
     "support/adminsetup/demo_variants.go",
     "support/catalog/catalog.go",
+    "support/catalog/categories.go",
+    "support/catalog/category_template.go",
     "support/catalog/product_fields.go",
     "support/catalog/promotions.go",
     "support/catalog/public.go",
@@ -11967,6 +11948,7 @@
     "resources/js/pages/Admin/Access/Roles.vue",
     "resources/js/pages/Admin/Catalog/KoalaTaxonomy.vue",
     "resources/js/pages/Admin/Catalog/ProductBatch.vue",
+    "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Catalog/References.vue",
     "resources/js/pages/Admin/Catalog/Taxonomy.vue",
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue",

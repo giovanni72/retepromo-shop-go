@@ -25,24 +25,25 @@ import (
 var requests = db.Table("koala_import_requests")
 
 type Selection struct {
-	BrandID         int64  `json:"brand_id"`
-	TargetBrandID   int64  `json:"target_brand_id"`
-	CategoryID      *int64 `json:"category_id"`
-	TaxClassID      int64  `json:"tax_class_id"`
-	SourcePriceMode string `json:"source_price_mode"`
-	ImportImages    bool   `json:"import_images"`
+	BrandID          int64   `json:"brand_id"`
+	TargetBrandID    int64   `json:"target_brand_id"`
+	CategoryIDs      []int64 `json:"category_ids"`
+	LegacyCategoryID *int64  `json:"category_id"`
+	TaxClassID       int64   `json:"tax_class_id"`
+	SourcePriceMode  string  `json:"source_price_mode"`
+	ImportImages     bool    `json:"import_images"`
 }
 
 type Request struct {
-	BrandID         int64   `json:"brand_id"`
-	TargetBrandID   int64   `json:"target_brand_id"`
-	CategoryID      *int64  `json:"category_id"`
-	SourcePriceMode string  `json:"source_price_mode"`
-	JobID           int64   `json:"job_id"`
-	LanguageID      int64   `json:"language_id"`
-	Cursor          int64   `json:"cursor"`
-	LeaseToken      *string `json:"-"`
-	FTPKey          *string `json:"-"`
+	BrandID         int64            `json:"brand_id"`
+	TargetBrandID   int64            `json:"target_brand_id"`
+	CategoryIDs     db.JSON[[]int64] `json:"category_ids"`
+	SourcePriceMode string           `json:"source_price_mode"`
+	JobID           int64            `json:"job_id"`
+	LanguageID      int64            `json:"language_id"`
+	Cursor          int64            `json:"cursor"`
+	LeaseToken      *string          `json:"-"`
+	FTPKey          *string          `json:"-"`
 }
 
 func Start(ctx context.Context, actor *models.User, source koalasource.Settings, brand koalasource.Brand, selection Selection) (int64, error) {
@@ -79,7 +80,7 @@ func Start(ctx context.Context, actor *models.User, source koalasource.Settings,
 		if settings.Currency != source.Currency {
 			return 0, catalog.Invalid("brand_id", lang.Get(ctx, "The Koala source currency differs from the store currency."))
 		}
-		fields := catalog.ProductFields{BrandID: &selection.TargetBrandID, CategoryID: selection.CategoryID, TaxClassID: &selection.TaxClassID}
+		fields := catalog.ProductFields{BrandID: &selection.TargetBrandID, CategoryIDs: catalog.CategorySet(selection.CategoryIDs, selection.LegacyCategoryID), TaxClassID: &selection.TaxClassID}
 		if err := catalog.ValidateProductReferences(ctx, &fields, true); err != nil {
 			if selection.TargetBrandID > 0 {
 				var reason *web.InputError
@@ -108,7 +109,7 @@ func Start(ctx context.Context, actor *models.User, source koalasource.Settings,
 			return 0, err
 		}
 		err = requests.Insert(ctx, db.Values{"job_id": jobID, "brand_id": brand.ID, "target_brand_id": selection.TargetBrandID,
-			"category_id": selection.CategoryID, "ftp_key": ftpKey,
+			"category_ids": db.NewJSON(fields.CategoryIDs), "ftp_key": ftpKey,
 			"source_price_mode": selection.SourcePriceMode, "language_id": source.LanguageID})
 		return jobID, err
 	})

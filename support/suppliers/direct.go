@@ -22,7 +22,7 @@ func StartBrand(ctx context.Context, actor int64, op, brand string, tax int64) (
 	if !slices.Contains([]string{"import", "refresh", "descriptions", "images", "outlet"}, op) {
 		return 0, errors.New("azione sul marchio non valida")
 	}
-	b, err := Brands.WhereEq("supplier", "camac").WhereEq("code", brand).LockForUpdate().First[Brand](ctx)
+	b, err := BrandsWithCategories.WhereEq("supplier", "camac").WhereEq("code", brand).LockForUpdate().First[Brand](ctx)
 	if err != nil || b.BrandID == nil || b.Excluded {
 		return 0, errors.New("seleziona un marchio centrale abilitato")
 	}
@@ -93,7 +93,7 @@ func TransferBrand(ctx context.Context, id int64, from, to string) error {
 	if from == to || to == "" {
 		return invalid
 	}
-	brands, err := Brands.WhereEq("supplier", "camac").WhereIn("code", []string{from, to}).OrderBy("code").LockForUpdate().Get[Brand](ctx)
+	brands, err := BrandsWithCategories.WhereEq("supplier", "camac").WhereIn("code", []string{from, to}).OrderBy("code").LockForUpdate().Get[Brand](ctx)
 	if err != nil {
 		return err
 	}

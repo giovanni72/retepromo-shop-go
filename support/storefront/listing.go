@@ -171,10 +171,7 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 	var relevant []int64
 	if facetProducts != nil {
 		// A single visible product suffices to include a category in the menu.
-		direct := db.Table("catalog_categories").Select("id").WhereExists(
-			facetProducts.WhereColumn("catalog_products.category_id", "=", "catalog_categories.id"))
-		linked := catalog.ProductCategories.WhereIn("product_id", facetProducts.Select("id")).Select("category_id")
-		relevant, err = direct.Union(linked).Get[int64](ctx)
+		relevant, err = catalog.ProductCategories.WhereIn("product_id", facetProducts.Select("id")).Distinct().Select("category_id").Get[int64](ctx)
 		if err != nil {
 			return result, err
 		}

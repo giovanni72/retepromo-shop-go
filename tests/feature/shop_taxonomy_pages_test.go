@@ -38,12 +38,16 @@ func TestStorefrontTaxonomyPagesKeepLocalizedContentAndScopedFilters(t *testing.
 	insert("catalog_brands", db.Values{"name": "Marchio inattivo", "slug": "marchio-inattivo", "active": false})
 	tax := catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT")
 	if _, err := db.Exec(ctx, `
-		INSERT INTO catalog_products (name,model,slug,category_id,brand_id,tax_class_id,price_cents,stock,status,created_at,updated_at)
-		SELECT 'Campione '||lpad(n::text,2,'0'), 'LANDING-'||n, 'campione-tassonomia-'||n, ?::bigint, ?::bigint, ?::bigint, 1200, 5, 'published', now(), now()
+		INSERT INTO catalog_products (name,model,slug,brand_id,tax_class_id,price_cents,stock,status,created_at,updated_at)
+		SELECT 'Campione '||lpad(n::text,2,'0'), 'LANDING-'||n, 'campione-tassonomia-'||n, ?::bigint, ?::bigint, 1200, 5, 'published', now(), now()
 		FROM generate_series(1,23) n
-		UNION ALL SELECT 'Gilet marca uno', 'GILET-UNO', 'gilet-marca-uno', ?, ?, ?, 1200, 5, 'published', now(), now()
-		UNION ALL SELECT 'Quaderno marca due', 'QUADERNO-DUE', 'quaderno-marca-due', ?, ?, ?, 1200, 5, 'published', now(), now()`,
-		child, brand, tax, belowHidden, brand, tax, foreign, other, tax); err != nil {
+		UNION ALL SELECT 'Gilet marca uno', 'GILET-UNO', 'gilet-marca-uno', ?, ?, 1200, 5, 'published', now(), now()
+		UNION ALL SELECT 'Quaderno marca due', 'QUADERNO-DUE', 'quaderno-marca-due', ?, ?, 1200, 5, 'published', now(), now()`,
+		brand, tax, brand, tax, other, tax); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_product_categories(product_id,category_id)
+ SELECT id, CASE model WHEN 'GILET-UNO' THEN ?::bigint WHEN 'QUADERNO-DUE' THEN ?::bigint ELSE ?::bigint END FROM catalog_products`, belowHidden, foreign, child); err != nil {
 		t.Fatal(err)
 	}
 	first := catalogID(t, shop, "catalog_products", "slug", "campione-tassonomia-1")

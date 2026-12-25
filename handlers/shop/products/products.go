@@ -36,8 +36,8 @@ type product struct {
 	BestSeller   bool  `json:"best_seller" db:"best_seller"`
 	Promo        bool  `json:"promo"`
 
-	DescriptionRich bool          `json:"description_rich" db:"description_rich"`
-	CategoryID      *int64        `json:"-" db:"category_id"`
+	DescriptionRich bool `json:"description_rich" db:"description_rich"`
+
 	BrandID         *int64        `json:"-" db:"brand_id"`
 	RelatedMode     string        `json:"-" db:"related_mode"`
 	ID              int64         `json:"id"`
@@ -127,7 +127,7 @@ func show(r *web.Request, native bool) *web.Response {
 	} else {
 		query = query.WhereRaw("(slug=? OR id IN (SELECT product_id FROM product_local_slugs WHERE slug=?))", slug, slug)
 	}
-	item, err := query.Select("best_seller", "promo", "id", "slug", "name", "model", "description", "description_rich", "price_cents", "tax_class_id", "stock", "manage_stock", "minimum_quantity", "packs", "category_id", "brand_id", "related_mode", "seo_title", "seo_description").SelectRaw(storefront.ImageColumn).First[product](r)
+	item, err := query.Select("best_seller", "promo", "id", "slug", "name", "model", "description", "description_rich", "price_cents", "tax_class_id", "stock", "manage_stock", "minimum_quantity", "packs", "brand_id", "related_mode", "seo_title", "seo_description").SelectRaw(storefront.ImageColumn).First[product](r)
 	if err != nil {
 		if !native {
 			return storefront.MissingSlug(r, "products", err)
@@ -257,7 +257,7 @@ func show(r *web.Request, native bool) *web.Response {
 		return web.Fail(err)
 	}
 	related := []storefront.Card{}
-	query, err = catalog.PublicRelated(r, models.CatalogProduct{ID: item.ID, CategoryID: item.CategoryID, BrandID: item.BrandID, RelatedMode: item.RelatedMode})
+	query, err = catalog.PublicRelated(r, models.CatalogProduct{ID: item.ID, BrandID: item.BrandID, RelatedMode: item.RelatedMode})
 	if err != nil {
 		return web.Fail(err)
 	}

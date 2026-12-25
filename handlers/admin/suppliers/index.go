@@ -76,7 +76,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	brands, err := s.Brands.WhereEq("supplier", f.Supplier).OrderBy("name").Get[s.Brand](r)
+	brands, err := s.BrandsWithCategories.WhereEq("supplier", f.Supplier).OrderBy("name").Get[s.Brand](r)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -35,7 +35,7 @@ type ProductFields struct {
 	Stock           int                           `json:"stock"`
 	ManageStock     bool                          `json:"manage_stock"`
 	Status          string                        `json:"status"`
-	CategoryID      *int64                        `json:"category_id"`
+	CategoryIDs     []int64                       `json:"category_ids"`
 	BrandID         *int64                        `json:"brand_id"`
 	TaxClassID      *int64                        `json:"tax_class_id"`
 	ImageKey        validation.Sometimes[*string] `json:"image_key"`
@@ -91,7 +91,7 @@ func (f *ProductFields) ValidateFields(ctx context.Context, variable, wasVariabl
 		"name": f.Name, "model": f.Model, "slug": f.Slug, "description": description, "description_rich": rich,
 		"seo_title": f.SEOTitle, "seo_description": f.SEODescription, "manage_stock": f.ManageStock,
 		"status": f.Status, "minimum_quantity": f.MinimumQuantity, "packs": f.Packs,
-		"category_id": f.CategoryID, "brand_id": f.BrandID, "tax_class_id": f.TaxClassID,
+		"brand_id": f.BrandID, "tax_class_id": f.TaxClassID,
 	}
 	if !variable && !wasVariable {
 		price, valid := PriceCents(f.Price)
@@ -204,6 +204,9 @@ func (f *ProductFields) ValidateImages(ctx context.Context, existing models.Cata
 }
 
 func ValidateProductReferences(ctx context.Context, f *ProductFields, published bool) error {
+	if err := ValidateCategories(ctx, f.CategoryIDs, published); err != nil {
+		return err
+	}
 	if published && f.TaxClassID == nil {
 		return Invalid("tax_class_id", lang.Get(ctx, "Choose a tax class before publishing."))
 	}
@@ -211,7 +214,7 @@ func ValidateProductReferences(ctx context.Context, f *ProductFields, published 
 		field, table string
 		id           *int64
 	}{
-		{"category_id", "catalog_categories", f.CategoryID},
+
 		{"brand_id", "catalog_brands", f.BrandID},
 		{"tax_class_id", "catalog_tax_classes", f.TaxClassID},
 	} {

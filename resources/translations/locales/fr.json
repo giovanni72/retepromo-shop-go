@@ -5581,5 +5581,17 @@
     "suppliers.access.innovaBrand": "Marque exacte du CSV, vide pour toutes",
     "suppliers.access.innovaOther": "Configuration seule. Imports pour Camac et Innova.",
     "suppliers.access.oneMissing": "1 SKU manquant",
-    "suppliers.access.oneIssue": "1 anomalie"
+    "suppliers.access.oneIssue": "1 anomalie",
+    "Search categories": "Rechercher des catégories",
+    "No categories found": "Aucune catégorie trouvée",
+    "At least one shared category": "Au moins une catégorie en commun",
+    "A shared category or the same brand": "Une catégorie en commun ou la même marque",
+    "Store categories": "Catégories de la boutique",
+    "Add categories and keep existing ones": "Ajouter des catégories en conservant les catégories existantes",
+    "Categories added: :added. Already present: :existing. Skipped due to local conflicts: :skipped.": "Catégories ajoutées :added. Déjà présentes :existing. Ignorées pour conflits locaux :skipped.",
+    "Central category template": "Modèle de catégories du catalogue central",
+    "Copy active categories directly from the central catalog. Conflicting branches are skipped. Local products and categories stay unchanged. The copy is independent.": "Copiez les catégories actives depuis le catalogue central. Les branches en conflit sont ignorées. Les produits et catégories locaux restent inchangés. La copie est indépendante.",
+    "Central category tree temporarily unavailable.": "Arborescence centrale temporairement indisponible.",
+    "Copy missing categories": "Copier les catégories manquantes",
+    "You can assign up to 1000 categories.": "Vous pouvez attribuer jusqu’à 1000 catégories."
 }

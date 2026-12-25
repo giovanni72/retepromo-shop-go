@@ -40,7 +40,7 @@ func installDemo(ctx context.Context, assets *demoMedia) error {
 	if !empty {
 		return ErrDemoCatalog
 	}
-	taxClasses, err := db.Table("catalog_tax_classes").WhereEq("active", true).
+	taxClasses, err := db.Table("catalog_tax_classes").Select("id", "name", "active").WhereEq("active", true).
 		WhereIn("name", []string{"IVA 22% · IT", "IVA 10% · IT", "IVA 0% · IT"}).Get[catalog.Choice](ctx)
 	if err != nil {
 		return err
@@ -69,8 +69,8 @@ func installDemo(ctx context.Context, assets *demoMedia) error {
 		row := db.Values{
 			"name": product.name, "model": product.model, "slug": product.slug, "description": product.description,
 			"price_cents": product.price, "stock": product.stock, "status": product.status,
-			"category_id": categories[product.category], "tax_class_id": taxes[product.tax],
-			"created_at": now, "updated_at": now,
+			"tax_class_id": taxes[product.tax],
+			"created_at":   now, "updated_at": now,
 		}
 		if product.brand != "" {
 			row["brand_id"] = brands[product.brand]
@@ -80,6 +80,9 @@ func installDemo(ctx context.Context, assets *demoMedia) error {
 		}
 		id, err := db.Table("catalog_products").InsertGetID(ctx, row)
 		if err != nil {
+			return err
+		}
+		if err := catalog.ReplaceCategoryIDs(ctx, id, []int64{categories[product.category]}); err != nil {
 			return err
 		}
 		if err := catalog.SaveProductContent(ctx, id, &catalog.Translation{Name: product.english}, nil, nil); err != nil {

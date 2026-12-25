@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"app/internal/shopmodules"
+	"app/support/catalog"
 	"app/support/catalogimport"
 	"app/support/media"
 )
@@ -80,6 +81,8 @@ func (c *CentralCatalog) PublicFeed() http.Handler {
 		ctx, done := c.read(r.Context())
 		defer done()
 		switch {
+		case q.Action == "categories":
+			result, err = catalog.CentralCategories(ctx)
 		case q.Action == "offers" && q.PerPage > 0 && q.PerPage <= 100 && q.After >= 0 && len(q.Search) <= 240 && (q.Status == "pending" || q.Status == "imported"):
 			result, err = c.publicPage(ctx, q)
 		case q.Action == "thumbnail" && q.ID > 0:

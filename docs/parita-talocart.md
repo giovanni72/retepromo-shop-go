@@ -396,8 +396,8 @@ salva sul proprio account le colonne da mostrare.
 
 Le azioni multiple hanno un riepilogo della selezione accessibile dalla
 lista. Richiedono conferma anche per pubblicare, passare in bozza o assegnare
-la categoria primaria. Pubblicazione o bozza si possono combinare con
-l’assegnazione della categoria. L’eliminazione è un’operazione separata.
+una o più categorie. Le categorie sono equivalenti e l’aggiunta massiva
+conserva le associazioni esistenti. Si può cambiare anche lo stato. L’eliminazione è un’operazione separata.
 Il riepilogo mantiene filtri, ordinamento e numero di pagina. Se uno dei
 prodotti è cambiato, il server rifiuta l’intera operazione.
 Riferimento in `base/crates/web/src/products/admin/bulk.rs`.

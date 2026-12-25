@@ -224,14 +224,14 @@ func TestNavigationChoosesLowestVisiblePhotoAcrossPrimaryAndLinkedCategories(t *
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.Exec(ctx, `INSERT INTO catalog_products(id,name,model,slug,status,category_id,tax_class_id,image_key)
-		VALUES (901,'Bozza','F1','bozza','draft',902,?,'/bozza.jpg'),
-		       (902,'Vuoto','F2','vuoto','published',902,?,''),
-		       (903,'Set','F3','set','published',903,?,'/set.jpg'),
-		       (904,'Penna','F4','penna','published',902,?,'/penna.jpg')`, tax, tax, tax, tax); err != nil {
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_products(id,name,model,slug,status,tax_class_id,image_key)
+		VALUES (901,'Bozza','F1','bozza','draft',?,'/bozza.jpg'),
+		       (902,'Vuoto','F2','vuoto','published',?,''),
+		       (903,'Set','F3','set','published',?,'/set.jpg'),
+		       (904,'Penna','F4','penna','published',?,'/penna.jpg')`, tax, tax, tax, tax); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(ctx, `INSERT INTO catalog_product_categories(product_id,category_id) VALUES(903,902),(904,903)`); err != nil {
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_product_categories(product_id,category_id) VALUES(901,902),(902,902),(903,903),(904,902),(903,902),(904,903)`); err != nil {
 		t.Fatal(err)
 	}
 	shop.Get("/").AssertProp("catalogNavigation.category_photos.penne.image", "/set.jpg").

@@ -218,9 +218,9 @@ function commit() {
             >
                 <template #item-format>
                     <p class="mt-2">
-                        {{ tr('Use') }} <code>category_id</code>, <code>brand_id</code> e <code>tax_class_id</code>
-                        {{ tr('for references.') }} <code>image_key</code> e <code>gallery</code>
-                        {{ tr('accept references to the library as') }} <code>media:12</code>.
+                        {{ tr('Use') }} <code>"category_ids": [1, 2]</code>, <code>brand_id</code> e
+                        <code>tax_class_id</code> {{ tr('for references.') }} <code>image_key</code> e
+                        <code>gallery</code> {{ tr('accept references to the library as') }} <code>media:12</code>.
                     </p>
                     <p class="mt-2">
                         {{ tr('With a source, each product requires') }} <code>source_id</code

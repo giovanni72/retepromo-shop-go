@@ -28,22 +28,23 @@ type Product struct {
 	Related  RelatedTexts `json:"related_texts,omitempty"`
 	SourceID string       `json:"source_id,omitempty"`
 	catalog.Translation
-	Model           string                         `json:"model"`
-	Slug            string                         `json:"slug"`
-	Price           string                         `json:"price"`
-	Stock           int                            `json:"stock"`
-	MinimumQuantity int                            `json:"minimum_quantity"`
-	Packs           int                            `json:"packs"`
-	CategoryID      *int64                         `json:"category_id"`
-	BrandID         *int64                         `json:"brand_id"`
-	TaxClassID      *int64                         `json:"tax_class_id"`
-	ImageKey        *string                        `json:"image_key"`
-	Gallery         *[]string                      `json:"gallery"`
-	Translations    map[string]catalog.Translation `json:"translations,omitempty"`
-	English         *catalog.Translation           `json:"english"`
-	OptionIDs       []int64                        `json:"option_ids"`
-	NamedAxes       []string                       `json:"named_axes,omitempty"`
-	Variants        []Variant                      `json:"variants"`
+	Model            string                         `json:"model"`
+	Slug             string                         `json:"slug"`
+	Price            string                         `json:"price"`
+	Stock            int                            `json:"stock"`
+	MinimumQuantity  int                            `json:"minimum_quantity"`
+	Packs            int                            `json:"packs"`
+	CategoryIDs      []int64                        `json:"category_ids,omitempty"`
+	LegacyCategoryID *int64                         `json:"category_id,omitempty"`
+	BrandID          *int64                         `json:"brand_id"`
+	TaxClassID       *int64                         `json:"tax_class_id"`
+	ImageKey         *string                        `json:"image_key"`
+	Gallery          *[]string                      `json:"gallery"`
+	Translations     map[string]catalog.Translation `json:"translations,omitempty"`
+	English          *catalog.Translation           `json:"english"`
+	OptionIDs        []int64                        `json:"option_ids"`
+	NamedAxes        []string                       `json:"named_axes,omitempty"`
+	Variants         []Variant                      `json:"variants"`
 }
 
 type Variant struct {
@@ -159,6 +160,9 @@ func createProduct(ctx context.Context, plan productPlan) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	if err := catalog.ReplaceCategoryIDs(ctx, id, plan.Product.CategoryIDs); err != nil {
+		return 0, err
+	}
 	if err := catalog.SaveProductOptions(ctx, id, plan.Product.OptionIDs); err != nil {
 		return 0, err
 	}
@@ -209,6 +213,7 @@ func createProduct(ctx context.Context, plan productPlan) (int64, error) {
 }
 
 func planProduct(ctx context.Context, item Product, skus map[string]bool, canReadMedia bool) (productPlan, error) {
+	item.CategoryIDs = catalog.CategorySet(item.CategoryIDs, item.LegacyCategoryID)
 	row := productPlan{Product: item}
 	if !catalog.ValidCode(item.Model) || !catalog.ValidSlug(item.Slug) {
 		return row, catalog.Invalid("model", lang.Get(ctx, "Enter a valid model code and product URL."))
@@ -226,7 +231,7 @@ func planProduct(ctx context.Context, item Product, skus map[string]bool, canRea
 		return row, err
 	}
 	form := catalog.ProductFields{Translation: item.Translation, Model: item.Model, Slug: item.Slug, Price: item.Price, Stock: item.Stock, Status: models.CatalogDraft,
-		ManageStock: true, CategoryID: item.CategoryID, BrandID: item.BrandID, TaxClassID: item.TaxClassID, MinimumQuantity: item.MinimumQuantity,
+		ManageStock: true, CategoryIDs: item.CategoryIDs, BrandID: item.BrandID, TaxClassID: item.TaxClassID, MinimumQuantity: item.MinimumQuantity,
 		Packs: item.Packs, Gallery: item.Gallery, English: item.English}
 	if item.ImageKey != nil {
 		form.ImageKey.Value = item.ImageKey

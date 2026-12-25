@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CategoryPicker from '../../../components/catalog/CategoryPicker.vue';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCatalog.json';
 
@@ -31,27 +32,21 @@ const props = defineProps<{
 const form = useForm({
     preview: props.preview,
     status: '',
-    category_id: null as number | null,
+    category_ids: [] as number[],
     remove_products: false,
     confirm: false,
 });
-const categories = computed(() => [
-    { value: '', label: tr('Keep the category') },
-    ...(props.categories ?? []).map((row) => ({
-        value: String(row.id),
-        label: row.path + (row.active ? '' : ' (' + tr('inattiva', 'inactive category') + ')'),
-    })),
-]);
-const canApply = computed(() => Boolean(form.status || form.category_id || form.remove_products));
+const categories = computed(() => (props.categories ?? []).map((row) => ({ ...row, name: row.path })));
+const canApply = computed(() => Boolean(form.status || form.category_ids.length || form.remove_products));
 const error = computed(() => props.selectionError || Object.values(form.errors)[0]);
-watch([() => form.status, () => form.category_id, () => form.remove_products], () => {
+watch([() => form.status, () => form.category_ids, () => form.remove_products], () => {
     form.confirm = false;
 });
 
 function chooseDeletion() {
     if (!form.remove_products) return;
     form.status = '';
-    form.category_id = null;
+    form.category_ids = [];
 }
 
 function apply() {
@@ -91,12 +86,15 @@ function apply() {
                         :label="tr('Setting up')"
                         :options="[{ value: '', label: tr('Mantieni lo stato', 'Keep the status') }, ...statuses]"
                     />
-                    <FormSelect
-                        id="batch-category"
-                        :label="tr('Primary category')"
+                    <CategoryPicker
                         :options="categories"
-                        :model-value="String(form.category_id ?? '')"
-                        @update:model-value="form.category_id = Number($event) || null"
+                        :label="
+                            tr(
+                                'Aggiungi categorie mantenendo quelle esistenti',
+                                'Add categories and keep existing ones',
+                            )
+                        "
+                        v-model="form.category_ids"
                     />
                 </div>
                 <p v-else class="text-sm text-zinc-700">

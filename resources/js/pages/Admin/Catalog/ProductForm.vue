@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CategoryPicker from '../../../components/catalog/CategoryPicker.vue';
 import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCatalog.json';
@@ -82,7 +83,6 @@ type EditorInput = Translation & {
     manage_stock: boolean;
     minimum_quantity: number;
     packs: number;
-    category_id: number | null;
     category_ids: number[];
     brand_id: number | null;
     tax_class_id: number | null;
@@ -214,7 +214,6 @@ function productData() {
         manage_stock: props.product.manage_stock,
         minimum_quantity: props.product.minimum_quantity as number | null,
         packs: props.product.packs as number | null,
-        category_id: props.product.category_id,
         category_ids: [...(props.categoryIds ?? [])],
         brand_id: props.product.brand_id,
         tax_class_id: props.product.tax_class_id,
@@ -256,7 +255,6 @@ function productData() {
         manage_stock: draft.manage_stock,
         minimum_quantity: draft.minimum_quantity,
         packs: draft.packs,
-        category_id: draft.category_id,
         category_ids: draft.category_ids ?? [],
         brand_id: draft.brand_id,
         tax_class_id: draft.tax_class_id,
@@ -285,7 +283,6 @@ const form = useForm(productData()).transform(({ copy, related, price, stock, pr
         ...(usesParentPrice && data.manage_stock ? { stock } : {}),
         related_ids: related.map((item) => item.id),
         option_ids: optionIds,
-        category_ids: data.category_ids.filter((id) => id && id !== data.category_id),
     };
 });
 const method = editing ? 'put' : 'post';
@@ -418,10 +415,6 @@ async function makePrimaryImage(index: number) {
     primaryImageField.value?.querySelector('button')?.focus();
 }
 
-function changePrimaryCategory(value: string | undefined) {
-    form.category_id = Number(value) || null;
-    form.category_ids = form.category_ids.filter((id) => id !== form.category_id);
-}
 function save() {
     if (props.stale || form.processing) return;
     if (
@@ -931,15 +924,6 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     :error="errors.status"
                                 />
                                 <FormSelect
-                                    id="category_id"
-                                    name="category_id"
-                                    :label="tr('Primary category')"
-                                    :model-value="String(form.category_id ?? '')"
-                                    :options="choiceOptions(references.categories, tr('Nessuna', 'No selection'))"
-                                    :error="errors.category_id"
-                                    @update:model-value="changePrimaryCategory"
-                                />
-                                <FormSelect
                                     id="brand_id"
                                     name="brand_id"
                                     :label="tr('Brand')"
@@ -949,65 +933,24 @@ const canChooseMedia = () => canWrite() && allowed('media.read');
                                     @update:model-value="form.brand_id = Number($event ?? 0) || null"
                                 />
                             </div>
-                            <div class="grid gap-3 border-t border-zinc-100 pt-3">
-                                <div v-if="enhanced" class="flex flex-wrap items-center justify-between gap-2">
-                                    <h3 class="font-semibold text-zinc-900">{{ tr('Additional Categories') }}</h3>
-                                    <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        :disabled="
-                                            form.category_ids.length >=
-                                                references.categories.filter((c) => c.id !== form.category_id).length ||
-                                            form.category_ids.length >= 50
-                                        "
-                                        @click="form.category_ids.push(0)"
-                                        >{{ tr('Add category') }}</Button
-                                    >
-                                </div>
-                                <Alert v-if="errors.category_ids" tabindex="-1" data-panel-error tone="error">
-                                    {{ errors.category_ids }}
-                                </Alert>
-                                <FormMultiSelect
-                                    v-if="!enhanced"
-                                    id="additional-categories"
-                                    name="category_ids[]"
-                                    :label="tr('Additional Categories')"
-                                    size="5"
-                                    v-model="form.category_ids"
-                                    :options="references.categories.map((c) => ({ value: c.id, label: c.name }))"
-                                />
-                                <template v-else>
-                                    <div
-                                        v-for="(id, index) in form.category_ids"
-                                        :key="index"
-                                        class="flex flex-wrap items-end gap-2"
-                                    >
-                                        <FormSelect
-                                            :id="'secondary-category-' + index"
-                                            :label="tr('Added category')"
-                                            class="min-w-52"
-                                            :model-value="String(id || '')"
-                                            :options="
-                                                choiceOptions(
-                                                    references.categories.filter(
-                                                        (c) =>
-                                                            c.id !== form.category_id &&
-                                                            (c.id === id || !form.category_ids.includes(c.id)),
-                                                    ),
-                                                    tr('Scegli', 'Choose'),
-                                                )
-                                            "
-                                            @update:model-value="form.category_ids[index] = Number($event)"
-                                        />
-                                        <Button
-                                            v-if="canWrite()"
-                                            variant="secondary"
-                                            @click="form.category_ids.splice(index, 1)"
-                                            >{{ tr('Remove') }}</Button
-                                        >
-                                    </div>
-                                </template>
-                            </div>
+                            <CategoryPicker
+                                v-if="enhanced"
+                                v-model="form.category_ids"
+                                :label="tr('Categorie', 'Categories')"
+                                :options="references.categories"
+                                :disabled="!canWrite()"
+                                :error="errors.category_ids"
+                            />
+                            <FormMultiSelect
+                                v-else
+                                id="categories"
+                                name="category_ids[]"
+                                :label="tr('Categorie', 'Categories')"
+                                size="6"
+                                v-model="form.category_ids"
+                                :options="references.categories.map((c) => ({ value: c.id, label: c.path ?? c.name }))"
+                                :error="errors.category_ids"
+                            />
                         </Card>
                     </template>
                     <template #panel-image>

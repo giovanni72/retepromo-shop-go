@@ -226,7 +226,7 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 	}
 	svc.SetupComplete.Store(completed)
 	proc.setupDone = func() { svc.SetupComplete.Store(true) }
-	if svc.CentralEnabled() {
+	if svc.Managed && svc.Central != nil {
 		proc.catalog = svc.CatalogHandler(admin.Context)
 	}
 	management := db.From(adminContext).Pool()

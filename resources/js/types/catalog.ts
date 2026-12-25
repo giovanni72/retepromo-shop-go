@@ -3,7 +3,7 @@ import type { PhotoPresentation } from '../components/catalog/photos';
 
 export type Status = 'draft' | 'published';
 
-export type Choice = { id: number; name: string; active: boolean };
+export type Choice = { path?: string; id: number; name: string; active: boolean };
 export type PublicTaxonomy = {
     name: string;
     slug: string;
@@ -70,7 +70,7 @@ export type Product = Translation & {
     stock: number;
     manage_stock: boolean;
     status: Status;
-    category_id: number | null;
+
     brand_id: number | null;
     tax_class_id: number | null;
     image_key: string | null;

@@ -14,7 +14,7 @@ import (
 )
 
 var PublicProducts = db.Table("catalog_products").WhereEq("status", models.CatalogPublished).
-	WhereRaw("(category_id IS NULL OR EXISTS (SELECT 1 FROM catalog_categories c WHERE c.id=catalog_products.category_id AND c.active))").
+	WhereRaw("(NOT EXISTS (SELECT FROM catalog_product_categories pc WHERE pc.product_id=catalog_products.id) OR EXISTS (SELECT FROM catalog_product_categories pc JOIN catalog_categories c ON c.id=pc.category_id WHERE pc.product_id=catalog_products.id AND c.active))").
 	WhereRaw("(brand_id IS NULL OR EXISTS (SELECT 1 FROM catalog_brands b WHERE b.id=catalog_products.brand_id AND b.active))").
 	WhereRaw("EXISTS (SELECT 1 FROM catalog_tax_classes c JOIN catalog_tax_rates r ON r.id=c.rate_id WHERE c.id=catalog_products.tax_class_id AND c.active AND r.active)").
 	WhereRaw("(EXISTS (SELECT 1 FROM catalog_variants v WHERE v.product_id=catalog_products.id AND v.active) OR NOT EXISTS (SELECT 1 FROM catalog_product_options o WHERE o.product_id=catalog_products.id))")

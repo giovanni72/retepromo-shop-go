@@ -1042,5 +1042,6 @@
     "This action is no longer available. Reload the batch.": "Operazione non consentita nello stato corrente.",
     "Confirm the bulk change to draft status.": "Conferma straordinaria outlet richiesta.",
     "Select a price list CSV.": "Seleziona il CSV del listino.",
-    "Select a brand.": "Seleziona un marchio."
+    "Select a brand.": "Seleziona un marchio.",
+    "You can assign up to 1000 categories.": "Puoi assegnare fino a 1000 categorie."
 }

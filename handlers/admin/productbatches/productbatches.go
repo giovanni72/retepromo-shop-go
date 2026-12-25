@@ -32,12 +32,13 @@ type selectedProduct struct {
 }
 
 type bulkForm struct {
-	Products   []selectedProduct `json:"products"`
-	Preview    string            `json:"preview"`
-	Status     string            `json:"status"`
-	CategoryID *int64            `json:"category_id"`
-	Delete     bool              `json:"delete"`
-	Confirm    bool              `json:"confirm"`
+	Products         []selectedProduct `json:"products"`
+	Preview          string            `json:"preview"`
+	Status           string            `json:"status"`
+	CategoryIDs      []int64           `json:"category_ids"`
+	LegacyCategoryID *int64            `json:"category_id"`
+	Delete           bool              `json:"delete"`
+	Confirm          bool              `json:"confirm"`
 }
 
 func Update(r *web.Request) *web.Response {
@@ -45,6 +46,7 @@ func Update(r *web.Request) *web.Response {
 	if err := r.BindInto(&form); err != nil {
 		return web.Fail(err)
 	}
+	form.CategoryIDs = catalog.CategorySet(form.CategoryIDs, form.LegacyCategoryID)
 	var returnTo string
 	if form.Preview != "" {
 		if len(form.Products) != 0 {
@@ -109,14 +111,11 @@ func Update(r *web.Request) *web.Response {
 }
 
 func (form bulkForm) validateAction(ctx context.Context) error {
-	if (form.Delete && (form.Status != "" || form.CategoryID != nil)) || (!form.Delete && form.Status == "" && form.CategoryID == nil) {
+	if (form.Delete && (form.Status != "" || len(form.CategoryIDs) > 0)) || (!form.Delete && form.Status == "" && len(form.CategoryIDs) == 0) {
 		return catalog.Invalid("action", lang.Get(ctx, "Choose an action. Delete products separately."))
 	}
 	if form.Status != "" && form.Status != models.CatalogDraft && form.Status != models.CatalogPublished {
 		return catalog.Invalid("status", lang.Get(ctx, "Choose a valid state."))
-	}
-	if form.CategoryID != nil && *form.CategoryID < 1 {
-		return catalog.Invalid("category_id", lang.Get(ctx, "Choose an existing category."))
 	}
 	if !form.Confirm {
 		return catalog.Invalid("confirm", lang.Get(ctx, "Confirm the actions on the selected products."))
@@ -155,14 +154,16 @@ func checkSelection(ctx context.Context, rows []models.CatalogProduct, revisions
 }
 
 func applyBulkChange(ctx context.Context, form bulkForm, row models.CatalogProduct) error {
-	status, category := row.Status, row.CategoryID
+	status := row.Status
 	if form.Status != "" {
 		status = form.Status
 	}
-	if form.CategoryID != nil {
-		category = form.CategoryID
+	ids, err := catalog.CategoryIDs(ctx, row.ID)
+	if err != nil {
+		return err
 	}
-	validationForm := catalog.ProductFields{CategoryID: category, BrandID: row.BrandID, TaxClassID: row.TaxClassID}
+	ids = catalog.CategorySet(append(ids, form.CategoryIDs...), nil)
+	validationForm := catalog.ProductFields{CategoryIDs: ids, BrandID: row.BrandID, TaxClassID: row.TaxClassID}
 	if err := catalog.ValidateProductReferences(ctx, &validationForm, status == models.CatalogPublished); err != nil {
 		var invalid *web.InputError
 		if errors.As(err, &invalid) && len(invalid.Fields) > 0 && len(invalid.Fields[0].Messages) > 0 {
@@ -185,8 +186,11 @@ func applyBulkChange(ctx context.Context, form bulkForm, row models.CatalogProdu
 			}
 		}
 	}
-	if _, err := products.WhereEq("id", row.ID).Update(ctx, db.Values{"category_id": category, "status": status, "revision": row.Revision + 1, "updated_at": date.Now(ctx)}); err != nil {
+	if _, err := products.WhereEq("id", row.ID).Update(ctx, db.Values{"status": status, "revision": row.Revision + 1, "updated_at": date.Now(ctx)}); err != nil {
 		return err
 	}
-	return catalog.SaveSecondaryCategories(ctx, row.ID, category, nil)
+	if len(form.CategoryIDs) == 0 {
+		return nil
+	}
+	return catalog.ReplaceCategoryIDs(ctx, row.ID, ids)
 }

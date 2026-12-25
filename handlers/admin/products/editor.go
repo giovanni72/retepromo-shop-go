@@ -52,12 +52,11 @@ func (input *editorInput) normalize() {
 		input.English.DescriptionRich = new(false)
 	}
 
-	if input.SecondaryCategoryIDs == nil {
-		input.SecondaryCategoryIDs = new([]int64{})
+	input.CategoryIDs = catalog.CategorySet(input.CategoryIDs, input.LegacyCategoryID)
+	input.CategoryIDs = slices.DeleteFunc(input.CategoryIDs, func(id int64) bool { return id == 0 })
+	if input.CategoryIDs == nil {
+		input.CategoryIDs = []int64{}
 	}
-	*input.SecondaryCategoryIDs = slices.DeleteFunc(*input.SecondaryCategoryIDs, func(id int64) bool {
-		return id == 0 || (input.CategoryID != nil && id == *input.CategoryID)
-	})
 	if input.OptionIDs != nil {
 		*input.OptionIDs = slices.DeleteFunc(*input.OptionIDs, func(id int64) bool { return id == 0 })
 	}
@@ -87,7 +86,7 @@ func previewEditor(r *web.Request, id int64, input editorInput, issues validatio
 			return web.Fail(err)
 		}
 	}
-	if len(*input.Attributes) > catalog.MaxProductAttributes || len(*input.Gallery) > 12 || len(*input.RelatedIDs) > 12 || len(*input.SecondaryCategoryIDs) > 50 {
+	if len(*input.Attributes) > catalog.MaxProductAttributes || len(*input.Gallery) > 12 || len(*input.RelatedIDs) > 12 || len(input.CategoryIDs) > 1000 {
 		return web.Invalid("editor", lang.Get(r, "Reduce the number of items and try again."))
 	}
 	stale := (id != 0 && (input.Revision == nil || *input.Revision != product.Revision)) ||

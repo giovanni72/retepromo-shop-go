@@ -87,7 +87,7 @@ type productRow struct {
 }
 
 var sortColumns = map[string]string{
-	"id": "p.id", "name": "sort_name", "model": "lower(p.model)", "type": "has_options", "category": "lower(c.name)",
+	"id": "p.id", "name": "sort_name", "model": "lower(p.model)", "type": "has_options", "category": "category",
 	"brand": "lower(b.name)", "status": "p.status", "price": "display_price", "stock": "display_stock",
 	"variants": "variant_count", "updated_at": "updated_at", "image": "(p.media_id IS NOT NULL OR NULLIF(p.image_key, '') IS NOT NULL)",
 }
@@ -285,11 +285,7 @@ func productScope(f filters, zone string) *db.Query {
 		query = query.WhereRaw("timezone(?, "+modified+" AT TIME ZONE 'UTC')::date = ?::date", zone, f.Modified)
 	}
 	if f.CategoryID > 0 {
-		query = query.WhereGroup(func(q *db.Query) *db.Query {
-			return q.WhereEq("p.category_id", f.CategoryID).OrWhereGroup(func(q *db.Query) *db.Query {
-				return q.WhereIn("p.id", catalog.ProductCategories.WhereEq("category_id", f.CategoryID).Select("product_id"))
-			})
-		})
+		query = query.WhereIn("p.id", catalog.ProductCategories.WhereEq("category_id", f.CategoryID).Select("product_id"))
 	}
 	switch f.Type {
 	case "simple":
@@ -307,7 +303,6 @@ func productList(query *db.Query, f filters, total int) *db.Query {
 		pageOptions = hasOptions
 	}
 	query = query.
-		LeftJoin("catalog_categories AS c", "c.id", "=", "p.category_id").
 		LeftJoin("catalog_brands AS b", "b.id", "=", "p.brand_id")
 	stockValue := variantStock
 	if f.Sort == "stock" && !f.filtered() {
@@ -318,7 +313,7 @@ func productList(query *db.Query, f filters, total int) *db.Query {
 	}
 	query = query.Select("p.id", "p.revision", "p.name", "p.description", "p.description_rich", "p.model", "p.image_key", "p.media_id", "p.status", "p.manage_stock").
 		SelectRaw(modified + " AS updated_at").
-		SelectRaw("c.name AS category, b.name AS brand, lower(p.name) AS sort_name").
+		SelectRaw("(SELECT string_agg(c.name, ', ' ORDER BY lower(c.name),c.id) FROM catalog_product_categories pc JOIN catalog_categories c ON c.id=pc.category_id WHERE pc.product_id=p.id) AS category, b.name AS brand, lower(p.name) AS sort_name").
 		SelectRaw(pageOptions + " AS has_options").
 		SelectRaw("(SELECT count(*) FROM catalog_variants v WHERE v.product_id = p.id) AS variant_count").
 		SelectRaw("CASE WHEN " + pageOptions + " THEN " + variantPrice + " ELSE p.price_cents END AS display_price").

@@ -26,6 +26,7 @@ type CentralSource struct {
 }
 
 type CentralProduct struct {
+	CategorySlugs       []string
 	ID                  int64
 	Item                Product
 	Brand               *centralBrand
@@ -56,6 +57,12 @@ func (s CentralSource) export(ctx context.Context, id int64, sync *SyncOptions) 
 	}
 	if sync == nil || sync.Prices {
 		result.TaxClass, err = activeTaxClasses.WhereEq("c.id", p.TaxClassID).Select("c.name", "r.basis_points").First[CentralTaxClass](ctx)
+		if err != nil {
+			return result, err
+		}
+	}
+	if sync == nil {
+		result.CategorySlugs, err = catalog.ActiveCategories.WhereIn("id", catalog.ProductCategories.WhereEq("product_id", id).Select("category_id")).OrderBy("slug").Pluck[string](ctx, "slug")
 		if err != nil {
 			return result, err
 		}
@@ -214,6 +221,14 @@ func (p CentralProduct) Import(ctx context.Context) (int64, bool, error) {
 			p.Item.Translations = available
 		}
 		item := p.Item
+		// Only match existing store categories. Central IDs have no meaning in the store.
+		item.CategoryIDs, item.LegacyCategoryID = nil, nil
+		if len(p.CategorySlugs) > 0 {
+			item.CategoryIDs, err = catalog.ActiveCategories.WhereIn("slug", p.CategorySlugs).Pluck[int64](tx, "id")
+			if err != nil {
+				return err
+			}
+		}
 		item.TaxClassID, err = p.TaxClass.localID(tx)
 		if err != nil {
 			return err

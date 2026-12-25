@@ -4,7 +4,7 @@ import messagesIT from '../../../../translations/ui/adminCatalog.json';
 
 import ButtonLink from '../../../components/ButtonLink.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import PageNotices from '../../../components/PageNotices.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref } from 'vue';
@@ -25,7 +25,26 @@ const props = defineProps<{
     querySuffix: string;
     rows: Page<TaxonomyRow>;
     notice: string | null;
+    centralUnavailable: boolean;
+    categoryTemplate: { slug: string; name: string; parent: string }[] | null;
+    copyResult: { added: number; existing: number; skipped: number } | null;
 }>();
+const copy = useForm({});
+const templateBranches = computed(() => {
+    const groups = new Map<string, { name: string; slug: string }[]>();
+    const paths = new Map<string, { root: string; path: string }>();
+    for (const row of props.categoryTemplate ?? []) {
+        const parent = paths.get(row.parent);
+        const root = parent?.root ?? row.slug;
+        const path = parent?.path ? parent.path + ' / ' + row.name : row.name;
+        paths.set(row.slug, { root, path: parent ? path : '' });
+        const key = parent ? root : '';
+        const children = groups.get(key) ?? [];
+        children.push({ name: path, slug: row.slug });
+        groups.set(key, children);
+    }
+    return groups;
+});
 const category = computed(() => props.kind === 'categories');
 const title = computed(() => (category.value ? tr('Categorie', 'Categories') : tr('Marchi', 'Brands')));
 const can = useAdminPermissions();
@@ -64,6 +83,58 @@ const children = computed(() => {
         </template>
     </PageHeader>
     <PageNotices :notice="notice" />
+    <p v-if="centralUnavailable" role="status">
+        {{
+            tr('Albero del centrale temporaneamente non disponibile.', 'Central category tree temporarily unavailable.')
+        }}
+    </p>
+    <template v-if="category && categoryTemplate?.length && can('categories.write')">
+        <PageNotices
+            v-if="copyResult"
+            :notice="
+                tr(
+                    'Categorie aggiunte: :added. Già presenti: :existing. Saltate per conflitti locali: :skipped.',
+                    'Categories added: :added. Already present: :existing. Skipped due to local conflicts: :skipped.',
+                    copyResult,
+                )
+            "
+        />
+        <Card>
+            <details>
+                <summary class="cursor-pointer font-semibold">
+                    {{ tr('Modello categorie del centrale', 'Central category template') }} ·
+                    {{ categoryTemplate.length }}
+                </summary>
+                <p class="my-3 text-sm text-zinc-600">
+                    {{
+                        tr(
+                            'Copia le categorie attive direttamente dal centrale. I rami in conflitto vengono saltati. Prodotti e categorie locali restano invariati. La copia è indipendente.',
+                            'Copy active categories directly from the central catalog. Conflicting branches are skipped. Local products and categories stay unchanged. The copy is independent.',
+                        )
+                    }}
+                </p>
+                <div class="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    <details
+                        v-for="root in templateBranches.get('')"
+                        :key="root.slug"
+                        class="rounded-lg border border-zinc-200 p-3 text-sm"
+                    >
+                        <summary class="cursor-pointer font-semibold">{{ root.name }}</summary>
+                        <ul class="mt-2 space-y-2">
+                            <li v-for="branch in templateBranches.get(root.slug)" :key="branch.slug">
+                                {{ branch.name }}
+                            </li>
+                        </ul>
+                    </details>
+                </div>
+                <Button
+                    :disabled="copy.processing"
+                    @click="copy.post('/admin/catalog/references/import/central-categories')"
+                    >{{ tr('Copia le categorie mancanti', 'Copy missing categories') }}</Button
+                >
+            </details>
+        </Card>
+    </template>
     <Card>
         <form
             method="get"

@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"slices"
 
 	"go.laravel.com/db"
 	"go.laravel.com/lang"
@@ -9,54 +10,56 @@ import (
 
 var ProductCategories = db.Table("catalog_product_categories")
 
-func SecondaryCategories(ctx context.Context, id int64) ([]int64, error) {
+func CategoryIDs(ctx context.Context, id int64) ([]int64, error) {
 	return ProductCategories.WhereEq("product_id", id).OrderBy("category_id").Pluck[int64](ctx, "category_id")
 }
 
-func SaveSecondaryCategories(ctx context.Context, id int64, primary *int64, selected *[]int64) error {
-	if selected == nil {
-		if primary == nil {
-			return nil
-		}
-		_, err := ProductCategories.WhereEq("product_id", id).WhereEq("category_id", *primary).Delete(ctx)
-		return err
+// CategorySet also accepts the old single-value input while clients migrate.
+func CategorySet(ids []int64, legacy *int64) []int64 {
+	ids = slices.Clone(ids)
+	if legacy != nil {
+		ids = append(ids, *legacy)
 	}
-	if len(*selected) > 50 {
-		return Invalid("category_ids", lang.Get(ctx, "You can assign up to 50 additional categories."))
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}
+
+func ValidateCategories(ctx context.Context, ids []int64, published bool) error {
+	ids = CategorySet(ids, nil)
+	if len(ids) == 0 {
+		return nil
 	}
-	unique := map[int64]bool{}
-	ids := []int64{}
-	for _, category := range *selected {
-		if (primary != nil && category == *primary) || unique[category] {
-			continue
-		}
-		ids = append(ids, category)
-		unique[category] = true
+	if len(ids) > 1000 {
+		return Invalid("category_ids", lang.Get(ctx, "You can assign up to 1000 categories."))
 	}
-	found, err := db.Table("catalog_categories").WhereIn("id", ids).SharedLock().Pluck[int64](ctx, "id")
+	found, err := db.Table("catalog_categories").WhereIn("id", ids).SharedLock().Pluck[bool](ctx, "active")
 	if err != nil {
 		return err
 	}
 	if len(found) != len(ids) {
 		return Invalid("category_ids", lang.Get(ctx, "A selected category no longer exists."))
 	}
-	if _, err := ProductCategories.WhereEq("product_id", id).Delete(ctx); err != nil {
+	if published && !slices.Contains(found, true) {
+		return Invalid("category_ids", lang.Get(ctx, "Choose an existing, active entry for publication."))
+	}
+	return nil
+}
+
+// ReplaceCategoryIDs is called after validation while the product is locked.
+func ReplaceCategoryIDs(ctx context.Context, id int64, ids []int64) error {
+	if len(ids) == 0 {
+		_, err := ProductCategories.WhereEq("product_id", id).Delete(ctx)
 		return err
 	}
-	if len(ids) == 0 {
-		return nil
-	}
-	rows := make([]db.Values, 0, len(ids))
-	for _, category := range ids {
-		rows = append(rows, db.Values{"product_id": id, "category_id": category})
-	}
-	return ProductCategories.Insert(ctx, rows...)
+	_, err := db.Exec(ctx, `WITH removed AS (
+ DELETE FROM catalog_product_categories WHERE product_id=? AND NOT (category_id=ANY(?::bigint[]))
+ )
+ INSERT INTO catalog_product_categories(product_id,category_id)
+ SELECT ?,category_id FROM unnest(?::bigint[]) AS selected(category_id)
+ ON CONFLICT DO NOTHING`, id, ids, id, ids)
+	return err
 }
 
 func ProductsInCategories(query *db.Query, ids []int64) *db.Query {
-	return query.WhereGroup(func(q *db.Query) *db.Query {
-		return q.WhereIn("category_id", ids).OrWhereGroup(func(q *db.Query) *db.Query {
-			return q.WhereIn("id", ProductCategories.WhereIn("category_id", ids).Select("product_id"))
-		})
-	})
+	return query.WhereIn("id", ProductCategories.WhereIn("category_id", ids).Select("product_id"))
 }

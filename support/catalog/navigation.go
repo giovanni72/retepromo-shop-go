@@ -54,7 +54,7 @@ func LoadNavigation(ctx context.Context, locale string) (StoreNavigation, error)
 // navigationCategoryPhotos gives each childless second-level category the photo of one of its
 // published products, so the menu can show it as a picture tile.
 func navigationCategoryPhotos(ctx context.Context) (map[string]NavigationCategory, error) {
-	visible, args, err := PublicProducts.Select("id", "category_id").SelectRaw(ProductImageColumn).
+	visible, args, err := PublicProducts.Select("id").SelectRaw(ProductImageColumn).
 		WhereRaw("(catalog_products.media_id IS NOT NULL OR COALESCE(catalog_products.image_key,'') <> '')").ToSQL(ctx)
 	if err != nil {
 		return nil, err
@@ -69,11 +69,8 @@ func navigationCategoryPhotos(ctx context.Context) (map[string]NavigationCategor
     ), visible AS NOT MATERIALIZED (`+visible+`)
     SELECT c.slug,photo.image FROM leaves c
     CROSS JOIN LATERAL (
-        (SELECT id,image FROM visible WHERE category_id=c.id ORDER BY id LIMIT 1)
-        UNION ALL
-        (SELECT p.id,p.image FROM catalog_product_categories l
-         JOIN visible p ON p.id=l.product_id WHERE l.category_id=c.id ORDER BY p.id LIMIT 1)
-        ORDER BY id LIMIT 1
+        SELECT p.id,p.image FROM catalog_product_categories l
+        JOIN visible p ON p.id=l.product_id WHERE l.category_id=c.id ORDER BY p.id LIMIT 1
     ) photo`, args...)
 	if err != nil {
 		return nil, err

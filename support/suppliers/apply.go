@@ -208,7 +208,7 @@ func save(ctx context.Context, before, next State, item Item) error {
 		_, err := db.Table("catalog_products").WhereEq("id", before.ID).Update(ctx, db.Values{"status": next.Status, "revision": db.Raw("revision + 1"), "updated_at": date.Now(ctx)})
 		return err
 	}
-	p := catalogimport.Product{Model: next.Model, BrandID: next.Brand, CategoryID: next.Category, TaxClassID: next.Tax, Packs: next.Packs, MinimumQuantity: max(1, item.Data.V.Minimum), Slug: strings.ToLower(next.Model), NamedAxes: []string{"Colore", "Taglia"}, Translation: catalog.Translation{Name: next.Name, Description: next.Description}}
+	p := catalogimport.Product{Model: next.Model, BrandID: next.Brand, CategoryIDs: next.Categories, TaxClassID: next.Tax, Packs: next.Packs, MinimumQuantity: max(1, item.Data.V.Minimum), Slug: strings.ToLower(next.Model), NamedAxes: []string{"Colore", "Taglia"}, Translation: catalog.Translation{Name: next.Name, Description: next.Description}}
 	if koala.Supported(item.Supplier) && !catalog.ValidSlug(p.Slug) {
 		stem := strings.Trim(nonSlug.ReplaceAllString(p.Slug, "-"), "-")
 		sum := sha256.Sum256([]byte(next.Model))

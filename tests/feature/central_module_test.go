@@ -73,6 +73,12 @@ func TestCentralImportStandaloneModule(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := central.Context()
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_categories(id,name,slug) VALUES(801,'Polo','polo'),(802,'Sport','sport'),(803,'Golf','golf')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_product_categories(product_id,category_id) VALUES(?,801),(?,802),(?,803)`, id, id, id); err != nil {
+		t.Fatal(err)
+	}
 	brand, err := db.Table("catalog_brands").InsertGetID(ctx, db.Values{"name": "Polo Club", "slug": "polo-club", "description": "Abbigliamento", "logo_key": "https://example.test/logo.png"})
 	if err != nil {
 		t.Fatal(err)
@@ -152,6 +158,9 @@ func TestCentralImportStandaloneModule(t *testing.T) {
 	if err = db.Table("catalog_brands").Insert(admin.Context(), db.Values{"name": "Altro", "slug": "altro"}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := db.Exec(admin.Context(), `INSERT INTO catalog_categories(id,name,slug) VALUES(801,'Altro','altro'),(911,'Polo','polo'),(912,'Sport','sport')`); err != nil {
+		t.Fatal(err)
+	}
 	data := map[string]any{"id": id, "action": "import", "markup": 1001}
 	admin.PostJSON(centralPath, data).AssertUnprocessable()
 	data["markup"] = -101
@@ -199,6 +208,10 @@ func TestCentralImportStandaloneModule(t *testing.T) {
 	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "TEST-D", "brand_id": catalogID(t, admin, "catalog_brands", "slug", "altro")})
 	admin.AssertDatabaseCount("catalog_brands", 2)
 	local := catalogID(t, admin, "catalog_products", "model", "TEST-A")
+	admin.AssertDatabaseHas("catalog_product_categories", db.Values{"product_id": local, "category_id": 911})
+	admin.AssertDatabaseHas("catalog_product_categories", db.Values{"product_id": local, "category_id": 912})
+	admin.AssertDatabaseMissing("catalog_product_categories", db.Values{"product_id": local, "category_id": 801})
+	admin.AssertDatabaseMissing("catalog_categories", db.Values{"slug": "golf"})
 	admin.Get(centralPath).AssertProp("importStatus", "pending").AssertProp("items.0.id", variableID).AssertProp("items.0.local_id", 0)
 	admin.Get(centralPath+"?status=imported").AssertProp("items.0.local_id", local)
 	admin.PostJSON(centralPath, map[string]any{"id": variableID, "action": "import", "markup": -10}).AssertOK()

@@ -26,7 +26,7 @@ func normalize(source koalasource.Product, job catalogimport.Job, req Request) c
 	product := catalogimport.Product{
 		SourceID: strconv.FormatInt(source.ID, 10), Model: strings.ToUpper(strings.TrimSpace(source.Model)),
 		Stock: source.Stock, MinimumQuantity: max(source.Minimum, 1), Packs: max(source.Packs, 1),
-		BrandID: &req.TargetBrandID, CategoryID: req.CategoryID, TaxClassID: job.TaxClassID,
+		BrandID: &req.TargetBrandID, CategoryIDs: req.CategoryIDs.V, TaxClassID: job.TaxClassID,
 	}
 	product.Name = plainName(italian.Name)
 	product.Slug = fmt.Sprintf("%s-%s-%d", slug(product.Name), strings.TrimPrefix(job.Source, "k:")[:8], source.ID)

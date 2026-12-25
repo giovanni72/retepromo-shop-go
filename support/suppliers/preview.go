@@ -3,6 +3,7 @@ package suppliers
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -28,13 +29,16 @@ type Item struct {
 	Data              db.JSON[camac.Product] `json:"data"`
 }
 type Brand struct {
-	Code       string            `json:"code"`
-	Name       string            `json:"name"`
-	BrandID    *int64            `json:"brand_id"`
-	CategoryID *int64            `json:"category_id"`
-	Excluded   bool              `json:"excluded"`
-	Rules      db.JSON[[]string] `json:"rules"`
+	Code        string            `json:"code"`
+	Name        string            `json:"name"`
+	BrandID     *int64            `json:"brand_id"`
+	CategoryIDs db.JSON[[]int64]  `json:"category_ids"`
+	Excluded    bool              `json:"excluded"`
+	Rules       db.JSON[[]string] `json:"rules"`
 }
+
+var BrandsWithCategories = Brands.Select("supplier_brands.*").SelectRaw(`to_jsonb(ARRAY(SELECT c.category_id FROM supplier_brand_categories c WHERE c.supplier=supplier_brands.supplier AND c.code=supplier_brands.code ORDER BY c.category_id)) AS category_ids`)
+
 type offer struct {
 	Invalid    bool
 	SKU        string `json:"sku"`
@@ -54,17 +58,38 @@ type Amount struct {
 	Color, Size   string
 }
 type State struct {
-	StockCheck                  *stockCheck `json:",omitempty"`
-	Status                      string
-	ID, Revision, Source        int64
-	Model, Name, Description    string
-	Images, Rich, Managed       bool
-	Packs                       int
-	Brand, Category, Tax, Media *int64
-	Key                         *string
-	Gallery                     []string
-	Variants                    map[string]Amount
+	StockCheck               *stockCheck `json:",omitempty"`
+	Status                   string
+	ID, Revision, Source     int64
+	Model, Name, Description string
+	Images, Rich, Managed    bool
+	Packs                    int
+	Brand, Tax, Media        *int64
+	Categories               []int64
+
+	Key      *string
+	Gallery  []string
+	Variants map[string]Amount
 }
+
+// Previously saved previews and restore points stored a single Category.
+func (s *State) UnmarshalJSON(data []byte) error {
+	type snapshot State
+	var v struct {
+		snapshot
+		Category *int64
+	}
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	*s = State(v.snapshot)
+	s.Categories = catalog.CategorySet(s.Categories, v.Category)
+	if s.Categories == nil {
+		s.Categories = []int64{}
+	}
+	return nil
+}
+
 type Link struct {
 	ProductID int64             `json:"product_id"`
 	Baseline  db.JSON[State]    `json:"baseline"`
@@ -114,12 +139,19 @@ func Current(ctx context.Context, item Item, lock bool) (State, error) {
 	}
 	p, err := q.First[models.CatalogProduct](ctx)
 	if errors.Is(err, sql.ErrNoRows) {
-		return State{Gallery: []string{}, Model: item.Model, Variants: map[string]Amount{}}, nil
+		return State{Categories: []int64{}, Gallery: []string{}, Model: item.Model, Variants: map[string]Amount{}}, nil
 	}
 	if err != nil {
 		return State{}, err
 	}
-	s := State{Status: p.Status, ID: p.ID, Revision: p.Revision, Model: p.Model, Name: p.Name, Description: p.Description, Rich: p.DescriptionRich, Packs: p.Packs, Brand: p.BrandID, Category: p.CategoryID, Tax: p.TaxClassID, Media: p.MediaID, Key: p.ImageKey, Managed: p.ManageStock, Variants: map[string]Amount{}}
+	s := State{Status: p.Status, ID: p.ID, Revision: p.Revision, Model: p.Model, Name: p.Name, Description: p.Description, Rich: p.DescriptionRich, Packs: p.Packs, Brand: p.BrandID, Tax: p.TaxClassID, Media: p.MediaID, Key: p.ImageKey, Managed: p.ManageStock, Variants: map[string]Amount{}}
+	s.Categories, err = catalog.CategoryIDs(ctx, p.ID)
+	if s.Categories == nil {
+		s.Categories = []int64{}
+	}
+	if err != nil {
+		return s, err
+	}
 	vq := db.Table("catalog_variants").WhereEq("product_id", p.ID).OrderBy("id")
 	if lock {
 		vq = vq.LockForUpdate()
@@ -333,7 +365,7 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 		}
 		return ch.Before.V, "ready", "Ripristino", nil
 	}
-	b, err := Brands.WhereEq("supplier", r.Supplier).WhereEq("code", item.Brand).First[Brand](ctx)
+	b, err := BrandsWithCategories.WhereEq("supplier", r.Supplier).WhereEq("code", item.Brand).First[Brand](ctx)
 	if err != nil {
 		return before, "", "", err
 	}
@@ -441,7 +473,7 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 			return problem("Prodotto non collegato")
 		}
 		next.Brand = b.BrandID
-		next.Category = b.CategoryID
+		next.Categories = b.CategoryIDs.V
 		next.Tax = settings.DefaultClassID
 		if o.TaxID > 0 {
 			next.Tax = &o.TaxID

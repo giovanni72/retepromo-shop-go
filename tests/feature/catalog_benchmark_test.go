@@ -19,8 +19,9 @@ func BenchmarkPublicCatalog(b *testing.B) {
 				"INSERT INTO catalog_options(id,name) VALUES (1,'Taglia')",
 				"INSERT INTO catalog_option_values(id,option_id,name,sort_order) SELECT n,1,'Taglia '||n,n FROM generate_series(1,10)n",
 				"INSERT INTO catalog_categories(id,name,slug) SELECT n, 'Categoria '||n,'cat-'||n FROM generate_series(1,20)n",
-				fmt.Sprintf(`INSERT INTO catalog_products(id,name,model,slug,category_id,tax_class_id,price_cents,stock,status,created_at,updated_at)
- SELECT n,'Prodotto '||lpad(n::text,6,'0'),'SKU-'||n,'prodotto-'||n,1+n%%20,1,1000,100,'published',now(),now() FROM generate_series(1,%d)n`, size),
+				fmt.Sprintf(`INSERT INTO catalog_products(id,name,model,slug,tax_class_id,price_cents,stock,status,created_at,updated_at)
+ SELECT n,'Prodotto '||lpad(n::text,6,'0'),'SKU-'||n,'prodotto-'||n,1,1000,100,'published',now(),now() FROM generate_series(1,%d)n`, size),
+				"INSERT INTO catalog_product_categories(product_id,category_id) SELECT id,1+id%20 FROM catalog_products",
 				"INSERT INTO catalog_product_options(product_id,option_id,position) SELECT id,1,1 FROM catalog_products",
 				`INSERT INTO catalog_variants(product_id,sku,value_ids,price_cents,stock,active,created_at,updated_at)
  SELECT id,'ART-'||id||'-'||v,jsonb_build_array(v),1000+v,100,true,now(),now() FROM catalog_products CROSS JOIN generate_series(1,10)v`,

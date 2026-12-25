@@ -35,7 +35,7 @@ export const sections: (TabItem & { fields: string[] })[] = [
             return t('Organizzazione', 'Organization');
         },
         icon: 'settings',
-        fields: ['sort_order', 'best_seller', 'promo', 'status', 'category_id', 'category_ids', 'brand_id'],
+        fields: ['sort_order', 'best_seller', 'promo', 'status', 'category_ids', 'brand_id'],
     },
     {
         id: 'image',

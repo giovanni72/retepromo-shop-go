@@ -27,9 +27,12 @@ func TestStorefrontSearchCarriesTheLiteralTermAndFiltersThroughPagination(t *tes
 	brand := add("catalog_brands", db.Values{"name": "Marca prova", "slug": "marca-prova"})
 	tax := catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT")
 	if _, err := db.Exec(ctx, `
-		INSERT INTO catalog_products (name,model,slug,category_id,brand_id,tax_class_id,price_cents,stock,status,created_at,updated_at)
-		SELECT 'Campione '||lpad(n::text,2,'0'), 'RICERCA-'||n, 'campione-ricerca-'||n, ?, ?, ?, 1200, 5, 'published', now(), now()
-		FROM generate_series(1,45) n`, child, brand, tax); err != nil {
+		INSERT INTO catalog_products (name,model,slug,brand_id,tax_class_id,price_cents,stock,status,created_at,updated_at)
+		SELECT 'Campione '||lpad(n::text,2,'0'), 'RICERCA-'||n, 'campione-ricerca-'||n, ?, ?, 1200, 5, 'published', now(), now()
+		FROM generate_series(1,45) n`, brand, tax); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_product_categories(product_id,category_id) SELECT id,? FROM catalog_products WHERE model LIKE 'RICERCA-%'`, child); err != nil {
 		t.Fatal(err)
 	}
 	const term = "Caffè & tè / 50% +"

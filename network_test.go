@@ -1201,12 +1201,17 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_25_000163_supplier_safety",
 		"2026_12_25_000164_supplier_connections",
 		"2026_12_25_000165_supplier_stock_limit",
+		"2026_12_25_000166_equal_categories",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
 DROP TRIGGER record_publication ON jobs;
 DROP FUNCTION record_queue_publication();
-DROP TABLE supplier_proposals,supplier_images,supplier_profiles,supplier_changes,supplier_values,supplier_links,supplier_products,supplier_snapshots,supplier_runs,supplier_brands,suppliers;
+ALTER TABLE catalog_products ADD COLUMN category_id bigint REFERENCES catalog_categories(id);
+UPDATE catalog_products SET category_id=(SELECT id FROM catalog_categories WHERE slug='demo-cancelleria') WHERE model='DEMO-MUG';
+DELETE FROM catalog_product_categories WHERE product_id=(SELECT id FROM catalog_products WHERE model='DEMO-MUG') AND category_id=(SELECT id FROM catalog_categories WHERE slug='demo-cancelleria');
+ALTER TABLE koala_import_requests DROP COLUMN category_ids, ADD COLUMN category_id bigint;
+DROP TABLE supplier_brand_categories,supplier_proposals,supplier_images,supplier_profiles,supplier_changes,supplier_values,supplier_links,supplier_products,supplier_snapshots,supplier_runs,supplier_brands,suppliers;
 DROP FUNCTION revise_supplier();
 DROP TABLE queue_publications;
 DROP TRIGGER reserve_slug ON catalog_products;
@@ -1340,6 +1345,11 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	updated := reports[0].Database
 	if updated.Added != len(pendingMigrations) || updated.Applied != len(migrations.All) || updated.Backup == "" || updated.Failure != "" {
 		t.Fatalf("upgrade: %+v", updated)
+	}
+	var preservedCategories int
+	check(tenant.QueryRow(ctx, `SELECT count(*) FROM catalog_product_categories pc JOIN catalog_products p ON p.id=pc.product_id JOIN catalog_categories c ON pc.category_id=c.id WHERE p.model='DEMO-MUG' AND c.slug IN ('demo-accessori','demo-cancelleria')`).Scan(&preservedCategories))
+	if preservedCategories != 2 {
+		t.Fatalf("associazioni dopo aggiornamento: %d", preservedCategories)
 	}
 	var countsMatch bool
 	check(tenant.QueryRow(ctx, "SELECT used=(SELECT count(*) FROM catalog_products) FROM shop_resource_limits WHERE resource='products'").Scan(&countsMatch))

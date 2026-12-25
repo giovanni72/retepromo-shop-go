@@ -821,5 +821,16 @@
     "Supplier brands": "Marchi fornitori",
     "Supplier links": "Collegamenti fornitori",
     "Supplier products": "Prodotti fornitori",
-    "Supplier batches": "Lotti fornitori"
+    "Supplier batches": "Lotti fornitori",
+    "Search categories": "Cerca categoria",
+    "No categories found": "Nessuna categoria trovata",
+    "At least one shared category": "Almeno una categoria in comune",
+    "A shared category or the same brand": "Una categoria in comune o lo stesso marchio",
+    "Store categories": "Categorie del negozio",
+    "Add categories and keep existing ones": "Aggiungi categorie mantenendo quelle esistenti",
+    "Categories added: :added. Already present: :existing. Skipped due to local conflicts: :skipped.": "Categorie aggiunte: :added. Già presenti: :existing. Saltate per conflitti locali: :skipped.",
+    "Central category template": "Modello categorie del centrale",
+    "Copy active categories directly from the central catalog. Conflicting branches are skipped. Local products and categories stay unchanged. The copy is independent.": "Copia le categorie attive direttamente dal centrale. I rami in conflitto vengono saltati. Prodotti e categorie locali restano invariati. La copia è indipendente.",
+    "Central category tree temporarily unavailable.": "Albero del centrale temporaneamente non disponibile.",
+    "Copy missing categories": "Copia le categorie mancanti"
 }

@@ -98,7 +98,7 @@ const columns: (DataTableColumn<Row> & { sortKey?: string })[] = [
     { key: 'name', label: tr('Product'), sortKey: 'name' },
     { key: 'model', label: tr('Model'), sortKey: 'model' },
     { key: 'has_options', label: tr('Type'), sortKey: 'type' },
-    { key: 'category', label: tr('Category'), sortKey: 'category' },
+    { key: 'category', label: tr('Categorie', 'Categories'), sortKey: 'category' },
     { key: 'brand', label: tr('Brand'), sortKey: 'brand' },
     { key: 'display_price', label: tr('Price'), align: 'right', sortKey: 'price' },
     { key: 'variant_count', label: tr('Variants'), align: 'right', sortKey: 'variants' },

@@ -94,7 +94,10 @@ func TestKoalaMySQLImportCrossesPagesAndReusesReceipts(t *testing.T) {
 	admin.PostJSON(localBrands, map[string]any{"name": "Marchio locale", "slug": "marchio-locale", "active": true}).AssertRedirectContains("/admin/catalog/references")
 	localBrand := catalogID(t, admin, "catalog_brands", "name", "Marchio locale")
 	taxClass := catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
-	selection := map[string]any{"brand_id": 1, "target_brand_id": localBrand, "tax_class_id": taxClass, "source_price_mode": "exclusive", "source_revision": brandRevision}
+	if _, err := db.Exec(admin.Context(), `INSERT INTO catalog_categories(id,name,slug) VALUES(701,'Felpe','felpe'),(702,'Sport','sport')`); err != nil {
+		t.Fatal(err)
+	}
+	selection := map[string]any{"brand_id": 1, "category_ids": []int64{701, 702}, "target_brand_id": localBrand, "tax_class_id": taxClass, "source_price_mode": "exclusive", "source_revision": brandRevision}
 	admin.PostJSON(path, selection).AssertRedirectContains(history + "/")
 	admin.PostJSON(path, selection).AssertUnprocessable()
 	first := catalogID(t, admin, "catalog_import_jobs", "source_label", "Koala · Marchio sorgente")
@@ -140,6 +143,8 @@ func TestKoalaMySQLImportCrossesPagesAndReusesReceipts(t *testing.T) {
 	admin.Get(batch).AssertProp("job.state", "completed").AssertProp("job.source_pending", false).
 		AssertProp("totals.imported", 22).AssertProp("totals.failed", 1).AssertProp("totals.pending", 0)
 	id := catalogID(t, admin, "catalog_products", "model", "K-SINGLE")
+	admin.AssertDatabaseHas("catalog_product_categories", db.Values{"product_id": id, "category_id": 701})
+	admin.AssertDatabaseHas("catalog_product_categories", db.Values{"product_id": id, "category_id": 702})
 	admin.Get(path+"/languages").AssertOK().AssertJSONPath("languages.0.code", "fr-fr")
 	textInput := map[string]any{"language": 3, "locale": "fr", "cursor": 0, "revision": 3}
 	admin.PostJSON(path+"/texts", textInput).AssertOK().AssertJSONPath("updated", 1)

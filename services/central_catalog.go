@@ -29,6 +29,26 @@ func (s *Services) CentralEnabled() bool {
 	return s.Managed && s.ModuleCentral != nil && s.Central != nil && (s.CatalogAssigned == nil || s.CatalogAssigned())
 }
 
+func (c *CentralCatalog) Categories(ctx context.Context) ([]catalog.TemplateCategory, error) {
+	if c == nil {
+		return nil, shopmodules.ErrCentral
+	}
+	if c.Upstream != nil {
+		return c.Upstream.Categories(ctx)
+	}
+	if c.remote != nil {
+		var rows []catalog.TemplateCategory
+		err := c.call(ctx, catalogRequest{Action: "categories"}, &rows)
+		return rows, err
+	}
+	if c.Context == nil {
+		return nil, shopmodules.ErrCentral
+	}
+	central, done := c.read(ctx)
+	defer done()
+	return catalog.CentralCategories(central)
+}
+
 type CentralRow struct {
 	BasisPoints int64  `json:"basis_points"`
 	ID          int64  `json:"id"`
@@ -167,7 +187,7 @@ func (c *CentralCatalog) publicPage(ctx context.Context, req catalogRequest) (Ce
  (SELECT r.basis_points FROM catalog_tax_classes c JOIN catalog_tax_rates r ON r.id=c.rate_id WHERE c.id=catalog_products.tax_class_id) AS basis_points,
  CASE WHEN media_id IS NOT NULL THEN '/admin/catalog/central/' || id || '/thumbnail' WHEN image_key LIKE 'https://%' THEN image_key ELSE '' END AS thumbnail,
  COALESCE((SELECT name FROM catalog_brands WHERE id=catalog_products.brand_id),'') AS brand,
- COALESCE((SELECT name FROM catalog_categories WHERE id=catalog_products.category_id),'') AS category,
+ COALESCE((SELECT string_agg(c.name, ', ' ORDER BY lower(c.name),c.id) FROM catalog_product_categories pc JOIN catalog_categories c ON c.id=pc.category_id WHERE pc.product_id=catalog_products.id AND c.active),'') AS category,
  (SELECT count(*) FROM catalog_variants WHERE product_id=catalog_products.id AND active) AS variants`).OrderBy("id").Limit(perPage + 1).Get[CentralRow](central)
 	if err != nil {
 		return page, err

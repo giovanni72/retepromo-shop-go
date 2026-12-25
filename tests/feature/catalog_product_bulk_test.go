@@ -13,7 +13,7 @@ import (
 	"app/tests"
 )
 
-func TestBulkProductsAreAtomicAndSecondaryCategoriesRemainSearchable(t *testing.T) {
+func TestBulkProductsAreAtomicAndAllCategoriesRemainSearchable(t *testing.T) {
 	shop := tests.New(t)
 	admin := tests.AdminOnSharedDatabase(t, shop)
 	owner := admin.Create(factories.User.State(factories.Admin))
@@ -34,14 +34,14 @@ func TestBulkProductsAreAtomicAndSecondaryCategoriesRemainSearchable(t *testing.
 	b := catalogID(t, admin, "catalog_products", "slug", "incompleto")
 	const bulk = productsPath + "/bulk"
 	selection := []map[string]any{{"id": a, "revision": 0}, {"id": b, "revision": 0}}
-	admin.PutJSON(bulk, map[string]any{"products": selection, "status": "published", "category_id": primary, "confirm": true}).AssertUnprocessable()
+	admin.PutJSON(bulk, map[string]any{"products": selection, "status": "published", "category_ids": []int64{primary, primary}, "confirm": true}).AssertUnprocessable()
 	admin.AssertDatabaseHas("catalog_products", db.Values{"id": a, "status": "draft", "revision": 0})
 	admin.AssertDatabaseHas("catalog_product_categories", db.Values{"product_id": a, "category_id": extra})
 	filter := productsPath + "?q=pubblicabile"
-	admin.From(filter).PutJSON(bulk, map[string]any{"products": selection[:1], "status": "published", "category_id": primary, "confirm": true}).AssertRedirect(filter)
+	admin.From(filter).PutJSON(bulk, map[string]any{"products": selection[:1], "status": "published", "category_ids": []int64{primary, primary}, "confirm": true}).AssertRedirect(filter)
 	shop.Get("/products?category=principale").AssertProp("products.total", 1)
 	shop.Get("/products?category=aggiuntiva").AssertProp("products.total", 1)
-	admin.Get(fmt.Sprintf("%s/%d", productsPath, a)).AssertProp("categoryIds.0", extra)
+	admin.Get(fmt.Sprintf("%s/%d", productsPath, a)).AssertProp("categoryIds.0", primary).AssertProp("categoryIds.1", extra)
 	admin.PutJSON(bulk, map[string]any{"products": selection, "delete": true, "confirm": true}).AssertUnprocessable()
 	admin.AssertDatabaseHas("catalog_products", db.Values{"id": b, "status": "draft"})
 	selection[0]["revision"] = 1
@@ -112,7 +112,8 @@ func TestProductBatchPreviewPreservesSelectionAndListingContext(t *testing.T) {
 	admin.PutJSON(bulk, map[string]any{"preview": code, "status": "published", "delete": true, "confirm": true}).AssertUnprocessable()
 	admin.PutJSON(bulk, map[string]any{"preview": code, "status": "published", "confirm": true, "products": selection}).AssertUnprocessable()
 	admin.PutJSON(bulk, map[string]any{"preview": code, "status": "published", "category_id": child, "confirm": true}).AssertRedirect(filter)
-	admin.AssertDatabaseHas("catalog_products", db.Values{"id": a, "status": "published", "category_id": child, "revision": 1})
+	admin.AssertDatabaseHas("catalog_products", db.Values{"id": a, "status": "published", "revision": 1})
+	admin.AssertDatabaseHas("catalog_product_categories", db.Values{"product_id": a, "category_id": child})
 
 	old := admin.Get(combined).AssertProp("selectionError", "Il prodotto LOTTO-A è cambiato. Ricarica l’elenco.").Prop[string]("preview")
 	admin.PutJSON(bulk, map[string]any{"preview": old, "delete": true, "confirm": true}).AssertUnprocessable().
@@ -120,4 +121,55 @@ func TestProductBatchPreviewPreservesSelectionAndListingContext(t *testing.T) {
 	admin.AssertDatabaseHas("catalog_products", db.Values{"id": b, "status": "draft", "revision": 0})
 	admin.Travel(31 * time.Minute)
 	admin.Get(single).AssertRedirect(productsPath)
+}
+
+func TestEqualCategoryMemberships(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	ctx := admin.Context()
+	cats := db.Table("catalog_categories")
+	insert := func(name string) int64 {
+		id, err := cats.InsertGetID(ctx, db.Values{"name": name, "slug": name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	a, b := insert("felpe"), insert("sport")
+	product := func(slug string, ids ...int64) map[string]any {
+		data := catalogProductData(slug, slug)
+		data["category_ids"], data["status"], data["related_mode"] = ids, "published", "category"
+		data["tax_class_id"] = catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+		admin.WithoutRedirects().PostJSON(productsPath, data).AssertStatus(302)
+		return data
+	}
+	item := product("zip", b, a, b)
+	product("cappuccio", a)
+	product("polo", b)
+	id := catalogID(t, admin, "catalog_products", "slug", "zip")
+	path := fmt.Sprintf("%s/%d", productsPath, id)
+	admin.Get(path).AssertProp("categoryIds", []int64{a, b})
+	admin.Get(productsPath+"?q=zip&sort=category").AssertProp("products.data.0.category", "felpe, sport")
+	shop.Get("/products/zip").AssertProp("related.0.slug", "cappuccio").AssertProp("related.1.slug", "polo")
+	toggle := func(category int64, active bool) {
+		if _, err := cats.WhereEq("id", category).Update(ctx, db.Values{"active": active}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	toggle(a, false)
+	shop.Get("/products/zip").AssertOK().AssertProp("related.0.slug", "polo")
+	shop.Get("/products?category=sport").AssertProp("products.total", 2)
+	toggle(b, false)
+	shop.Get("/products/zip").AssertNotFound()
+	toggle(a, true)
+	shop.Get("/products/zip").AssertOK().AssertProp("related.0.slug", "cappuccio")
+	item["revision"], item["category_ids"] = 0, []int64{a, 999999}
+	admin.PutJSON(path, item).AssertUnprocessable()
+	admin.Get(path).AssertProp("categoryIds", []int64{a, b})
+	item["category_ids"] = []int64{}
+	admin.PutJSON(path, item).AssertRedirect(path)
+	admin.AssertDatabaseMissing("catalog_product_categories", db.Values{"product_id": id})
+	shop.Get("/products/zip").AssertOK().AssertProp("related", []any{})
 }

@@ -1,10 +1,12 @@
 package catalogreferences
 
 import (
+	"context"
 	"fmt"
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -12,6 +14,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"app/services"
 	"app/support/adminaccess"
 	"app/support/catalog"
 )
@@ -107,7 +110,16 @@ func (d Directory) Index(r *web.Request) *web.Response {
 		filters.Page = rows.LastPage()
 		return web.Redirect(d.path() + filters.suffix())
 	}
+	var template []catalog.TemplateCategory
+	unavailable := false
+	if d == Categories && services.From(r).Managed && adminaccess.Current(r).Has(adminaccess.CategoriesWrite) {
+		ctx, cancel := context.WithTimeout(r, 3*time.Second)
+		defer cancel()
+		template, err = services.From(r).Central.Categories(ctx)
+		unavailable = err != nil
+	}
 	return inertia.Render("Admin/Catalog/Taxonomy", inertia.Props{
+		"centralUnavailable": unavailable, "categoryTemplate": template, "copyResult": r.Session().Get("category_copy"),
 		"kind": d, "directoryPath": d.path(), "filters": filters, "querySuffix": filters.suffix(),
 		"rows": rows.Appends(filters.params()), "notice": r.Session().Get("taxonomy_notice"),
 	})

@@ -62,9 +62,12 @@ func TestSupplierDirectBrand(t *testing.T) {
 	admin.PostJSON("/admin/catalog/references/brands", map[string]any{"name": "Atlantis", "slug": "atlantis", "active": true}).AssertRedirectContains("/admin/catalog/references")
 	brand := catalogID(t, admin, "catalog_brands", "name", "Atlantis")
 	tax := catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	if _, err := db.Exec(admin.Context(), `INSERT INTO catalog_categories(id,name,slug) VALUES(701,'Felpe','felpe'),(702,'Sport','sport')`); err != nil {
+		t.Fatal(err)
+	}
 	run := func(op, state string) {
 		t.Helper()
-		admin.PostJSON(path+"/brands", map[string]any{"action": "direct", "brand": "123", "operation": op, "local": brand, "fields": []string{}, "options": map[string]any{"tax_id": tax}}).AssertRedirectContains("run=")
+		admin.PostJSON(path+"/brands", map[string]any{"action": "direct", "brand": "123", "operation": op, "category_ids": []int64{701, 702}, "local": brand, "fields": []string{}, "options": map[string]any{"tax_id": tax}}).AssertRedirectContains("run=")
 		r, e := suppliers.Runs.OrderByDesc("id").First[suppliers.Run](ctx)
 		if e != nil || r.State != state || r.Operation != op {
 			rows, _ := suppliers.Changes.WhereEq("run_id", r.ID).Select("message").Get[string](ctx)
@@ -74,6 +77,9 @@ func TestSupplierDirectBrand(t *testing.T) {
 	run("import", "partial")
 	admin.AssertDatabaseMissing("catalog_products", db.Values{"model": "CMC-BAD"})
 	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "CMC-ABC", "status": "draft", "description": "Prima"})
+	id := catalogID(t, admin, "catalog_products", "model", "CMC-ABC")
+	admin.AssertDatabaseHas("catalog_product_categories", db.Values{"product_id": id, "category_id": 701})
+	admin.AssertDatabaseHas("catalog_product_categories", db.Values{"product_id": id, "category_id": 702})
 	photo := func() int64 {
 		v, e := db.Table("catalog_products").WhereEq("model", "CMC-ABC").Value[int64](ctx, "media_id")
 		if e != nil {

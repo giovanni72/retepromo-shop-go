@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CategoryPicker from '../../../components/catalog/CategoryPicker.vue';
 import { useRegistry } from '../../../composables/storeLanguage';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCatalog.json';
@@ -90,7 +91,7 @@ const allowed = useAdminPermissions();
 const form = useForm({
     brand_id: '',
     target_brand_id: '',
-    category_id: '',
+    category_ids: [] as number[],
     tax_class_id: props.defaultTaxClass?.toString() ?? '',
     source_price_mode: '',
     source_revision: null as number | null,
@@ -133,7 +134,6 @@ function start() {
         ...data,
         brand_id: Number(data.brand_id),
         target_brand_id: Number(data.target_brand_id),
-        category_id: data.category_id ? Number(data.category_id) : null,
         tax_class_id: Number(data.tax_class_id),
     })).post(path);
 }
@@ -251,17 +251,11 @@ function start() {
                     :error="form.errors.target_brand_id"
                     required
                 />
-                <FormSelect
-                    id="koala-category"
-                    v-model="form.category_id"
-                    :label="tr('Category in the store')"
-                    :options="
-                        options(
-                            references.categories.filter((item) => item.active),
-                            tr('Nessuna categoria', 'No categories'),
-                        )
-                    "
-                    :error="form.errors.category_id"
+                <CategoryPicker
+                    :options="references.categories.filter((c) => c.active)"
+                    :label="tr('Categorie del negozio', 'Store categories')"
+                    v-model="form.category_ids"
+                    :error="form.errors.category_ids"
                 />
                 <FormSelect
                     id="koala-tax-class"

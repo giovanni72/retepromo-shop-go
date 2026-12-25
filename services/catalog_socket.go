@@ -54,7 +54,7 @@ func (s *Services) CatalogHandler(scope func(context.Context) context.Context) h
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		if !s.CentralEnabled() {
+		if !s.CentralEnabled() && !(q.Action == "categories" && s.Managed && s.Central != nil) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
@@ -62,6 +62,8 @@ func (s *Services) CatalogHandler(scope func(context.Context) context.Context) h
 		var result any
 		var err error
 		switch {
+		case q.Action == "categories":
+			result, err = s.Central.Categories(ctx)
 		case q.Action == "offers" && q.PerPage > 0 && q.PerPage <= 100 && q.After >= 0 && len(q.Search) <= 240 && (q.Status == "pending" || q.Status == "imported"):
 			result, err = s.Offers(ctx, q.Search, q.Status, q.Brand, q.After, q.PerPage)
 		case q.Action == "thumbnail" && q.ID > 0:

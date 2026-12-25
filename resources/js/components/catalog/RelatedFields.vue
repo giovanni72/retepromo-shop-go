@@ -32,9 +32,12 @@ const searched = ref(!!props.initialCandidates);
 let request: AbortController | undefined;
 const options = [
     { value: 'none', label: tr('Inactive [2]') },
-    { value: 'category', label: tr('Same primary category') },
+    { value: 'category', label: tr('Almeno una categoria in comune', 'At least one shared category') },
     { value: 'brand', label: tr('Same brand') },
-    { value: 'either', label: tr('Same primary category or same trademark') },
+    {
+        value: 'either',
+        label: tr('Una categoria in comune o lo stesso marchio', 'A shared category or the same brand'),
+    },
 ];
 onBeforeUnmount(() => request?.abort());
 
