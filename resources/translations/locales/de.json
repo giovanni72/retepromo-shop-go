@@ -5566,5 +5566,11 @@
     "suppliers.access.cleartext": "FTP nur zur Einrichtung. Für die Prüfung SFTP oder explizites FTPS verwenden.",
     "suppliers.access.saved": "Konfiguration gespeichert",
     "suppliers.access.saveFirst": "Änderungen vor der Prüfung speichern.",
-    "suppliers.access.problem": "Felder, Ziele und Zugangsdaten prüfen. Bei externen Änderungen neu laden."
+    "suppliers.access.problem": "Felder, Ziele und Zugangsdaten prüfen. Bei externen Änderungen neu laden.",
+    "suppliers.access.innova": "Innova-Preisliste hochladen, Marke zuordnen, Bestand abrufen und Vorschau prüfen.",
+    "suppliers.access.innovaFTP": "Innova FTP überträgt Zugangsdaten und Dateien unverschlüsselt. Nur mit ausdrücklicher Genehmigung verwenden.",
+    "suppliers.access.innovaFiles": "Einzelpreise und Varianten aus CSV, Farben, Beschreibungen und Bestände über FTP, Bilder aus dem Portal.",
+    "suppliers.access.innovaStock": "Leer lassen für InnovaCSV.csv per FTP.",
+    "suppliers.access.innovaBrand": "Exakte Marke aus CSV, leer für alle",
+    "suppliers.access.innovaOther": "Nur Einrichtung. Importe für Camac und Innova."
 }

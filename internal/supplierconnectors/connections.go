@@ -135,6 +135,12 @@ func Check(ctx context.Context, p Probe, policy []byte) string {
 		}
 		return "failed"
 	}
+	if p.Supplier == "innova" && p.Channel == "transfer" && p.Endpoint == InnovaFTP {
+		if _, e := download(ctx, p, "check"); e == nil {
+			return "ok"
+		}
+		return "failed"
+	}
 	if p.Channel == "portal" {
 		if !(p.Supplier == "innova" && p.Endpoint == InnovaPortal || p.Supplier == "camac" && p.Endpoint == CamacPortal) {
 			return Unavailable

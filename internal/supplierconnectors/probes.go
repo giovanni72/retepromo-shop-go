@@ -52,6 +52,9 @@ func api(ctx context.Context, p Probe) bool {
 }
 
 func portal(ctx context.Context, p Probe) bool {
+	return login(ctx, p, session("https://"+strings.Split(strings.TrimPrefix(p.Endpoint, "https://"), "/")[0]))
+}
+func login(ctx context.Context, p Probe, client *http.Client) bool {
 	user, pass := p.Credentials["portal_user"], p.Credentials["portal_password"]
 	if user == "" || pass == "" {
 		return false
@@ -61,7 +64,7 @@ func portal(ctx context.Context, p Probe) bool {
 		return false
 	}
 	origin := "https://" + start.URL.Host
-	client := session(origin)
+
 	res, e := client.Do(start)
 	if e != nil {
 		return false

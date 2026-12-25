@@ -43,6 +43,13 @@ func (c *SupplierClient) Fetch(ctx context.Context, in camac.Request) ([]byte, e
 	}
 	return c.call(ctx, "POST", "/camac", data)
 }
+func (c *SupplierClient) Innova(ctx context.Context, r sc.InnovaRequest) ([]byte, error) {
+	b, e := json.Marshal(r)
+	if e != nil {
+		return nil, e
+	}
+	return c.call(ctx, "POST", "/innova", b)
+}
 func (c *SupplierClient) Check(ctx context.Context, p sc.Probe) string {
 	data, e := json.Marshal(p)
 	if e != nil {
@@ -95,6 +102,21 @@ func ServeSuppliers(ctx context.Context, socket, token string, d Descriptor) err
 		defer cancel()
 		policy, _ := ReadPrivate(socket+".endpoints.json", 64<<10)
 		_, _ = io.WriteString(w, sc.Check(ctx, p, policy))
+	})
+	var innova sc.Innova
+	mux.HandleFunc("POST /innova", func(w http.ResponseWriter, r *http.Request) {
+		var in sc.InnovaRequest
+		if decodeJSON(r.Body, 32768, &in) != nil {
+			w.WriteHeader(400)
+			return
+		}
+		b, e := innova.Fetch(r.Context(), in)
+		if e != nil {
+			http.Error(w, "Risorsa Innova non disponibile", 422)
+			return
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		_, _ = w.Write(b)
 	})
 	mux.HandleFunc("POST /camac", func(w http.ResponseWriter, r *http.Request) {
 		var in camac.Request

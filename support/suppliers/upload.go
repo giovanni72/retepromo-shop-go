@@ -13,11 +13,11 @@ import (
 const chunkSize = 1 << 20
 
 // StartUpload is called inside the same transaction that queues the batch.
-func StartUpload(ctx context.Context, actor int64, op string, o Options, src io.Reader, size int64) (int64, error) {
+func StartUpload(ctx context.Context, supplier string, actor int64, op string, o Options, src io.Reader, size int64) (int64, error) {
 	if size <= 0 || size > 192<<20 || op == "stock" && size > camac.MaxBytes {
 		return 0, errors.New("dimensione file non valida")
 	}
-	id, err := start(ctx, actor, op, o, true, false)
+	id, err := StartFor(ctx, supplier, actor, op, o, true, false)
 	if err != nil {
 		return 0, err
 	}
@@ -85,6 +85,8 @@ func (r Run) input(ctx context.Context) (*io.SectionReader, error) {
 	var data []byte
 	if uploaded {
 		data, err = File(ctx, r.ID, "upload")
+	} else if r.Operation == "stock" && r.Supplier == "innova" {
+		data, err = InnovaFile(ctx, "stock", "")
 	} else if r.Operation == "stock" {
 		data, err = r.fetch(ctx, camac.Request{Operation: "stock"})
 	} else {

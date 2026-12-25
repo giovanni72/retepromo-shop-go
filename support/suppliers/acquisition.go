@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"app/internal/supplierconnectors/camac"
+	"app/internal/supplierconnectors/innova"
 	"app/models"
 	"app/services"
 	"app/support/adminaccess"
@@ -79,27 +80,30 @@ func Authorize(ctx context.Context, actor int64) error {
 }
 
 func Start(ctx context.Context, actor int64, op string, o Options, file []byte, auto bool) (int64, error) {
-	id, err := start(ctx, actor, op, o, len(file) > 0, auto)
+	id, err := StartFor(ctx, "camac", actor, op, o, len(file) > 0, auto)
 	if err == nil && len(file) > 0 {
 		err = saveFile(ctx, id, "upload", file)
 	}
 	return id, err
 }
-func start(ctx context.Context, actor int64, op string, o Options, uploaded, auto bool) (int64, error) {
+func StartFor(ctx context.Context, supplier string, actor int64, op string, o Options, uploaded, auto bool) (int64, error) {
 	if err := Authorize(ctx, actor); err != nil {
 		return 0, err
 	}
-	if err := Validate(op, o, uploaded, auto); err != nil {
+	if err := ValidateFor(supplier, op, o, uploaded, auto); err != nil {
 		return 0, err
 	}
-	active, err := Sources.WhereEq("id", "camac").WhereEq("active", true).Exists(ctx)
+	active, err := Sources.WhereEq("id", supplier).WhereEq("active", true).Exists(ctx)
 	if err != nil {
 		return 0, err
+	}
+	if !active && supplier == "innova" {
+		return 0, errors.New("Innova non attivo")
 	}
 	if !active {
 		return 0, errors.New("attiva Camac prima di procedere")
 	}
-	return Runs.InsertGetID(ctx, db.Values{"supplier": "camac", "actor": actor, "state": "queued", "operation": op, "options": db.NewJSON(o), "automatic": auto})
+	return Runs.InsertGetID(ctx, db.Values{"supplier": supplier, "actor": actor, "state": "queued", "operation": op, "options": db.NewJSON(o), "automatic": auto})
 }
 
 func saveFile(ctx context.Context, id int64, part string, data []byte) error {
@@ -227,6 +231,9 @@ func (r Run) acquire(ctx context.Context) error {
 			return r.progress(tx, "completed", len(rows), len(rows), "Elenco marchi aggiornato")
 		})
 	case "catalog":
+		if r.Supplier == "innova" {
+			return r.innovaCatalog(ctx)
+		}
 		return r.catalog(ctx)
 	case "stock", "prices":
 		data, err := r.input(ctx)
@@ -235,7 +242,15 @@ func (r Run) acquire(ctx context.Context) error {
 		}
 		var values map[string]int64
 		var invalid []string
-		if r.Operation == "prices" {
+		if r.Supplier == "innova" {
+			if r.Operation == "stock" {
+				values, err = innova.Stock(data, &invalid)
+			} else {
+				var c innova.Catalog
+				c, err = innova.List(data)
+				values = c.Prices
+			}
+		} else if r.Operation == "prices" {
 			values, err = camac.ReadPriceList(data)
 		} else {
 			values, err = camac.ReadStock(data, data.Size(), &invalid)
@@ -481,14 +496,27 @@ func (r Run) catalog(ctx context.Context) error {
 	})
 }
 
+func ValidateFor(supplier, op string, o Options, uploaded, auto bool) error {
+	if supplier == "innova" {
+		if op == "catalog" && uploaded && !auto {
+			return validateOptions(o)
+		}
+		if op == "brands" || op == "diagnostics" || op == "catalog" {
+			return errors.New("Operazione Innova non disponibile")
+		}
+	} else if supplier != "camac" {
+		return errors.New("Fornitore non disponibile")
+	}
+	return Validate(op, o, uploaded, auto)
+}
 func Validate(op string, o Options, uploaded, auto bool) error {
-	if o.DirectBrand != 0 || !slices.Contains([]string{"brands", "catalog", "stock", "prices", "import", "reconcile", "restore", "diagnostics", "images", "descriptions", "refresh"}, op) || o.Limit < 0 || o.Limit > 100000 || len(o.IDs) > 10000 || len(o.Query) > 150 {
+	if !slices.Contains([]string{"brands", "catalog", "stock", "prices", "import", "reconcile", "restore", "diagnostics", "images", "descriptions", "refresh"}, op) {
 		return errors.New("operazione non valida")
 	}
-	if !slices.Contains([]string{"", "linked", "new", "issues", "excluded", "modified", "missing"}, o.Filter) || uploaded && op != "stock" && op != "prices" {
+	if uploaded && op != "stock" && op != "prices" {
 		return errors.New("selezione non valida")
 	}
-	if err := ValidateFields(o.Fields); err != nil {
+	if err := validateOptions(o); err != nil {
 		return err
 	}
 	if op == "prices" && !uploaded {
@@ -535,4 +563,17 @@ func (r Run) fetchParent(ctx context.Context, code string) error {
 		}
 		return r.progress(tx, r.State, r.Cursor, r.Total, "Scheda padre verificata: "+code)
 	})
+}
+
+func validateOptions(o Options) error {
+	if o.DirectBrand != 0 || o.Limit < 0 || o.Limit > 100000 || len(o.IDs) > 10000 || len(o.Query) > 150 {
+		return errors.New("operazione non valida")
+	}
+	if !slices.Contains([]string{"", "linked", "new", "issues", "excluded", "modified", "missing"}, o.Filter) {
+		return errors.New("selezione non valida")
+	}
+	if err := ValidateFields(o.Fields); err != nil {
+		return err
+	}
+	return nil
 }

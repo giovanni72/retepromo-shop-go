@@ -23,7 +23,7 @@ func Step(ctx context.Context, id int64) (bool, error) {
 	if !slices.Contains(Pending, r.State) || r.RetryAt != nil && r.RetryAt.After(time.Now()) {
 		return false, nil
 	}
-	if r.Supplier != "camac" {
+	if r.Supplier != "camac" && r.Supplier != "innova" {
 		return false, r.progress(ctx, "failed", r.Cursor, r.Total, "Connettore non disponibile")
 	}
 	if err = Authorize(ctx, r.Actor); err != nil {
@@ -66,11 +66,14 @@ func Step(ctx context.Context, id int64) (bool, error) {
 	return true, nil
 }
 func temporary(msg string) bool {
-	return strings.Contains(msg, "risposta Camac vuota, incompleta") || strings.Contains(msg, camac.ErrConnection.Error()) || strings.Contains(msg, "Camac HTTP 429") || strings.Contains(msg, "Camac HTTP 5") || strings.Contains(msg, "modulo Fornitori non raggiungibile") || strings.Contains(msg, "risposta del modulo incompleta")
+	return strings.Contains(msg, "Risorsa Innova non disponibile") || strings.Contains(msg, "risposta Camac vuota, incompleta") || strings.Contains(msg, camac.ErrConnection.Error()) || strings.Contains(msg, "Camac HTTP 429") || strings.Contains(msg, "Camac HTTP 5") || strings.Contains(msg, "modulo Fornitori non raggiungibile") || strings.Contains(msg, "risposta del modulo incompleta")
 }
 
 func Control(ctx context.Context, id int64, command string) error {
-	r, err := Runs.WhereEq("supplier", "camac").LockForUpdate().Find[Run](ctx, id)
+	return ControlFor(ctx, "camac", id, command)
+}
+func ControlFor(ctx context.Context, supplier string, id int64, command string) error {
+	r, err := Runs.WhereEq("supplier", supplier).LockForUpdate().Find[Run](ctx, id)
 	if err != nil {
 		return err
 	}
@@ -121,6 +124,7 @@ func Control(ctx context.Context, id int64, command string) error {
 }
 
 type Profile struct {
+	Supplier   string           `json:"supplier"`
 	Suspension string           `json:"suspension"`
 	ID         int64            `json:"id"`
 	Name       string           `json:"name"`
@@ -148,7 +152,7 @@ func Schedule(ctx context.Context) error {
 	for range 20 {
 		suspended := false
 		err = db.Transaction(ctx, func(tx context.Context) error {
-			profile, err := Profiles.WhereEq("supplier", "camac").WhereRaw("frequency>0 AND next_at<=now() AND supplier IN (SELECT id FROM suppliers WHERE active)").OrderBy("next_at").LockForUpdate().First[Profile](tx)
+			profile, err := Profiles.WhereIn("supplier", []string{"camac", "innova"}).WhereRaw("frequency>0 AND next_at<=now() AND supplier IN (SELECT id FROM suppliers WHERE active)").OrderBy("next_at").LockForUpdate().First[Profile](tx)
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil
 			}
@@ -162,14 +166,14 @@ func Schedule(ctx context.Context) error {
 			if !busy {
 				reason := Authorize(tx, profile.Actor)
 				if reason == nil {
-					reason = Validate(profile.Operation, profile.Options.V, false, profile.Automatic)
+					reason = ValidateFor(profile.Supplier, profile.Operation, profile.Options.V, false, profile.Automatic)
 				}
 				if reason != nil {
 					suspended = true
 					_, err = Profiles.WhereEq("id", profile.ID).Update(tx, db.Values{"frequency": 0, "next_at": nil, "suspension": reason.Error()})
 					return err
 				}
-				id, e := Start(tx, profile.Actor, profile.Operation, profile.Options.V, nil, profile.Automatic)
+				id, e := StartFor(tx, profile.Supplier, profile.Actor, profile.Operation, profile.Options.V, false, profile.Automatic)
 				if e != nil {
 					return e
 				}

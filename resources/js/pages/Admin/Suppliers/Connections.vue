@@ -25,7 +25,7 @@ export type SupplierCard = {
     present: string[];
     checks: Record<string, { status: 'ok' | 'failed' | 'unavailable'; at: string }>;
 };
-const props = defineProps<{ cards: SupplierCard[] }>();
+const props = defineProps<{ initialId: string; cards: SupplierCard[] }>();
 const defaults: Record<string, string> = {
     camac: 'https://action-wear.com/customer/account/login/',
     innova: 'https://www.innovativewear.com/users/sign_in',
@@ -53,11 +53,12 @@ const options = computed(() => [
     ...['camac', 'innova'].filter((id) => !props.cards.some((c) => c.id === id)).map((id) => fresh(id)),
     fresh(),
 ]);
-const initial = props.cards.find((c) => c.id === 'camac') ?? fresh('camac');
+const initial = props.cards.find((c) => c.id === props.initialId) ?? fresh(props.initialId);
 const item = ref(copy(initial));
 const preset = ref(true);
 const portalURL = computed(() => (Object.hasOwn(defaults, item.value.id) ? defaults[item.value.id] : ''));
 
+const innova = computed(() => item.value.id === 'innova');
 const camac = computed(() => item.value.id === 'camac');
 const cfg = computed(() => item.value.config);
 const fileVersion = ref(0);
@@ -93,7 +94,9 @@ const names: Record<string, string> = {
     passphrase: tr('supplier.access.phrase'),
 };
 const fields = computed<Record<string, string[]>>(() => ({
-    api: camac.value ? ['catalog', 'stock'] : ['catalog', 'stock', 'prices', 'api_user', 'api_password'],
+    ...(innova.value
+        ? {}
+        : { api: camac.value ? ['catalog', 'stock'] : ['catalog', 'stock', 'prices', 'api_user', 'api_password'] }),
     portal: ['portal_user', 'portal_password', 'customer', 'company'],
     ...(!camac.value ? { transfer: ['transfer_user', 'transfer_password', 'private_key', 'passphrase'] } : {}),
 }));
@@ -141,7 +144,9 @@ function updateSource(key: string, index: number, event: Event) {
 function checks(group: string) {
     if (group === 'api') return camac.value ? ['api', 'stock'] : cfg.value.api ? ['api', 'stock', 'prices'] : [];
     if (group === 'portal') return cfg.value.portal && (camac.value || item.value.id === 'innova') ? ['portal'] : [];
-    return ['sftp', 'ftps'].includes(cfg.value.protocol) ? ['transfer'] : [];
+    return (innova.value && cfg.value.protocol === 'ftp') || ['sftp', 'ftps'].includes(cfg.value.protocol)
+        ? ['transfer']
+        : [];
 }
 async function loadKey(event: Event) {
     const input = event.target as HTMLInputElement;
@@ -248,8 +253,8 @@ function submit(channel = '') {
         >
             <fieldset :disabled="busy" class="grid min-w-0 gap-4">
                 <Card :title="item.name || tr('supplier.access.new')">
-                    <p v-if="!camac" class="mb-4 rounded-lg bg-amber-50 p-3 text-amber-900">
-                        {{ tr('supplier.access.future') }}
+                    <p v-if="!camac && !innova" class="mb-4 rounded-lg bg-amber-50 p-3 text-amber-900">
+                        {{ tr('supplier.access.innovaOther') }}
                     </p>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <label
@@ -322,7 +327,24 @@ function submit(channel = '') {
                             >
                         </template>
                         <template v-if="group === 'transfer'">
-                            <label
+                            <template v-if="innova"
+                                ><label
+                                    >FTP<select
+                                        v-model="cfg.protocol"
+                                        @change="
+                                            cfg.host = cfg.protocol ? 'ftp.innovaspa.it' : '';
+                                            protocol();
+                                        "
+                                    >
+                                        <option value="">—</option>
+                                        <option value="ftp">ftp.innovaspa.it · 21</option>
+                                    </select></label
+                                >
+                                <p v-if="cfg.protocol" class="text-amber-900">
+                                    {{ tr('supplier.access.innovaFTP') }}
+                                </p></template
+                            >
+                            <label v-else
                                 >FTP / FTPS / SFTP<select v-model="cfg.protocol" @change="protocol">
                                     <option value="">—</option>
                                     <option v-for="p in ['sftp', 'ftps', 'ftp']" :key="p" :value="p">
@@ -330,7 +352,7 @@ function submit(channel = '') {
                                     </option>
                                 </select></label
                             >
-                            <template v-if="cfg.protocol">
+                            <template v-if="cfg.protocol && !innova">
                                 <label>Host<input v-model="cfg.host" required /></label
                                 ><label
                                     >{{ tr('supplier.access.port')
@@ -403,6 +425,7 @@ function submit(channel = '') {
                 </Card>
                 <Card :title="tr('supplier.access.sources')">
                     <p v-if="camac">{{ tr('supplier.access.latest') }}</p>
+                    <p v-else-if="innova">{{ tr('supplier.access.innovaFiles') }}</p>
                     <template v-else>
                         <div
                             v-for="(title, k) in datasets"

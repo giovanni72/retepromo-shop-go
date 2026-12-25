@@ -5566,5 +5566,11 @@
     "suppliers.access.cleartext": "FTP simple solo para configurar. Verifica con SFTP o FTPS explícito.",
     "suppliers.access.saved": "Configuración guardada",
     "suppliers.access.saveFirst": "Guarda antes de verificar los accesos.",
-    "suppliers.access.problem": "Comprueba campos, destinos y credenciales. Recarga si otro administrador ha hecho cambios."
+    "suppliers.access.problem": "Comprueba campos, destinos y credenciales. Recarga si otro administrador ha hecho cambios.",
+    "suppliers.access.innova": "Carga la tarifa Innova, vincula la marca, consulta el stock y revisa la vista previa.",
+    "suppliers.access.innovaFTP": "El FTP de Innova envía credenciales y archivos sin cifrar. Requiere autorización explícita.",
+    "suppliers.access.innovaFiles": "Precios y variantes del CSV, colores, descripciones y stock por FTP, imágenes del portal.",
+    "suppliers.access.innovaStock": "Deja vacío para descargar InnovaCSV.csv por FTP.",
+    "suppliers.access.innovaBrand": "Marca exacta del CSV, vacío para todas",
+    "suppliers.access.innovaOther": "Solo configuración. Importaciones para Camac e Innova."
 }

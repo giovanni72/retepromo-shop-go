@@ -728,8 +728,8 @@ e registrano le sospensioni dei profili. Se un file annullato aveva già
 sovrascritto un valore, occorre riacquisire quel dato.
 
 ```sh
-go build -trimpath -ldflags '-X main.version=1.1.0' -o /percorso/suppliers ./modules/suppliers
-shop-module pack --id suppliers --version 1.1.0 --executable /percorso/suppliers --output suppliers.rpmodule
+go build -trimpath -ldflags '-X main.version=1.2.0' -o /percorso/suppliers ./modules/suppliers
+shop-module pack --id suppliers --version 1.2.0 --executable /percorso/suppliers --output suppliers.rpmodule
 shop-module verify --artifact suppliers.rpmodule
 shop-module install --root /percorso/moduli --artifact suppliers.rpmodule --expect IMPRONTA_MANIFEST
 ```
@@ -755,8 +755,8 @@ centrale. Se mancano, configura come segue.
    primo lotto esca dalla coda nel registro di **Fornitori**.
 
 In **Fornitori → Configurazione** seleziona Camac, Innovative Wear o un nuovo
-fornitore con codice univoco. Le altre schede del pannello, i lotti e le
-pianificazioni operano ancora su Camac. Per gli altri fornitori le preferenze
+fornitore con codice univoco. Cataloghi, lotti e profili di Camac e
+Innova sono separati. Scegli il fornitore in alto prima di avviare operazioni. Per gli altri fornitori le preferenze
 di fonte principale e integrativa descrivono i dati da acquisire quando
 sarà installato il relativo importatore. La sola configurazione non crea lotti.
 
@@ -794,8 +794,43 @@ Per le API scegli una risorsa protetta in lettura che risponde 2xx solo
 dopo autenticazione, senza HTML o reindirizzamenti. Il token Bearer ha
 priorità sulle credenziali Basic. Per SFTP serve l’impronta SHA256 del
 server e la chiave privata ha precedenza sulla password. Per FTPS esplicito
-usa `ftps://files.example.org:21`. FTP in chiaro è solo anagrafico.
+usa `ftps://files.example.org:21`. FTP in chiaro è solo anagrafico
+tranne per il connettore Innova descritto di seguito.
 Gli altri portali richiedono un adattatore per la procedura di login.
+
+##### Innova (Innovative Wear)
+
+1. In **Innova → Configurazione** registra separatamente le credenziali
+   del portale HTTPS e quelle FTP. Il connettore supporta esclusivamente
+   il server FTP passivo `ftp.innovaspa.it:21` per i tre file del fornitore.
+   **FTP trasmette password e dati in chiaro**. Attivalo soltanto con
+   autorizzazione esplicita. La cifratura nel database protegge i dati a riposo.
+2. In **Marchi** carica il listino CSV commerciale a sette colonne e indica
+   il marchio esatto, ad esempio Gildan. Senza filtro acquisisci tutti i marchi.
+   Il lotto registra i marchi del listino e i modelli selezionati nel catalogo
+   fornitore. Utilizza solo il prezzo unitario (scaglione 1 o campo vuoto).
+   Controlla la data del listino prima di sostituirlo. Il sistema confronta
+   gli ordini di acquisizione, non la data commerciale del file.
+3. Il modulo scarica `CaratteristicheArticoliVarianti.csv` per le descrizioni
+   e `CodiciMarcheColori.csv` per i colori. Se manca una corrispondenza colore
+   conserva il codice. Modelli e varianti usano il prefisso `INV-`.
+4. Associa il marchio centrale. In **Giacenze** lascia il file vuoto per
+   scaricare `InnovaCSV.csv` o fornisci il CSV dello stesso formato.
+   Le colonne 1, 2, 28 e 29 identificano articolo, colore, quantità e taglia.
+   Le quantità negative valgono zero. Le righe numericamente non valide
+   e le quantità discordanti per lo stesso SKU vengono segnalate.
+   Lo stesso parser normalizza le taglie del listino e delle giacenze.
+5. In **Importazioni** scegli il marchio e prepara l’anteprima. Verifica gli
+   SKU assenti e i prezzi prima di confermare. I nuovi prodotti nascono in
+   bozza. Per i prezzi successivi usa **Prezzi** con il listino commerciale.
+6. **Immagini** recupera le foto mancanti tramite il portale, utilizzando
+   il codice articolo e gli identificativi dei colori. Il modulo riutilizza
+   la sessione per un massimo di dieci minuti con le stesse credenziali.
+   Le immagini restano opzionali nella prima importazione.
+7. La pianificazione delle giacenze richiede un profilo Innova dedicato.
+   Verifica il primo lotto e il collegamento delle varianti prima di attivarla.
+
+##### Camac
 
 Salva i token Camac, verifica la connessione,
 aggiorna e associa i marchi. I nuovi prodotti iniziano in bozza. Per i

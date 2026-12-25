@@ -11428,6 +11428,7 @@
     "support/storefront/listing.go",
     "support/suppliers/acquisition.go",
     "support/suppliers/direct.go",
+    "support/suppliers/innova.go",
     "support/suppliers/worker.go"
   ],
   "active tiers": [
@@ -12943,11 +12944,27 @@
   "suppliers.access.file": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
-  "suppliers.access.future": [
-    "resources/js/pages/Admin/Suppliers/Connections.vue"
-  ],
   "suppliers.access.hint": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.innova": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.access.innovaBrand": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.access.innovaFTP": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.innovaFiles": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.access.innovaOther": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.innovaStock": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.access.key": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"

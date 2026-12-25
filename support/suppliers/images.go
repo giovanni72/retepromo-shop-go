@@ -27,6 +27,7 @@ func (r Run) attach(ctx context.Context, item Item, next *State) error {
 		if existing, ok := seen[src]; ok {
 			return existing
 		}
+		seen[src] = nil
 		id, err := r.image(ctx, src)
 		if err != nil {
 			failure = err
@@ -74,7 +75,14 @@ func (r Run) image(ctx context.Context, src string) (int64, error) {
 	if !errors.Is(err, sql.ErrNoRows) && (err != nil || !r.direct() || r.Operation != "images") {
 		return id, err
 	}
-	data, err := r.fetch(ctx, camac.Request{Operation: "image", Path: src})
+	var data []byte
+	folderName := "Camac"
+	if r.Supplier == "innova" {
+		folderName = "Innova"
+		data, err = InnovaFile(ctx, "image", src)
+	} else {
+		data, err = r.fetch(ctx, camac.Request{Operation: "image", Path: src})
+	}
 	if err != nil {
 		return 0, err
 	}
@@ -97,10 +105,10 @@ func (r Run) image(ctx context.Context, src string) (int64, error) {
 		return 0, err
 	}
 	err = db.Transaction(ctx, func(tx context.Context) error {
-		if _, err := media.Folders.InsertOrIgnore(tx, db.Values{"parent_id": media.RootFolder, "name": "Camac"}); err != nil {
+		if _, err := media.Folders.InsertOrIgnore(tx, db.Values{"parent_id": media.RootFolder, "name": folderName}); err != nil {
 			return err
 		}
-		folder, err := media.Folders.WhereEq("parent_id", media.RootFolder).WhereRaw("lower(name)='camac'").Value[int64](tx, "id")
+		folder, err := media.Folders.WhereEq("parent_id", media.RootFolder).WhereRaw("lower(name)=lower(?)", folderName).Value[int64](tx, "id")
 		if err != nil {
 			return err
 		}

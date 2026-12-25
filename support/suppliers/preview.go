@@ -19,7 +19,8 @@ import (
 )
 
 type Item struct {
-	ID                int64 `json:"id"`
+	Supplier          string `json:"supplier"`
+	ID                int64  `json:"id"`
 	Missing, Excluded bool
 	Model             string                 `json:"model"`
 	Brand             string                 `json:"brand"`
@@ -78,8 +79,8 @@ type Change struct {
 	Message string          `json:"message"`
 }
 
-func Selection(o Options) *db.Query {
-	q := Items.WhereEq("supplier", "camac")
+func Selection(supplier string, o Options) *db.Query {
+	q := Items.WhereEq("supplier", supplier)
 	if o.Brand != "" {
 		q = q.WhereEq("brand", o.Brand)
 	}
@@ -139,15 +140,15 @@ func Current(ctx context.Context, item Item, lock bool) (State, error) {
 
 func (r Run) preview(ctx context.Context) error {
 	o := r.Options.V
-	q := Selection(o).WhereEq("excluded", false).WhereEq("missing", false).WhereRaw("data->>'Excluded'='' AND brand IN (SELECT code FROM supplier_brands WHERE supplier='camac' AND NOT excluded)")
+	q := Selection(r.Supplier, o).WhereEq("excluded", false).WhereEq("missing", false).WhereRaw("data->>'Excluded'='' AND brand IN (SELECT code FROM supplier_brands WHERE supplier=? AND NOT excluded)", r.Supplier)
 	if r.Operation == "stock" {
-		q = Selection(o).WhereEq("excluded", false).WhereRaw("brand IN (SELECT code FROM supplier_brands WHERE supplier='camac' AND NOT excluded)")
+		q = Selection(r.Supplier, o).WhereEq("excluded", false).WhereRaw("brand IN (SELECT code FROM supplier_brands WHERE supplier=? AND NOT excluded)", r.Supplier)
 	}
 	if r.Operation == "restore" {
 		q = Items.WhereEq("supplier", r.Supplier).WhereRaw("id IN (SELECT item_id FROM supplier_changes WHERE run_id=? AND state='applied')", o.Restore)
 	}
 	if r.direct() {
-		q = Selection(o).WhereEq("run_id", r.ID).WhereEq("missing", r.Operation == "outlet")
+		q = Selection(r.Supplier, o).WhereEq("run_id", r.ID).WhereEq("missing", r.Operation == "outlet")
 		if r.Operation != "import" {
 			q = q.WhereIn("model", db.Table("catalog_products").WhereEq("brand_id", o.DirectBrand).Select("model"))
 		}
@@ -505,6 +506,23 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 		}
 		return r.stockPlan(ctx, item, before, next, index)
 	}
+	if r.Supplier == "innova" && r.Operation == "import" && field("stock") {
+		check := &stockCheck{Checked: len(p.Variants), Unmatched: true}
+		for _, v := range p.Variants {
+			if index[v.SKU].Stock == nil {
+				check.Missing = append(check.Missing, v.SKU)
+			} else {
+				check.Unmatched = false
+			}
+		}
+		if check.Unmatched {
+			return problem("Nessuna giacenza Innova acquisita")
+		}
+		if len(check.Missing) > 0 {
+			warning = fmt.Sprintf("%d SKU assenti · %.100s", len(check.Missing), check.Missing[0])
+		}
+		next.StockCheck = check
+	}
 	for _, v := range p.Variants {
 		a, exists := next.Variants[v.SKU]
 		if !exists && !fresh && !field("variants") {
@@ -565,7 +583,9 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 			return problem("Nessuna foto disponibile")
 		}
 	}
-	if reflect.DeepEqual(next, before) {
+	comparable := next
+	comparable.StockCheck = before.StockCheck
+	if reflect.DeepEqual(comparable, before) {
 		return next, "unchanged", "", nil
 	}
 	next.Source = item.RunID

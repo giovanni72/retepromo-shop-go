@@ -21,7 +21,11 @@ func (j SupplierRun) Handle(ctx context.Context) error {
 	if !suppliers.Enabled(ctx) {
 		return nil
 	}
-	lock := cache.Lock("supplier:camac", 12*time.Minute)
+	supplier, err := suppliers.Runs.WhereEq("id", j.ID).Value[string](db.Writer(ctx), "supplier")
+	if err != nil {
+		return err
+	}
+	lock := cache.Lock("supplier:"+supplier, 12*time.Minute)
 	held, err := lock.Acquire(ctx)
 	if err != nil {
 		return err

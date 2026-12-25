@@ -1280,5 +1280,35 @@
         "en": "Check fields, destinations and credentials. Reload if another administrator saved changes.",
         "it": "Verifica campi, destinazioni e credenziali. Ricarica se un altro amministratore ha salvato modifiche.",
         "id": "suppliers.access.problem"
+    },
+    "supplier.access.innova": {
+        "en": "Upload the Innova price list to fetch brands and variants. Map the brand, fetch stock and preview the import.",
+        "it": "Carica il listino Innova per acquisire marchi e varianti. Associa il marchio, acquisisci le giacenze e prepara l’anteprima di importazione.",
+        "id": "suppliers.access.innova"
+    },
+    "supplier.access.innovaFTP": {
+        "en": "Innova FTP sends credentials and files without encryption. Use only with explicit permission.",
+        "it": "FTP Innova trasmette credenziali e file in chiaro. Usalo solo con autorizzazione esplicita.",
+        "id": "suppliers.access.innovaFTP"
+    },
+    "supplier.access.innovaFiles": {
+        "en": "Unit prices and variants from CSV, colours, descriptions and stock via FTP, images via the customer portal.",
+        "it": "Prezzi unitari e varianti dal CSV, colori, descrizioni e giacenze via FTP, immagini dal portale clienti.",
+        "id": "suppliers.access.innovaFiles"
+    },
+    "supplier.access.innovaStock": {
+        "en": "Leave empty to download InnovaCSV.csv via FTP.",
+        "it": "Lascia vuoto per scaricare InnovaCSV.csv via FTP.",
+        "id": "suppliers.access.innovaStock"
+    },
+    "supplier.access.innovaBrand": {
+        "en": "Exact brand from the CSV, blank for all",
+        "it": "Marchio esatto del CSV, vuoto per tutti",
+        "id": "suppliers.access.innovaBrand"
+    },
+    "supplier.access.innovaOther": {
+        "en": "Setup only. Imports are available for Camac and Innova.",
+        "it": "Solo configurazione. Importazioni disponibili per Camac e Innova.",
+        "id": "suppliers.access.innovaOther"
     }
 }

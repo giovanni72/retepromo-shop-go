@@ -27,13 +27,14 @@ func Guard(r *web.Request, next web.Next) *web.Response {
 }
 
 type filters struct {
-	Brand  string `json:"brand"`
-	Query  string `json:"q"`
-	Filter string `json:"filter"`
-	Page   int    `json:"page"`
-	Run    int64  `json:"run"`
-	Item   int64  `json:"item"`
-	Tab    string `json:"tab"`
+	Supplier string `json:"supplier"`
+	Brand    string `json:"brand"`
+	Query    string `json:"q"`
+	Filter   string `json:"filter"`
+	Page     int    `json:"page"`
+	Run      int64  `json:"run"`
+	Item     int64  `json:"item"`
+	Tab      string `json:"tab"`
 }
 type settings struct {
 	Website string `json:"website"`
@@ -55,11 +56,17 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if f.Supplier == "" {
+		f.Supplier = "camac"
+	}
+	if f.Supplier != "camac" && f.Supplier != "innova" {
+		return web.Abort(404)
+	}
 	f.Page = max(1, min(100000, f.Page))
 	if f.Tab == "" {
 		f.Tab = "overview"
 	}
-	sources, err := db.Select[source](r, "SELECT name,active,settings,catalog_secret<>'' AS catalog,stock_secret<>'' AS stock FROM suppliers WHERE id='camac'")
+	sources, err := db.Select[source](r, "SELECT name,active,settings,catalog_secret<>'' AS catalog,stock_secret<>'' AS stock FROM suppliers WHERE id=?", f.Supplier)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -67,11 +74,11 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	brands, err := s.Brands.WhereEq("supplier", "camac").OrderBy("name").Get[s.Brand](r)
+	brands, err := s.Brands.WhereEq("supplier", f.Supplier).OrderBy("name").Get[s.Brand](r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	runs, err := s.Runs.WhereEq("supplier", "camac").OrderByDesc("id").Limit(50).Get[s.Run](r)
+	runs, err := s.Runs.WhereEq("supplier", f.Supplier).OrderByDesc("id").Limit(50).Get[s.Run](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -80,7 +87,7 @@ func Index(r *web.Request) *web.Response {
 		LastSuccess *time.Time `json:"last_success" db:"last_success"`
 		LastAttempt *time.Time `json:"last_attempt" db:"last_attempt"`
 	}
-	profiles, err := s.Profiles.WhereEq("supplier", "camac").SelectRaw(`supplier_profiles.*,
+	profiles, err := s.Profiles.WhereEq("supplier", f.Supplier).SelectRaw(`supplier_profiles.*,
  (SELECT max(updated_at) FROM supplier_runs WHERE profile_id=supplier_profiles.id AND operation=supplier_profiles.operation AND state='completed') AS last_success,
  (SELECT max(created_at) FROM supplier_runs WHERE profile_id=supplier_profiles.id AND operation=supplier_profiles.operation) AS last_attempt`).OrderBy("name").Get[profileStatus](r)
 	if err != nil {
@@ -88,7 +95,7 @@ func Index(r *web.Request) *web.Response {
 	}
 	type countsData struct{ Products, Variants, Linked, Issues, Missing int64 }
 	counts := inertia.Lazy(func(ctx context.Context) (countsData, error) {
-		return db.SelectOne[countsData](ctx, `SELECT count(*) products,coalesce(sum(jsonb_array_length(nullif(data->'Variants','null'::jsonb))),0) variants,count(l.item_id) linked,count(*) FILTER (WHERE problem<>'') issues,count(*) FILTER (WHERE missing) missing FROM supplier_products p LEFT JOIN supplier_links l ON l.item_id=p.id WHERE p.supplier='camac'`)
+		return db.SelectOne[countsData](ctx, `SELECT count(*) products,coalesce(sum(jsonb_array_length(nullif(data->'Variants','null'::jsonb))),0) variants,count(l.item_id) linked,count(*) FILTER (WHERE problem<>'') issues,count(*) FILTER (WHERE missing) missing FROM supplier_products p LEFT JOIN supplier_links l ON l.item_id=p.id WHERE p.supplier=?`, f.Supplier)
 	})
 	props := inertia.Props{"sources": sources, "references": refs, "brands": brands, "runs": runs, "profiles": profiles, "counts": counts, "filters": f}
 	if f.Tab == "settings" {
@@ -99,7 +106,7 @@ func Index(r *web.Request) *web.Response {
 		props["connections"] = cards
 	}
 	if f.Tab == "catalog" {
-		q := s.Selection(s.Options{Brand: f.Brand, Query: f.Query, Filter: f.Filter})
+		q := s.Selection(f.Supplier, s.Options{Brand: f.Brand, Query: f.Query, Filter: f.Filter})
 		total, err := q.Count(r)
 		if err != nil {
 			return web.Fail(err)
@@ -123,7 +130,7 @@ func Index(r *web.Request) *web.Response {
 		props["items"], props["total"] = rows, total
 	}
 	if f.Item > 0 {
-		item, err := s.Items.WhereEq("supplier", "camac").Find[s.Item](r, f.Item)
+		item, err := s.Items.WhereEq("supplier", f.Supplier).Find[s.Item](r, f.Item)
 		if err != nil {
 			return web.Abort(404)
 		}
@@ -153,7 +160,7 @@ func Index(r *web.Request) *web.Response {
 			return web.Fail(e)
 		}
 		if len(skus) > 0 {
-			rows, e := db.Table("supplier_values").SelectRaw("sku,net,stock,coalesce(price_run,0) AS price_run,coalesce((SELECT created_at FROM supplier_runs WHERE id=price_run),now()) AS acquired").WhereEq("supplier", "camac").WhereIn("sku", skus).Get[offer](r)
+			rows, e := db.Table("supplier_values").SelectRaw("sku,net,stock,coalesce(price_run,0) AS price_run,coalesce((SELECT created_at FROM supplier_runs WHERE id=price_run),now()) AS acquired").WhereEq("supplier", f.Supplier).WhereIn("sku", skus).Get[offer](r)
 			if e != nil {
 				return web.Fail(e)
 			}
@@ -176,7 +183,7 @@ func Index(r *web.Request) *web.Response {
 		props["item"], props["local"], props["links"] = item, local, links
 	}
 	if f.Run > 0 {
-		run, err := s.Runs.WhereEq("supplier", "camac").Find[s.Run](r, f.Run)
+		run, err := s.Runs.WhereEq("supplier", f.Supplier).Find[s.Run](r, f.Run)
 		if err != nil {
 			return web.Abort(404)
 		}
@@ -212,11 +219,16 @@ func Image(r *web.Request) *web.Response {
 	if e != nil || f.Item < 1 || f.Position < 0 {
 		return web.Abort(404)
 	}
-	item, e := s.Items.WhereEq("supplier", "camac").Find[s.Item](r, f.Item)
+	item, e := s.Items.WhereIn("supplier", []string{"camac", "innova"}).Find[s.Item](r, f.Item)
 	if e != nil || f.Position >= len(item.Data.V.Images) {
 		return web.Abort(404)
 	}
-	b, e := services.From(r).Suppliers.Fetch(r, camac.Request{Operation: "image", Path: item.Data.V.Images[f.Position]})
+	var b []byte
+	if item.Supplier == "innova" {
+		b, e = s.InnovaFile(r, "image", item.Data.V.Images[f.Position])
+	} else {
+		b, e = services.From(r).Suppliers.Fetch(r, camac.Request{Operation: "image", Path: item.Data.V.Images[f.Position]})
+	}
 	if e != nil {
 		return web.Abort(502)
 	}

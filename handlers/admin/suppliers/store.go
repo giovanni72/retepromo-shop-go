@@ -21,6 +21,7 @@ import (
 const root = "/admin/suppliers"
 
 type input struct {
+	Supplier   string      `json:"supplier"`
 	From       string      `json:"from"`
 	Action     string      `json:"action"`
 	Name       string      `json:"name"`
@@ -49,11 +50,21 @@ func resource(tab string, fn action, allowed ...string) func(*web.Request) *web.
 		if err := r.BindInto(&i); err != nil {
 			return web.Fail(err)
 		}
+		if i.Supplier == "" {
+			i.Supplier = "camac"
+		}
+		if i.Supplier != "camac" && (i.Supplier != "innova" || slices.Contains([]string{"settings", "direct", "transfer", "confirm_mass"}, i.Action)) {
+			return web.Abort(404)
+		}
+		suffix := ""
+		if i.Supplier == "innova" {
+			suffix = "&supplier=innova"
+		}
 		if !slices.Contains(allowed, i.Action) {
 			return web.Invalid("action", lang.Get(r, "Check the supplier data and mappings."))
 		}
 		if i.File != nil {
-			if i.Action != "start" || i.Operation != "stock" && i.Operation != "prices" || i.File.Size <= 0 || i.File.Size > 192<<20 {
+			if i.Action != "start" || i.Operation != "stock" && i.Operation != "prices" && !(i.Supplier == "innova" && i.Operation == "catalog") || i.File.Size <= 0 || i.File.Size > 192<<20 {
 				return web.Invalid("action", lang.Get(r, "Invalid or oversized supplier file."))
 			}
 		}
@@ -85,9 +96,9 @@ func resource(tab string, fn action, allowed ...string) func(*web.Request) *web.
 					return web.Invalid("action", lang.Get(r, "The batch was saved. The scheduler will resume the queue."))
 				}
 			}
-			return web.Redirect(fmt.Sprintf("%s?tab=history&run=%d", root, id))
+			return web.Redirect(fmt.Sprintf("%s?tab=history&run=%d", root, id) + suffix)
 		}
-		return web.Redirect(root + "?tab=" + tab)
+		return web.Redirect(root + "?tab=" + tab + suffix)
 	}
 }
 
@@ -110,7 +121,7 @@ func saveSettings(ctx context.Context, i input, actor int64) (int64, error) {
 func saveBrand(ctx context.Context, i input, actor int64) (int64, error) {
 	var id int64
 	var err error
-	_, err = s.Brands.WhereEq("supplier", "camac").WhereEq("code", i.Brand).Update(ctx, db.Values{"brand_id": i.Local, "category_id": i.Category, "excluded": i.Excluded, "rules": db.NewJSON(i.Fields)})
+	_, err = s.Brands.WhereEq("supplier", i.Supplier).WhereEq("code", i.Brand).Update(ctx, db.Values{"brand_id": i.Local, "category_id": i.Category, "excluded": i.Excluded, "rules": db.NewJSON(i.Fields)})
 	if err == nil && i.Action == "direct" {
 		id, err = s.StartBrand(ctx, actor, i.Operation, i.Brand, i.Options.TaxID)
 	}
@@ -121,16 +132,16 @@ func saveBrand(ctx context.Context, i input, actor int64) (int64, error) {
 func saveProfile(ctx context.Context, i input, actor int64) (int64, error) {
 	var err error
 	if i.Action == "delete" {
-		_, err = s.Profiles.WhereEq("supplier", "camac").WhereEq("id", i.ID).Delete(ctx)
+		_, err = s.Profiles.WhereEq("supplier", i.Supplier).WhereEq("id", i.ID).Delete(ctx)
 		return 0, err
 	}
 	if i.Name == "" || len(i.Name) > 100 || i.Frequency < 0 || i.Frequency > 525600 || i.Frequency > 0 && i.Frequency < 15 || i.Options.Force || i.Operation == "restore" || i.Operation == "prices" || i.Operation == "reconcile" {
 		return 0, errors.New("profilo o frequenza non validi")
 	}
-	if e := s.Validate(i.Operation, i.Options, false, i.Automatic); e != nil {
+	if e := s.ValidateFor(i.Supplier, i.Operation, i.Options, false, i.Automatic); e != nil {
 		return 0, e
 	}
-	_, err = s.Profiles.Upsert(ctx, []db.Values{{"name": i.Name, "suspension": "", "supplier": "camac", "actor": actor, "operation": i.Operation, "options": db.NewJSON(i.Options), "frequency": i.Frequency, "next_at": time.Now().Add(time.Duration(i.Frequency) * time.Minute), "automatic": i.Automatic}}, []string{"supplier", "name"}, []string{"actor", "operation", "options", "frequency", "automatic", "next_at", "suspension"})
+	_, err = s.Profiles.Upsert(ctx, []db.Values{{"name": i.Name, "suspension": "", "supplier": i.Supplier, "actor": actor, "operation": i.Operation, "options": db.NewJSON(i.Options), "frequency": i.Frequency, "next_at": time.Now().Add(time.Duration(i.Frequency) * time.Minute), "automatic": i.Automatic}}, []string{"supplier", "name"}, []string{"actor", "operation", "options", "frequency", "automatic", "next_at", "suspension"})
 
 	return 0, err
 }
@@ -138,22 +149,22 @@ func saveProfile(ctx context.Context, i input, actor int64) (int64, error) {
 func saveProduct(ctx context.Context, i input, actor int64) (int64, error) {
 	var err error
 	if i.Action == "protect" {
-		_, err = s.Links.WhereRaw("item_id IN (SELECT id FROM supplier_products WHERE supplier='camac')").WhereEq("item_id", i.ID).Update(ctx, db.Values{"protected": db.NewJSON(i.Fields)})
+		_, err = s.Links.WhereRaw("item_id IN (SELECT id FROM supplier_products WHERE supplier=?)", i.Supplier).WhereEq("item_id", i.ID).Update(ctx, db.Values{"protected": db.NewJSON(i.Fields)})
 	} else {
-		_, err = s.Items.WhereEq("supplier", "camac").WhereEq("id", i.ID).Update(ctx, db.Values{"excluded": i.Excluded})
+		_, err = s.Items.WhereEq("supplier", i.Supplier).WhereEq("id", i.ID).Update(ctx, db.Values{"excluded": i.Excluded})
 	}
 	return 0, err
 }
 
 func controlBatch(ctx context.Context, i input, actor int64) (int64, error) {
-	return i.ID, s.Control(ctx, i.ID, i.Action)
+	return i.ID, s.ControlFor(ctx, i.Supplier, i.ID, i.Action)
 }
 
 func startBatch(ctx context.Context, i input, actor int64) (int64, error) {
-	if _, e := s.Sources.WhereEq("id", "camac").LockForUpdate().Value[string](ctx, "id"); e != nil {
+	if _, e := s.Sources.WhereEq("id", i.Supplier).LockForUpdate().Value[string](ctx, "id"); e != nil {
 		return 0, errors.New("configura Camac prima di procedere")
 	}
-	busy, e := s.Runs.WhereEq("supplier", "camac").WhereEq("operation", i.Operation).WhereIn("state", s.Pending).WhereRaw("options=?::jsonb", db.NewJSON(i.Options)).Exists(ctx)
+	busy, e := s.Runs.WhereEq("supplier", i.Supplier).WhereEq("operation", i.Operation).WhereIn("state", s.Pending).WhereRaw("options=?::jsonb", db.NewJSON(i.Options)).Exists(ctx)
 	if e != nil {
 		return 0, e
 	}
@@ -166,9 +177,9 @@ func startBatch(ctx context.Context, i input, actor int64) (int64, error) {
 			return 0, e
 		}
 		defer f.Close()
-		return s.StartUpload(ctx, actor, i.Operation, i.Options, f, i.File.Size)
+		return s.StartUpload(ctx, i.Supplier, actor, i.Operation, i.Options, f, i.File.Size)
 	}
-	return s.Start(ctx, actor, i.Operation, i.Options, nil, false)
+	return s.StartFor(ctx, i.Supplier, actor, i.Operation, i.Options, false, false)
 }
 func transferBrand(ctx context.Context, i input, _ int64) (int64, error) {
 	return 0, s.TransferBrand(ctx, i.ID, i.From, i.Brand)

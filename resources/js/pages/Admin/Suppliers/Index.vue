@@ -102,7 +102,7 @@ const props = defineProps<{
     sources: Source[];
     connections?: SupplierCard[];
     brands: Brand[];
-    filters: { brand: string; q: string; filter: string; tab: string; page: number };
+    filters: { supplier: string; brand: string; q: string; filter: string; tab: string; page: number };
     references: CatalogReferences;
     counts: { Products: number; Linked: number; Issues: number; Variants: number; Missing: number };
     runs: Run[];
@@ -140,6 +140,10 @@ function message(text: string) {
         .join(' · ');
 }
 const path = '/admin/suppliers';
+const innova = computed(() => props.filters.supplier === 'innova');
+const section = computed(() => path + '?supplier=' + props.filters.supplier + '&tab=');
+const listBrand = ref('');
+
 const tabs: Record<string, string> = {
     overview: tr('Overview'),
     settings: tr('supplier.Configuration'),
@@ -198,7 +202,7 @@ const brand = ref(props.filters.brand);
 const selected = ref<number[]>([]);
 const protectedFields = ref(props.links?.[0]?.protected ?? []);
 const operation = ref(['stock', 'prices', 'images'].includes(tab.value) ? tab.value : 'import');
-const selectedFields = ref(Object.keys(fields));
+const selectedFields = ref(Object.keys(fields).filter((k) => !innova.value || k !== 'images'));
 const lastTax = props.runs.find(
     (r) =>
         r.operation === 'import' &&
@@ -243,10 +247,13 @@ const destinations: Record<string, string> = {
 const targetBrand = ref('');
 function post(action: string, data: Record<string, unknown> = {}) {
     if (form.processing) return;
-    form.transform(() => ({ action, ...data })).post(action === 'start' ? path : path + '/' + destinations[action], {
-        preserveState: 'errors',
-        preserveScroll: false,
-    });
+    form.transform(() => ({ action, supplier: props.filters.supplier, ...data })).post(
+        action === 'start' ? path : path + '/' + destinations[action],
+        {
+            preserveState: 'errors',
+            preserveScroll: false,
+        },
+    );
 }
 function start(op: string, opts = options.value, upload: File | null = null) {
     const params =
@@ -260,10 +267,16 @@ function start(op: string, opts = options.value, upload: File | null = null) {
     post('start', { operation: op, options: params, ...(upload ? { file: upload } : {}) });
 }
 function search() {
-    router.get(path, { tab: 'catalog', q: query.value, brand: brand.value, filter: filter.value });
+    router.get(path, {
+        supplier: props.filters.supplier,
+        tab: 'catalog',
+        q: query.value,
+        brand: brand.value,
+        filter: filter.value,
+    });
 }
 function href(name: string, page = 1) {
-    const q = new URLSearchParams({ tab: name, page: String(page) });
+    const q = new URLSearchParams({ supplier: props.filters.supplier, tab: name, page: String(page) });
     if (name === 'catalog') {
         q.set('q', query.value);
         q.set('filter', filter.value);
@@ -387,14 +400,27 @@ onMounted(() => {
 onUnmounted(() => clearInterval(timer));
 </script>
 <template>
-    <Head :title="tr('supplier.Suppliers · Camac')" />
+    <Head :title="innova ? 'Innova' : tr('supplier.Suppliers · Camac')" />
     <div class="suppliers grid min-w-0 gap-5 text-sm text-zinc-800">
+        <div class="flex flex-wrap gap-2">
+            <Link
+                v-for="name in ['Camac', 'Innova']"
+                :key="name"
+                :class="name.toLowerCase() === filters.supplier ? 'primary' : 'secondary'"
+                :href="
+                    path + '?supplier=' + name.toLowerCase() + '&tab=' + (tab === 'settings' ? 'settings' : 'overview')
+                "
+                >{{ name }}</Link
+            >
+        </div>
         <PageHeader
             :title="tab === 'settings' ? tr('Fornitori', 'Suppliers') : (source?.name ?? tr('Fornitori', 'Suppliers'))"
             :description="
                 tab === 'settings'
                     ? tr('supplier.Connection and details')
-                    : tr('supplier.Central catalogue · Camac · Magento API · CMC-')
+                    : innova
+                      ? tr('supplier.access.innovaFiles')
+                      : tr('supplier.Central catalogue · Camac · Magento API · CMC-')
             "
         >
             <template v-if="tab !== 'settings'" #badges
@@ -406,14 +432,18 @@ onUnmounted(() => clearInterval(timer));
             >
             <template v-if="tab !== 'settings'" #actions
                 ><Button
-                    v-if="source?.active"
+                    v-if="source?.active && !innova"
                     variant="secondary"
                     :disabled="form.processing"
                     @click="start('diagnostics')"
                     >{{ tr('Verify connection') }}</Button
                 >
-                <Link class="primary" :href="path + '?tab=' + (source ? 'brands' : 'settings')">{{
-                    source ? tr('supplier.Import by brand') : tr('supplier.Add Camac')
+                <Link class="primary" :href="section + (source ? 'brands' : 'settings')">{{
+                    innova
+                        ? tr(source ? 'supplier.Fetch catalogue' : 'supplier.Configuration')
+                        : source
+                          ? tr('supplier.Import by brand')
+                          : tr('supplier.Add Camac')
                 }}</Link></template
             >
         </PageHeader>
@@ -421,7 +451,7 @@ onUnmounted(() => clearInterval(timer));
             <Link
                 v-for="(label, key) in tabs"
                 :key="key"
-                :href="path + '?tab=' + key"
+                :href="section + key"
                 class="border-b-2 px-3 py-2.5 font-medium"
                 :class="
                     tab === key ? 'border-mare-600 text-mare-800' : 'border-transparent text-zinc-600 hover:bg-zinc-100'
@@ -435,21 +465,28 @@ onUnmounted(() => clearInterval(timer));
             >{{ tr('supplier.Queued for over 5 minutes. Check the supplier worker and scheduler.') }}</Alert
         >
         <Alert v-for="p in profiles.filter((p) => p.suspension)" :key="p.id" tone="warning">
-            <Link :href="path + '?tab=schedule'"
+            <Link :href="section + 'schedule'"
                 >{{ p.name }} · {{ tr('supplier.Schedule suspended') }} · {{ message(p.suspension) }}</Link
             >
         </Alert>
         <Alert v-if="form.hasErrors" tone="error">
             {{ Object.values(form.errors)[0] }}
         </Alert>
-        <Connections v-if="tab === 'settings'" :cards="connections ?? []" />
+        <Connections
+            v-if="tab === 'settings'"
+            :cards="connections ?? []"
+            :initial-id="filters.supplier"
+            :key="filters.supplier"
+        />
         <Card
             v-else-if="!source"
             :title="tr('supplier.Set up your first supplier')"
             :description="
-                tr(
-                    'supplier.Connect Camac to fetch brands and products. You can also upload price lists and stock files.',
-                )
+                innova
+                    ? tr('supplier.access.innova')
+                    : tr(
+                          'supplier.Connect Camac to fetch brands and products. You can also upload price lists and stock files.',
+                      )
             "
         />
         <template v-else>
@@ -464,7 +501,7 @@ onUnmounted(() => clearInterval(timer));
                     <strong>{{ p.name }}</strong> {{ tr('supplier.· Last completed batch') }}
                     {{ p.last_success ? date(p.last_success) : tr('supplier.none') }} {{ tr('supplier.· Frequency') }}
                     {{ p.frequency }} min
-                    <Link v-if="overdue(p)" class="underline" :href="path + '?tab=history'">
+                    <Link v-if="overdue(p)" class="underline" :href="section + 'history'">
                         {{ tr('supplier.Check log') }}</Link
                     >
                 </Alert>
@@ -473,35 +510,65 @@ onUnmounted(() => clearInterval(timer));
                     :description="tr('supplier.Data stays in the supplier catalogue until you confirm changes.')"
                 >
                     <div class="flex flex-wrap gap-2">
-                        <Button variant="secondary" @click="start('brands')">{{ tr('supplier.Update brands') }}</Button
+                        <Button v-if="!innova" variant="secondary" @click="start('brands')">{{
+                            tr('supplier.Update brands')
+                        }}</Button
                         ><Link
                             v-for="key in ['brands', 'catalog', 'prices', 'stock', 'images']"
                             :key="key"
                             class="secondary"
-                            :href="path + '?tab=' + key"
+                            :href="section + key"
                             >{{ tabs[key] }}</Link
                         >
                     </div>
                 </Card></template
             >
             <Card
+                v-if="innova && tab === 'brands'"
+                :title="tr('supplier.Fetch catalogue')"
+                :description="tr('supplier.access.innova')"
+            >
+                <div class="grid gap-3 md:grid-cols-3 items-end">
+                    <label
+                        >{{ tr('supplier.CSV price list · up to 192 MB')
+                        }}<input
+                            type="file"
+                            accept=".csv"
+                            @change="file = ($event.target as HTMLInputElement).files?.[0] ?? null"
+                    /></label>
+                    <label
+                        >{{ tr('supplier.access.innovaBrand') }}<input v-model.trim="listBrand" placeholder="Gildan"
+                    /></label>
+                    <Button
+                        :disabled="!file || form.processing || !source.active"
+                        @click="start('catalog', { ...options, brand: listBrand }, file)"
+                        >{{ tr('supplier.Fetch only') }}</Button
+                    >
+                </div></Card
+            >
+            <Card
                 v-if="tab === 'brands'"
-                :title="tr('supplier.Direct import by brand')"
+                :title="innova ? tr('Brands') : tr('supplier.Direct import by brand')"
                 :description="
-                    tr(
-                        'supplier.Select a brand. Valid new products are saved as drafts. Existing products stay unchanged. See the log for rejected items.',
-                    )
+                    innova
+                        ? tr('supplier.access.innovaFiles')
+                        : tr(
+                              'supplier.Select a brand. Valid new products are saved as drafts. Existing products stay unchanged. See the log for rejected items.',
+                          )
                 "
             >
                 <template #actions
-                    ><Button variant="secondary" @click="start('brands')">{{
+                    ><Button v-if="!innova" variant="secondary" @click="start('brands')">{{
                         tr('supplier.Update brands')
                     }}</Button></template
                 >
                 <div class="flex flex-wrap gap-3">
                     <label class="grow"
                         >{{ tr('supplier.Find brand')
-                        }}<input v-model="brandSearch" type="search" :placeholder="tr('supplier.Camac name or code')"
+                        }}<input
+                            v-model="brandSearch"
+                            type="search"
+                            :placeholder="innova ? tr('Brand') : tr('supplier.Camac name or code')"
                     /></label>
                     <label
                         >{{ tr('supplier.VAT for new products')
@@ -511,7 +578,7 @@ onUnmounted(() => clearInterval(timer));
                         </select></label
                     >
                 </div>
-                <p class="text-xs text-zinc-600">
+                <p v-if="!innova" class="text-xs text-zinc-600">
                     {{
                         tr(
                             'supplier.Each action refreshes Camac first. Outlet means products no longer listed by the supplier. Mappings are saved when you start.',
@@ -522,7 +589,7 @@ onUnmounted(() => clearInterval(timer));
                     <table>
                         <thead>
                             <tr>
-                                <th>Camac</th>
+                                <th>{{ innova ? 'Innova' : 'Camac' }}</th>
                                 <th>{{ tr('supplier.Central brand') }}</th>
                                 <th>{{ tr('Category') }}</th>
                                 <th>{{ tr('supplier.Exclude') }}</th>
@@ -555,7 +622,7 @@ onUnmounted(() => clearInterval(timer));
                                     <input v-model="b.excluded" type="checkbox" :aria-label="tr('supplier.Exclude')" />
                                 </td>
                                 <td>
-                                    <div class="flex flex-wrap items-center gap-2">
+                                    <div v-if="!innova" class="flex flex-wrap items-center gap-2">
                                         <select
                                             class="min-w-52"
                                             :aria-label="tr('supplier.Operation') + ' ' + b.name"
@@ -593,7 +660,14 @@ onUnmounted(() => clearInterval(timer));
                                         <Button size="sm" variant="text" @click="mapBrand(b)">{{
                                             tr('supplier.Save mapping')
                                         }}</Button>
+                                        <Link
+                                            v-if="innova && b.brand_id && !b.excluded"
+                                            class="secondary"
+                                            :href="section + 'import&brand=' + encodeURIComponent(b.code)"
+                                            >{{ tr('supplier.Prepare preview') }}</Link
+                                        >
                                         <Button
+                                            v-if="!innova"
                                             size="sm"
                                             variant="text"
                                             :disabled="b.excluded"
@@ -639,7 +713,10 @@ onUnmounted(() => clearInterval(timer));
                                         :src="path + '/image?item=' + item.id + '&position=' + index"
                                 /></a>
                             </div>
-                            <strong>{{ tr('supplier.Camac · pack') }} {{ item.data.Packs }}</strong>
+                            <strong
+                                >{{ tr('supplier.Camac · pack').replace('Camac', innova ? 'Innova' : 'Camac') }}
+                                {{ item.data.Packs }}</strong
+                            >
                             <p class="whitespace-pre-line">{{ item.data.Description }}</p>
                         </div>
                         <div>
@@ -654,7 +731,7 @@ onUnmounted(() => clearInterval(timer));
                         </div>
                     </div>
                     <form
-                        v-if="item.Missing"
+                        v-if="item.Missing && !innova"
                         class="flex flex-wrap items-end gap-3"
                         @submit.prevent="post('transfer', { id: item.id, from: item.brand, brand: targetBrand })"
                     >
@@ -700,9 +777,15 @@ onUnmounted(() => clearInterval(timer));
                                     <th>{{ tr('Colour') }}</th>
                                     <th>{{ tr('supplier.Size') }}</th>
                                     <th>EAN</th>
-                                    <th>{{ tr('supplier.Camac net price') }}</th>
+                                    <th>
+                                        {{
+                                            tr('supplier.Camac net price').replace('Camac', innova ? 'Innova' : 'Camac')
+                                        }}
+                                    </th>
                                     <th>{{ tr('Central price') }}</th>
-                                    <th>{{ tr('supplier.Camac stock') }}</th>
+                                    <th>
+                                        {{ tr('supplier.Camac stock').replace('Camac', innova ? 'Innova' : 'Camac') }}
+                                    </th>
                                     <th>{{ tr('supplier.Central stock') }}</th>
                                 </tr>
                             </thead>
@@ -837,10 +920,14 @@ onUnmounted(() => clearInterval(timer));
                         >
                             <option
                                 v-for="(label, key) in ops"
-                                v-show="key !== 'restore'"
+                                v-show="
+                                    key !== 'restore' && !(innova && ['brands', 'catalog', 'diagnostics'].includes(key))
+                                "
                                 :key="key"
                                 :value="key"
-                                :disabled="key === 'restore'"
+                                :disabled="
+                                    key === 'restore' || (innova && ['brands', 'catalog', 'diagnostics'].includes(key))
+                                "
                             >
                                 {{ label }}
                             </option>
@@ -880,11 +967,13 @@ onUnmounted(() => clearInterval(timer));
                         >{{
                             operation === 'prices'
                                 ? tr('supplier.CSV price list · up to 192 MB')
-                                : tr('supplier.Camac ZIP · leave empty to use the API')
+                                : innova
+                                  ? tr('supplier.access.innovaStock')
+                                  : tr('supplier.Camac ZIP · leave empty to use the API')
                         }}<input
                             :key="operation"
                             type="file"
-                            :accept="operation === 'prices' ? '.csv' : '.zip'"
+                            :accept="innova || operation === 'prices' ? '.csv' : '.zip'"
                             @change="file = ($event.target as HTMLInputElement).files?.[0] ?? null"
                     /></label>
                 </div>
@@ -972,7 +1061,7 @@ onUnmounted(() => clearInterval(timer));
                 :description="status(run.state) + ' · ' + message(run.message)"
             >
                 <template #actions
-                    ><Link class="secondary" :href="path + '?tab=history'">{{
+                    ><Link class="secondary" :href="section + 'history'">{{
                         tr('supplier.All batches')
                     }}</Link></template
                 >
@@ -985,11 +1074,11 @@ onUnmounted(() => clearInterval(timer));
                     @restore="start('restore', { ...options, restore: run.id })"
                 />
                 <div class="flex gap-3 text-mare-800">
-                    <Link :href="path + '?tab=history&run=' + run.id + '&filter=error'">{{
+                    <Link :href="section + 'history&run=' + run.id + '&filter=error'">{{
                         tr('supplier.Issues only')
                     }}</Link
-                    ><Link :href="path + '?tab=history&run=' + run.id">{{ tr('supplier.All results') }}</Link
-                    ><Link :href="path + '?tab=brands'">{{ tr('supplier.Back to brands') }}</Link>
+                    ><Link :href="section + 'history&run=' + run.id">{{ tr('supplier.All results') }}</Link
+                    ><Link :href="section + 'brands'">{{ tr('supplier.Back to brands') }}</Link>
                 </div>
                 <p v-if="!total && filters.filter === 'error'">{{ tr('supplier.No issues recorded') }}</p>
                 <div v-if="total" class="grid gap-2">
@@ -1062,7 +1151,7 @@ onUnmounted(() => clearInterval(timer));
                     v-for="r in runs.filter((r) => !['stock', 'prices', 'images'].includes(tab) || r.operation === tab)"
                     :key="r.id"
                     class="grid gap-1 border-b border-zinc-100 py-2 hover:text-mare-800 sm:grid-cols-[1fr_auto]"
-                    :href="path + '?tab=history&run=' + r.id"
+                    :href="section + 'history&run=' + r.id"
                 >
                     <strong>#{{ r.id }} · {{ titleFor(r) }}</strong
                     ><span :class="['failed', 'partial'].includes(r.state) ? 'text-red-700' : 'text-mare-800'">{{
