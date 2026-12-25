@@ -10940,6 +10940,7 @@
     "resources/js/pages/Admin/Catalog/Variants.vue",
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
+    "support/suppliers/acquisition.go",
     "support/suppliers/preview.go"
   ],
   "Variants changed. Check quantities.": [
