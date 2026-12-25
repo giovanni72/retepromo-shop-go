@@ -150,6 +150,9 @@ func ShopOptions() laravel.Options {
 		props["storeBranding"] = branding
 		props["siteIcon"] = branding.Favicon
 		props["storeStyle"] = identity.Style()
+		if services.From(r).AISearch {
+			props["aiSearch"] = true
+		}
 		props["storeLocale"] = storefront.Locale(r)
 		overrides := texts.From(r)
 		props["phrases"] = texts.Overrides{"shop": overrides["shop"], "configurator": overrides["configurator"]}

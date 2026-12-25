@@ -119,6 +119,7 @@ func AdminEndpoints(route *routing.Router) {
 			route.Get("/payment-connections", paymentconnections.Index).Middleware(owner)
 			route.Post("/payment-connections", paymentconnections.Store).Middleware(owner, middleware.ThrottlePerMinute(10).WithBucket("owner-payments"))
 			route.Middleware(owner, web.MiddlewareFunc(requireNetwork)).Group(func(route *routing.Router) {
+				route.Get("/ai-lab", shops.AILab{}.Show)
 				route.Get("/plans", shops.Plans{}.Index)
 				route.Get("/plans/history", shops.PlanHistory{}.Index)
 				route.Post("/plans", shops.Plans{}.Store).Limits(web.Limits{Body: 128 << 10}).Middleware(middleware.ThrottlePerMinute(30).WithBucket("central-plans"))
@@ -145,6 +146,9 @@ func AdminEndpoints(route *routing.Router) {
 				route.Get("/shops/media-space", shops.MediaUsage{}.Index)
 				route.Get("/shops/resources", shops.ResourceUsage{}.Show).Middleware(middleware.ThrottlePerMinute(30).WithBucket("central-resources"))
 				route.Get("/shops/usage", shops.MediaUsage{}.Show).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-usage"))
+				route.Get("/shops/ai", shops.AI{}.Show)
+				route.Put("/shops/ai", shops.AI{}.Update).Limits(web.Limits{Body: 8 << 10}).Middleware(middleware.ThrottlePerMinute(6).WithBucket("central-ai"))
+				route.Post("/shops/ai/preview", shops.AIPreview{}.Store).Limits(web.Limits{Body: 8 << 10}).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-ai-preview"))
 				route.Put("/shops/ssr", shops.Rendering{}.Update).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-ssr"))
 				route.Put("/shops/storefront", shops.Storefront{}.Update).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-storefront"))
 				route.Post("/shops/health", shops.Health{}.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("central-health"))

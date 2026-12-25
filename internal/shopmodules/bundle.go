@@ -72,6 +72,7 @@ var definitions = [...]Definition{
 	{CentralCatalog, "Catalogo centrale", CatalogImport, true},
 	{PayPal, "PayPal", PaymentGateway, false},
 	{Suppliers, "Fornitori", CatalogSource, false},
+	{Assistant, "Assistente AI", Inference, true},
 }
 
 func Builtins() []Definition { return slices.Clone(definitions[:]) }

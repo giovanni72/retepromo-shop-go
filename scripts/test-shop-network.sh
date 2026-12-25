@@ -12,6 +12,10 @@ config_worker=
 worker=
 work=
 cleanup() {
+    if [[ -n ${ai_worker:-} ]]; then
+        kill "$ai_worker" 2>/dev/null || true
+        wait "$ai_worker" || true
+    fi
     if [[ -n $config_worker ]]; then
         kill "$config_worker" 2>/dev/null || true
         wait "$config_worker" 2>/dev/null || true
@@ -52,6 +56,14 @@ digest=$("$work/tool" pack --id central-catalog --version 1.1.0 --executable "$w
 "$work/tool" enable --root "$NETWORK_TEST_MODULES" --id central-catalog >/dev/null
 "$work/tool" run --root "$NETWORK_TEST_MODULES" --id central-catalog &
 catalog_worker=$!
+if [[ ${NETWORK_TEST_OMLX:-} == 1 ]]; then
+    go build -o "$work/ai" ./modules/ai-assistant
+    digest=$("$work/tool" pack --id ai-assistant --version 1.2.0 --executable "$work/ai" --output "$work/ai.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
+    "$work/tool" install --root "$NETWORK_TEST_MODULES" --artifact "$work/ai.rpmodule" --expect "$digest" >/dev/null
+    "$work/tool" enable --root "$NETWORK_TEST_MODULES" --id ai-assistant >/dev/null
+    "$work/tool" run --root "$NETWORK_TEST_MODULES" --id ai-assistant &
+    ai_worker=$!
+fi
 go build -o "$work/koala" ./modules/koala-import
 digest=$("$work/tool" pack --id koala-import --version 1.0.0 --executable "$work/koala" --output "$work/koala.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
 "$work/tool" install --root "$NETWORK_TEST_MODULES" --artifact "$work/koala.rpmodule" --expect "$digest" >/dev/null

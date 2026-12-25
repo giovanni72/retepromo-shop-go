@@ -6,6 +6,7 @@ import messagesIT from '../../../translations/ui/adminPanel.json';
 import { computed } from 'vue';
 import type { Store } from '../../composables/shopProvisioning';
 import { commercialLabel, storeIssues } from '../../composables/shopNetwork';
+import ShopAI from './ShopAI.vue';
 import ShopContract from './ShopContract.vue';
 import ShopDatabaseHistory from './ShopDatabaseHistory.vue';
 import ShopHeader from './ShopHeader.vue';
@@ -277,6 +278,13 @@ function dateTime(value?: string) {
                     >
                 </template>
             </PropertyRow>
+            <ShopAI
+                v-if="!store.removal && store.modules.includes('ai-assistant') && available.includes('ai-assistant')"
+                :key="store.reference + ':' + store.revision"
+                :store="store"
+                :open="section === 'ai'"
+                @toggle="toggle('ai')"
+            />
             <PropertyRow label="Database" :open="section === 'database'">
                 <span :class="store.database.failure && 'text-red-700'">
                     <template v-if="!store.database.failure || store.database.applied"

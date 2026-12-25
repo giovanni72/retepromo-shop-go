@@ -9,7 +9,8 @@ import ConfiguredCartButton from './ConfiguredCartButton.vue';
 import { positionImage } from './positionImages';
 import QuantityInput from './QuantityInput.vue';
 import QuantityTable from './QuantityTable.vue';
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { classicSelections, transferPrint, type AssistedReview, type ClassicQuote } from '@/types/quoteTransfer';
+import { computed, onMounted, onBeforeUnmount, shallowRef, ref, useId, watch } from 'vue';
 import type { ConfiguratorData, ProductQuote, QuoteAxis, QuoteOption, QuotePrices, QuoteVariant } from './productQuote';
 import { averageGross } from '@/types/cart';
 import PriceAmount from '@/components/PriceAmount.vue';
@@ -25,6 +26,8 @@ import { compareValues } from '@/components/catalog/sizes';
 const version = useVersion();
 
 const props = defineProps<{
+    sharedHeading?: boolean;
+    connectQuote?: (api: ClassicQuote | null) => void;
     draft?: object;
     addToDraft?: (quote: ProductQuote, attachments: Record<string, File>) => void;
     saving?: boolean;
@@ -356,6 +359,67 @@ const groupPieces = (id: number) =>
     props.variants
         .filter((v) => groupAxis.value && v.value_ids[groupAxis.value.position - 1] === id)
         .reduce((sum, v) => sum + (Number(quantities.value[v.id]) || 0), 0);
+const review = shallowRef<AssistedReview | null>(null);
+const confirmedReview = computed(() => {
+    const current = quote.value;
+    const expected = review.value;
+    if (
+        !current ||
+        !expected ||
+        current.revision !== expected.revision ||
+        current.currency !== expected.currency ||
+        current.totalGross !== expected.gross ||
+        current.prints.length !== expected.draft.prints.length
+    )
+        return null;
+    return current;
+});
+const classic: ClassicQuote = {
+    review(data) {
+        review.value = data;
+        if (data) {
+            classic.apply(data.draft);
+            retry.value++;
+        }
+    },
+    read() {
+        if (invalid.value || busy.value || failure.value || selectedPrints.value.some((p) => !p)) return null;
+        const color = colorAxis.value;
+        const first = selectedRows.value[0];
+        return {
+            amounts: Object.fromEntries(lines.value.map((l) => [l.variant_id, l.quantity])),
+            color: color ? chosenGroup.value || first?.value_ids[color.position - 1] || 0 : 0,
+            supply: mode.value === 'print' ? 'printed' : mode.value === 'neutral' ? 'plain' : '',
+            prints: selectedPrints.value.flatMap((p) => (p ? [transferPrint(p.option, p.format === 'A3')] : [])),
+            step: step.value,
+        };
+    },
+    apply(draft) {
+        const previous = step.value;
+        mode.value =
+            draft.supply === 'printed' && props.catalog.minimum !== null
+                ? 'print'
+                : draft.supply
+                  ? 'neutral'
+                  : initialMode();
+        if (colorAxis.value) chosenGroup.value = draft.color || undefined;
+        quantities.value = { ...draft.amounts };
+        selections.value = classicSelections(draft.prints);
+        const active = new Set(draft.prints.map((p) => p.id));
+        for (const id of Object.keys(files.value)) {
+            if (!active.has(Number(id))) delete files.value[Number(id)];
+        }
+        step.value = !mode.value
+            ? initialStep()
+            : mode.value === 'print' && draft.prints.length && pieces.value
+              ? previous === 'review' && draft.step === 'review'
+                  ? 'review'
+                  : 'print'
+              : 'quantity';
+    },
+};
+onMounted(() => props.connectQuote?.(classic));
+onBeforeUnmount(() => props.connectQuote?.(null));
 function restart() {
     files.value = {};
     quantities.value = {};
@@ -365,8 +429,47 @@ function restart() {
 }
 </script>
 <template>
+    <Teleport v-if="review" :to="review.host">
+        <div class="grid min-w-0 gap-3">
+            <p v-if="busy" role="status">{{ t('Updating quote…') }}</p>
+            <template v-else-if="confirmedReview">
+                <h4 v-if="uploadPositions.length" class="font-semibold">{{ t('Attach artwork') }}</h4>
+                <p v-if="uploadPositions.length" class="text-sm text-zinc-600">
+                    {{ t('PDF, PNG or JPEG. Up to 10 MB per file and 25 MB in total.') }}
+                </p>
+                <FormFile
+                    v-for="p in uploadPositions"
+                    :key="p.combination_id"
+                    v-model="files[p.combination_id]"
+                    :label="p.position + ' · ' + p.technique"
+                    :locale="locale"
+                    :required="result?.artwork_required"
+                    accept=".pdf,.png,.jpg,.jpeg"
+                />
+                <p v-if="uploadError" role="alert">{{ uploadError }}</p>
+                <ConfiguredCartButton
+                    :draft="draft"
+                    :add-to-draft="addToDraft"
+                    :saving="saving"
+                    :endpoint="endpoint"
+                    :csrf-token="csrfToken"
+                    :product-id="productId"
+                    :country="country"
+                    v-if="confirmedReview"
+                    :attachments="attachments"
+                    :missing-artwork="missingArtwork"
+                    :quote="confirmedReview"
+                    @refresh="review.refresh"
+                />
+            </template>
+            <div v-else role="alert" class="grid gap-2">
+                <p>{{ failure || t('Unable to update the quote.') }}</p>
+                <Button variant="secondary" @click="review.refresh">{{ t('Refresh quote') }}</Button>
+            </div>
+        </div>
+    </Teleport>
     <section ref="configurator" class="grid min-w-0 scroll-mt-32 gap-6" :aria-labelledby="uid + '-title'">
-        <header class="grid justify-items-center gap-2 text-center">
+        <header :class="{ 'sr-only': sharedHeading }" class="grid justify-items-center gap-2 text-center">
             <p class="text-xs font-semibold tracking-widest text-mare-600 uppercase">
                 {{ t('Instant quote') }}
             </p>

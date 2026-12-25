@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
+import quoteMessages from '../../../../translations/ui/configurator.json';
 import messagesIT from '../../../../translations/ui/shop.json';
 
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed, onMounted, shallowRef, watch } from 'vue';
+import { useRemoDock } from '../../../composables/remoDock';
+import { computed, onMounted, shallowRef, watch, watchEffect, onBeforeUnmount } from 'vue';
 import Button from '../../../components/Button.vue';
 import DocumentDownload from '../../../components/DocumentDownload.vue';
 import PurchaseQuantity from '../../../components/catalog/PurchaseQuantity.vue';
@@ -63,7 +65,7 @@ const props = defineProps<{
     unitPreview: UnitPreview | null;
     quantityPricing: boolean;
     quantityLimits: Record<number, number>;
-    configurator: unknown;
+    configurator: { minimum: number | null } | null;
     nativeQuote?: Record<string, string>;
     configuratorViews?: ModuleExtension | null;
     productExtension?: ModuleExtension | null;
@@ -81,6 +83,51 @@ const props = defineProps<{
     publicOrigin: string;
     csrfToken: string;
 }>();
+const quoteText = useInterfaceLanguage(quoteMessages, 'configurator');
+const dock = useRemoDock();
+const dual = computed(() => !!(dock.assist && dock.classic && props.variants.length));
+const quoteArea = shallowRef<HTMLElement>();
+watchEffect((cleanup) => {
+    const area = quoteArea.value;
+    if (!area || !dual.value) return;
+    const header = document.querySelector('.store-header');
+    if (!header) return;
+    const adjust = () => area.style.setProperty('--quote-top', header.getBoundingClientRect().height + 'px');
+    const observer = new ResizeObserver(adjust);
+    observer.observe(header);
+    adjust();
+    cleanup(() => observer.disconnect());
+});
+function connectQuote(api: typeof dock.classic) {
+    dock.classic = api;
+}
+function startRemo() {
+    const { name, slug, image, model } = props.product;
+    void dock.assist?.({ name, slug, image, model, brand_name: props.brand?.name ?? '' });
+}
+const host = shallowRef<HTMLElement>();
+const assisted = computed(() => !!host.value && dock.selected === props.product.slug);
+const galleryPhoto = shallowRef('');
+watchEffect(() => {
+    dock.host = host.value ?? null;
+    dock.slug = props.product.slug;
+    dock.country = props.tariff.country;
+    dock.printable = props.configurator?.minimum != null;
+});
+onBeforeUnmount(() => {
+    if (dock.host === host.value) {
+        dock.host = null;
+        dock.slug = '';
+        dock.error = '';
+        dock.country = '';
+    }
+});
+watch(
+    () => [dock.photo, assisted.value],
+    () => {
+        galleryPhoto.value = '';
+    },
+);
 const productPath = computed(() => '/products/' + encodeURIComponent(props.product.slug));
 const cartForm = useForm({
     product_id: props.product.id,
@@ -189,12 +236,14 @@ const colorNames = computed(() => {
 });
 const photos = computed(() => {
     const urls = [props.product.image, ...props.gallery];
+    if (assisted.value && dock.photo) urls.push(dock.photo);
     if (colorNames.value.size) urls.push(choicePhoto.value);
     else urls.unshift(choicePhoto.value);
     return [...new Set(urls.filter(Boolean))];
 });
 const photo = computed(
     () =>
+        (assisted.value && (galleryPhoto.value || dock.photo)) ||
         photos.value.find((url) => props.photoKeys[url] === props.selection.photo) ||
         choicePhoto.value ||
         basePhoto.value,
@@ -356,6 +405,10 @@ function photoSelection(url: string): Selection {
 function choosePhoto(event: MouseEvent, url: string) {
     if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
+    if (assisted.value) {
+        galleryPhoto.value = url;
+        return;
+    }
     if (url !== photo.value) visitSelection(photoSelection(url));
 }
 </script>
@@ -665,37 +718,131 @@ function choosePhoto(event: MouseEvent, url: string) {
         :variants="variants.length"
         @refresh="router.reload({ only: ['productExtension'] })"
     />
-    <ModuleView
+    <div
         v-if="configuratorViews && configurator"
+        ref="quoteArea"
         id="product-quote"
-        :native-html="nativeQuote?.wizard"
-        :key="product.id"
-        class="scroll-mt-32"
-        :extension="configuratorViews"
-        view="wizard"
-        :data="{
-            productId: product.id,
-            catalog: configurator,
-            endpoint: path(productPath + '/quote'),
-            csrfToken,
-            currency,
-            locale,
-            country: tariff.country,
-            axes,
-            variants,
-            firstQuantity,
-            packs,
-            selectedValues: selection.values,
-            cartQuantity: page.props.cartQuantity,
-            productName: product.name,
-            productCode: product.model,
-            productImage: photo || undefined,
-            productPhoto: photo ? photoSizes[photo] : undefined,
-        }"
-    />
-
+        class="grid min-w-0 content-start gap-3"
+        :class="{ 'dual-quote': dual }"
+        style="scroll-margin-top: var(--quote-top, 8rem)"
+    >
+        <div v-if="dual" class="quote-heading">
+            <div>
+                <p class="hidden text-xs font-semibold tracking-widest text-mare-600 uppercase sm:block">
+                    {{ quoteText('Instant quote') }}
+                </p>
+                <h2 class="store-display text-lg font-semibold tracking-tight text-zinc-950 sm:text-2xl lg:text-3xl">
+                    {{ quoteText('Build your quote') }}
+                </h2>
+            </div>
+            <div class="quote-toggle">
+                <button
+                    type="button"
+                    :aria-pressed="assisted"
+                    :disabled="dock.pending"
+                    @click="!assisted && startRemo()"
+                >
+                    ✦ {{ tr('Assisted by Remo') }}
+                </button>
+                <button
+                    type="button"
+                    :aria-pressed="!assisted"
+                    :disabled="dock.pending"
+                    @click="assisted && dock.showClassic?.()"
+                >
+                    {{ tr('Classic configurator') }}
+                </button>
+            </div>
+        </div>
+        <p v-if="dock.error" role="alert" class="text-center text-sm text-red-700">{{ dock.error }}</p>
+        <p v-else-if="dock.pending" role="status" class="text-center text-sm">{{ tr('Checking…') }}</p>
+        <div v-show="assisted" ref="host" class="min-w-0" />
+        <ModuleView
+            v-show="!assisted"
+            :native-html="nativeQuote?.wizard"
+            :key="product.id"
+            class="scroll-mt-32"
+            :extension="configuratorViews"
+            view="wizard"
+            :data="{
+                sharedHeading: dual,
+                connectQuote,
+                productId: product.id,
+                catalog: configurator,
+                endpoint: path(productPath + '/quote'),
+                csrfToken,
+                currency,
+                locale,
+                country: tariff.country,
+                axes,
+                variants,
+                firstQuantity,
+                packs,
+                selectedValues: selection.values,
+                cartQuantity: page.props.cartQuantity,
+                productName: product.name,
+                productCode: product.model,
+                productImage: photo || undefined,
+                productPhoto: photo ? photoSizes[photo] : undefined,
+            }"
+        />
+    </div>
     <section v-if="related.length" class="grid gap-3">
         <h2 class="text-xl font-semibold text-zinc-900">{{ tr('Related products') }}</h2>
         <ProductCards :cards="related" :country="tariff.country" />
     </section>
 </template>
+
+<style scoped>
+.dual-quote {
+    min-height: calc(100svh - var(--quote-top, 8rem));
+    border-top: 1px solid #e4e4e7;
+}
+.quote-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 20px 0 12px;
+    background: white;
+    position: sticky;
+    top: var(--quote-top, 8rem);
+    z-index: 10;
+}
+.quote-toggle {
+    display: flex;
+    padding: 5px;
+    border-radius: 28px;
+    background: #eef4f3;
+    color: #123e40;
+    font-size: 14px;
+    font-weight: 600;
+}
+.quote-toggle button {
+    border-radius: 24px;
+    padding: 11px 18px;
+    cursor: pointer;
+    transition: background 0.18s;
+}
+.quote-toggle button:hover {
+    background: #fff;
+}
+.quote-toggle button[aria-pressed='true'] {
+    color: white;
+    background: #0d4947;
+    box-shadow: 0 3px 7px #14453921;
+}
+@media (max-width: 800px) {
+    .quote-heading {
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px 0;
+    }
+    .quote-toggle {
+        font-size: clamp(10px, 3.2vw, 13px);
+    }
+    .quote-toggle button {
+        padding: 9px 10px;
+    }
+}
+</style>

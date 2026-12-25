@@ -136,6 +136,10 @@ type Instance struct {
 type Factory func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error)
 
 type Network struct {
+	searchDomains       []string
+	assistantDomains    []string
+	searchCache         searchCache
+	SearchClient        func(context.Context) *shopmodules.AIClient
 	cleanupWake         chan struct{}
 	SendInvitation      func(ctx context.Context, email, name, link string, handover bool) error
 	thresholds          thresholds
@@ -274,6 +278,8 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 		}
 	}
 	n := &Network{
+		assistantDomains:    env.List("SHOPS_AI_ASSISTANT_DOMAINS"),
+		searchDomains:       env.List("SHOPS_AI_SEARCH_DOMAINS"),
 		thresholds:          threshold,
 		isolate:             isolation == "linux",
 		trustedProxy:        env.String(releaseproxy.ConfigEnv) != "",
@@ -576,6 +582,10 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 			http.Error(w, message, http.StatusServiceUnavailable)
 			return
 		}
+		if r.URL.Path == "/ai-search" {
+			n.searchRequest(w, r, store, site)
+			return
+		}
 		if r.URL.Path == PaymentConnectionPath && (r.Method == http.MethodGet || r.Method == http.MethodPost) {
 			n.paymentRequest(w, r, store, site)
 			return
@@ -637,7 +647,9 @@ func (n *Network) environment(s Store) *config.Env {
 		"SHOP_BACKGROUND_POOL": strconv.Itoa(opts.BackgroundPool),
 		"CATALOG_MEDIA_ROOT":   filepath.Join(n.root, s.ID, "media"),
 		"MANAGED_SHOP":         s.ID, "SHOP_OWNER_EMAIL": s.Email,
-		"SHOP_ALLOWED_MODULES": strings.Join(effectiveModules(s), ","),
+		"SHOP_AI_ASSISTANT":    strconv.FormatBool(n.assistantEnabled(s)),
+		"SHOP_AI_SEARCH":       strconv.FormatBool(n.searchEnabled(s)),
+		"SHOP_ALLOWED_MODULES": strings.Join(difference(effectiveModules(s), []string{shopmodules.Assistant}), ","),
 		"SESSION_DRIVER":       "database", "CACHE_STORE": "database", "QUEUE_CONNECTION": "database",
 		"MAIL_MAILER": "log", "INERTIA_SSR": strconv.FormatBool(ssr), "OTEL_SDK_DISABLED": "true",
 	}

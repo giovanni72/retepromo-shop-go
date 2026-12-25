@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	neturl "net/url"
 	"os"
 	"strings"
 	"testing"
@@ -66,6 +67,57 @@ func TestPlanRegistry(t *testing.T) {
 					t.Fatal(err, ok)
 				}
 			}
+			t.Run("ai_per_store", func(t *testing.T) {
+				provision, err := neturl.Parse(url)
+				if err != nil {
+					t.Fatal(err)
+				}
+				provision.Path = "/" + db
+				network := Network{provision: provision, stores: map[string]Store{}}
+				for _, name := range []string{"a", "b", "c"} {
+					id := "shop_" + strings.Repeat(name, 24)
+					mods := []string{shopmodules.Assistant}
+					if name == "c" {
+						mods = []string{}
+					}
+					s := Store{ID: id, Domain: name + ".test", Reference: strings.Repeat(name, 32), Modules: mods, Generation: 1}
+					if _, err = pool.Exec(ctx, "INSERT INTO managed_shops(domain,id,name,email,modules) VALUES($1,$2,'test','test@example.test',$3)", s.Domain, id, mods); err != nil {
+						t.Fatal(err)
+					}
+					network.stores[s.Domain] = s
+				}
+				a, b, c := network.stores["a.test"], network.stores["b.test"], network.stores["c.test"]
+				if _, err = network.AISettings(ctx, c.Domain, c.Reference); !errors.Is(err, ErrDomain) {
+					t.Fatal("unassigned", err)
+				}
+				if _, err = network.AISettings(ctx, a.Domain, b.Reference); !errors.Is(err, ErrDomain) {
+					t.Fatal("cross store", err)
+				}
+				saved, err := network.SaveAI(ctx, a.Domain, a.Reference, AISettings{Model: shopmodules.Qwen4}, 1)
+				if err != nil || saved.Version != 1 {
+					t.Fatal(saved, err)
+				}
+				if _, err = network.SaveAI(ctx, a.Domain, a.Reference, AISettings{Model: shopmodules.Mistral}, 1); !errors.Is(err, ErrRevision) {
+					t.Fatal("stale", err)
+				}
+				if _, err = network.SaveAI(ctx, b.Domain, b.Reference, AISettings{Model: shopmodules.Mistral}, 1); err != nil {
+					t.Fatal(err)
+				}
+				if got, e := network.AISettings(ctx, a.Domain, a.Reference); e != nil || got != saved {
+					t.Fatal(got, e)
+				}
+				if _, err = network.SaveAI(ctx, c.Domain, c.Reference, AISettings{Model: shopmodules.Qwen4}, 1); !errors.Is(err, ErrDomain) {
+					t.Fatal(err)
+				}
+				if _, err = network.SaveAI(ctx, a.Domain, a.Reference, AISettings{Model: "external"}, 1); !errors.Is(err, ErrDomain) {
+					t.Fatal(err)
+				}
+				exec("UPDATE managed_shops SET modules='{}',module_revision=1 WHERE domain='a.test'")
+				if _, err = network.AISettings(ctx, a.Domain, a.Reference); err == nil {
+					t.Fatal("removed module")
+				}
+				exec("DELETE FROM managed_shops WHERE domain IN ('a.test','b.test','c.test')")
+			})
 			t.Run("delivery_replay", func(t *testing.T) {
 				shop := Store{ID: "delivery", Domain: "delivery.test", AssistedOwnerID: 42}
 				exec("INSERT INTO managed_shops(domain,id,name,email,modules,assisted_owner_id) VALUES('delivery.test','delivery','Shop','test@example.test','{}',42)")

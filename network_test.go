@@ -96,10 +96,12 @@ func TestShopNetwork(t *testing.T) {
 	env := config.NewEnv(map[string]string{
 		"APP_ENV": "production", "BCRYPT_ROUNDS": "4", "APP_URL": "http://central.test", "APP_KEY": crypt.GenerateKey(crypt.AES256CBC),
 		"DATABASE_URL": dsn, "SHOP_MODULE_ROOT": os.Getenv("NETWORK_TEST_MODULES"),
-		"RELEASE_PROXY_CONFIG": "test",
-		"SHOPS_ISOLATION":      os.Getenv("NETWORK_TEST_ISOLATION"),
-		"SHOPS_RUNTIME":        `{"*":{"ssr":false},"uno.central.test":{"pool":8,"background_pool":2}}`,
-		"SHOPS_ROOT":           t.TempDir() + "/private", "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC),
+		"RELEASE_PROXY_CONFIG":       "test",
+		"SHOPS_ISOLATION":            os.Getenv("NETWORK_TEST_ISOLATION"),
+		"SHOPS_AI_ASSISTANT_DOMAINS": "uno.central.test",
+		"SHOPS_AI_SEARCH_DOMAINS":    "uno.central.test",
+		"SHOPS_RUNTIME":              `{"*":{"ssr":false},"uno.central.test":{"pool":8,"background_pool":2}}`,
+		"SHOPS_ROOT":                 t.TempDir() + "/private", "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC),
 		"SHOPS_PROVISION_URL": provisionURL.String(), "INERTIA_SSR": "false",
 		"SESSION_DRIVER": "database", "CACHE_STORE": "database", "QUEUE_CONNECTION": "database",
 		"CATALOG_MEDIA_ROOT": t.TempDir(), "OTEL_SDK_DISABLED": "true",
@@ -229,6 +231,9 @@ func TestShopNetwork(t *testing.T) {
 		body, err := json.Marshal(data)
 		check(err)
 		r := httptest.NewRequest(method, "http://"+host+path, strings.NewReader(string(body)))
+		if path == "/ai-search" {
+			r.Header.Set("Origin", "http://"+host)
+		}
 		r.Header.Set("Sec-Fetch-Site", "same-origin")
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("Accept", "application/json")
@@ -428,6 +433,84 @@ func TestShopNetwork(t *testing.T) {
 	n.SendInvitation = capture
 	refs := map[string]string{}
 	data["modules"] = []string{}
+	if os.Getenv("NETWORK_TEST_OMLX") == "1" {
+		var created shops.ProvisionResult
+		check(json.Unmarshal([]byte(createShop()), &created))
+		store := created.Store
+		request(store.Domain, "/ai-search", nil, 404)
+		path := "/admin/shops/ai?domain=" + store.Domain + "&reference=" + store.Reference
+		request("central.test", path, nil, 404)
+		payload := map[string]any{"domain": store.Domain, "reference": store.Reference, "revision": store.Revision, "password": password, "modules": []string{shopmodules.Assistant, shopmodules.Configurator}}
+		request("central.test", "/admin/shops/modules", payload, 200)
+		var current shops.AISettings
+		check(json.Unmarshal([]byte(request("central.test", path, nil, 200)), &current))
+		if current.Model != "" {
+			t.Fatal("unexpected default", current)
+		}
+		form := map[string]any{"domain": store.Domain, "reference": store.Reference, "version": current.Version, "revision": current.Revision, "model": shopmodules.Qwen4, "password": password}
+		check(json.Unmarshal([]byte(perform("PUT", "central.test", "/admin/shops/ai", form, 200)), &current))
+		if current.Model != shopmodules.Qwen4 || current.Version != 1 {
+			t.Fatal(current)
+		}
+		perform("PUT", "central.test", "/admin/shops/ai", form, 409)
+		preview := map[string]any{"domain": store.Domain, "reference": store.Reference, "revision": current.Revision, "version": current.Version, "product": "Borraccia Alba blu da 500 ml in acciaio inox"}
+		var out shopmodules.AIOutput
+		check(json.Unmarshal([]byte(request("central.test", "/admin/shops/ai/preview", preview, 200)), &out))
+		if !strings.Contains(out.Text, "500") {
+			t.Fatal(out)
+		}
+		t.Log("oMLX", current.Model, out.Text)
+		request(store.Domain, "/ai-search", nil, 200)
+		query := map[string]any{"q": "Solo prodotti blu disponibili subito", "locale": "it"}
+		result := request(store.Domain, "/ai-search", query, 200)
+		if !strings.Contains(result, `"color":"blue"`) || !strings.Contains(result, `"available":true`) {
+			t.Fatal(result)
+		}
+		if request(store.Domain, "/ai-search", query, 200) != result {
+			t.Fatal("cache")
+		}
+		t.Log("Ricerca AI", result)
+		var database string
+		check(db.QueryRow(ctx, "SELECT id FROM managed_shops WHERE domain=$1", store.Domain).Scan(&database))
+		dest := *u
+		dest.Path = "/" + database
+		tenant, err := pgx.Connect(ctx, dest.String())
+		check(err)
+		defer tenant.Close(ctx)
+		_, err = tenant.Exec(ctx, `INSERT INTO catalog_categories(name,slug) VALUES ('Borse','borse');
+ INSERT INTO catalog_brands(name,slug) VALUES ('Alba','alba');
+ INSERT INTO catalog_products(name,model,slug,brand_id,tax_class_id,price_cents,stock,status,created_at,updated_at)
+ SELECT 'Borsa sportiva','AI-1','borsa-ai',b.id,t.id,900,5,'published',now(),now() FROM catalog_categories c,catalog_brands b,catalog_tax_classes t WHERE c.slug='borse' AND b.slug='alba' LIMIT 1; INSERT INTO catalog_product_categories(product_id,category_id) SELECT p.id,c.id FROM catalog_products p,catalog_categories c WHERE p.slug='borsa-ai' AND c.slug='borse'`)
+		check(err)
+		result = request(store.Domain, "/ai-search", map[string]any{"q": "Cerco borse Alba disponibili subito", "locale": "it"}, 200)
+		if !strings.Contains(result, `"category":"borse"`) || !strings.Contains(result, `"brand":"alba"`) {
+			t.Fatal(result)
+		}
+		t.Log("Categoria e marca", result)
+		result = request(store.Domain, "/ai-search", map[string]any{"q": "Cerco 100 borse Alba", "locale": "it", "chat": "browse"}, 200)
+		if !strings.Contains(result, `"quantity":100`) {
+			t.Fatal(result)
+		}
+		if list := request(store.Domain, "/assistant/products?category=borse", nil, 200); !strings.Contains(list, `"total":1`) {
+			t.Fatal(list)
+		}
+		request(store.Domain, "/assistant/products/borsa-ai", nil, 200)
+		result = request(store.Domain, "/ai-search", map[string]any{"q": "Ne vorrei 50 oppure 100", "locale": "it", "chat": "selected"}, 200)
+		if !strings.Contains(result, `"quantity":50`) || !strings.Contains(result, `"compare":100`) {
+			t.Fatal(result)
+		}
+
+		request(store.Domain, "/ai-search", map[string]any{"q": strings.Repeat("x", 121), "locale": "it"}, 422)
+		delete(payload, "modules")
+		payload["revision"] = current.Revision
+		payload["remove"] = []string{shopmodules.Assistant}
+		request("central.test", "/admin/shops/modules", payload, 200)
+		request("central.test", path, nil, 404)
+		request("central.test", "/admin/shops/ai/preview", preview, 404)
+		request(store.Domain, "/ai-search", query, 404)
+		request(store.Domain, "/assistant/products", nil, 404)
+		return
+	}
 	startPlan := shops.InitialPlanDrafts()["start"]
 	startID, err := n.SavePlanDraft(ctx, "start", 0, startPlan, 1)
 	check(err)

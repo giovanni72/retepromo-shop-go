@@ -7,6 +7,7 @@ export async function jsonRequest<T>(
     method: 'get' | 'post' | 'put' | 'delete' = 'get',
     data?: unknown,
     signal?: AbortSignal,
+    configuratorVersion?: string,
 ): Promise<T> {
     try {
         const response = await http.getClient().request({
@@ -14,7 +15,10 @@ export async function jsonRequest<T>(
             method,
             data,
             signal,
-            headers: { Accept: 'application/json' },
+            headers: {
+                Accept: 'application/json',
+                ...(configuratorVersion ? { 'X-Configurator-Version': configuratorVersion } : {}),
+            },
         });
         return response.data ? (JSON.parse(response.data) as T) : (undefined as T);
     } catch (error) {
@@ -37,6 +41,8 @@ export async function jsonRequest<T>(
                 if (message) throw new Error(message);
             }
         }
-        throw new Error(text('Operazione non riuscita. Riprova.', 'The operation failed. Try again.'));
+        throw new Error(text('Operazione non riuscita. Riprova.', 'The operation failed. Try again.'), {
+            cause: error instanceof HttpResponseError ? error.response.status : undefined,
+        });
     }
 }

@@ -43,7 +43,7 @@ func verifiedRuntime(ctx context.Context, site *Instance, s Store, running bool)
 		return false
 	}
 	expected := slices.DeleteFunc(slices.Clone(effectiveModules(s)), func(id string) bool {
-		return id == shopmodules.Stripe && !s.StripeConfigured || id == shopmodules.PayPal && !s.PayPalConfigured
+		return id == shopmodules.Assistant || id == shopmodules.Stripe && !s.StripeConfigured || id == shopmodules.PayPal && !s.PayPalConfigured
 	})
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -83,6 +83,11 @@ func (n *Network) checkPackages(ctx context.Context, s Store) error {
 			return ErrPlanRuntime
 		}
 		switch id {
+		case shopmodules.Assistant:
+			client, err := shopmodules.NewAIClient(n.moduleRoot, e)
+			if err != nil || client.Ready(ctx) != nil {
+				return ErrPlanRuntime
+			}
 		case shopmodules.CentralCatalog:
 			client, err := shopmodules.NewCentralClient(n.moduleRoot, e)
 			if err != nil || client.Ready(ctx) != nil {

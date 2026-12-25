@@ -61,6 +61,7 @@ func ShopBare(route *routing.Router, _ *config.Config) {
 
 func Shop(route *routing.Router, _ *config.Config) {
 	route.Get("/customer-access/{grant}", customeraccess.Show).Middleware(web.MiddlewareFunc(privateNoReferrerPage))
+	route.Post("/ai-search", products.SearchVocabulary{}.Store).Middleware(middleware.ThrottlePerMinute(12).WithBucket("ai-search"))
 	route.Post("/popup-views", popupviews.Store).Middleware(middleware.ThrottlePerMinute(60).WithBucket("popup-views"))
 	route.Get("/mockup", mockups.Show).Middleware(web.MiddlewareFunc(privateNoReferrerPage), web.MiddlewareFunc(requireConfigurator))
 	route.Get("/mockup/files/{file}", mockups.Download).Middleware(web.MiddlewareFunc(privateNoReferrerPage), web.MiddlewareFunc(requireConfigurator))
@@ -82,6 +83,8 @@ func Shop(route *routing.Router, _ *config.Config) {
 func shopPublicRoutes(route *routing.Router) {
 	route.Get("/", home.Show).Name("home")
 	route.Get("/products", products.Index)
+	route.Get("/assistant/products", products.AssistantProducts{}.Index).Middleware(web.MiddlewareFunc(privateCustomerPage), middleware.ThrottlePerMinute(40).WithBucket("assistant-catalog"))
+	route.Get("/assistant/products/{slug}", products.AssistantProducts{}.Show).Middleware(web.MiddlewareFunc(privateCustomerPage), middleware.ThrottlePerMinute(40).WithBucket("assistant-variants"))
 	route.Get("/search", products.StartSearch)
 	route.Get("/search/{term...}", products.SearchResults)
 	route.Get("/catalog", products.RedirectCatalog)

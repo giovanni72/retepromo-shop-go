@@ -50,6 +50,20 @@ const modules: Record<string, ModuleInfo> = {
         icon: 'sliders',
         tone: 'from-mare-500/5 to-mare-500/15 text-mare-800 ring-mare-600/15',
     },
+    'ai-assistant': {
+        get description() {
+            return t(
+                'Modello AI locale configurato dal centrale per ogni negozio.',
+                'Local AI model configured centrally for each store.',
+            );
+        },
+        href: '/admin/shops',
+        get action() {
+            return t('Negozi', 'Stores');
+        },
+        icon: 'sliders',
+        tone: 'from-mare-500/5 to-mare-500/15 text-mare-800 ring-mare-600/15',
+    },
     'central-catalog': {
         get description() {
             return t(

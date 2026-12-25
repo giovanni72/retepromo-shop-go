@@ -1,0 +1,226 @@
+# Modulo AI di RetePromo Go
+
+## Prima versione locale · 25 dicembre 2026
+
+Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.1.0) include un worker su socket Unix, la verifica del collegamento a oMLX e una prova di descrizione dalla configurazione del negozio. È distinto dal [laboratorio comparativo](collaudo.md). La preview 359 sulla 8000 include il modulo firmato e la ricerca nella vetrina. Il test di integrazione usa un registro temporaneo e PostgreSQL isolato sul Mac.
+
+### Configurazione dal centrale
+
+1. Installare il pacchetto con una versione della base che conosca il modulo e la migrazione del registro. Attivarlo in **Moduli**. Il supervisore gestisce il processo dedicato. Il controllo di salute verifica il processo, mentre la connessione al modello viene provata al salvataggio.
+2. In **Negozi → dettaglio del negozio locale → Gestisci moduli** assegnare **Assistente AI**. La riga compare quando il modulo è disponibile e assegnato. Il proprietario del centrale apre **Configura LLM**. Prima di salvare lo stato è **Da configurare**.
+3. Selezionare **Qwen4 · 35B** (preselezionato) oppure **Mistral · 95B**, inserire la password del centrale e scegliere **Verifica e attiva**. La prova chiede al modello una conferma sintetica. Se fallisce, il modello precedente rimane invariato. La modifica viene registrata nella cronologia del dominio.
+4. Scrivere pochi fatti sul prodotto e scegliere **Genera anteprima**. La risposta rimane nella pagina. Il server ricava il modello dalla configurazione salvata per quel dominio. Per cambiare modello ripetere la verifica. La rimozione dell'assegnazione cancella la scelta. La disattivazione globale blocca le chiamate.
+
+### Ricerca AI nella vetrina
+
+Per la prova sulla 8000 il servizio centrale usa `SHOPS_AI_SEARCH_DOMAINS=demo.localhost`. La lista è vuota per impostazione predefinita. Il servizio va riavviato se cambia la lista. Sono necessari anche il modulo abilitato, l’assegnazione al negozio locale e il modello verificato nel pannello centrale.
+
+Nell’intestazione la lente mostra **✦ AI**. Si digita direttamente la ricerca. Dopo l’invio compare un messaggio di elaborazione. I codici alfanumerici senza spazi con cifre seguono la ricerca letterale. Il modulo elabora la frase una volta, senza invocazioni a ogni tasto. Le ricerche successive usano i filtri nativi e la paginazione ordinaria. La ricerca nel pannello laterale del catalogo rimane letterale.
+
+Il negozio applica CSRF e un limite di 12 richieste al minuto. Fornisce al centrale solo il vocabolario pubblico della ricerca. Il centrale seleziona il modello dal registro del dominio, controlla il modulo prima e dopo l’inferenza e conserva per cinque minuti al massimo 512 interpretazioni in memoria, separate per negozio, versione e vocabolario. Il browser riceve filtri e nessuna credenziale. In caso di errore o timeout viene cercata la frase originale.
+
+La prima versione considera fino a 100 termini dei primi 160 titoli pubblici, fino a 50 categorie e fino a 20 marchi nominati nella frase tra i primi 1.000 attivi. Questi limiti riguardano il vocabolario fornito al modello. Il catalogo applica i filtri su tutti i prodotti pubblici. Colore e disponibilità sono controlli distinti a livello prodotto. Prezzi, quantitativi e giacenza per singola combinazione richiedono ulteriori verifiche.
+
+### Worker e verifica
+
+Il processo del modulo accetta esclusivamente Chat Completions su `http://127.0.0.1:8200/v1`. Usa il file privato `ai-assistant.settings.json` nella radice dei moduli oppure, se assente, `~/.omlx/settings.json` dell'utente che avvia il worker. Il formato richiesto è quello di oMLX con il campo `auth.api_key`. Permessi 0600. Nessuna chiave nel registro dei negozi o nel browser. Su una VM il loopback identifica la VM stessa. Prima dell'attivazione in OrbStack occorre un collegamento privato al servizio del Mac e una credenziale locale del worker. Non esporre la porta sulla rete pubblica.
+
+### Collegamento privato della preview 357
+
+Il LaunchAgent utente `it.retepromo.preview.omlx` avvia con Python 3 la copia di [orbstack-omlx.py](../../scripts/orbstack-omlx.py) installata in `~/.local/share/retepromo-omlx/bridge.py`. Il Mac deve avere una sessione utente attiva, OrbStack e oMLX avviati. Il processo apre un canale standard di input e output con `vps-node-1-centrale`. Nella VM ascolta solo su `127.0.0.1:8200` e genera al primo avvio una credenziale privata del worker. La chiave oMLX viene letta sul Mac a ogni chiamata. Le richieste sono seriali, limitate ai due modelli previsti e senza streaming. Il laboratorio comparativo sulla 8211 è indipendente.
+
+Per la diagnosi controllare sul Mac `launchctl print gui/$(id -u)/it.retepromo.preview.omlx` e nella VM `systemctl --user status retepromo-module-ai-assistant`. Dopo modifiche allo script aggiornare la copia installata e riavviare il LaunchAgent. Il controllo completo è **Genera anteprima** dal dettaglio negozio. Se oMLX è spento il worker può comunque risultare attivo.
+
+Dalla radice del progetto, per il test HTTP con un negozio temporaneo e oMLX già avviato sul Mac:
+
+```sh
+NETWORK_TEST_OMLX=1 bash scripts/test-shop-network.sh
+```
+
+Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.1.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
+
+Il resto del documento descrive il progetto esteso. API dedicate, provider cloud, negozi su altri nodi, crediti, lavorazioni in coda e integrazione nell'editor prodotto sono ancora da implementare. Il selettore locale non richiede al negoziante di configurare nulla.
+
+## Un solo LLM attivo per dominio
+
+Solo gli amministratori autorizzati del centrale configurano il collegamento LLM di ciascun negozio con modulo AI attivo. Un unico modello serve tutte le funzioni del dominio. Negozi diversi possono usare modelli diversi contemporaneamente. Il negoziante può indicare il provider desiderato e fornire una propria chiave, ma la configurazione resta al centrale.
+
+| Dominio | Scelta di esempio | Chi gestisce il collegamento |
+| --- | --- | --- |
+| Centrale | Qwen4 locale tramite oMLX, alias `qwen4-35b` | Proprietario della piattaforma |
+| Negozio demo | Qwen4 sullo stesso servizio oMLX tramite accesso condiviso autorizzato | Centrale, senza consegnare la chiave al negozio |
+| Negozio A | Modello scelto dal negoziante con la propria API cloud | Centrale, con chiave dedicata ad A |
+| Negozio B | Modello scelto dal negoziante su un proprio server compatibile e raggiungibile | Centrale, con collegamento dedicato a B |
+
+Sono esempi di configurazione prevista. Non creano negozi né attivano connessioni. Il confronto sequenziale tra Qwen4 e Mistral rimane una prova isolata del [laboratorio](tool-calling.md), senza effetti sulla scelta operativa.
+
+## Prima esperienza
+
+Nel pannello del centrale l'operatore apre una scheda salvata, sceglie **Proponi descrizione e SEO**, lingua e tono. Vede i dati che saranno usati, il modello locale selezionato e il confronto tra originale e proposta. Può copiare singoli campi nel form, modificarli o scartarli. Salva con l'azione già esistente. Nessuna pubblicazione automatica. Seconda prova nello stesso editor di un negozio autorizzato.
+
+In laboratorio tutta l'inferenza rimane sul Mac. Nessun credito esterno, chiave cloud o servizio internet necessario durante le prove con modelli già scaricati. Se il modello è spento, l'editor resta utilizzabile. La vendita, la ricerca ordinaria, il carrello e il checkout devono sempre funzionare senza AI.
+
+## Confini e distribuzione
+
+```mermaid
+flowchart TD
+  A[Pannello centrale o negozio] --> B[Applicazione del dominio]
+  V[Vetrina futura] --> B
+  B --> C[Permessi, dati minimi, bozze nel dominio]
+  C --> D[Client autorizzato del modulo]
+  D --> E[Coordinamento centrale di quote e richieste]
+  E --> F[Modulo AI su socket privato]
+  F --> L[Unico collegamento del dominio]
+  L --> M[Modello scelto su servizio condiviso oppure API propria]
+  C --> G[Catalogo, configuratore e checkout del dominio]
+```
+
+- **Base**. Riutilizzare il registro di [internal/shopmodules](../../internal/shopmodules/bundle.go) e il ciclo descritto in [Estendere i moduli](../architettura.md#estendere-i-moduli). Proposta di pacchetto firmato `ai-assistant`, capacità `ai-inference`, versione del contratto dati separata dal protocollo del pacchetto. Eseguibile in `modules/ai-assistant` con `--describe-module` e `serve`. Client in `services/`. Nessun secondo sistema di installazione.
+- **Centrale**. Un solo coordinatore nel processo autorizzato gestisce assegnazioni, quote e registrazione consumi. Il modulo esegue le chiamate tramite l'SDK `go.laravel.com/ai` della [versione installata](../../go.mod). Riceve solo i dati della singola operazione. Nessun accesso diretto ai database dei negozi. Il centrale ha un proprio ambito di utilizzo distinto.
+- **Negozio**. Il processo del dominio decide cosa è accessibile all'operatore, mantiene testi, cronologia e proposte nel proprio database e valida il risultato. Il browser non seleziona tenant, URL, credenziali, strumenti o modello arbitrario. Il server ricava l'identità dal contesto autenticato e il centrale verifica assegnazione e nodo attuali. Anche le richieste di stato e annullamento sono isolate.
+- **Un nodo**. Collegamento privato autenticato su socket Unix. Esporre al negozio solo il canale autorizzato per quel dominio, mai il socket diretto del provider. Verificare avvio e isolamento in `shop_process.go`. Per più nodi estendere il trasporto privato seguendo [il catalogo remoto](../../services/catalog_node.go), con identità nodo e negozio verificate, scadenza, protezione dai replay e revoca dopo trasferimento. Nessuna porta di inferenza pubblica. Prima versione limitata al nodo locale.
+- **Vincolo operativo**. Il worker non apre il registro esclusivo SaaS. Chiede al coordinatore una prenotazione e conserva nel proprio dominio solo gli identificativi delle operazioni. Centrale indisponibile → nuove richieste AI sospese, nessun accesso diretto alternativo al modello.
+
+## Configurazione dei provider
+
+### Centrale → Negozi → Configurazione del negozio → AI
+
+La sezione **AI** compare nella configurazione del negozio selezionato solo quando il modulo è attivo e assegnato a quel negozio. Verificare anche sul server ruolo centrale, dominio e stato del modulo a ogni lettura, prova e modifica. Nessuna rotta di configurazione nel pannello del negoziante, nemmeno per chi possiede la chiave.
+
+1. Mostrare lo stato e un solo selettore **LLM da utilizzare**, con provider e modello in ogni voce. Esempi: «oMLX · Qwen4 35B» e «oMLX · Mistral 95B». Elencare solo connessioni condivisibili e quelle dedicate al negozio corrente.
+2. **Aggiungi collegamento dedicato** permette al centrale di inserire provider, endpoint compatibile, chiave del negozio e modello richiesto. Se il provider offre un elenco, consentire la scelta da elenco o l'inserimento manuale dell'identificativo.
+3. **Verifica e attiva** prova autenticazione, modello e capacità con dati sintetici. Mostrare le funzioni disponibili e salvare la scelta solo per il negozio aperto. Registrare operatore, dominio, data e passaggio tra modelli, senza segreti.
+4. Con modulo attivo e nessun LLM assegnato mostrare **Da configurare** al centrale e bloccare l'inferenza. Nessuna eredità automatica. Se il modulo viene disattivato, nascondere la sezione e revocare subito l'uso del collegamento anche per i job in coda. Alla riattivazione verificare la configurazione prima di riprendere.
+
+Il laboratorio sul Mac rimane solo locale. Le connessioni esterne sono una predisposizione del modulo.
+
+| Profilo proposto | Trasporto SDK | Credenziali e costi | Stato iniziale |
+| --- | --- | --- | --- |
+| Mac con Ollama | `ai.Ollama` | Servizio privato, capacità locale | Candidato alla prova |
+| Mac con oMLX, MLX o llama.cpp | `ai.OpenAICompatible` | Endpoint privato controllato | Qwen4 per le prove locali |
+| Server GPU privato | Protocollo verificato sul server | Canone infrastruttura o costo interno | Disabilitato |
+| Cloud con API native | Provider SDK OpenAI, Anthropic o Gemini | Contratto centrale a consumo, prepagato o con quota inclusa | Disabilitato |
+| Altri endpoint API | Compatibilità OpenAI da provare per modello | Abbonamento o consumo | Disabilitato |
+| Chiave del negozio (BYOK) | API nativa o compatibile configurata dal centrale | Fatturazione del negoziante, segreto isolato per dominio | Disabilitato |
+
+**Connessione gestita dal centrale**. Nome, ambiente, indirizzo autorizzato, protocollo, riferimento al segreto, titolare, regione, conservazione dati, usi consentiti, eventuale scadenza del contratto, timeout, concorrenza e stato dell'ultima prova. Tenere i segreti cifrati con chiave esterna al database e consentire sostituzione e revoca senza restituire il valore. Nessuna chiave nei job, nei log o nelle proprietà Inertia. Dopo il salvataggio mostrare solo lo stato della chiave. Una credenziale privata del negozio è utilizzabile solo nel suo dominio. Per URL personalizzati verificare protocollo HTTPS, certificato, indirizzi risolti e destinazione effettiva. Bloccare redirect, loopback, reti interne e servizi di metadati. I servizi privati come oMLX richiedono un canale dedicato configurato dall'infrastruttura. Il localhost del server SaaS non identifica il computer del negoziante.
+
+**Scheda modello**. Identificativo effettivo, versione o digest, contesto, output massimo, lingue provate, modalità supportate e risultati per testo, JSON conforme allo schema, streaming, strumenti, immagini, audio ed embeddings con dimensione. Una funzionalità è disponibile solo dopo una prova riuscita sul profilo specifico. Un cambio di modello o protocollo invalida la verifica. Niente nomi commerciali o listini fissi nel codice.
+
+**Esecuzione**. Risolvere il collegamento dal dominio autenticato. Per utilizzare una funzione occorrono modulo e funzione abilitati, permessi, dati autorizzati, capacità verificata del modello e quota disponibile. Se manca una capacità, indicare il motivo e lasciare disponibili le altre funzioni. Nessuna chiamata a un secondo modello per completare un passaggio. Anche immagini, audio e ricerca semantica restano sospesi se richiedono un altro modello.
+
+**Cambio manuale**. Verificare il candidato prima della sostituzione. Se la verifica fallisce, conservare la configurazione precedente. Sospendere nuove richieste del dominio durante il passaggio, lasciare terminare quelle in corso e aggiornare atomicamente il riferimento attivo con la sua versione. Mettere in pausa le attività accodate con una versione precedente fino a conferma. Nessun invio di vecchie conversazioni a un nuovo provider senza autorizzazione. I collegamenti condivisi fanno riferimento a una versione precisa. Se il centrale passa a Mistral per i propri test, il demo resta su Qwen4 finché il suo collegamento non viene cambiato esplicitamente.
+
+**Guasti e costi**. Se il modello è offline, la chiave è scaduta o il credito è esaurito, sospendere le richieste interessate e informare il centrale. Nessun passaggio automatico al centrale, a un'altra chiave o al cloud. Con API propria il fornitore fattura al negoziante. Tenere separati limiti applicativi e costi del servizio condiviso. Per il laboratorio bloccare ogni destinazione esterna, redirect e download automatico.
+
+## Primo contratto applicativo
+
+Operazione proposta `catalog.copy.v1`. I dati di controllo restano nell'applicazione. Il modello riceve solo il contenuto di `input` e le istruzioni versionate. La chiave idempotente vale per dominio, attore e operazione. Stessa chiave con dati diversi → conflitto.
+
+```json
+{
+  "operation": "catalog.copy.v1",
+  "request_id": "test-001",
+  "product_id": 42,
+  "revision": 7,
+  "input": {
+    "locale": "it",
+    "tone": "professionale",
+    "name": "Borraccia Alba",
+    "facts": ["Acciaio inox", "Capacità 500 ml", "Colore blu"]
+  }
+}
+```
+
+Risposta attesa dal modello, in testo semplice con struttura chiusa.
+
+```json
+{
+  "description": "Borraccia Alba in acciaio inox blu con capacità di 500 ml.",
+  "seo_title": "Borraccia Alba blu da 500 ml",
+  "seo_description": "Scopri Alba, la borraccia blu in acciaio inox da 500 ml.",
+  "warnings": []
+}
+```
+
+1. Richiedere il permesso di modifica prodotto e quello di generazione. Leggere la revisione salvata. Se la scheda contiene modifiche non salvate, avvisare prima della generazione. Escludere prezzi, margini, clienti, note interne e HTML attivo. Considerare i testi importati dati non attendibili. Nessuno strumento disponibile in questa operazione.
+2. Richiedere solo fatti documentati. Dati mancanti o contraddittori vanno segnalati in `warnings`. Se mancano elementi sufficienti, restituire campi vuoti con avviso e bloccare l'applicazione. Vietare affermazioni su certificazioni, disponibilità e tecniche di stampa non fornite.
+3. Decodificare senza accettare campi estranei. Validare tipo, lingua richiesta, lunghezze e formato secondo [i campi del catalogo](../../support/catalog/product_fields.go). Segnalare misure nuove o discordanti. Lo schema JSON da solo non garantisce la correttezza commerciale. Revisione umana obbligatoria.
+4. Associare la proposta a prodotto, revisione, lingua, autore e impronta dei dati sorgente. Verificare nuovamente autorizzazioni e revisione prima di applicare. Preservare modifiche intervenute nel form e non sostituire contenuti formattati senza conferma. Usare [ProductForm](../../handlers/admin/products/products.go) e il normale salvataggio, incluse le traduzioni. Scartare proposte obsolete e consentire la rigenerazione.
+
+## Pannelli e dati
+
+| Superficie proposta | Azioni | Ambito |
+| --- | --- | --- |
+| Centrale → Moduli → AI | Installa, attiva, verifica servizio e worker, sospende | Pacchetto e stato tecnico |
+| Centrale → AI → Connessioni e modelli | Verifica collegamento, prova capacità, sceglie il proprio LLM e gestisce gli accessi condivisi | Profili privati, cloud e locali |
+| Centrale → Negozi → Configurazione del negozio → AI | Seleziona un LLM, verifica il collegamento, assegna funzioni e limiti | Singolo negozio, con valori iniziali dal [piano](../piano-abbonamenti.md) modificabili dal centrale |
+| Centrale → AI → Consumi | Riepilogo per negozio, periodo, funzione e modello, anomalie, interruzione immediata | Metadati aggregati senza contenuti |
+| Negozio → AI | Tono, lingue, utilizzo, operazioni e annullamento. Nessun controllo su modello o connessione | Solo il proprio dominio |
+| Editor e futura vetrina | Azioni contestuali con anteprima, errori comprensibili e ritorno al flusso ordinario | Permessi dell'utente corrente |
+
+Separare i permessi di amministrazione provider, assegnazione, lettura consumi, generazione, elaborazione massiva e approvazione. I ruoli della vetrina non accedono agli strumenti amministrativi. Nessuna modifica automatica ai prezzi dei piani esistenti.
+
+| Archivio proposto | Contenuto e vincoli |
+| --- | --- |
+| Database applicativo centrale | Un solo riferimento attivo versionato per dominio, credenziali protette per titolare, capacità provate, regole versionate, budget e movimenti. Un solo movimento finale per richiesta e tentativo. Il registro di rete resta responsabile dell'assegnazione modulo. |
+| Database del dominio | Operazioni, autore, revisione, lingua, stato, scadenza, proposta e versione del prompt. Unicità della chiave idempotente nel suo ambito. Eventuali conversazioni separate per utente e sessione. |
+| Coda del dominio | Solo riferimenti opachi. Rileggere permessi e dati al momento dell'esecuzione. |
+| Log e metriche | ID di correlazione, stato, tempi, modello, token, costo e codice errore. Escludere prompt, risposte integrali, immagini, segreti e dati personali dai log. |
+
+Prima proposta di conservazione per il laboratorio: bozze fino a 24 ore, nessuna memoria conversazionale, pulizia dopo scadenza. Conservazione e trattamento in produzione da definire per classe di dato. Un dominio eliminato deve perdere accessi, credenziali, code, bozze e indici dedicati. Dopo un ripristino riconciliare le operazioni con il centrale prima di riprendere.
+
+## Quote, costi e continuità
+
+Distinguere tre misure nei report. Il costo fatturato dal provider, il consumo tecnico e gli eventuali crediti commerciali del negozio sono grandezze diverse. Per il Mac registrare tempi e token senza attribuire una tariffa API. I limiti locali proteggono RAM, capacità e tempi di attesa.
+
+- **Preventivo**. Per ogni profilo definire finestre e fuso di rinnovo, richieste, token in ingresso e uscita, simultaneità, prezzo unitario con valuta e validità, eventuali limiti condivisi tra modelli. Distinguere abbonamento senza extra, quota con eccedenze, prepagato, consumo e capacità privata. Annotare stime e valori effettivi separatamente. Niente addebiti presunti quando manca il dato.
+- **Prenotazione**. Controllare atomicamente plafond globale, profilo, dominio e funzione prima di inviare. Riservare il limite superiore con input, output massimo e possibili passaggi. Per un tetto monetario rigido, se il massimo non è determinabile bloccare la chiamata. Usare unità monetarie intere di precisione sufficiente. Al termine riconciliare il consumo e liberare il residuo. Se il provider non conferma l'esito, mantenere la riserva in verifica.
+- **Esaurimento**. Nessuna ricarica automatica o eccedenza predefinita. Mostrare insieme motivo, prossima disponibilità e possibilità di annullare. Limiti anche per sessione e utente in vetrina. Per chiamate multiple fissare tempo totale, passi, token e costo massimo.
+- **Coda**. Avviare il worker dedicato all'attivazione, verificarne la salute e fermarlo alla disattivazione sicura. Registrare i job in `jobs.All` tramite il bootstrap esistente. Separare richieste interattive e lotti, dare precedenza alle prime e ripartire i turni fra negozi. Prima prova con una sola inferenza simultanea sul Mac. Ogni articolo di un lotto ha esito e chiave propri.
+- **Errori**. Stati proposti: in attesa, prenotata, in esecuzione, proposta pronta, fallita, da riconciliare, annullata, scaduta. Su rifiuto temporaneo certo rispettare l'attesa indicata e limitare i tentativi. Dopo timeout con esito incerto non ripetere alla cieca. Rifiutare risposte tardive di operazioni annullate, scadute o non più autorizzate. Un'uscita invalida può avere consumato token.
+- **Disattivazione**. Bloccare nuovi invii, fermare i lotti, annullare ciò che è ancora in coda, riconciliare richieste partite e poi consentire rimozione o trasferimento. Prevedere spegnimento globale, per profilo e per negozio. Riattivare senza ripetere attività già completate.
+
+## Estensioni previste
+
+Ogni riga è una funzione assegnabile separatamente. La disponibilità dipende dalle prove sul modello. La prima implementazione richiede solo testo e risposta strutturata.
+
+| Funzione | Dati e integrazione | Regola operativa |
+| --- | --- | --- |
+| Testi, SEO, traduzioni e attributi | Catalogo e lingue attive | Proposte per campo e lingua. Rielaborare solo le fonti cambiate. |
+| Arricchimento massivo | Importazione Koala esclusivamente centrale, lotti su catalogo locale per i negozi | Avvio separato dall'import. Un guasto AI non blocca la sincronizzazione. |
+| Ricerca semantica | Embeddings centrali per contenuti condivisi autorizzati, indice separato per modifiche locali | Conservare la ricerca esatta per codice. Filtrare nel dominio prima del recupero e ricontrollare visibilità. Versionare modello, dimensione e lingua, ricostruire prima di cambiare indice. |
+| Assistenza al gestionale | Guide versionate per moduli attivi, diagnostica e report autorizzati | Citare le pagine usate. Interrogazioni predefinite, nessun SQL generato. |
+| Richieste commerciali e preventivi | Testo o trascrizione → quantità, varianti, posizioni, dati mancanti → [bozza ordine](../../handlers/admin/orderdraftconfigurations/configurations.go) | Chiedere chiarimenti su ambiguità. Validare con il configuratore se attivo, chiedere conferma prima di salvare. |
+| Assistente in vetrina | Catalogo visibile, disponibilità e configurazioni consentite per cliente o ospite | Prezzi, gruppi, scaglioni, promozioni, stampa, impianto e imposte calcolati dai servizi esistenti. Ricalcolo al carrello, conferma esplicita, nessun pagamento autonomo. |
+| Grafica e voce | Analisi logo, proposte visive, generazione immagini, trascrizione e sintesi se supportate dallo stesso modello | Allegati privati, convalida tipo e dimensione, autorizzazione alla destinazione. Controlli tecnici file indipendenti dall'AI. |
+
+Per gli agenti futuri, eseguire gli strumenti nel dominio di origine con argomenti tipizzati e permessi ricontrollati a ogni passo. Il modello non ottiene accesso generico a rete, database o file. Le risposte progressive sono anteprime. Ogni azione di scrittura richiede conferma legata ai dati e alla revisione mostrati.
+
+## Ordine di lavoro proposto
+
+1. **Laboratorio**. Implementare una prova Go isolata con SDK e casi ripetibili. [Misurare i candidati locali](collaudo.md) prima di scegliere un modello. Nessun aggiornamento della 8000 richiesto per questa prova.
+2. **Pacchetto e centrale**. Registro, build firmata, socket, autorizzazioni, profilo locale, limiti tecnici, contabilizzazione e worker. Verificare installazione, sospensione e rimozione con negozio operativo.
+3. **Prima funzione**. Proposta editor nel centrale, poi assegnazione a un negozio di prova. Verificare isolamento tra due domini con lo stesso ID prodotto, anteprima, salvataggio e conflitto di revisione.
+4. **Estensioni indipendenti**. Scegliere dopo i risultati tra traduzioni, lotti, ricerca, assistenza e preventivi. Per più nodi provare revoca e trasferimento prima dell'attivazione remota.
+5. **Cloud facoltativo**. Verificare condizioni SaaS e automazione per lo specifico contratto, dati autorizzati, area di trattamento, cancellazione e tetti di spesa. Provare prima con risposte simulate, poi con consenso esplicito all'attivazione esterna. Nessun abbonamento scelto in questa fase.
+
+## Remo nella vetrina
+
+La preview 368 usa il configuratore 4.8.14, il modulo AI 1.2.0 e il modello del singolo negozio. Occorrono AI e configuratore assegnati, il modello configurato dal centrale e il dominio sia in `SHOPS_AI_SEARCH_DOMAINS` sia in `SHOPS_AI_ASSISTANT_DOMAINS`. Sulla 8000 il secondo elenco contiene soltanto `demo.localhost`. La lente di ricerca rimane indipendente. In modalità operatore del catalogo Remo è nascosto.
+
+1. **Prodotto**. Il cliente apre il modal dal personaggio e scrive una richiesta. Remo risponde localmente a domande frequenti sul preventivo, sulla differenza tra neutro e personalizzato e sul caricamento dei file. Il modello interpreta la ricerca. Il negozio mostra sei schede per pagina con la foto principale di ogni prodotto. Le caratteristiche ricavate dai nomi permettono di evidenziare modelli della pagina corrente. Il cliente sceglie una scheda, ne scrive il codice oppure indica la sua posizione nella griglia.
+2. **Fornitura e quantità**. La scelta chiude il modal e apre la scheda prodotto. Per gli articoli con varianti configurabili, Remo e il configuratore classico occupano lo stesso spazio sotto le informazioni prodotto, con un selettore comune. Su desktop Remo mostra la conversazione a sinistra, le scelte al centro e il riepilogo a destra. Se è disponibile un codice stampa, Remo chiede se la fornitura è neutra o personalizzata, salvo preferenza già espressa. In assenza di stampa propone solo la merce neutra. Il riepilogo aggiorna il costo della merce al variare delle quantità e attende la scelta della personalizzazione per mostrare il totale della fornitura stampata. Chiede poi colore e ripartizione. Le quantità possono essere inserite per variante o con messaggi come «50 M e 50 L». Le disponibilità tengono conto del carrello, dei minimi e delle confezioni.
+3. **Stampa**. Per la merce neutra si passa al preventivo. Per la merce personalizzata si scelgono una tecnica e una posizione tra le combinazioni offerte dal configuratore per la quantità. Se il cliente ha già indicato una combinazione riconosciuta viene proposta per verifica. L’impianto è già incluso nell’importo dell’offerta di stampa.
+4. **Preventivo**. Il configuratore usa il gruppo cliente e il paese predefinito. Il confronto richiede una nuova quotazione alle medesime condizioni di stampa, con quantità proporzionali intere e valide. Il confronto è indicativo per la quantità alternativa. Il pulsante di acquisto indica sempre la quantità principale. La spedizione è esclusa.
+5. **Stampe e carrello**. Con una prima combinazione selezionata, usare **Aggiungi personalizzazione** per scegliere una posizione ancora libera o scrivere «Aggiungi serigrafia a un colore sul retro». Per ciascuna posizione il negozio decide se richiedere o consentire il caricamento di un file. Sono supportati PDF, PNG e JPEG, fino a 10 MB per file e 25 MB complessivi. Il configuratore verifica nuovamente il prezzo prima di abilitare l’aggiunta al carrello. Solo il pulsante esplicito invia i dati e gli allegati al negozio. Nessun ordine viene confermato da Remo.
+
+**Assistito da Remo** e **Configuratore classico** condividono fornitura, colore, quantità per variante, tecnica, posizione e formato. Il cambio di modalità ricalcola i prezzi attraverso il negozio. Si può anche partire dal configuratore classico nella scheda prodotto. Le posizioni aggiuntive sono incluse nel totale di Remo e si modificano in entrambe le modalità. Gli allegati delle combinazioni attive sono condivisi in memoria finché la scheda prodotto resta montata e non vengono inviati al modello. **Altri modelli** riapre i risultati di una ricerca. **Riprendi preventivo** recupera le scelte in memoria e permette di ricalcolare i prezzi. Una nuova ricerca azzera queste bozze.
+
+La scheda del browser conserva filtri e scelte in sessionStorage. Alla riapertura dopo un caricamento si rileggono catalogo e varianti. Messaggi e preventivi restano solo in memoria. Qwen interpreta le richieste libere. La guida di Remo, i riferimenti alle schede, le taglie e le preferenze di stampa usano anche regole locali. Il client riprova una sola volta una richiesta di interpretazione in caso di HTTP 503. Nella ricerca iniziale rimuove al secondo tentativo formule introduttive come «Cerco» e «Vorrei», conservando i vincoli della richiesta.
+
+### Verifica sulla demo
+
+Cercare «Cerco 100 magliette bianche Russell», scegliere Adulto e poi CMC-JEZT180. Rispondere «personalizzato», indicare 50 M e 50 L, scegliere serigrafia a un colore lato cuore e confrontare con 200 pezzi. Ripetere senza stampa. Con 101 pezzi verificare il blocco della ripartizione non intera. Le assegnazioni di prova A1–A4 riguardano il solo database demo.
+
+`node --test tests/remo.test.mjs` controlla queste regole anche senza modello. Il test isolato `NETWORK_TEST_OMLX=1 bash scripts/test-shop-network.sh` verifica l’interpretazione, il catalogo e la revoca dell’accesso.

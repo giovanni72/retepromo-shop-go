@@ -1,0 +1,56 @@
+package shops
+
+import (
+	"app/internal/shopmodules"
+	"testing"
+)
+
+func TestSearchPreservesMissingProduct(t *testing.T) {
+	query := "zaini neri sotto i 15 euro"
+	cases := []struct {
+		filters shopmodules.SearchFilters
+		want    string
+	}{
+		{shopmodules.SearchFilters{Partial: true, Color: "black"}, query},
+		{shopmodules.SearchFilters{Partial: true, Brand: "Russell", Color: "black"}, query},
+		{shopmodules.SearchFilters{Partial: true, Term: "trousers", Color: "black"}, "trousers"},
+		{shopmodules.SearchFilters{Color: "blue"}, ""},
+		{shopmodules.SearchFilters{Category: "Borse", Partial: true}, ""},
+	}
+	for _, tc := range cases {
+		if got := searchTerm(query, tc.filters); got != tc.want {
+			t.Errorf("%+v: %q", tc.filters, got)
+		}
+	}
+}
+
+func TestSearchRestrictsModelOutputToStoreVocabulary(t *testing.T) {
+	in := shopmodules.SearchInput{Terms: []string{"trousers"}, Brands: []string{"Russell"}, Categories: []string{"Pantaloni"}}
+	for _, f := range []shopmodules.SearchFilters{{}, {Term: "backpack"}, {Brand: "Inventato"}, {Category: "Altro"}, {Color: "opaque"}} {
+		if in.Accepts(f) {
+			t.Fatal(f)
+		}
+	}
+	if !in.Accepts(shopmodules.SearchFilters{Brand: "Russell", Term: "trousers", Color: "black", Available: true}) {
+		t.Fatal("filtri validi rifiutati")
+	}
+}
+
+func TestAssistantAmounts(t *testing.T) {
+	for _, c := range []struct {
+		q                          string
+		first, second, want, other int
+	}{
+		{"Ne vorrei 50 oppure 100", 100, 0, 50, 100},
+		{"50 M e 50 L", 100, 50, 0, 50},
+		{"12 pezzi", 120, 500, 0, 0},
+		{"200", 200, 200, 200, 0},
+		{"CAM-120XL", 120, 0, 0, 0},
+	} {
+		f := shopmodules.SearchFilters{Quantity: c.first, Compare: c.second}
+		normalizeAmounts(c.q, &f)
+		if f.Quantity != c.want || f.Compare != c.other {
+			t.Errorf("%s: %+v", c.q, f)
+		}
+	}
+}

@@ -30,34 +30,37 @@ type SupplierConnector interface {
 	Fetch(context.Context, camac.Request) ([]byte, error)
 }
 type Services struct {
-	TranslationEditor  func(context.Context, string) int64
-	CustomerAccess     func(context.Context, string, string, bool) (adminaccess.CustomerAccess, bool)
-	CanPreview         func(context.Context, string) bool
-	CatalogAssigned    func() bool
-	SetupComplete      *atomic.Bool
-	Network            *shops.Network
-	Managed            bool
-	OwnerEmail         string
-	StoreName          string
-	Configurator       customization.Configurator
-	PaymentGateways    map[string]paymentgateways.Gateway
-	SMTP               mails.SMTPStore
-	Koala              koalasource.Store
-	KoalaQueue         *queue.Queue
-	ManagedShopID      string
-	PaymentBridge      string
-	Updates            appupdates.Catalog
-	ErrorJournal       *errorjournal.Journal
-	Suppliers          SupplierConnector
-	SupplierKey        *crypt.Encrypter
-	ModuleKoala        *shopmodules.KoalaClient
-	ModuleCentral      *shopmodules.CentralClient
-	Central            *CentralCatalog
-	ModuleConfigurator *shopmodules.ConfiguratorClient
-	ModuleError        error
-	moduleRoot         string
-	moduleEntries      []shopmodules.Entry
-	paymentModules     []string
+	TranslationEditor   func(context.Context, string) int64
+	CustomerAccess      func(context.Context, string, string, bool) (adminaccess.CustomerAccess, bool)
+	CanPreview          func(context.Context, string) bool
+	CatalogAssigned     func() bool
+	SetupComplete       *atomic.Bool
+	Network             *shops.Network
+	Managed             bool
+	OwnerEmail          string
+	StoreName           string
+	Configurator        customization.Configurator
+	PaymentGateways     map[string]paymentgateways.Gateway
+	SMTP                mails.SMTPStore
+	Koala               koalasource.Store
+	KoalaQueue          *queue.Queue
+	ManagedShopID       string
+	PaymentBridge       string
+	Updates             appupdates.Catalog
+	ErrorJournal        *errorjournal.Journal
+	Suppliers           SupplierConnector
+	SupplierKey         *crypt.Encrypter
+	ModuleKoala         *shopmodules.KoalaClient
+	ModuleCentral       *shopmodules.CentralClient
+	Central             *CentralCatalog
+	ModuleConfigurator  *shopmodules.ConfiguratorClient
+	AISearch            bool
+	CommercialAssistant bool
+	ModuleAI            *shopmodules.AIClient
+	ModuleError         error
+	moduleRoot          string
+	moduleEntries       []shopmodules.Entry
+	paymentModules      []string
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -65,9 +68,11 @@ func New(env *config.Env, app *laravel.App) Services {
 	mode := env.String("SHOP_CONFIGURATOR", "auto")
 	shopID := env.String("MANAGED_SHOP")
 	services := Services{
-		SetupComplete: new(atomic.Bool),
-		SupplierKey:   appsecrets.FromEnv(env, "supplier-credentials:v1"),
-		ManagedShopID: shopID, PaymentBridge: env.String("SHOP_PAYMENT_BRIDGE"),
+		SetupComplete:       new(atomic.Bool),
+		SupplierKey:         appsecrets.FromEnv(env, "supplier-credentials:v1"),
+		CommercialAssistant: shopID != "" && env.Bool("SHOP_AI_SEARCH") && env.Bool("SHOP_AI_ASSISTANT"),
+		AISearch:            shopID != "" && env.Bool("SHOP_AI_SEARCH"),
+		ManagedShopID:       shopID, PaymentBridge: env.String("SHOP_PAYMENT_BRIDGE"),
 		Managed:    shopID != "",
 		OwnerEmail: env.String("SHOP_OWNER_EMAIL"), StoreName: env.String("APP_NAME"),
 		Configurator:    customization.New(mode),
@@ -98,7 +103,7 @@ func (s *Services) loadModules(root string, allowed []string) error {
 	}
 	if s.Managed {
 		entries = slices.DeleteFunc(entries, func(e shopmodules.Entry) bool {
-			return !shopmodules.Shared(e.ID) || !slices.Contains(allowed, e.ID)
+			return e.ID == shopmodules.Assistant || !shopmodules.Shared(e.ID) || !slices.Contains(allowed, e.ID)
 		})
 	}
 	s.moduleEntries = entries
@@ -117,6 +122,8 @@ func (s *Services) loadModules(root string, allowed []string) error {
 			continue
 		}
 		switch capability {
+		case shopmodules.Inference:
+			s.ModuleAI, _ = shopmodules.NewAIClient(root, entry)
 		case shopmodules.PaymentGateway:
 			if client, err := shopmodules.NewPaymentClient(root, entry); err == nil {
 				s.PaymentGateways[entry.ID] = client
@@ -177,6 +184,8 @@ func (s *Services) ModulesReady(ctx context.Context) bool {
 
 func (s *Services) moduleReady(ctx context.Context, entry shopmodules.Entry) bool {
 	switch shopmodules.Capability(entry.ID) {
+	case shopmodules.Inference:
+		return s.ModuleAI != nil && s.ModuleAI.Version() == entry.Version && (shopmodules.Offline(ctx) || s.ModuleAI.Ready(ctx) == nil)
 	case shopmodules.PaymentGateway:
 		module, _ := s.PaymentGateways[entry.ID].(*shopmodules.PaymentClient)
 		return module != nil && module.Version() == entry.Version && (shopmodules.Offline(ctx) || module.Ready(ctx) == nil)
@@ -277,4 +286,23 @@ func (s *Services) AvailableModules(ctx context.Context) []string {
 		}
 	}
 	return ids
+}
+
+// AIReady rechecks the on-disk switch before dispatch, including during a module restart.
+func (s *Services) AIReady(ctx context.Context) bool {
+	if s.Managed || s.ModuleAI == nil {
+		return false
+	}
+	entries, err := shopmodules.Load(s.moduleRoot)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if e.ID == shopmodules.Assistant && e.Enabled {
+			return slices.ContainsFunc(s.moduleEntries, func(active shopmodules.Entry) bool {
+				return active.ID == e.ID && active.Enabled && active.InstallationID() == e.InstallationID() && active.Digest == e.Digest
+			}) && s.moduleReady(ctx, e)
+		}
+	}
+	return false
 }

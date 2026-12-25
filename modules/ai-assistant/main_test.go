@@ -1,0 +1,53 @@
+package main
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"go.laravel.com"
+	"go.laravel.com/aitest"
+	"go.laravel.com/config"
+	"go.laravel.com/laraveltest"
+
+	"app/internal/shopmodules"
+)
+
+func TestLocalModelGate(t *testing.T) {
+	c := laraveltest.New(t, laravel.Options{Env: config.NewEnv(map[string]string{"APP_ENV": "testing"})})
+	fake := aitest.New(c).PreventStrayPrompts()
+	file := filepath.Join(t.TempDir(), "settings.json")
+	t.Setenv("SHOP_AI_SETTINGS", file)
+	if err := os.WriteFile(file, []byte(`{"auth":{"api_key":"test-key"}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := generate(c.Context(), shopmodules.AIInput{Model: "another-model"}); err == nil {
+		t.Fatal("modello non autorizzato")
+	}
+	fake.AssertNothingPrompted()
+	fake.Respond(aitest.Text("Errore"), aitest.Text("PRONTO"), aitest.Text("Borraccia blu"))
+	in := shopmodules.AIInput{Model: shopmodules.Qwen4}
+	if _, err := generate(c.Context(), in); err == nil {
+		t.Fatal("verifica accettata senza conferma del modello")
+	}
+	if _, err := generate(c.Context(), in); err != nil {
+		t.Fatal(err)
+	}
+	in.Product = "Borraccia blu"
+	if out, err := generate(c.Context(), in); err != nil || out.Text != "Borraccia blu" {
+		t.Fatal(out, err)
+	}
+	fake.AssertPromptedCount(3)
+}
+
+func TestNoExternalTraffic(t *testing.T) {
+	for _, url := range []string{"https://example.com/v1/chat/completions", "http://127.0.0.1:8200/admin"} {
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, url, nil)
+		if _, err := (localOnly{}).RoundTrip(req); err == nil {
+			t.Fatal("destinazione accettata", url)
+		}
+	}
+}

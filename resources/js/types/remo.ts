@@ -1,0 +1,184 @@
+import type { QuotePrices } from '../../../modules/product-configurator/ui/productQuote';
+
+export function helpTopic(text: string) {
+    const q = text
+        .trim()
+        .toLowerCase()
+        .replace(/[?!.]+$/, '');
+    if (/^(ciao|salve|buongiorno|buonasera|hi|hello|aiuto|help|cosa puoi fare|come funziona|what can you do)$/.test(q))
+        return 'guide';
+    if (!/^(come |posso |dove |quando |che |cosa |qual[ei] |si pu[oò] |how |can |what |where |when )/.test(q)) return;
+    if (/\b(file|grafica|grafiche|logo|artwork)\b/.test(q) && /caric|invi|alleg|upload|attach/.test(q))
+        return 'artwork';
+    if (
+        /\b(neutr[oaie]|personalizzat[oaie]|plain|personalised)\b/.test(q) &&
+        /differenz|significa|vuol dire|intende|difference|mean/.test(q)
+    )
+        return 'supply';
+    if (
+        /^(come (?:si |posso )?(?:funziona|fare|faccio|ottenere|ottengo|richiedere|richiedo|calcolare|calcolo)(?: per (?:fare|ottenere|richiedere))? (?:un |il )?preventivo|how (?:do i get|to get) a quote)$/.test(
+            q,
+        )
+    )
+        return 'quote';
+}
+
+export type PrintChoice = { id: number; a3: boolean };
+
+// Keep every quantity paired with its actual variant. A single model size field cannot represent a split.
+export function sizeSplit(text: string, variants: { id: number; size: string }[]) {
+    const parts = text
+        .trim()
+        .toUpperCase()
+        .replace(/[.!?]$/, '')
+        .split(/\s*(?:[,;+]|\s+(?:E|AND|ET|UND|Y)\s+)\s*/);
+    const amounts: Record<number, number> = {};
+    for (const part of parts) {
+        const pair = part.match(/^(\d{1,6})\s*(?:(?:PZ|PEZZI|PCS)\s+)?(?:(?:IN |DI )?TAGLIA )?([A-Z0-9/]+)$/);
+        if (!pair || /^\d+$/.test(part)) return;
+        const found = variants.filter((v) => v.size.toUpperCase() === pair[2]);
+        if (found.length !== 1 || found[0].id in amounts) return;
+        amounts[found[0].id] = Number(pair[1]);
+    }
+    return amounts;
+}
+export function quoteTotals(price: QuotePrices, choice: PrintChoice | null, extra: PrintChoice[] = []) {
+    const option = choice ? price.options.find((o) => o.combination_id === choice.id) : undefined;
+    let printNet = 0n,
+        printGross = 0n;
+    const positions = new Set<number>();
+    for (const item of choice ? [choice, ...extra] : extra) {
+        const row = price.options.find((o) => o.combination_id === item.id);
+        const net = item.a3 ? row?.a3_net : row?.net;
+        const gross = item.a3 ? row?.a3_gross : row?.gross;
+        if (!row || net == null || gross == null || positions.has(row.position_id)) return null;
+        positions.add(row.position_id);
+        printNet += BigInt(net);
+        printGross += BigInt(gross);
+    }
+    const net = BigInt(price.goods_net) + printNet;
+    const gross = BigInt(price.goods_gross) + printGross;
+    const n = BigInt(price.quantity);
+    return {
+        option,
+        net,
+        gross,
+        vat: gross - net,
+        average: (net * 2n + n) / (2n * n),
+        printNet,
+    };
+}
+
+const sizeOrder = ['XXXS', 'XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', '3XL', '4XL', '5XL', '6XL'];
+export function orderedVariants<T>(variants: T[], name: (v: T) => string) {
+    const rank = (v: T) => sizeOrder.indexOf(name(v).toUpperCase());
+    return variants.every((v) => rank(v) >= 0) ? [...variants].sort((a, b) => rank(a) - rank(b)) : variants;
+}
+
+export function retryQuery(q: string) {
+    return q.replace(/^(?:cerco|vorrei|mi servono|sto cercando|avrei bisogno di)\s+(?=\S)/i, '');
+}
+
+export async function interpretRequest<T>(request: (retry: boolean) => Promise<T>, signal: AbortSignal) {
+    try {
+        return await request(false);
+    } catch (e) {
+        if (signal.aborted || !(e instanceof Error) || e.cause !== 503) throw e;
+        return request(true);
+    }
+}
+
+export type Supply = 'plain' | 'printed' | '';
+export function printIntent(text: string) {
+    const q = text
+        .toLowerCase()
+        .replace(/\bdue\b/g, '2')
+        .replace(/\btre\b/g, '3')
+        .replace(/\b(?:un|uno) colore\b/g, '1 colore')
+        .replace(/\ba (\d) color/g, '$1 color');
+    const plain =
+        /\b(neutr[aeoi]|senz[ao] (?:la )?(?:stampa|personalizzazion[ei]|logo)|non personalizzat[aeoi]|unprinted|plain|without printing|sans impression|ohne druck|sin impresión)\b/.test(
+            q,
+        );
+    const technique =
+        q.match(
+            /\b(serigrafia(?: [1-9] color[ei])?|ricamo|stampa digitale|(?:stampa )?dtf(?: quadricromia)?)\b/,
+        )?.[0] ?? '';
+    const pos =
+        q.match(
+            /\b(lato cuore|cuore|lato destro|fronte|davanti|petto|schiena|retro|dietro|manica (?:sinistra|destra)|sottocollo|etichetta)\b/,
+        )?.[0] ?? '';
+    const aliases: Record<string, string> = {
+        cuore: 'lato cuore',
+        schiena: 'retro',
+        dietro: 'retro',
+        davanti: 'fronte',
+        petto: 'fronte',
+    };
+    const printed =
+        technique ||
+        pos ||
+        /\b(personalizz\w*|stamp[ae]|stampat[aeoi]|logo|printed|printing|personalised|impression|druck|impresión)\b/.test(
+            q,
+        );
+    const mode: Supply = plain ? 'plain' : printed ? 'printed' : '';
+    return { mode, technique: plain ? '' : technique, position: plain ? '' : (aliases[pos] ?? pos) };
+}
+
+export function printMatch(options: QuotePrices['options'], technique: string, position: string) {
+    const types = [...new Set(options.map((o) => o.technique))];
+    const requested = technique.toLowerCase();
+    const found = types.filter((t) => t.toLowerCase().includes(requested));
+    const type = types.find((t) => t.toLowerCase() === requested) ?? (requested && found.length === 1 ? found[0] : '');
+    const positions = options.filter((o) => o.technique === type);
+    const choices = positions.filter((o) => o.position.toLowerCase() === position.toLowerCase());
+    return { types, type, positions, choice: choices.length === 1 ? choices[0] : undefined };
+}
+
+const features = {
+    junior: /\b(?:child(?:ren)?|kids?|junior|youth|bambin[oaie]|ragazz[oi])\b/i,
+    women: /\b(?:ladies|women|woman|donn[ae])\b/i,
+    men: /\b(?:men|man|uomo|uomini)\b/i,
+    adult: /\b(?:adults?|adult[oi]|unisex)\b/i,
+    organic: /\b(?:organic|biologic[oaie])\b/i,
+    long: /\b(?:long\s*sleeve[s]?|manic[ah]e? lung[ah]e?)\b/i,
+    heavy: /\b(?:heavyweight|pesant[ei])\b/i,
+};
+export function productFeatures(text: string) {
+    return (Object.keys(features) as (keyof typeof features)[]).filter((key) => features[key].test(text));
+}
+export function productReference(q: string, cards: { model: string; name: string }[]) {
+    const query = q.toLowerCase().trim();
+    const direct = cards.filter((c) =>
+        [c.model, c.model.split('-').at(-1)!, c.name].some((v) => v.length >= 3 && v.toLowerCase() === query),
+    );
+    if (direct.length === 1) return cards.indexOf(direct[0]);
+    const ord = query.match(
+        /^(?:(?:scelgo|prendo|preferisco|vorrei) )?(?:(?:la|il|lo|l’|l') ?)?(prim|second|terz|quart|quint|sest)[ao](?: modello)?[.!]?$/,
+    );
+    return ord ? ['prim', 'second', 'terz', 'quart', 'quint', 'sest'].indexOf(ord[1]) : -1;
+}
+
+// Retain only explicit size/count pairs, never the customer's original message.
+export function requestedSizes(text: string) {
+    const pairs = Array.from(
+        text.toUpperCase().matchAll(/\b(\d{1,6})\s*(?:TAGLIA )?(XXXS|XXS|XS|S|M|L|XL|XXL|[2-6]XL)\b/g),
+    );
+    if (!pairs.length || new Set(pairs.map((m) => m[2])).size !== pairs.length) return '';
+    return pairs.map((m) => m[1] + ' ' + m[2]).join(', ');
+}
+
+export function splitWithPrinting(text: string, variants: { id: number; size: string }[]) {
+    const direct = sizeSplit(text, variants);
+    if (direct) return direct;
+    const match = text.match(/^(.+?)\s+(?:con|senza|with|without)\s+(.+)$/i);
+    if (!match || !printIntent(text).mode || /\d+\s*(?:taglia|[smlx]+)\b/i.test(match[2])) return;
+    return sizeSplit(match[1], variants);
+}
+
+export function remainingPrints(options: QuotePrices['options'], primary: PrintChoice | null, extras: PrintChoice[]) {
+    const ids = new Set(extras.map((p) => p.id));
+    if (primary) ids.add(primary.id);
+    const used = new Set(options.filter((o) => ids.has(o.combination_id)).map((o) => o.position_id));
+    return options.filter((o) => !used.has(o.position_id));
+}

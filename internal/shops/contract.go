@@ -271,7 +271,7 @@ func (n *Network) persistContract(ctx context.Context, conn *pgx.Conn, s, update
 			return mediaquota.ErrPolicy
 		}
 	}
-	tag, err := conn.Exec(ctx, `WITH changed AS (UPDATE public.managed_shops SET contract=$1, modules=$7,module_revision=module_revision+CASE WHEN $8::bigint>0 THEN 1 ELSE 0 END
+	tag, err := conn.Exec(ctx, `WITH changed AS (UPDATE public.managed_shops SET contract=$1, modules=$7,ai_model=CASE WHEN 'ai-assistant'=ANY($7::text[]) THEN ai_model ELSE '' END,module_revision=module_revision+CASE WHEN $8::bigint>0 THEN 1 ELSE 0 END
  WHERE id=$2 AND coalesce((contract->>'version')::bigint,0)=$3 AND removal='' AND module_revision=$9 AND hold='' AND node_id='local' RETURNING id,domain),
  contract_log AS (INSERT INTO public.managed_contract_history(shop_id,contract) SELECT id,$1 FROM changed),
  history AS (INSERT INTO public.managed_module_history(shop_id,actor,added,removed)

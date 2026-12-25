@@ -320,6 +320,12 @@ func (s managedServices) moduleProbes(entries []shopmodules.Entry) ([]func(conte
 				return nil, err
 			}
 			probes = append(probes, client.ProbeDeployment)
+		case shopmodules.Inference:
+			client, err := shopmodules.NewAIClient(s.moduleRoot, entry)
+			if err != nil {
+				return nil, err
+			}
+			probes = append(probes, client.Ready)
 		case shopmodules.CatalogImport:
 			client, err := shopmodules.NewCentralClient(s.moduleRoot, entry)
 			if err != nil {

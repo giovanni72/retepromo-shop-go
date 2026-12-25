@@ -54,6 +54,7 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
                   icon: 'tag' as const,
                   owner: true,
               },
+              { label: tr('AI lab'), href: '/admin/ai-lab', icon: 'box' as const, owner: true },
               { label: tr('Stores'), href: '/admin/shops', icon: 'box' as const, owner: true },
           ]
         : []),

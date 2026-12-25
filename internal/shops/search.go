@@ -1,0 +1,177 @@
+package shops
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"slices"
+	"strconv"
+	"sync"
+	"time"
+
+	"app/internal/shopmodules"
+)
+
+// A colour alone must not replace a missing product ("black backpacks").
+func searchTerm(query string, filters shopmodules.SearchFilters) string {
+	if filters.Partial && filters.Term == "" && filters.Category == "" {
+		return query
+	}
+	return filters.Term
+}
+
+type cachedSearch struct {
+	filters shopmodules.SearchFilters
+	expires time.Time
+}
+type searchCache struct {
+	mu    sync.Mutex
+	items map[[32]byte]cachedSearch
+}
+
+func (c *searchCache) interpret(ctx context.Context, client *shopmodules.AIClient, store Store, settings AISettings, input shopmodules.SearchInput) (shopmodules.SearchFilters, error) {
+	data, _ := json.Marshal([]any{store.ID, settings, client.Version(), input})
+	key := sha256.Sum256(data)
+	c.mu.Lock()
+	hit, ok := c.items[key]
+	c.mu.Unlock()
+	if ok && time.Now().Before(hit.expires) {
+		return hit.filters, nil
+	}
+	out, err := client.Generate(ctx, shopmodules.AIInput{Model: settings.Model, Search: &input})
+	if err != nil {
+		return shopmodules.SearchFilters{}, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.items == nil || len(c.items) >= 512 {
+		c.items = make(map[[32]byte]cachedSearch)
+	}
+	c.items[key] = cachedSearch{*out.Filters, time.Now().Add(5 * time.Minute)}
+	return *out.Filters, nil
+}
+
+func (n *Network) assistantEnabled(s Store) bool {
+	return n.searchEnabled(s) && slices.Contains(n.assistantDomains, s.Domain) && slices.Contains(s.Modules, shopmodules.Configurator)
+}
+
+func (n *Network) searchEnabled(s Store) bool {
+	return slices.Contains(n.searchDomains, s.Domain) && slices.Contains(effectiveModules(s), shopmodules.Assistant)
+}
+
+func (n *Network) searchSettings(ctx context.Context, s Store) (AISettings, error) {
+	var current AISettings
+	err := n.registry.QueryRow(ctx, `SELECT ai_model,ai_version,module_revision FROM public.managed_shops
+ WHERE id=$1 AND domain=$2 AND module_revision=$3 AND node_id='local' AND hold='' AND removal=''
+ AND 'ai-assistant'=ANY(modules) AND ai_model<>''`, s.ID, s.Domain, s.Revision).Scan(&current.Model, &current.Version, &current.Revision)
+	return current, err
+}
+
+// The tenant handles CSRF, throttling and its public vocabulary. Only the
+// coordinator can bind a model and return a restricted set of search filters.
+func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, s Store, site *Instance) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("Content-Type", "application/json")
+	if !n.searchEnabled(s) || n.SearchClient == nil || s.hold != "" || s.Removal != "" {
+		w.WriteHeader(404)
+		return
+	}
+	if r.Method != "GET" && r.Method != "POST" {
+		w.WriteHeader(405)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	var vocab struct {
+		Input              shopmodules.SearchInput
+		Categories, Brands map[string]string
+	}
+	if r.Method == "POST" {
+		if r.Header.Get("Origin") != n.origin(s.Domain) {
+			w.WriteHeader(403)
+			return
+		}
+		r = r.WithContext(ctx)
+		r.Body = http.MaxBytesReader(w, r.Body, 2048)
+		r.Header.Del("Accept-Encoding")
+		r.Header.Set("Accept", "application/json")
+		rec := httptest.NewRecorder()
+		site.traffic.serve(rec, r, site)
+		for _, cookie := range rec.Header().Values("Set-Cookie") {
+			w.Header().Add("Set-Cookie", cookie)
+		}
+		if rec.Code != 200 {
+			if rec.Code == 429 || rec.Code == 419 {
+				w.WriteHeader(rec.Code)
+			} else {
+				w.WriteHeader(422)
+			}
+			return
+		}
+		if json.Unmarshal(rec.Body.Bytes(), &vocab) != nil || !vocab.Input.Valid() {
+			w.WriteHeader(422)
+			return
+		}
+	}
+	current, err := n.searchSettings(ctx, s)
+	if err != nil {
+		w.WriteHeader(404)
+		return
+	}
+	client := n.SearchClient(ctx)
+	if client == nil {
+		w.WriteHeader(503)
+		return
+	}
+	if r.Method == "GET" {
+		json.NewEncoder(w).Encode(map[string]bool{"enabled": true, "assistant": n.assistantEnabled(s)})
+		return
+	}
+	if vocab.Input.Chat != "" && !n.assistantEnabled(s) {
+		w.WriteHeader(404)
+		return
+	}
+	f, err := n.searchCache.interpret(ctx, client, s, current, vocab.Input)
+	if err != nil {
+		w.WriteHeader(503)
+		return
+	}
+	latest, err := n.searchSettings(ctx, s)
+	if err != nil || latest != current || n.SearchClient(ctx) != client {
+		w.WriteHeader(409)
+		return
+	}
+	if f.Category != "" && vocab.Categories[f.Category] == "" || f.Brand != "" && vocab.Brands[f.Brand] == "" {
+		w.WriteHeader(422)
+		return
+	}
+	if vocab.Input.Chat != "" {
+		normalizeAmounts(vocab.Input.Query, &f)
+		json.NewEncoder(w).Encode(map[string]any{"q": f.Term, "brand": vocab.Brands[f.Brand], "category": vocab.Categories[f.Category], "color": f.Color, "available": f.Available, "partial": f.Partial, "quantity": f.Quantity, "compare": f.Compare, "size": f.Size})
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"q": searchTerm(vocab.Input.Query, f), "category": vocab.Categories[f.Category], "brand": vocab.Brands[f.Brand], "color": f.Color, "available": f.Available, "partial": f.Partial})
+}
+
+// Do not rely on the model for numeric precision or order of alternatives.
+var alternativeAmounts = regexp.MustCompile(`(?i)\b([1-9][0-9]{0,5})\s*(?:pezzi|pz|units|pcs)?\s+(?:o|oppure|or|vs|ou|oder)\s+([1-9][0-9]{0,5})\b`)
+var amountTokens = regexp.MustCompile(`\b[1-9][0-9]{0,5}\b`)
+
+func normalizeAmounts(q string, f *shopmodules.SearchFilters) {
+	tokens := amountTokens.FindAllString(q, -1)
+	if len(tokens) == 2 && (f.Quantity > 0 || f.Compare > 0) {
+		if parts := alternativeAmounts.FindStringSubmatch(q); parts != nil {
+			f.Quantity, _ = strconv.Atoi(parts[1])
+			f.Compare, _ = strconv.Atoi(parts[2])
+		}
+	}
+	if !slices.Contains(tokens, strconv.Itoa(f.Quantity)) {
+		f.Quantity = 0
+	}
+	if !slices.Contains(tokens, strconv.Itoa(f.Compare)) || f.Compare == f.Quantity {
+		f.Compare = 0
+	}
+}

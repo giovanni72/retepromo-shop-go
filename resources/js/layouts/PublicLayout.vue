@@ -2,8 +2,9 @@
 import { useInterfaceLanguage } from '../composables/interfaceLanguage';
 import messagesIT from '../../translations/ui/shop.json';
 
+import { useCatalogAISearch } from '../composables/catalogAISearch';
 import { Form, Link, usePage } from '@inertiajs/vue3';
-import { computed, ref, useTemplateRef, watch } from 'vue';
+import { defineAsyncComponent, computed, ref, useTemplateRef, watch } from 'vue';
 
 import StorePopups from '../components/StorePopups.vue';
 import AppLogo from '../components/AppLogo.vue';
@@ -20,6 +21,10 @@ const { languageNames } = useRegistry();
 import type { CatalogFilters, PageInfo } from '../types/catalog';
 import type { NavItem } from '../types/navigation';
 
+import { provideRemoDock } from '../composables/remoDock';
+
+provideRemoDock();
+const CommercialAssistant = defineAsyncComponent(() => import('../components/catalog/CommercialAssistant.vue'));
 const tr = useInterfaceLanguage(messagesIT);
 const page = usePage();
 const { locale, enabled, text, path } = useStoreLanguage();
@@ -55,6 +60,15 @@ const searchPageSize = computed(() => (searchFilters.value ? (page.props.product
 const searchQuery = ref('');
 watch(searchFilters, (filters) => (searchQuery.value = filters?.q ?? ''), { immediate: true });
 
+const {
+    enabled: aiEnabled,
+    assistantEnabled,
+    pending: aiPending,
+    feedback: aiFeedback,
+    original: aiOriginal,
+    submit: submitAI,
+    cancel: cancelAI,
+} = useCatalogAISearch(closeSearch);
 function closeSearch(restoreFocus = false) {
     if (search.value) search.value.open = false;
     if (restoreFocus) searchButton.value?.focus();
@@ -116,6 +130,10 @@ watch(
         class="store-shell flex min-h-screen flex-col font-sans text-zinc-700"
     >
         <StorePopups v-if="!page.props.catalogOperator" />
+        <CommercialAssistant
+            v-if="assistantEnabled && !page.props.catalogOperator"
+            :key="locale + String(page.props.customer)"
+        />
         <header class="store-header sticky top-0 z-30 border-b border-zinc-200/80 bg-white/80 backdrop-blur">
             <CatalogOperatorBar v-if="page.props.catalogOperator" :operator="page.props.catalogOperator" />
             <div v-if="page.props.assistance" class="bg-amber-100 text-amber-950 print:hidden">
@@ -162,17 +180,27 @@ watch(
                     <details
                         ref="catalogSearch"
                         name="store-header-controls"
-                        @toggle="search?.open && searchInput?.focus()"
+                        @toggle="search?.open ? searchInput?.focus() : cancelAI()"
                         @keydown.esc.stop="closeSearch(true)"
                     >
                         <summary
                             ref="catalogSearchButton"
+                            :class="{ relative: aiEnabled }"
                             class="grid size-11 cursor-pointer list-none place-items-center rounded-lg text-zinc-600 hover:bg-zinc-100 [&::-webkit-details-marker]:hidden"
-                            :aria-label="tr('Search catalogue')"
+                            :aria-label="aiEnabled ? tr('AI catalogue search') : tr('Search catalogue')"
                         >
                             <Icon name="search" />
+                            <span
+                                v-if="aiEnabled"
+                                aria-hidden="true"
+                                class="absolute -end-1 top-0 rounded-md bg-indigo-700 px-1 text-[10px] font-bold leading-4 text-white ring-2 ring-white"
+                                >✦ AI</span
+                            >
                         </summary>
-                        <div class="absolute inset-x-0 top-full border-b border-zinc-200 bg-white shadow-sm">
+                        <div
+                            @submit.capture="submitAI"
+                            class="absolute inset-x-0 top-full border-b border-zinc-200 bg-white shadow-sm"
+                        >
                             <Form
                                 role="search"
                                 :aria-label="tr('Catalogue search')"
@@ -188,6 +216,7 @@ watch(
                                     id="store-catalog-search"
                                     ref="catalogSearchInput"
                                     v-model="searchQuery"
+                                    @input="cancelAI()"
                                     name="q"
                                     type="search"
                                     maxlength="120"
@@ -209,8 +238,15 @@ watch(
                                 <input v-if="page.props.scope === 'brand'" type="hidden" name="scope" value="brand" />
                                 <input v-if="searchFilters?.available" type="hidden" name="available" value="true" />
                                 <input v-if="searchPageSize" type="hidden" name="per_page" :value="searchPageSize" />
-                                <Button type="submit">{{ tr('Search') }}</Button>
+                                <Button type="submit" :disabled="aiPending">{{ tr('Search') }}</Button>
                             </Form>
+                            <p
+                                v-if="aiPending"
+                                role="status"
+                                class="mx-auto max-w-storefront px-4 pb-3 text-sm text-indigo-800 sm:px-6"
+                            >
+                                ✦ {{ tr('Interpreting your search…') }}
+                            </p>
                         </div>
                     </details>
                     <Link
@@ -260,6 +296,20 @@ watch(
             </div>
             <StoreCatalogNavigation />
         </header>
+        <div
+            v-if="aiFeedback"
+            role="status"
+            class="flex items-center justify-center gap-3 bg-indigo-50 px-4 py-2 text-sm text-indigo-950"
+        >
+            <span v-if="aiFeedback === 'fallback'">{{ tr('AI unavailable. Showing standard search results.') }}</span>
+            <span v-else-if="aiFeedback === 'partial'">{{
+                tr('AI applied only some criteria. Check the filters.')
+            }}</span>
+            <span v-else>✦ {{ tr('AI search filters applied') }} · «{{ aiOriginal }}»</span>
+            <button type="button" class="px-2 text-lg" :aria-label="tr('Close')" @click="aiFeedback = undefined">
+                ×
+            </button>
+        </div>
 
         <main class="store-main mx-auto flex w-full max-w-storefront grow flex-col px-4 sm:px-6">
             <Toaster class="print:hidden" />

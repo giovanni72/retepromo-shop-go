@@ -296,9 +296,21 @@ func openShopWithCatalog(ctx context.Context, env *config.Env, first bool, repor
 
 func newShopNetwork(ctx context.Context, env *config.Env, admin *laravel.App) (*shops.Network, error) {
 	catalogue := centralSource(ctx, env, admin)
-	return shops.NewServing(ctx, env, func(ctx context.Context, shopEnv *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
+	network, err := shops.NewServing(ctx, env, func(ctx context.Context, shopEnv *config.Env, first bool, report *shops.DatabaseReport) (*shops.Instance, error) {
 		return openShopWithCatalog(ctx, shopEnv, first, report, catalogue)
 	})
+	if err != nil {
+		return nil, err
+	}
+	network.SearchClient = func(ctx context.Context) *shopmodules.AIClient {
+		scope := admin.Context(ctx)
+		svc := services.From(scope)
+		if !svc.AIReady(scope) {
+			return nil
+		}
+		return svc.ModuleAI
+	}
+	return network, nil
 }
 
 type initialAccessLimit struct {

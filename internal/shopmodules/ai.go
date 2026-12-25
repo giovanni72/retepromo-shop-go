@@ -1,0 +1,122 @@
+package shopmodules
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"time"
+)
+
+const (
+	Assistant = "ai-assistant"
+	Inference = "ai-inference"
+	Qwen4     = "qwen4-35b"
+	Mistral   = "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
+)
+
+var ErrAI = errors.New("verifica oMLX non riuscita")
+
+type AIInput struct {
+	Model   string       `json:"model"`
+	Search  *SearchInput `json:"search,omitempty"`
+	Product string       `json:"product"`
+}
+
+func (in AIInput) Valid() bool {
+	return (in.Model == Qwen4 || in.Model == Mistral) && len(in.Product) <= 1200 && (in.Search == nil || (in.Product == "" && in.Search.Valid()))
+}
+
+type AIOutput struct {
+	Filters *SearchFilters `json:"filters,omitempty"`
+	Text    string         `json:"text"`
+	Tokens  uint64         `json:"tokens"`
+}
+
+type AIClient struct {
+	descriptor Descriptor
+	token      string
+	client     *http.Client
+}
+
+func NewAIClient(root string, entry Entry) (*AIClient, error) {
+	token, err := Token(root, Assistant)
+	if err != nil {
+		return nil, err
+	}
+	return &AIClient{Descriptor{ID: Assistant, Protocol: Protocol, Capability: Inference, Version: entry.Version}, token, unixClient(Socket(root, Assistant), 55*time.Second)}, nil
+}
+
+func (c *AIClient) call(ctx context.Context, method, path string, in, out any) error {
+	body, err := json.Marshal(in)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, method, "http://module"+path, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	req.Header.Set(scopeHeader, c.descriptor.Version)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := c.client.Do(req)
+	if err != nil {
+		return ErrAI
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 || decodeJSON(res.Body, 16<<10, out) != nil {
+		return ErrAI
+	}
+	return nil
+}
+
+func (c *AIClient) Ready(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	var d Descriptor
+	if c.call(ctx, "GET", "/health", nil, &d) != nil || d != c.descriptor {
+		return ErrAI
+	}
+	return nil
+}
+
+func (c *AIClient) Version() string { return c.descriptor.Version }
+
+func (c *AIClient) Generate(ctx context.Context, in AIInput) (AIOutput, error) {
+	var out AIOutput
+	if !in.Valid() || c.call(ctx, "POST", "/generate", in, &out) != nil || (in.Search == nil && out.Text == "") || (in.Search != nil && (out.Filters == nil || !in.Search.Accepts(*out.Filters))) {
+		return AIOutput{}, ErrAI
+	}
+	return out, nil
+}
+
+func ServeAI(ctx context.Context, socket, token string, d Descriptor, generate func(context.Context, AIInput) (AIOutput, error)) error {
+	if d.ID != Assistant || d.Capability != Inference || d.Protocol != Protocol {
+		return ErrAI
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { json.NewEncoder(w).Encode(d) })
+	busy := make(chan struct{}, 1)
+	mux.HandleFunc("POST /generate", func(w http.ResponseWriter, r *http.Request) {
+		var in AIInput
+		if decodeJSON(r.Body, 16<<10, &in) != nil || !in.Valid() {
+			w.WriteHeader(400)
+			return
+		}
+		select {
+		case busy <- struct{}{}:
+			defer func() { <-busy }()
+		default:
+			w.WriteHeader(429)
+			return
+		}
+		out, err := generate(r.Context(), in)
+		if err != nil {
+			w.WriteHeader(503)
+			return
+		}
+		json.NewEncoder(w).Encode(out)
+	})
+	return serve(ctx, socket, token, authorizeModule(token, d.Version, mux), 54*time.Second, 52*time.Second)
+}

@@ -420,7 +420,7 @@ func (n *Network) changeModulesLocked(ctx context.Context, s Store, conn *pgx.Co
 		return updated, nil
 	}
 	tag, err := conn.Exec(ctx, `WITH changed AS (
- UPDATE public.managed_shops SET modules=$1,stripe_credentials=$2,paypal_credentials=$9,module_revision=module_revision+1
+ UPDATE public.managed_shops SET modules=$1,ai_model=CASE WHEN 'ai-assistant'=ANY($1::text[]) THEN ai_model ELSE '' END,stripe_credentials=$2,paypal_credentials=$9,module_revision=module_revision+1
  WHERE id=$3 AND module_revision=$4 AND removal='' RETURNING id)
  INSERT INTO public.managed_module_history(shop_id,actor,added,removed,credentials_changed)
  SELECT id,$5,COALESCE($6::text[],'{}'),COALESCE($7::text[],'{}'),$8 FROM changed`,

@@ -84,6 +84,15 @@ func start(root, releaseRoot, id string) error {
 	command := exec.CommandContext(ctx, filepath.Join(dir, shopmodules.Executable), "serve")
 	command.Dir = dir
 	command.Env = append(env, shopmodules.TokenEnv+"="+token, shopmodules.SocketEnv+"="+shopmodules.Socket(root, id))
+	if id == shopmodules.Assistant {
+		path := filepath.Join(root, "ai-assistant.settings.json")
+		if _, err := os.Lstat(path); os.IsNotExist(err) {
+			if home, e := os.UserHomeDir(); e == nil {
+				path = filepath.Join(home, ".omlx", "settings.json")
+			}
+		}
+		command.Env = append(command.Env, "SHOP_AI_SETTINGS="+path)
+	}
 	if id == shopmodules.Configurator {
 		command.Env = append(command.Env, shopmodules.DigestEnv+"="+entry.Digest)
 	}

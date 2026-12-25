@@ -111,6 +111,12 @@ func (Activity) Index(r *web.Request) *web.Response {
 	return web.JSON(rows).WithHeader("Cache-Control", "no-store")
 }
 
+type AILab struct{}
+
+func (AILab) Show(*web.Request) *web.Response {
+	return inertia.Render("Admin/AILab", inertia.Props{})
+}
+
 type Guide struct{}
 
 func (Guide) Show(*web.Request) *web.Response {
