@@ -141,6 +141,17 @@ func (r Run) apply(ctx context.Context) error {
 			}
 			if prior.ProductID != 0 {
 				old := prior.Baseline.V
+				if r.Supplier == "innova" {
+					baseline.Variants = maps.Clone(applied.Variants)
+					for sku, previous := range old.Variants {
+						current, ok := actual.Variants[sku]
+						saved, kept := baseline.Variants[sku]
+						if ok && kept && current.Price != previous.Price && current.Price == saved.Price {
+							saved.Price = previous.Price
+							baseline.Variants[sku] = saved
+						}
+					}
+				}
 				if actual.Name != old.Name && applied.Name == actual.Name {
 					baseline.Name = old.Name
 				}

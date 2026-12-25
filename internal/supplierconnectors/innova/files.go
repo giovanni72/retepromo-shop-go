@@ -86,10 +86,12 @@ type Catalog struct {
 	Products map[string]*camac.Product
 	Brands   map[string]string
 	Prices   map[string]int64
+	groups   map[string]string
+	tiers    map[string]map[int]int64
 }
 
 func List(src io.Reader) (Catalog, error) {
-	c := Catalog{map[string]*camac.Product{}, map[string]string{}, map[string]int64{}}
+	c := Catalog{Products: map[string]*camac.Product{}, Brands: map[string]string{}, Prices: map[string]int64{}, groups: map[string]string{}, tiers: map[string]map[int]int64{}}
 	rd := csv.NewReader(src)
 	rd.FieldsPerRecord = 7
 	head, e := rd.Read()
@@ -104,17 +106,25 @@ func List(src io.Reader) (Catalog, error) {
 		if e != nil {
 			return c, fmt.Errorf("Listino Innova: riga %d non valida", n)
 		}
-		tier := strings.TrimSpace(row[5])
-		if tier != "" && tier != "1" {
-			continue
+		tier, err := strconv.Atoi(strings.TrimSpace(row[5]))
+		if err != nil || tier < 1 {
+			return c, fmt.Errorf("Scaglione Innova non valido alla riga %d", n)
 		}
 		brand, code, name := strings.TrimSpace(row[0]), clean(row[1]), strings.TrimSpace(row[3])
 		color, size, _ := strings.Cut(row[2], ";")
 		v := variant(code, color, size)
 		net, e := camac.Net(row[6])
-		if e != nil || !article.MatchString(code) || brand == "" || name == "" || !utf8.ValidString(strings.Join(row, "")) || strings.Contains(size, ";") || c.Prices[v.SKU] != 0 || c.Brands[code] != "" && c.Brands[code] != brand {
+		if e != nil || !article.MatchString(code) || brand == "" || name == "" || !utf8.ValidString(strings.Join(row, "")) || strings.Contains(size, ";") || c.tiers[v.SKU][tier] != 0 || c.Brands[code] != "" && c.Brands[code] != brand {
 			return c, fmt.Errorf("Listino Innova: dati non validi o duplicati alla riga %d", n)
 		}
+		if c.tiers[v.SKU] == nil {
+			c.tiers[v.SKU] = map[int]int64{}
+		}
+		c.tiers[v.SKU][tier] = net
+		if tier != 1 {
+			continue
+		}
+		c.groups[v.SKU] = strings.TrimSpace(row[4])
 		v.Net = net
 		c.Prices[v.SKU] = net
 		if c.Products[code] == nil {
@@ -126,6 +136,13 @@ func List(src io.Reader) (Catalog, error) {
 	}
 	if len(c.Products) == 0 {
 		return c, errors.New("Listino Innova vuoto")
+	}
+	for _, p := range c.Products {
+		for i, v := range p.Variants {
+			if tiers := c.tiers[v.SKU]; len(tiers) > 1 {
+				p.Variants[i].NetTiers = tiers
+			}
+		}
 	}
 	return c, nil
 }
@@ -173,6 +190,16 @@ func (c Catalog) Enrich(descriptions, colors io.Reader) error {
 	}
 	for code, p := range c.Products {
 		for i, v := range p.Variants {
+			if v.PriceSource != "" {
+				switch v.Image {
+				case "GL18500B:10F":
+					p.Variants[i].Color = "Fan Dark Green"
+				case "GL18500B:23F":
+					p.Variants[i].Color = "Fan Charcoal Heather"
+				case "GL65000L:51":
+					p.Variants[i].Color = "Royal"
+				}
+			}
 			for _, prefix := range prefixes[c.Brands[code]] {
 				if label := names[prefix+"|"+v.Color]; label != "" {
 					p.Variants[i].Color = label

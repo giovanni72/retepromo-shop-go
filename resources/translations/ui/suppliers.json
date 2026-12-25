@@ -1282,8 +1282,8 @@
         "id": "suppliers.access.problem"
     },
     "supplier.access.innova": {
-        "en": "Upload the Innova price list to fetch brands and variants. Map the brand, fetch stock and preview the import.",
-        "it": "Carica il listino Innova per acquisire marchi e varianti. Associa il marchio, acquisisci le giacenze e prepara l’anteprima di importazione.",
+        "en": "Use the standard CSV without portal promotions. For Gildan, optionally attach the matching Excel file to verify FTP-only variants.",
+        "it": "Usa il CSV ordinario, senza offerte del portale. Per Gildan puoi allegare l’Excel della stessa esportazione per verificare le varianti presenti solo in FTP.",
         "id": "suppliers.access.innova"
     },
     "supplier.access.innovaFTP": {

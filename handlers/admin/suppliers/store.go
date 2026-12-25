@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"go.laravel.com/lang"
+	"io"
 	"log/slog"
 	"slices"
 	"time"
@@ -39,6 +40,7 @@ type input struct {
 	Automatic  bool        `json:"automatic"`
 	Operation  string      `json:"operation"`
 	Options    s.Options   `json:"options"`
+	Workbook   *web.Upload `json:"workbook"`
 	File       *web.Upload `json:"file"`
 }
 
@@ -62,6 +64,9 @@ func resource(tab string, fn action, allowed ...string) func(*web.Request) *web.
 		}
 		if !slices.Contains(allowed, i.Action) {
 			return web.Invalid("action", lang.Get(r, "Check the supplier data and mappings."))
+		}
+		if i.Workbook != nil && (i.File == nil || i.Supplier != "innova" || i.Operation != "catalog" || i.Options.Brand != "Gildan" || i.Workbook.Size <= 0 || i.Workbook.Size > 2<<20) {
+			return web.Invalid("action", lang.Get(r, "Invalid or oversized supplier file."))
 		}
 		if i.File != nil {
 			if i.Action != "start" || i.Operation != "stock" && i.Operation != "prices" && !(i.Supplier == "innova" && i.Operation == "catalog") || i.File.Size <= 0 || i.File.Size > 192<<20 {
@@ -177,7 +182,20 @@ func startBatch(ctx context.Context, i input, actor int64) (int64, error) {
 			return 0, e
 		}
 		defer f.Close()
-		return s.StartUpload(ctx, i.Supplier, actor, i.Operation, i.Options, f, i.File.Size)
+		id, err := s.StartUpload(ctx, i.Supplier, actor, i.Operation, i.Options, f, i.File.Size)
+		if err != nil || i.Workbook == nil {
+			return id, err
+		}
+		x, err := i.Workbook.Open()
+		if err != nil {
+			return 0, err
+		}
+		defer x.Close()
+		data, err := io.ReadAll(io.LimitReader(x, i.Workbook.Size+1))
+		if err != nil || int64(len(data)) != i.Workbook.Size {
+			return 0, errors.New("Excel Innova incompleto")
+		}
+		return id, s.SaveWorkbook(ctx, id, data)
 	}
 	return s.StartFor(ctx, i.Supplier, actor, i.Operation, i.Options, false, false)
 }

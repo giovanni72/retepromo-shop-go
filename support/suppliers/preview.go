@@ -541,7 +541,8 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 			a.Stock = int(*x.Stock)
 			matched++
 		}
-		if !exists || field("prices") && (r.Operation != "prices" || x.PriceRun != nil && *x.PriceRun == r.ID) {
+		manual := r.Supplier == "innova" && exists && a.Price != baseline.Variants[v.SKU].Price
+		if !exists || !manual && field("prices") && (r.Operation != "prices" || x.PriceRun != nil && *x.PriceRun == r.ID) {
 			net := v.Net
 			if x.PriceRun != nil && UseListPrice(net, x.Net, *x.PriceRun, item.RunID) {
 				net = *x.Net

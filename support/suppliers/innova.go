@@ -60,6 +60,26 @@ func (r Run) innovaCatalog(ctx context.Context) error {
 	if e != nil {
 		return e
 	}
+	note := ""
+	hasExcel, e := Snapshots.WhereEq("run_id", r.ID).WhereEq("part", "innova.xlsx").Exists(ctx)
+	if e != nil {
+		return e
+	}
+	if hasExcel {
+		book, e := File(ctx, r.ID, "innova.xlsx")
+		if e != nil {
+			return e
+		}
+		ftp, e := InnovaFile(ctx, "stock", "")
+		if e != nil {
+			return e
+		}
+		added, missing, e := c.CompleteGildan(book, ftp)
+		if e != nil {
+			return e
+		}
+		note = fmt.Sprintf(" · %d varianti verificate con Excel · %d senza prezzo", added, missing)
+	}
 	descriptions, e := InnovaFile(ctx, "descriptions", "")
 	if e != nil {
 		return e
@@ -130,6 +150,10 @@ func (r Run) innovaCatalog(ctx context.Context) error {
 				}
 			}
 		}
-		return r.progress(tx, "completed", total, total, fmt.Sprintf("Innova · %d marchi · %d modelli · %d varianti", len(brands), total, variants))
+		return r.progress(tx, "completed", total, total, fmt.Sprintf("Innova · %d marchi · %d modelli · %d varianti", len(brands), total, variants)+note)
 	})
+}
+
+func SaveWorkbook(ctx context.Context, id int64, data []byte) error {
+	return saveFile(ctx, id, "innova.xlsx", data)
 }

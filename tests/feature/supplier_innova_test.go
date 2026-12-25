@@ -79,9 +79,14 @@ func TestSupplierInnova(t *testing.T) {
 	}
 	confirm(id)
 	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": "INV-GL10-10-XXXL", "stock": 22})
+	if _, err := db.Exec(ctx, "UPDATE catalog_variants SET price_cents=1234 WHERE sku='INV-GL10-10-XXXL'"); err != nil {
+		t.Fatal(err)
+	}
 	api.qty = "0"
 	confirm(run("stock", "review"))
 	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": "INV-GL10-10-XXXL", "stock": 0})
+	run("import", "completed")
+	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": "INV-GL10-10-XXXL", "price_cents": 1234, "stock": 0})
 	admin.PostJSON(path+"/profiles", map[string]any{"supplier": "innova", "action": "profile", "name": "Innova", "operation": "stock", "frequency": 360, "automatic": true}).AssertRedirectContains("schedule")
 	if _, e := suppliers.Profiles.WhereEq("supplier", "innova").Update(ctx, db.Values{"next_at": db.Raw("now()-interval '1 minute'")}); e != nil {
 		t.Fatal(e)

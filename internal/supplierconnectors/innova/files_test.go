@@ -1,6 +1,8 @@
 package innova
 
 import (
+	"archive/zip"
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,7 +11,7 @@ import (
 
 func TestInnova(t *testing.T) {
 	c, e := List(strings.NewReader("Marca,Codice articolo,Codice variante,Descrizione articolo - variante,Colorazione,Scaglione,Prezzo\nGildan,GL10,10;7XXXL,Felpa Blue-XXXL,B,1,7.48\nGildan,GL10,10;7XXXL,Felpa,B,20,5.00"))
-	if e != nil || c.Prices["INV-GL10-10-XXXL"] != 74800 {
+	if e != nil || c.Prices["INV-GL10-10-XXXL"] != 74800 || c.Products["GL10"].Variants[0].NetTiers[20] != 50000 {
 		t.Fatal(e)
 	}
 	if e = c.Enrich(strings.NewReader("GL10,,Tessuto,Cotone\n"), strings.NewReader("COGI;Gildan;10;Blue\n")); e != nil || c.Products["GL10"].Name != "Felpa GL10" || c.Products["GL10"].Variants[0].Color != "Blue" {
@@ -51,6 +53,17 @@ func TestInnovaFiles(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	if book, err := os.ReadFile(filepath.Join(dir, "listino.xlsx")); err == nil {
+		data, err := os.ReadFile(filepath.Join(dir, "InnovaCSV.csv"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		added, unpriced, err := c.CompleteGildan(book, data)
+		t.Log("Excel", added, unpriced)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	if e = c.Enrich(open("CaratteristicheArticoliVarianti.csv"), open("CodiciMarcheColori.csv")); e != nil {
 		t.Fatal(e)
 	}
@@ -76,4 +89,38 @@ func TestInnovaFiles(t *testing.T) {
 		}
 	}
 	t.Log(len(c.Products), len(c.Prices), len(v), len(bad), models, linked, zeros, missing)
+}
+
+func TestGildanOrdinaryPrice(t *testing.T) {
+	var book bytes.Buffer
+	writer := zip.NewWriter(&book)
+	f, e := writer.Create("xl/worksheets/sheet1.xml")
+	if e != nil {
+		t.Fatal(e)
+	}
+	_, e = f.Write([]byte(`<worksheet><sheetData><row><c r="A1"><is><t>Gildan</t></is></c><c r="B1"><is><t>GL65000L</t></is></c><c r="C1"/><c r="D1"><is><t>Colorato</t></is></c><c r="E1"><v>1</v></c><c r="F1"><v>2.80</v></c></row></sheetData></worksheet>`))
+	if e != nil || writer.Close() != nil {
+		t.Fatal("xlsx")
+	}
+	row := make([]string, 30)
+	row[0], row[1], row[21], row[27], row[28], row[29] = "GL65000L", "51", "GIL", "0", "6XXL", "Royal XXL"
+	line := func() string { return `"` + strings.Join(row, `","`) + `"` + "\n" }
+	ftp := line()
+	row[1] = "99"
+	ftp += line()
+	csv := "Marca,Codice articolo,Codice variante,Descrizione,Colorazione,Scaglione,Prezzo\nGildan,GL65000L,36;6XXL,Maglia,Colorato,1,"
+	for _, price := range []string{"2.80", "2.20"} {
+		c, e := List(strings.NewReader(csv + price))
+		if e != nil {
+			t.Fatal(e)
+		}
+		added, missing, e := c.CompleteGildan(book.Bytes(), []byte(ftp))
+		if price == "2.20" {
+			if e == nil || added != 0 {
+				t.Fatal("Excel discordante accettato")
+			}
+		} else if e != nil || added != 1 || missing != 1 || c.Prices["INV-GL65000L-51-XXL"] != 28000 {
+			t.Fatal(added, missing, e)
+		}
+	}
 }

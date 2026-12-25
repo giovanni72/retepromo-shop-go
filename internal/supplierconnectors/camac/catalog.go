@@ -42,6 +42,8 @@ type Product struct {
 	Variants                                    []Variant
 }
 type Variant struct {
+	NetTiers                     map[int]int64 `json:",omitempty"`
+	PriceSource                  string        `json:",omitempty"`
 	SKU, Color, Size, EAN, Image string
 	Net                          int64
 }

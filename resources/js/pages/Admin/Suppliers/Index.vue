@@ -95,7 +95,15 @@ type Product = {
         Packs: number;
         Weight: string;
         Images: string[];
-        Variants: { SKU: string; Color: string; Size: string; Net: number; EAN: string }[];
+        Variants: {
+            SKU: string;
+            Color: string;
+            Size: string;
+            Net: number;
+            NetTiers?: Record<string, number>;
+            PriceSource?: string;
+            EAN: string;
+        }[];
     };
 };
 const props = defineProps<{
@@ -146,6 +154,7 @@ const path = '/admin/suppliers';
 const innova = computed(() => props.filters.supplier === 'innova');
 const section = computed(() => path + '?supplier=' + props.filters.supplier + '&tab=');
 const listBrand = ref('');
+const workbook = ref<File | null>(null);
 
 const tabs: Record<string, string> = {
     overview: tr('Overview'),
@@ -267,7 +276,14 @@ function start(op: string, opts = options.value, upload: File | null = null) {
               : op === 'catalog'
                 ? { brand: opts.brand }
                 : opts;
-    post('start', { operation: op, options: params, ...(upload ? { file: upload } : {}) });
+    post('start', {
+        operation: op,
+        options: params,
+        ...(upload ? { file: upload } : {}),
+        ...(op === 'catalog' && innova.value && opts.brand === 'Gildan' && workbook.value
+            ? { workbook: workbook.value }
+            : {}),
+    });
 }
 function search() {
     router.get(path, {
@@ -540,8 +556,17 @@ onUnmounted(() => clearInterval(timer));
                             @change="file = ($event.target as HTMLInputElement).files?.[0] ?? null"
                     /></label>
                     <label
-                        >{{ tr('supplier.access.innovaBrand') }}<input v-model.trim="listBrand" placeholder="Gildan"
+                        >{{ tr('supplier.access.innovaBrand')
+                        }}<input v-model.trim="listBrand" @input="workbook = null" placeholder="Gildan"
                     /></label>
+                    <label v-if="listBrand === 'Gildan'"
+                        >Excel Gildan (.xlsx)
+                        <input
+                            type="file"
+                            accept=".xlsx"
+                            @change="workbook = ($event.target as HTMLInputElement).files?.[0] ?? null"
+                        />
+                    </label>
                     <Button
                         :disabled="!file || form.processing || !source.active"
                         @click="start('catalog', { ...options, brand: listBrand }, file)"
@@ -802,9 +827,18 @@ onUnmounted(() => clearInterval(timer));
                                         {{ ((offers?.[v.SKU]?.net ?? v.Net) / 10000).toFixed(4) }} €<small
                                             v-if="offers?.[v.SKU]"
                                             class="block"
-                                            >{{ offers[v.SKU].source === 'CSV' ? 'CSV' : tr('Catalogue') }} ·
-                                            {{ date(offers[v.SKU].acquired) }}</small
+                                            >{{
+                                                offers[v.SKU].source === 'CSV'
+                                                    ? 'CSV'
+                                                    : v.PriceSource || (innova ? 'CSV' : tr('Catalogue'))
+                                            }}
+                                            · {{ date(offers[v.SKU].acquired) }}</small
                                         >
+                                        <template v-if="offers?.[v.SKU]?.source !== 'CSV'">
+                                            <small v-for="(net, qty) in v.NetTiers" :key="qty" class="block"
+                                                >{{ qty }} × {{ (net / 10000).toFixed(4) }} €</small
+                                            >
+                                        </template>
                                     </td>
                                     <td>{{ price(local?.Variants[v.SKU]?.Price) }}</td>
                                     <td>{{ offers?.[v.SKU]?.stock ?? '—' }}</td>
