@@ -224,6 +224,15 @@ func (r Run) acquire(ctx context.Context) error {
 			}
 		}
 		return db.Transaction(ctx, func(tx context.Context) error {
+			if r.Operation == "stock" && r.Supplier == "camac" {
+				n, err := recoverFruitStock(tx, values, invalid)
+				if err != nil {
+					return err
+				}
+				if n > 0 {
+					msg += fmt.Sprintf(" · %d corrispondenze Fruit of the Loom recuperate (+)", n)
+				}
+			}
 			keys := slices.Sorted(maps.Keys(values))
 			for batch := range slices.Chunk(keys, 2000) {
 				rows := make([]db.Values, 0, len(batch))
@@ -239,6 +248,37 @@ func (r Run) acquire(ctx context.Context) error {
 	default:
 		return r.progress(ctx, "previewing", 0, 0, "")
 	}
+}
+
+// Camac omette talvolta il + del colore nel file giacenze delle taglie maggiorate.
+func recoverFruitStock(ctx context.Context, values map[string]int64, invalid []string) (int, error) {
+	const fruitOfTheLoom = "379431"
+	linked, err := db.Table("catalog_variants as v").
+		Join("supplier_links as l", "l.product_id", "=", "v.product_id").
+		Join("supplier_products as p", "p.id", "=", "l.item_id").
+		WhereEq("l.primary_source", true).WhereEq("p.supplier", "camac").WhereEq("p.brand", fruitOfTheLoom).
+		WhereRaw(`v.sku ~ '^CMC-FR[0-9]+-[A-Z0-9]+[+]-[345]XL$' AND starts_with(v.sku,p.model || '-')
+ AND NOT EXISTS (SELECT FROM catalog_variants c WHERE c.sku=replace(v.sku,'+',''))
+ AND NOT (coalesce(p.data->'Variants','[]'::jsonb) @> jsonb_build_array(jsonb_build_object('SKU',replace(v.sku,'+',''))))`).
+		Select("v.sku").Get[string](ctx)
+	if err != nil {
+		return 0, err
+	}
+	rejected := map[string]bool{}
+	for _, sku := range invalid {
+		rejected[sku] = true
+	}
+	count := 0
+	for _, sku := range linked {
+		if _, exact := values[sku]; exact || rejected[sku] {
+			continue
+		}
+		if qty, found := values[strings.Replace(sku, "+", "", 1)]; found {
+			values[sku] = qty
+			count++
+		}
+	}
+	return count, nil
 }
 
 func (r Run) catalog(ctx context.Context) error {

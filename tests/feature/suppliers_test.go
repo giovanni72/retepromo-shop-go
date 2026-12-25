@@ -12,6 +12,7 @@ import (
 	"context"
 	"fmt"
 	"go.laravel.com/db"
+	"strings"
 	"testing"
 )
 
@@ -184,4 +185,79 @@ func TestSupplierCamacLifecycle(t *testing.T) {
 	admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": sku, "stock": 25})
 	admin.AssertDatabaseMissing("supplier_values", db.Values{"sku": "CMC-BAD"})
 	step(start("stock", suppliers.Options{}, archive(25)), "completed")
+}
+
+func TestSupplierCamacFruitPlusStock(t *testing.T) {
+	c := tests.NewAdmin(t)
+	u := c.Create(factories.User.State(factories.Admin))
+	admin := c.ActingAs(&u)
+	ctx := admin.Context()
+	services.From(ctx).Suppliers = new(shopmodules.SupplierClient)
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	admin.PostJSON("/admin/catalog/references/brands", map[string]any{"name": "Fruit of the Loom", "slug": "fruit", "active": true}).AssertRedirectContains("/admin/catalog/references")
+	brand := catalogID(t, admin, "catalog_brands", "name", "Fruit of the Loom")
+	check(suppliers.Sources.Insert(ctx, db.Values{"id": "camac", "name": "Camac"}))
+	check(suppliers.Brands.Insert(ctx, db.Values{"supplier": "camac", "code": "379431", "name": "Fruit of the Loom", "brand_id": brand}))
+	source, err := suppliers.Runs.InsertGetID(ctx, db.Values{"supplier": "camac", "actor": u.ID, "operation": "catalog", "state": "completed"})
+	check(err)
+	p := camac.Product{Model: "CMC-FR610360", Name: "Valueweight", Packs: 1}
+	for _, suffix := range []string{"30+-3XL", "30+-4XL", "30+-5XL", "30+-XL", "36+-3XL", "36-3XL", "59+-3XL"} {
+		color, size, _ := strings.Cut(suffix, "-")
+		p.Variants = append(p.Variants, camac.Variant{SKU: p.Model + "-" + suffix, Color: color, Size: size, Net: 22000})
+	}
+	check(suppliers.Items.Insert(ctx, db.Values{"supplier": "camac", "model": p.Model, "name": p.Name, "data": db.NewJSON(p), "brand": "379431", "run_id": source}))
+	run := func(op string, o suppliers.Options, file []byte) suppliers.Run {
+		t.Helper()
+		id, err := suppliers.Start(ctx, u.ID, op, o, file, false)
+		check(err)
+		for range 30 {
+			more, e := suppliers.Step(ctx, id)
+			check(e)
+			if more {
+				continue
+			}
+			r, e := suppliers.Runs.Find[suppliers.Run](ctx, id)
+			check(e)
+			if r.State == "completed" {
+				return r
+			}
+			if r.State != "review" {
+				t.Fatalf("%+v", r)
+			}
+			check(db.Transaction(ctx, func(tx context.Context) error { return suppliers.Control(tx, id, "confirm") }))
+		}
+		t.Fatal("lotto non completato")
+		return suppliers.Run{}
+	}
+	run("import", suppliers.Options{TaxID: catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT"), Fields: []string{"name", "prices", "variants"}}, nil)
+	_, err = db.Table("catalog_variants").WhereRaw("sku LIKE 'CMC-FR610360-%'").Update(ctx, db.Values{"stock": 40})
+	check(err)
+	var buf bytes.Buffer
+	z := zip.NewWriter(&buf)
+	f, err := z.Create("export_stockall.json")
+	check(err)
+	_, err = fmt.Fprint(f, `{"tabular":{
+ "FR610360-30-3XL":{"sku":"FR610360-30-3XL","available":205},
+ "FR610360-30-4XL":{"sku":"FR610360-30-4XL","available":0},
+ "FR610360-30-5XL":{"sku":"FR610360-30-5XL","available":125},
+ "FR610360-30+-5XL":{"sku":"FR610360-30+-5XL","available":9},
+ "FR610360-30-XL":{"sku":"FR610360-30-XL","available":12},
+ "FR610360-36-3XL":{"sku":"FR610360-36-3XL","available":19},
+ "FR610360-59-3XL":{"sku":"FR610360-59-3XL","available":28},
+ "FR610360-59+-3XL":{"sku":"FR610360-59+-3XL","available":null}}}`)
+	check(err)
+	check(z.Close())
+	r := run("stock", suppliers.Options{}, buf.Bytes())
+	if !strings.Contains(r.Message, "2 corrispondenze Fruit") {
+		t.Fatal(r.Message)
+	}
+	for suffix, want := range map[string]int{"30+-3XL": 205, "30+-4XL": 0, "30+-5XL": 9, "30+-XL": 40, "36+-3XL": 40, "36-3XL": 19, "59+-3XL": 40} {
+		admin.AssertDatabaseHas("catalog_variants", db.Values{"sku": p.Model + "-" + suffix, "stock": want})
+	}
+	admin.AssertDatabaseHas("supplier_values", db.Values{"sku": "CMC-FR610360-30+-4XL", "stock": 0, "stock_run": r.ID})
 }
