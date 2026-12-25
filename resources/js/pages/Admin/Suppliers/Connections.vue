@@ -25,19 +25,49 @@ export type SupplierCard = {
     present: string[];
     checks: Record<string, { status: 'ok' | 'failed' | 'unavailable'; at: string }>;
 };
-const props = defineProps<{ initialId: string; cards: SupplierCard[] }>();
+const props = defineProps<{
+    remoteSources: Record<string, { Endpoint: string; Keys: string[] | null }>;
+    fileSources: Record<string, { Name: string }>;
+    initialId: string;
+    cards: SupplierCard[];
+}>();
 const defaults: Record<string, string> = {
+    socim: 'https://b2b.socim.it/Web/views/web/webuplogin.jsf',
     camac: 'https://action-wear.com/customer/account/login/',
     innova: 'https://www.innovativewear.com/users/sign_in',
 };
+const stockURLs: Record<string, string> = {
+    roly: 'https://www.roly.es/mvc/Download/Stock',
+    stamina: 'https://stamina-shop.com/mvc/Download/StockStm',
+};
 function fresh(id = ''): SupplierCard {
+    const endpoint = props.remoteSources[id]?.Endpoint ?? '';
+    const ftp = /^(s?ftp):/.test(endpoint);
     return {
         id,
-        name: id === 'camac' ? 'Camac' : id === 'innova' ? 'Innovative Wear' : '',
+        name:
+            props.fileSources[id]?.Name ??
+            (id === 'camac'
+                ? 'Camac'
+                : id === 'innova'
+                  ? 'Innovative Wear'
+                  : id === 'roly'
+                    ? 'Roly'
+                    : id === 'stamina'
+                      ? 'Stamina'
+                      : ''),
         revision: 0,
         active: true,
         settings: { website: '', contact: '', phone: '', email: '', notes: '' },
-        config: { api: '', portal: defaults[id] ?? '', protocol: '', host: '', port: 0, paths: {}, sources: {} },
+        config: {
+            api: Object.hasOwn(stockURLs, id) ? stockURLs[id] : ftp ? '' : endpoint,
+            portal: defaults[id] ?? '',
+            protocol: ftp ? (id === 'siggi' ? 'sftp' : 'ftp') : '',
+            host: ftp ? new URL(endpoint).hostname : '',
+            port: ftp ? (id === 'siggi' ? 22 : 21) : 0,
+            paths: {},
+            sources: {},
+        },
         present: [],
         checks: {},
     };
@@ -50,7 +80,9 @@ function copy(card: SupplierCard) {
 }
 const options = computed(() => [
     ...props.cards,
-    ...['camac', 'innova'].filter((id) => !props.cards.some((c) => c.id === id)).map((id) => fresh(id)),
+    ...['camac', 'innova', 'roly', 'stamina', ...Object.keys(props.fileSources)]
+        .filter((id) => !props.cards.some((c) => c.id === id))
+        .map((id) => fresh(id)),
     fresh(),
 ]);
 const initial = props.cards.find((c) => c.id === props.initialId) ?? fresh(props.initialId);
@@ -59,6 +91,8 @@ const preset = ref(true);
 const portalURL = computed(() => (Object.hasOwn(defaults, item.value.id) ? defaults[item.value.id] : ''));
 
 const innova = computed(() => item.value.id === 'innova');
+const remote = computed(() => props.remoteSources[item.value.id]);
+const gor = computed(() => Object.hasOwn(stockURLs, item.value.id));
 const camac = computed(() => item.value.id === 'camac');
 const cfg = computed(() => item.value.config);
 const fileVersion = ref(0);
@@ -93,13 +127,22 @@ const names: Record<string, string> = {
     private_key: tr('supplier.access.key'),
     passphrase: tr('supplier.access.phrase'),
 };
-const fields = computed<Record<string, string[]>>(() => ({
-    ...(innova.value
-        ? {}
-        : { api: camac.value ? ['catalog', 'stock'] : ['catalog', 'stock', 'prices', 'api_user', 'api_password'] }),
-    portal: ['portal_user', 'portal_password', 'customer', 'company'],
-    ...(!camac.value ? { transfer: ['transfer_user', 'transfer_password', 'private_key', 'passphrase'] } : {}),
-}));
+const fields = computed<Record<string, string[]>>((): Record<string, string[]> => {
+    if (remote.value) {
+        const channel = /^(s?ftp):/.test(remote.value.Endpoint) ? 'transfer' : 'api';
+        const groups: Record<string, string[]> = { [channel]: remote.value.Keys ?? [] };
+        if (item.value.id === 'promit') groups.api = [...groups.api, 'prices'];
+        if (item.value.id === 'socim') groups.portal = ['portal_user', 'portal_password'];
+        return groups;
+    }
+    if (gor.value) return { api: ['api_user', 'api_password'] };
+    const groups: Record<string, string[]> = {};
+    if (!innova.value)
+        groups.api = camac.value ? ['catalog', 'stock'] : ['catalog', 'stock', 'prices', 'api_user', 'api_password'];
+    groups.portal = ['portal_user', 'portal_password', 'customer', 'company'];
+    if (!camac.value) groups.transfer = ['transfer_user', 'transfer_password', 'private_key', 'passphrase'];
+    return groups;
+});
 const titles: Record<string, string> = {
     api: 'API',
     portal: tr('supplier.access.portal'),
@@ -142,6 +185,8 @@ function updateSource(key: string, index: number, event: Event) {
     cfg.value.sources[key] = list.filter(Boolean);
 }
 function checks(group: string) {
+    if (remote.value) return ['basic', 'toptex'].includes(item.value.id) || !remote.value.Keys?.length ? [] : [group];
+    if (gor.value) return ['api'];
     if (group === 'api') return camac.value ? ['api', 'stock'] : cfg.value.api ? ['api', 'stock', 'prices'] : [];
     if (group === 'portal') return cfg.value.portal && (camac.value || item.value.id === 'innova') ? ['portal'] : [];
     return (innova.value && cfg.value.protocol === 'ftp') || ['sftp', 'ftps'].includes(cfg.value.protocol)
@@ -175,10 +220,23 @@ function submit(channel = '') {
         !channel &&
         !revision &&
         preset.value === false &&
-        (Object.hasOwn(defaults, id) || props.cards.some((c) => c.id === id))
+        (Object.hasOwn(stockURLs, id) || Object.hasOwn(defaults, id) || props.cards.some((c) => c.id === id))
     ) {
         error.value = true;
         return;
+    }
+    if (remote.value && !channel) {
+        const fixed = fresh(id).config;
+        config.api = fixed.api;
+        config.protocol = fixed.protocol;
+        config.host = fixed.host;
+        config.port = fixed.port;
+        config.paths = {};
+        config.sources = {};
+    }
+    if (gor.value && !channel) {
+        config.api = stockURLs[id];
+        config.sources = {};
     }
     if (!channel)
         for (const k of Object.keys(config.sources))
@@ -253,7 +311,10 @@ function submit(channel = '') {
         >
             <fieldset :disabled="busy" class="grid min-w-0 gap-4">
                 <Card :title="item.name || tr('supplier.access.new')">
-                    <p v-if="!camac && !innova" class="mb-4 rounded-lg bg-amber-50 p-3 text-amber-900">
+                    <p
+                        v-if="!camac && !innova && !gor && !remote"
+                        class="mb-4 rounded-lg bg-amber-50 p-3 text-amber-900"
+                    >
                         {{ tr('supplier.access.innovaOther') }}
                     </p>
                     <div class="grid gap-4 sm:grid-cols-2">
@@ -295,7 +356,11 @@ function submit(channel = '') {
                                 action-wear.com · api.action-wear.com · {{ tr('supplier.Use catalogue token') }}
                             </p>
                             <label v-else class="sm:col-span-2"
-                                >API URL<input v-model="cfg.api" type="url" placeholder="https://"
+                                >API URL<input
+                                    v-model="cfg.api"
+                                    :readonly="gor || !!remote"
+                                    type="url"
+                                    placeholder="https://"
                             /></label>
                         </template>
                         <template v-if="group === 'portal'">
@@ -327,7 +392,10 @@ function submit(channel = '') {
                             >
                         </template>
                         <template v-if="group === 'transfer'">
-                            <template v-if="innova"
+                            <p v-if="remote" class="text-amber-900">
+                                {{ remote.Endpoint }} {{ item.id === 'siggi' ? '' : tr('supplier.access.cleartext') }}
+                            </p>
+                            <template v-else-if="innova"
                                 ><label
                                     >FTP<select
                                         v-model="cfg.protocol"
@@ -352,7 +420,7 @@ function submit(channel = '') {
                                     </option>
                                 </select></label
                             >
-                            <template v-if="cfg.protocol && !innova">
+                            <template v-if="cfg.protocol && !innova && !remote">
                                 <label>Host<input v-model="cfg.host" required /></label
                                 ><label
                                     >{{ tr('supplier.access.port')
@@ -425,6 +493,9 @@ function submit(channel = '') {
                 </Card>
                 <Card :title="tr('supplier.access.sources')">
                     <p v-if="camac">{{ tr('supplier.access.latest') }}</p>
+                    <p v-else-if="item.id === 'toptex'">{{ tr('supplier.access.toptex') }}</p>
+                    <p v-else-if="remote">{{ tr('supplier.access.autoFile') }}</p>
+                    <p v-else-if="gor">{{ tr('supplier.access.gorFiles') }}</p>
                     <p v-else-if="innova">{{ tr('supplier.access.innovaFiles') }}</p>
                     <template v-else>
                         <div

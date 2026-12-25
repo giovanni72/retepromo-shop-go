@@ -2,6 +2,8 @@ package suppliers
 
 import (
 	"app/internal/supplierconnectors/camac"
+	"app/internal/supplierconnectors/gor"
+	"app/internal/supplierconnectors/koala"
 	"context"
 	"database/sql"
 	"errors"
@@ -23,7 +25,7 @@ func Step(ctx context.Context, id int64) (bool, error) {
 	if !slices.Contains(Pending, r.State) || r.RetryAt != nil && r.RetryAt.After(time.Now()) {
 		return false, nil
 	}
-	if r.Supplier != "camac" && r.Supplier != "innova" {
+	if r.Supplier != "camac" && r.Supplier != "innova" && !gor.Supported(r.Supplier) && !koala.Supported(r.Supplier) {
 		return false, r.progress(ctx, "failed", r.Cursor, r.Total, "Connettore non disponibile")
 	}
 	if err = Authorize(ctx, r.Actor); err != nil {
@@ -152,7 +154,14 @@ func Schedule(ctx context.Context) error {
 	for range 20 {
 		suspended := false
 		err = db.Transaction(ctx, func(tx context.Context) error {
-			profile, err := Profiles.WhereIn("supplier", []string{"camac", "innova"}).WhereRaw("frequency>0 AND next_at<=now() AND supplier IN (SELECT id FROM suppliers WHERE active)").OrderBy("next_at").LockForUpdate().First[Profile](tx)
+			ids := []string{"camac", "innova", "roly", "stamina"}
+			for id := range koala.Remotes {
+				if id == "siggi" || id == "toptex" {
+					continue
+				}
+				ids = append(ids, id)
+			}
+			profile, err := Profiles.WhereIn("supplier", ids).WhereRaw("frequency>0 AND next_at<=now() AND supplier IN (SELECT id FROM suppliers WHERE active)").OrderBy("next_at").LockForUpdate().First[Profile](tx)
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil
 			}

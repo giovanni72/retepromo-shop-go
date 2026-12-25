@@ -1,6 +1,9 @@
 package suppliers
 
 import (
+	sc "app/internal/supplierconnectors"
+	"app/internal/supplierconnectors/gor"
+	"app/internal/supplierconnectors/koala"
 	"bytes"
 	"context"
 	"errors"
@@ -85,6 +88,12 @@ func (r Run) input(ctx context.Context) (*io.SectionReader, error) {
 	var data []byte
 	if uploaded {
 		data, err = File(ctx, r.ID, "upload")
+	} else if (r.Operation == "stock" || r.Operation == "catalog") && koala.Supported(r.Supplier) {
+		data, err = remoteFile(ctx, r.Supplier, sc.FileRequest{Catalog: r.Operation == "catalog", Brand: r.Options.V.Brand})
+	} else if koala.Supported(r.Supplier) {
+		return nil, errors.New("Caricare il file del fornitore")
+	} else if r.Operation == "stock" && gor.Supported(r.Supplier) {
+		data, err = GorFile(ctx, r.Supplier, "")
 	} else if r.Operation == "stock" && r.Supplier == "innova" {
 		data, err = InnovaFile(ctx, "stock", "")
 	} else if r.Operation == "stock" {

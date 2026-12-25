@@ -107,6 +107,11 @@ type Product = {
     };
 };
 const props = defineProps<{
+    basicBrands: Record<string, string>;
+    onlineCatalogs: Record<string, boolean>;
+    catalogFiles: Record<string, string>;
+    remoteSources: Record<string, { Endpoint: string; Keys: string[] | null }>;
+    fileSources: Record<string, { Name: string; Prefix: string; File: string }>;
     sources: Source[];
     connections?: SupplierCard[];
     brands: Brand[];
@@ -151,12 +156,53 @@ function message(text: string) {
         .join(' · ');
 }
 const path = '/admin/suppliers';
-const innova = computed(() => props.filters.supplier === 'innova');
+const csvSupplier = computed(() => props.filters.supplier !== 'camac');
+const gor = computed(() => ['roly', 'stamina'].includes(props.filters.supplier));
+const fileSource = computed(() => props.fileSources[props.filters.supplier]);
+const catalogFile = computed(() => props.catalogFiles[props.filters.supplier]);
+const catalogAccept = computed(() =>
+    catalogFile.value?.includes('zip')
+        ? '.zip'
+        : catalogFile.value?.endsWith('.xml')
+          ? '.xml'
+          : catalogFile.value?.endsWith('.json')
+            ? '.json'
+            : '.csv',
+);
+const topPage = ref(1);
+const remote = computed(() =>
+    props.filters.supplier === 'toptex' ? undefined : props.remoteSources[props.filters.supplier],
+);
+const fileOnly = computed(() => !!fileSource.value && !catalogFile.value);
+const supplierName = computed(
+    () =>
+        fileSource.value?.Name ??
+        ({ camac: 'Camac', innova: 'Innova', roly: 'Roly', stamina: 'Stamina' } as Record<string, string>)[
+            props.filters.supplier
+        ],
+);
+const requiresDiscount = computed(() => ['gpitalia', 'james_ross'].includes(props.filters.supplier));
+const hasStock = computed(() => !fileSource.value || !!fileSource.value.File);
+const customerDiscount = ref('');
+const fileHelp = computed(() =>
+    props.filters.supplier === 'siggi'
+        ? 'SFTP · FTDB2X*.CSV'
+        : props.filters.supplier === 'logica'
+          ? tr('supplier.access.logica')
+          : [catalogFile.value, hasStock.value ? tr('supplier.Stock levels') + ' · ' + fileSource.value?.File : '']
+                .filter(Boolean)
+                .join(' / '),
+);
+function selectSupplier(event: Event) {
+    const id = (event.target as HTMLSelectElement).value;
+    if (Object.hasOwn(props.fileSources, id))
+        router.get(path, { supplier: id, tab: tab.value === 'settings' ? 'settings' : 'overview' });
+}
 const section = computed(() => path + '?supplier=' + props.filters.supplier + '&tab=');
 const listBrand = ref('');
 const workbook = ref<File | null>(null);
 
-const tabs: Record<string, string> = {
+const allTabs: Record<string, string> = {
     overview: tr('Overview'),
     settings: tr('supplier.Configuration'),
     brands: tr('Brands'),
@@ -168,6 +214,15 @@ const tabs: Record<string, string> = {
     schedule: tr('supplier.Schedules'),
     history: tr('supplier.Activity log'),
 };
+const tabs = computed(() =>
+    Object.fromEntries(
+        Object.entries(allTabs).filter(([id]) =>
+            fileOnly.value
+                ? ['overview', 'settings'].includes(id)
+                : !fileSource.value || ((id !== 'schedule' || !!remote.value) && (id !== 'stock' || hasStock.value)),
+        ),
+    ),
+);
 const ops: Record<string, string> = {
     brands: tr('supplier.Update brands'),
     diagnostics: tr('Verify connection'),
@@ -214,7 +269,9 @@ const brand = ref(props.filters.brand);
 const selected = ref<number[]>([]);
 const protectedFields = ref(props.links?.[0]?.protected ?? []);
 const operation = ref(['stock', 'prices', 'images'].includes(tab.value) ? tab.value : 'import');
-const selectedFields = ref(Object.keys(fields).filter((k) => !innova.value || k !== 'images'));
+const selectedFields = ref(
+    Object.keys(fields).filter((k) => (!csvSupplier.value || k !== 'images') && (k !== 'stock' || hasStock.value)),
+);
 const lastTax = props.runs.find(
     (r) =>
         r.operation === 'import' &&
@@ -278,9 +335,12 @@ function start(op: string, opts = options.value, upload: File | null = null) {
                 : opts;
     post('start', {
         operation: op,
-        options: params,
+        options:
+            requiresDiscount.value && ['catalog', 'prices'].includes(op)
+                ? { ...params, discount: customerDiscount.value }
+                : params,
         ...(upload ? { file: upload } : {}),
-        ...(op === 'catalog' && innova.value && opts.brand === 'Gildan' && workbook.value
+        ...(op === 'catalog' && props.filters.supplier === 'innova' && opts.brand === 'Gildan' && workbook.value
             ? { workbook: workbook.value }
             : {}),
     });
@@ -419,11 +479,11 @@ onMounted(() => {
 onUnmounted(() => clearInterval(timer));
 </script>
 <template>
-    <Head :title="innova ? 'Innova' : tr('supplier.Suppliers · Camac')" />
+    <Head :title="csvSupplier ? supplierName : tr('supplier.Suppliers · Camac')" />
     <div class="suppliers grid min-w-0 gap-5 text-sm text-zinc-800">
         <div class="flex flex-wrap gap-2">
             <Link
-                v-for="name in ['Camac', 'Innova']"
+                v-for="name in ['Camac', 'Innova', 'Roly', 'Stamina']"
                 :key="name"
                 :class="name.toLowerCase() === filters.supplier ? 'primary' : 'secondary'"
                 :href="
@@ -431,14 +491,25 @@ onUnmounted(() => clearInterval(timer));
                 "
                 >{{ name }}</Link
             >
+            <label class="inline-flex items-center gap-2"
+                >{{ tr('supplier.access.others') }}
+                <select :value="fileSource ? filters.supplier : ''" @change="selectSupplier">
+                    <option value="" disabled>{{ tr('Fornitori', 'Suppliers') }}</option>
+                    <option v-for="(supplier, id) in fileSources" :key="id" :value="id">{{ supplier.Name }}</option>
+                </select></label
+            >
         </div>
         <PageHeader
             :title="tab === 'settings' ? tr('Fornitori', 'Suppliers') : (source?.name ?? tr('Fornitori', 'Suppliers'))"
             :description="
                 tab === 'settings'
                     ? tr('supplier.Connection and details')
-                    : innova
-                      ? tr('supplier.access.innovaFiles')
+                    : csvSupplier
+                      ? fileSource
+                          ? fileHelp
+                          : gor
+                            ? tr('supplier.access.gorFiles')
+                            : tr('supplier.access.innovaFiles')
                       : tr('supplier.Central catalogue · Camac · Magento API · CMC-')
             "
         >
@@ -451,19 +522,37 @@ onUnmounted(() => clearInterval(timer));
             >
             <template v-if="tab !== 'settings'" #actions
                 ><Button
-                    v-if="source?.active && !innova"
+                    v-if="source?.active && !csvSupplier"
                     variant="secondary"
                     :disabled="form.processing"
                     @click="start('diagnostics')"
                     >{{ tr('Verify connection') }}</Button
                 >
-                <Link class="primary" :href="section + (source ? 'brands' : 'settings')">{{
-                    innova
-                        ? tr(source ? 'supplier.Fetch catalogue' : 'supplier.Configuration')
-                        : source
-                          ? tr('supplier.Import by brand')
-                          : tr('supplier.Add Camac')
-                }}</Link></template
+                <a
+                    v-if="filters.supplier === 'siggi' && source?.active"
+                    class="primary"
+                    :href="path + '/siggi/dispo.csv'"
+                    download
+                    >↓ dispo.csv</a
+                >
+                <Link
+                    v-else
+                    class="primary"
+                    :href="section + (source ? (fileOnly ? 'stock' : 'brands') : 'settings')"
+                    >{{
+                        csvSupplier
+                            ? tr(
+                                  source
+                                      ? fileOnly
+                                          ? 'supplier.Update stock'
+                                          : 'supplier.Fetch catalogue'
+                                      : 'supplier.Configuration',
+                              )
+                            : source
+                              ? tr('supplier.Import by brand')
+                              : tr('supplier.Add Camac')
+                    }}</Link
+                ></template
             >
         </PageHeader>
         <nav class="flex flex-wrap gap-1 border-b border-zinc-200" :aria-label="tr('Fornitori', 'Suppliers')">
@@ -493,6 +582,8 @@ onUnmounted(() => clearInterval(timer));
         </Alert>
         <Connections
             v-if="tab === 'settings'"
+            :remote-sources="remoteSources"
+            :file-sources="fileSources"
             :cards="connections ?? []"
             :initial-id="filters.supplier"
             :key="filters.supplier"
@@ -501,15 +592,19 @@ onUnmounted(() => clearInterval(timer));
             v-else-if="!source"
             :title="tr('supplier.Set up your first supplier')"
             :description="
-                innova
-                    ? tr('supplier.access.innova')
+                csvSupplier
+                    ? fileSource
+                        ? fileHelp
+                        : gor
+                          ? tr('supplier.access.gorFiles')
+                          : tr('supplier.access.innova')
                     : tr(
                           'supplier.Connect Camac to fetch brands and products. You can also upload price lists and stock files.',
                       )
             "
         />
         <template v-else>
-            <template v-if="tab === 'overview'">
+            <template v-if="tab === 'overview' && filters.supplier !== 'siggi'">
                 <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
                     <Card v-for="[title, value] in summary" :key="title"
                         ><span class="text-xs font-medium text-zinc-500">{{ title }}</span
@@ -529,7 +624,7 @@ onUnmounted(() => clearInterval(timer));
                     :description="tr('supplier.Data stays in the supplier catalogue until you confirm changes.')"
                 >
                     <div class="flex flex-wrap gap-2">
-                        <Button v-if="!innova" variant="secondary" @click="start('brands')">{{
+                        <Button v-if="!csvSupplier" variant="secondary" @click="start('brands')">{{
                             tr('supplier.Update brands')
                         }}</Button
                         ><Link
@@ -543,23 +638,59 @@ onUnmounted(() => clearInterval(timer));
                 </Card></template
             >
             <Card
-                v-if="innova && tab === 'brands'"
+                v-if="csvSupplier && tab === 'brands'"
                 :title="tr('supplier.Fetch catalogue')"
-                :description="tr('supplier.access.innova')"
+                :description="
+                    fileSource ? fileHelp : gor ? tr('supplier.access.gorFiles') : tr('supplier.access.innova')
+                "
             >
+                <div v-if="filters.supplier === 'toptex'" class="mb-4 grid gap-3 md:grid-cols-3 items-end">
+                    <label
+                        >{{ tr('Brand') }}<input v-model.trim="listBrand" maxlength="150" @input="topPage = 1"
+                    /></label>
+                    <label>{{ tr('Page') }}<input type="number" v-model.number="topPage" min="1" max="100000" /></label>
+                    <a
+                        class="secondary"
+                        v-if="source?.active && listBrand && topPage >= 1 && topPage <= 100000"
+                        :href="
+                            path + '/toptex/products.json?brand=' + encodeURIComponent(listBrand) + '&page=' + topPage
+                        "
+                        download
+                        >↓ TopTex · JSON</a
+                    >
+                    <p class="md:col-span-3">{{ tr('supplier.access.toptex') }}</p>
+                </div>
                 <div class="grid gap-3 md:grid-cols-3 items-end">
                     <label
-                        >{{ tr('supplier.CSV price list · up to 192 MB')
+                        >{{
+                            onlineCatalogs[filters.supplier]
+                                ? catalogFile + ' · ' + tr('supplier.access.autoFile')
+                                : catalogFile || tr('supplier.CSV price list · up to 192 MB')
                         }}<input
                             type="file"
-                            accept=".csv"
+                            :accept="catalogAccept"
                             @change="file = ($event.target as HTMLInputElement).files?.[0] ?? null"
                     /></label>
-                    <label
+                    <label v-if="filters.supplier === 'basic' && !file"
+                        >{{ tr('Brand')
+                        }}<select v-model="listBrand">
+                            <option value="">—</option>
+                            <option v-for="(label, code) in basicBrands" :key="code" :value="code">
+                                {{ label }} ({{ code }})
+                            </option>
+                        </select></label
+                    >
+                    <label v-if="requiresDiscount"
+                        >{{ tr('supplier.access.discount') }} (%)<input
+                            v-model.trim="customerDiscount"
+                            inputmode="decimal"
+                            required
+                    /></label>
+                    <label v-if="!fileSource && !gor"
                         >{{ tr('supplier.access.innovaBrand')
                         }}<input v-model.trim="listBrand" @input="workbook = null" placeholder="Gildan"
                     /></label>
-                    <label v-if="listBrand === 'Gildan'"
+                    <label v-if="!fileSource && !gor && listBrand === 'Gildan'"
                         >Excel Gildan (.xlsx)
                         <input
                             type="file"
@@ -568,25 +699,50 @@ onUnmounted(() => clearInterval(timer));
                         />
                     </label>
                     <Button
-                        :disabled="!file || form.processing || !source.active"
-                        @click="start('catalog', { ...options, brand: listBrand }, file)"
+                        :disabled="
+                            (!file &&
+                                (!onlineCatalogs[filters.supplier] || (filters.supplier === 'basic' && !listBrand))) ||
+                            form.processing ||
+                            !source.active ||
+                            (requiresDiscount && !customerDiscount)
+                        "
+                        @click="
+                            start(
+                                'catalog',
+                                {
+                                    ...options,
+                                    brand: fileSource
+                                        ? filters.supplier === 'basic' && !file
+                                            ? listBrand
+                                            : ''
+                                        : gor
+                                          ? supplierName
+                                          : listBrand,
+                                },
+                                file,
+                            )
+                        "
                         >{{ tr('supplier.Fetch only') }}</Button
                     >
                 </div></Card
             >
             <Card
                 v-if="tab === 'brands'"
-                :title="innova ? tr('Brands') : tr('supplier.Direct import by brand')"
+                :title="csvSupplier ? tr('Brands') : tr('supplier.Direct import by brand')"
                 :description="
-                    innova
-                        ? tr('supplier.access.innovaFiles')
+                    csvSupplier
+                        ? fileSource
+                            ? fileHelp
+                            : gor
+                              ? tr('supplier.access.gorFiles')
+                              : tr('supplier.access.innovaFiles')
                         : tr(
                               'supplier.Select a brand. Valid new products are saved as drafts. Existing products stay unchanged. See the log for rejected items.',
                           )
                 "
             >
                 <template #actions
-                    ><Button v-if="!innova" variant="secondary" @click="start('brands')">{{
+                    ><Button v-if="!csvSupplier" variant="secondary" @click="start('brands')">{{
                         tr('supplier.Update brands')
                     }}</Button></template
                 >
@@ -596,7 +752,7 @@ onUnmounted(() => clearInterval(timer));
                         }}<input
                             v-model="brandSearch"
                             type="search"
-                            :placeholder="innova ? tr('Brand') : tr('supplier.Camac name or code')"
+                            :placeholder="csvSupplier ? tr('Brand') : tr('supplier.Camac name or code')"
                     /></label>
                     <label
                         >{{ tr('supplier.VAT for new products')
@@ -606,7 +762,7 @@ onUnmounted(() => clearInterval(timer));
                         </select></label
                     >
                 </div>
-                <p v-if="!innova" class="text-xs text-zinc-600">
+                <p v-if="!csvSupplier" class="text-xs text-zinc-600">
                     {{
                         tr(
                             'supplier.Each action refreshes Camac first. Outlet means products no longer listed by the supplier. Mappings are saved when you start.',
@@ -617,7 +773,7 @@ onUnmounted(() => clearInterval(timer));
                     <table>
                         <thead>
                             <tr>
-                                <th>{{ innova ? 'Innova' : 'Camac' }}</th>
+                                <th>{{ supplierName }}</th>
                                 <th>{{ tr('supplier.Central brand') }}</th>
                                 <th>{{ tr('Category') }}</th>
                                 <th>{{ tr('supplier.Exclude') }}</th>
@@ -650,7 +806,7 @@ onUnmounted(() => clearInterval(timer));
                                     <input v-model="b.excluded" type="checkbox" :aria-label="tr('supplier.Exclude')" />
                                 </td>
                                 <td>
-                                    <div v-if="!innova" class="flex flex-wrap items-center gap-2">
+                                    <div v-if="!csvSupplier" class="flex flex-wrap items-center gap-2">
                                         <select
                                             class="min-w-52"
                                             :aria-label="tr('supplier.Operation') + ' ' + b.name"
@@ -689,13 +845,13 @@ onUnmounted(() => clearInterval(timer));
                                             tr('supplier.Save mapping')
                                         }}</Button>
                                         <Link
-                                            v-if="innova && b.brand_id && !b.excluded"
+                                            v-if="csvSupplier && b.brand_id && !b.excluded"
                                             class="secondary"
                                             :href="section + 'import&brand=' + encodeURIComponent(b.code)"
                                             >{{ tr('supplier.Prepare preview') }}</Link
                                         >
                                         <Button
-                                            v-if="!innova"
+                                            v-if="!csvSupplier"
                                             size="sm"
                                             variant="text"
                                             :disabled="b.excluded"
@@ -705,7 +861,11 @@ onUnmounted(() => clearInterval(timer));
                                     </div>
                                     <details>
                                         <summary>{{ tr('supplier.Allowed fields · empty allows all') }}</summary>
-                                        <label v-for="(label, k) in fields" :key="k" class="inline"
+                                        <label
+                                            v-for="(label, k) in fields"
+                                            v-show="k !== 'stock' || hasStock"
+                                            :key="k"
+                                            class="inline"
                                             ><input v-model="b.rules" type="checkbox" :value="k" />{{ label }}</label
                                         >
                                     </details>
@@ -742,7 +902,7 @@ onUnmounted(() => clearInterval(timer));
                                 /></a>
                             </div>
                             <strong
-                                >{{ tr('supplier.Camac · pack').replace('Camac', innova ? 'Innova' : 'Camac') }}
+                                >{{ tr('supplier.Camac · pack').replace('Camac', supplierName) }}
                                 {{ item.data.Packs }}</strong
                             >
                             <p class="whitespace-pre-line">{{ item.data.Description }}</p>
@@ -759,7 +919,7 @@ onUnmounted(() => clearInterval(timer));
                         </div>
                     </div>
                     <form
-                        v-if="item.Missing && !innova"
+                        v-if="item.Missing && !csvSupplier"
                         class="flex flex-wrap items-end gap-3"
                         @submit.prevent="post('transfer', { id: item.id, from: item.brand, brand: targetBrand })"
                     >
@@ -791,7 +951,7 @@ onUnmounted(() => clearInterval(timer));
                     </form>
                     <div v-if="links?.length" class="flex flex-wrap items-center gap-3">
                         <strong>{{ tr('supplier.Protect') }}</strong
-                        ><label v-for="(label, k) in fields" :key="k" class="inline"
+                        ><label v-for="(label, k) in fields" v-show="k !== 'stock' || hasStock" :key="k" class="inline"
                             ><input v-model="protectedFields" type="checkbox" :value="k" />{{ label }}</label
                         ><Button size="sm" @click="post('protect', { id: item.id, fields: protectedFields })">{{
                             tr('Save')
@@ -806,13 +966,11 @@ onUnmounted(() => clearInterval(timer));
                                     <th>{{ tr('supplier.Size') }}</th>
                                     <th>EAN</th>
                                     <th>
-                                        {{
-                                            tr('supplier.Camac net price').replace('Camac', innova ? 'Innova' : 'Camac')
-                                        }}
+                                        {{ tr('supplier.Camac net price').replace('Camac', supplierName) }}
                                     </th>
                                     <th>{{ tr('Central price') }}</th>
                                     <th>
-                                        {{ tr('supplier.Camac stock').replace('Camac', innova ? 'Innova' : 'Camac') }}
+                                        {{ tr('supplier.Camac stock').replace('Camac', supplierName) }}
                                     </th>
                                     <th>{{ tr('supplier.Central stock') }}</th>
                                 </tr>
@@ -830,7 +988,7 @@ onUnmounted(() => clearInterval(timer));
                                             >{{
                                                 offers[v.SKU].source === 'CSV'
                                                     ? 'CSV'
-                                                    : v.PriceSource || (innova ? 'CSV' : tr('Catalogue'))
+                                                    : v.PriceSource || (csvSupplier ? 'CSV' : tr('Catalogue'))
                                             }}
                                             · {{ date(offers[v.SKU].acquired) }}</small
                                         >
@@ -958,12 +1116,14 @@ onUnmounted(() => clearInterval(timer));
                             <option
                                 v-for="(label, key) in ops"
                                 v-show="
-                                    key !== 'restore' && !(innova && ['brands', 'catalog', 'diagnostics'].includes(key))
+                                    key !== 'restore' &&
+                                    !(csvSupplier && ['brands', 'catalog', 'diagnostics'].includes(key))
                                 "
                                 :key="key"
                                 :value="key"
                                 :disabled="
-                                    key === 'restore' || (innova && ['brands', 'catalog', 'diagnostics'].includes(key))
+                                    key === 'restore' ||
+                                    (csvSupplier && ['brands', 'catalog', 'diagnostics'].includes(key))
                                 "
                             >
                                 {{ label }}
@@ -1000,22 +1160,40 @@ onUnmounted(() => clearInterval(timer));
                             }}<input v-model.number="limit" type="number" min="0"
                         /></label>
                     </template>
+                    <label v-if="requiresDiscount && operation === 'prices'"
+                        >{{ tr('supplier.access.discount') }} (%)<input
+                            v-model.trim="customerDiscount"
+                            inputmode="decimal"
+                            required
+                    /></label>
                     <label v-if="operation === 'prices' || operation === 'stock'"
                         >{{
                             operation === 'prices'
-                                ? tr('supplier.CSV price list · up to 192 MB')
-                                : innova
-                                  ? tr('supplier.access.innovaStock')
+                                ? catalogFile || tr('supplier.CSV price list · up to 192 MB')
+                                : csvSupplier
+                                  ? fileSource
+                                      ? fileSource.File + (remote ? ' · ' + tr('supplier.access.autoFile') : '')
+                                      : gor
+                                        ? tr('supplier.access.gorStock')
+                                        : tr('supplier.access.innovaStock')
                                   : tr('supplier.Camac ZIP · leave empty to use the API')
                         }}<input
                             :key="operation"
                             type="file"
-                            :accept="innova || operation === 'prices' ? '.csv' : '.zip'"
+                            :accept="
+                                fileSource
+                                    ? operation === 'prices'
+                                        ? catalogAccept
+                                        : '.' + fileSource.File.split('.').pop()?.toLowerCase()
+                                    : csvSupplier || operation === 'prices'
+                                      ? '.csv'
+                                      : '.zip'
+                            "
                             @change="file = ($event.target as HTMLInputElement).files?.[0] ?? null"
                     /></label>
                 </div>
                 <div v-if="operation === 'import'" class="flex flex-wrap gap-4">
-                    <label v-for="(label, k) in fields" :key="k" class="inline"
+                    <label v-for="(label, k) in fields" v-show="k !== 'stock' || hasStock" :key="k" class="inline"
                         ><input v-model="selectedFields" type="checkbox" :value="k" />{{ label }}</label
                     >
                 </div>
@@ -1079,7 +1257,8 @@ onUnmounted(() => clearInterval(timer));
                     :disabled="
                         !source.active ||
                         form.processing ||
-                        (operation === 'prices' && !file) ||
+                        (operation === 'prices' && requiresDiscount && !customerDiscount) ||
+                        ((operation === 'prices' || (fileSource && !remote && operation === 'stock')) && !file) ||
                         (operation === 'catalog' && !brand)
                     "
                     @click="start(operation, options, file)"

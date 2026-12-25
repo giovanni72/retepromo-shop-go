@@ -1,6 +1,8 @@
 package suppliers
 
 import (
+	"app/internal/supplierconnectors/gor"
+	"app/internal/supplierconnectors/koala"
 	"context"
 	"fmt"
 	"maps"
@@ -28,7 +30,13 @@ func (r Run) stockPlan(ctx context.Context, item Item, before, next State, index
 	for _, sku := range slices.Sorted(maps.Keys(next.Variants)) {
 		a := next.Variants[sku]
 		x := index[sku]
-		if x.Invalid || !strings.HasPrefix(sku, item.Model+"-") {
+		matches := strings.HasPrefix(sku, item.Model+"-")
+		if src, ok := koala.Sources[r.Supplier]; ok {
+			matches = active[sku] && strings.HasPrefix(sku, src.Prefix)
+		} else if gor.Supported(r.Supplier) {
+			matches = matches || active[sku] && strings.HasPrefix(sku, gor.Lookup(r.Supplier).Prefix)
+		}
+		if x.Invalid || !matches {
 			check.Limited = append(check.Limited, sku)
 			continue
 		}
@@ -48,7 +56,7 @@ func (r Run) stockPlan(ctx context.Context, item Item, before, next State, index
 			next.Variants[sku] = a
 		}
 	}
-	if r.Automatic && r.ProfileID != nil && len(check.Missing) > 0 {
+	if !koala.Supported(r.Supplier) && r.Automatic && r.ProfileID != nil && len(check.Missing) > 0 {
 		expired, err := r.persistentAbsences(ctx, item.ID, check.Missing)
 		if err != nil {
 			return before, "", "", err

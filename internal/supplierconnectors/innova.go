@@ -31,11 +31,26 @@ type InnovaRequest struct {
 
 func download(ctx context.Context, p Probe, resource string) ([]byte, error) {
 	u, v := p.Credentials["transfer_user"], p.Credentials["transfer_password"]
-	if p.Supplier != "innova" || p.Channel != "transfer" || p.Endpoint != InnovaFTP || u == "" || v == "" || strings.ContainsAny(u+v, "\r\n\x00") || resource != "check" && files[resource] == "" {
+	endpoint, path := InnovaFTP, files[resource]
+	switch p.Supplier {
+	case "innova":
+	case "rossini", "sols":
+		if resource != "stock" && resource != "check" {
+			return nil, unavailable
+		}
+		if p.Supplier == "rossini" {
+			endpoint, path = "ftp://ftp.rossini1969.it:21", "dispo.csv"
+		} else {
+			endpoint, path = "ftp://transfer.sols-italia.it:21", "export_complete.csv"
+		}
+	default:
+		return nil, unavailable
+	}
+	if p.Channel != "transfer" || p.Endpoint != endpoint || u == "" || v == "" || strings.ContainsAny(u+v, "\r\n\x00") || resource != "check" && path == "" {
 		return nil, unavailable
 	}
 	d := net.Dialer{Timeout: 8 * time.Second}
-	conn, e := d.DialContext(ctx, "tcp4", "ftp.innovaspa.it:21")
+	conn, e := d.DialContext(ctx, "tcp4", strings.TrimPrefix(endpoint, "ftp://"))
 	if e != nil {
 		return nil, unavailable
 	}
@@ -88,7 +103,7 @@ func download(ctx context.Context, p Probe, resource string) ([]byte, error) {
 	}
 	defer data.Close()
 	data.SetDeadline(time.Now().Add(50 * time.Second))
-	if _, e = command(1, "RETR %s", files[resource]); e != nil {
+	if _, e = command(1, "RETR %s", path); e != nil {
 		return nil, unavailable
 	}
 	b, e := io.ReadAll(io.LimitReader(data, (48<<20)+1))

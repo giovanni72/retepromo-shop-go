@@ -2,6 +2,9 @@ package supplierconnectors
 
 import (
 	"app/internal/supplierconnectors/camac"
+	"app/internal/supplierconnectors/gor"
+	"app/internal/supplierconnectors/koala"
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/url"
@@ -30,10 +33,21 @@ func HTTPS(raw string) bool {
 	return len(raw) <= 512 && e == nil && u.Scheme == "https" && u.User == nil && hostName.MatchString(u.Host) && !strings.ContainsAny(raw, "?#\\")
 }
 func (c Config) Valid(id string) bool {
-	if !Code.MatchString(id) || c.Portal != "" && !HTTPS(c.Portal) || c.API != "" && !HTTPS(c.API) {
+	if !Code.MatchString(id) || c.Portal != "" && !HTTPS(c.Portal) || c.API != "" && !HTTPS(c.API) && !(id == "socim" && c.API == koala.Remotes[id].Endpoint) {
+		return false
+	}
+	if src, ok := koala.Remotes[id]; ok {
+		if endpoint := c.Endpoint(koala.Channel(id)); endpoint != "" && endpoint != src.Endpoint {
+			return false
+		}
+	}
+	if gor.Supported(id) && (c.API != "" && c.API != gor.Lookup(id).Endpoint || c.Protocol != "" || c.Portal != "" || len(c.Sources) > 0) {
 		return false
 	}
 	if id == "camac" && (c.API != "" || c.Protocol != "" || len(c.Sources) > 0 || c.Portal != "" && c.Portal != CamacPortal) {
+		return false
+	}
+	if id == "socim" && c.Portal != "" && c.Portal != SocimPortal {
 		return false
 	}
 	if id == "innova" && c.Portal != "" && c.Portal != InnovaPortal {
@@ -86,6 +100,18 @@ func (c Config) Endpoint(channel string) string {
 	return ""
 }
 func Fields(id, channel string) []string {
+	if id == "socim" && channel == "portal" {
+		return []string{"portal_user", "portal_password"}
+	}
+	if src, ok := koala.Remotes[id]; ok && koala.Channel(id) == channel {
+		return src.Keys
+	}
+	if gor.Supported(id) {
+		if channel == "api" {
+			return []string{"api_user", "api_password"}
+		}
+		return nil
+	}
 	switch channel {
 	case "portal":
 		return []string{"portal_user", "portal_password", "customer", "company"}
@@ -113,6 +139,27 @@ const Unavailable = "unavailable"
 func Check(ctx context.Context, p Probe, policy []byte) string {
 	if !Code.MatchString(p.Supplier) || len(Fields(p.Supplier, p.Channel)) == 0 {
 		return Unavailable
+	}
+	if _, ok := koala.Remotes[p.Supplier]; ok && p.Supplier != "siggi" && p.Channel == koala.Channel(p.Supplier) {
+		if p.Supplier == "basic" || p.Supplier == "toptex" {
+			return Unavailable
+		}
+		b, e := remoteStock(ctx, p)
+		if e == nil {
+			if _, e = koala.Stock(p.Supplier, bytes.NewReader(b)); e == nil {
+				return "ok"
+			}
+		}
+		return "failed"
+	}
+	if gor.Supported(p.Supplier) {
+		b, e := GorFetch(ctx, GorRequest{Access: p})
+		if e == nil {
+			if _, e = gor.Stock(p.Supplier, bytes.NewReader(b)); e == nil {
+				return "ok"
+			}
+		}
+		return "failed"
 	}
 	if p.Supplier == "camac" && (p.Channel == "api" || p.Channel == "stock") {
 		op, key := "brands", "catalog"
@@ -142,6 +189,12 @@ func Check(ctx context.Context, p Probe, policy []byte) string {
 		return "failed"
 	}
 	if p.Channel == "portal" {
+		if p.Supplier == "socim" {
+			if socimLogin(ctx, p, session(socimHost)) {
+				return "ok"
+			}
+			return "failed"
+		}
 		if !(p.Supplier == "innova" && p.Endpoint == InnovaPortal || p.Supplier == "camac" && p.Endpoint == CamacPortal) {
 			return Unavailable
 		}

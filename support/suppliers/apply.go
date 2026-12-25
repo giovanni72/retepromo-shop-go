@@ -1,12 +1,15 @@
 package suppliers
 
 import (
+	"app/internal/supplierconnectors/koala"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
 	"maps"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -141,7 +144,7 @@ func (r Run) apply(ctx context.Context) error {
 			}
 			if prior.ProductID != 0 {
 				old := prior.Baseline.V
-				if r.Supplier == "innova" {
+				if r.Supplier != "camac" {
 					baseline.Variants = maps.Clone(applied.Variants)
 					for sku, previous := range old.Variants {
 						current, ok := actual.Variants[sku]
@@ -189,6 +192,7 @@ func (r Run) apply(ctx context.Context) error {
 	return err
 }
 
+var nonSlug = regexp.MustCompile(`[^a-z0-9]+`)
 var errConflict = errors.New("conflitto sul prodotto")
 
 func (r Run) reject(ctx context.Context, id int64, msg string) error {
@@ -204,8 +208,16 @@ func save(ctx context.Context, before, next State, item Item) error {
 		_, err := db.Table("catalog_products").WhereEq("id", before.ID).Update(ctx, db.Values{"status": next.Status, "revision": db.Raw("revision + 1"), "updated_at": date.Now(ctx)})
 		return err
 	}
-	p := catalogimport.Product{Model: next.Model, BrandID: next.Brand, CategoryID: next.Category, TaxClassID: next.Tax, Packs: next.Packs, MinimumQuantity: 1, Slug: strings.ToLower(next.Model), NamedAxes: []string{"Colore", "Taglia"}, Translation: catalog.Translation{Name: next.Name, Description: next.Description}}
-	if item.Supplier == "innova" && len(item.Data.V.Variants) > 0 {
+	p := catalogimport.Product{Model: next.Model, BrandID: next.Brand, CategoryID: next.Category, TaxClassID: next.Tax, Packs: next.Packs, MinimumQuantity: max(1, item.Data.V.Minimum), Slug: strings.ToLower(next.Model), NamedAxes: []string{"Colore", "Taglia"}, Translation: catalog.Translation{Name: next.Name, Description: next.Description}}
+	if koala.Supported(item.Supplier) && !catalog.ValidSlug(p.Slug) {
+		stem := strings.Trim(nonSlug.ReplaceAllString(p.Slug, "-"), "-")
+		sum := sha256.Sum256([]byte(next.Model))
+		p.Slug = fmt.Sprintf("%.140s-%x", stem, sum[:5])
+	}
+	if item.Supplier == "logica" {
+		p.NamedAxes = []string{"Taglia"}
+	}
+	if (item.Supplier == "innova" || item.Supplier == "stamina" || koala.Supported(item.Supplier)) && len(item.Data.V.Variants) > 0 {
 		colorOnly := true
 		for _, v := range item.Data.V.Variants {
 			if v.Size != "" || v.Color == "" {
@@ -222,7 +234,11 @@ func save(ctx context.Context, before, next State, item Item) error {
 		v := next.Variants[sku]
 		old, exists := before.Variants[sku]
 		if !exists {
-			p.Variants = append(p.Variants, catalogimport.Variant{SKU: sku, Stock: v.Stock, Price: fmt.Sprintf("%d.%02d", v.Price/100, v.Price%100), Active: true, ValueNames: []string{v.Color, v.Size}[:len(p.NamedAxes)]})
+			names := []string{v.Color, v.Size}[:len(p.NamedAxes)]
+			if item.Supplier == "logica" {
+				names = []string{v.Size}
+			}
+			p.Variants = append(p.Variants, catalogimport.Variant{SKU: sku, Stock: v.Stock, Price: fmt.Sprintf("%d.%02d", v.Price/100, v.Price%100), Active: true, ValueNames: names})
 			continue
 		}
 		if reflect.DeepEqual(old, v) {

@@ -1,6 +1,8 @@
 package suppliers
 
 import (
+	"app/internal/supplierconnectors/gor"
+	"app/internal/supplierconnectors/koala"
 	"context"
 	"errors"
 	"fmt"
@@ -55,12 +57,12 @@ func resource(tab string, fn action, allowed ...string) func(*web.Request) *web.
 		if i.Supplier == "" {
 			i.Supplier = "camac"
 		}
-		if i.Supplier != "camac" && (i.Supplier != "innova" || slices.Contains([]string{"settings", "direct", "transfer", "confirm_mass"}, i.Action)) {
+		if i.Supplier != "camac" && (i.Supplier != "innova" && !gor.Supported(i.Supplier) && !koala.Supported(i.Supplier) || slices.Contains([]string{"settings", "direct", "transfer", "confirm_mass"}, i.Action)) {
 			return web.Abort(404)
 		}
 		suffix := ""
-		if i.Supplier == "innova" {
-			suffix = "&supplier=innova"
+		if i.Supplier != "camac" {
+			suffix = "&supplier=" + i.Supplier
 		}
 		if !slices.Contains(allowed, i.Action) {
 			return web.Invalid("action", lang.Get(r, "Check the supplier data and mappings."))
@@ -69,7 +71,7 @@ func resource(tab string, fn action, allowed ...string) func(*web.Request) *web.
 			return web.Invalid("action", lang.Get(r, "Invalid or oversized supplier file."))
 		}
 		if i.File != nil {
-			if i.Action != "start" || i.Operation != "stock" && i.Operation != "prices" && !(i.Supplier == "innova" && i.Operation == "catalog") || i.File.Size <= 0 || i.File.Size > 192<<20 {
+			if i.Action != "start" || i.Operation != "stock" && i.Operation != "prices" && !(i.Supplier != "camac" && i.Operation == "catalog") || i.File.Size <= 0 || i.File.Size > 192<<20 {
 				return web.Invalid("action", lang.Get(r, "Invalid or oversized supplier file."))
 			}
 		}
@@ -139,6 +141,9 @@ func saveProfile(ctx context.Context, i input, actor int64) (int64, error) {
 	if i.Action == "delete" {
 		_, err = s.Profiles.WhereEq("supplier", i.Supplier).WhereEq("id", i.ID).Delete(ctx)
 		return 0, err
+	}
+	if i.Supplier == "basic" && i.Operation == "stock" && i.Frequency > 0 && i.Frequency < 60 {
+		return 0, errors.New("Basic richiede almeno 60 minuti")
 	}
 	if i.Name == "" || len(i.Name) > 100 || i.Frequency < 0 || i.Frequency > 525600 || i.Frequency > 0 && i.Frequency < 15 || i.Options.Force || i.Operation == "restore" || i.Operation == "prices" || i.Operation == "reconcile" {
 		return 0, errors.New("profilo o frequenza non validi")

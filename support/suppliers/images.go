@@ -2,6 +2,8 @@ package suppliers
 
 import (
 	"app/internal/supplierconnectors/camac"
+	"app/internal/supplierconnectors/gor"
+	"app/internal/supplierconnectors/koala"
 	"app/support/media"
 	"bytes"
 	"context"
@@ -77,7 +79,13 @@ func (r Run) image(ctx context.Context, src string) (int64, error) {
 	}
 	var data []byte
 	folderName := "Camac"
-	if r.Supplier == "innova" {
+	if srcInfo, ok := koala.Sources[r.Supplier]; ok {
+		folderName = srcInfo.Name
+		data, err = SupplierImage(ctx, r.Supplier, src)
+	} else if gor.Supported(r.Supplier) {
+		folderName = gor.Lookup(r.Supplier).Brand
+		data, err = GorFile(ctx, r.Supplier, src)
+	} else if r.Supplier == "innova" {
 		folderName = "Innova"
 		data, err = InnovaFile(ctx, "image", src)
 	} else {

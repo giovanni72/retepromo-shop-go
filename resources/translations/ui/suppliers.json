@@ -1281,6 +1281,41 @@
         "it": "Verifica campi, destinazioni e credenziali. Ricarica se un altro amministratore ha salvato modifiche.",
         "id": "suppliers.access.problem"
     },
+    "supplier.access.discount": {
+        "en": "Customer discount",
+        "it": "Sconto cliente",
+        "id": "suppliers.access.discount"
+    },
+    "supplier.access.toptex": {
+        "en": "Download up to three models per page. Upload the same JSON for the catalogue, prices or stock. Only TopTex warehouse stock is included.",
+        "it": "Scarica fino a tre modelli per pagina. Carica lo stesso JSON per catalogo, prezzi o giacenze. Si considera solo il magazzino TopTex.",
+        "id": "suppliers.access.toptex"
+    },
+    "supplier.access.autoFile": {
+        "en": "Leave blank to use the configured connection.",
+        "it": "Lascia vuoto per usare la connessione configurata.",
+        "id": "suppliers.access.autoFile"
+    },
+    "supplier.access.others": {
+        "en": "Other suppliers",
+        "it": "Altri fornitori",
+        "id": "suppliers.access.others"
+    },
+    "supplier.access.logica": {
+        "en": "GIACENZE.csv for catalogue, prices and stock. 64% discount on the price list.",
+        "it": "GIACENZE.csv per catalogo, prezzi e giacenze. Sconto sul listino del 64%.",
+        "id": "suppliers.access.logica"
+    },
+    "supplier.access.gorFiles": {
+        "en": "Upload the brand’s MaestroArticulos CSV for catalogue and prices. Outlet rows are excluded. Images come from GOR Factory.",
+        "it": "Carica il CSV MaestroArticulos del marchio per catalogo e prezzi. Le righe outlet sono escluse. Le immagini provengono da GOR Factory.",
+        "id": "suppliers.access.gorFiles"
+    },
+    "supplier.access.gorStock": {
+        "en": "Upload the stock CSV or leave blank to use the brand’s API credentials.",
+        "it": "Carica il CSV delle giacenze o lascia vuoto per usare le credenziali API del marchio.",
+        "id": "suppliers.access.gorStock"
+    },
     "supplier.access.innova": {
         "en": "Use the standard CSV without portal promotions. For Gildan, optionally attach the matching Excel file to verify FTP-only variants.",
         "it": "Usa il CSV ordinario, senza offerte del portale. Per Gildan puoi allegare l’Excel della stessa esportazione per verificare le varianti presenti solo in FTP.",

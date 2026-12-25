@@ -1,6 +1,7 @@
 package suppliers
 
 import (
+	"app/internal/supplierconnectors/camac"
 	"bytes"
 	"context"
 	"errors"
@@ -11,6 +12,7 @@ import (
 
 	sc "app/internal/supplierconnectors"
 	"app/internal/supplierconnectors/innova"
+	"app/internal/supplierconnectors/koala"
 	"app/services"
 	"go.laravel.com/db"
 )
@@ -91,40 +93,46 @@ func (r Run) innovaCatalog(ctx context.Context) error {
 	if e = c.Enrich(bytes.NewReader(descriptions), bytes.NewReader(colors)); e != nil {
 		return e
 	}
+	return r.storeCatalog(ctx, "Innova", c.Brands, c.Products, note)
+}
+func (r Run) storeCatalog(ctx context.Context, title string, productBrands map[string]string, products map[string]*camac.Product, note string) error {
 	brands := map[string]bool{}
 	byBrand := map[string][]string{}
-	for code, name := range c.Brands {
+	for code, name := range productBrands {
 		brands[name] = true
 		if r.Options.V.Brand == "" || r.Options.V.Brand == name {
 			byBrand[name] = append(byBrand[name], code)
 		}
 	}
 	if len(byBrand) == 0 {
-		return errors.New("Marchio assente dal listino Innova")
+		return errors.New("Marchio assente dal listino")
 	}
 	return db.Transaction(ctx, func(tx context.Context) error {
-		if _, e := Sources.WhereEq("id", "innova").LockForUpdate().Value[string](tx, "id"); e != nil {
+		if _, e := Sources.WhereEq("id", r.Supplier).LockForUpdate().Value[string](tx, "id"); e != nil {
 			return e
 		}
 		rows := []db.Values{}
 		for _, name := range slices.Sorted(maps.Keys(brands)) {
-			rows = append(rows, db.Values{"supplier": "innova", "code": name, "name": name})
+			rows = append(rows, db.Values{"supplier": r.Supplier, "code": name, "name": name})
 		}
 		if _, e := Brands.Upsert(tx, rows, []string{"supplier", "code"}, []string{"name"}); e != nil {
 			return e
 		}
 		total, variants := 0, 0
 		for _, brand := range slices.Sorted(maps.Keys(byBrand)) {
-			q := Items.WhereEq("supplier", "innova").WhereEq("brand", brand)
+			q := Items.WhereEq("supplier", r.Supplier).WhereEq("brand", brand)
 			newer, e := q.WhereRaw("run_id>?", r.ID).Exists(tx)
 			if e != nil {
 				return e
 			}
 			if newer {
-				return errors.New("Listino Innova superato")
+				return errors.New("Listino superato")
 			}
-			if _, e = Items.WhereEq("supplier", "innova").WhereEq("brand", brand).Update(tx, db.Values{"missing": true}); e != nil {
-				return e
+			// A portal export may cover just one page or category of a brand.
+			if !koala.Supported(r.Supplier) {
+				if _, e := Items.WhereEq("supplier", r.Supplier).WhereEq("brand", brand).Update(tx, db.Values{"missing": true}); e != nil {
+					return e
+				}
 			}
 			codes := byBrand[brand]
 			slices.Sort(codes)
@@ -132,25 +140,25 @@ func (r Run) innovaCatalog(ctx context.Context) error {
 				models := []string{}
 				rows = nil
 				for _, code := range batch {
-					p := c.Products[code]
+					p := products[code]
 					models = append(models, p.Model)
-					rows = append(rows, db.Values{"supplier": "innova", "brand": brand, "model": p.Model, "name": p.Name, "data": db.NewJSON(p), "problem": "", "run_id": r.ID, "missing": false, "updated_at": time.Now()})
+					rows = append(rows, db.Values{"supplier": r.Supplier, "brand": brand, "model": p.Model, "name": p.Name, "data": db.NewJSON(p), "problem": p.Problem, "run_id": r.ID, "missing": false, "updated_at": time.Now()})
 					total++
 					variants += len(p.Variants)
 				}
-				conflict, e := Items.WhereEq("supplier", "innova").WhereIn("model", models).WhereRaw("brand<>?", brand).Exists(tx)
+				conflict, e := Items.WhereEq("supplier", r.Supplier).WhereIn("model", models).WhereRaw("brand<>?", brand).Exists(tx)
 				if e != nil {
 					return e
 				}
 				if conflict {
-					return errors.New("Modello Innova associato a un altro marchio")
+					return errors.New("Modello associato a un altro marchio")
 				}
 				if _, e = Items.Upsert(tx, rows, []string{"supplier", "model"}, []string{"name", "data", "problem", "run_id", "missing", "updated_at"}); e != nil {
 					return e
 				}
 			}
 		}
-		return r.progress(tx, "completed", total, total, fmt.Sprintf("Innova · %d marchi · %d modelli · %d varianti", len(brands), total, variants)+note)
+		return r.progress(tx, "completed", total, total, fmt.Sprintf("%s · %d marchi · %d modelli · %d varianti", title, len(brands), total, variants)+note)
 	})
 }
 

@@ -34,6 +34,7 @@ type Page struct {
 	Total int `json:"total_count"`
 }
 type Product struct {
+	Minimum                                     int      `json:",omitempty"`
 	ExcludedSKUs                                []string `json:",omitempty"`
 	Model, Name, Description, Problem, Excluded string
 	Weight                                      string

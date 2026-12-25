@@ -2,6 +2,8 @@ package suppliers
 
 import (
 	"app/internal/supplierconnectors/camac"
+	"app/internal/supplierconnectors/gor"
+	"app/internal/supplierconnectors/koala"
 	"app/services"
 	"app/support/adminaccess"
 	"app/support/catalog"
@@ -59,7 +61,7 @@ func Index(r *web.Request) *web.Response {
 	if f.Supplier == "" {
 		f.Supplier = "camac"
 	}
-	if f.Supplier != "camac" && f.Supplier != "innova" {
+	if f.Supplier != "camac" && f.Supplier != "innova" && !gor.Supported(f.Supplier) && !koala.Supported(f.Supplier) {
 		return web.Abort(404)
 	}
 	f.Page = max(1, min(100000, f.Page))
@@ -97,7 +99,7 @@ func Index(r *web.Request) *web.Response {
 	counts := inertia.Lazy(func(ctx context.Context) (countsData, error) {
 		return db.SelectOne[countsData](ctx, `SELECT count(*) products,coalesce(sum(jsonb_array_length(nullif(data->'Variants','null'::jsonb))),0) variants,count(l.item_id) linked,count(*) FILTER (WHERE problem<>'') issues,count(*) FILTER (WHERE missing) missing FROM supplier_products p LEFT JOIN supplier_links l ON l.item_id=p.id WHERE p.supplier=?`, f.Supplier)
 	})
-	props := inertia.Props{"sources": sources, "references": refs, "brands": brands, "runs": runs, "profiles": profiles, "counts": counts, "filters": f}
+	props := inertia.Props{"basicBrands": koala.BasicBrands, "onlineCatalogs": koala.OnlineCatalogs, "remoteSources": koala.Remotes, "fileSources": koala.Sources, "catalogFiles": koala.CatalogFiles(), "sources": sources, "references": refs, "brands": brands, "runs": runs, "profiles": profiles, "counts": counts, "filters": f}
 	if f.Tab == "settings" {
 		cards, e := connectionCards(r)
 		if e != nil {
@@ -219,12 +221,16 @@ func Image(r *web.Request) *web.Response {
 	if e != nil || f.Item < 1 || f.Position < 0 {
 		return web.Abort(404)
 	}
-	item, e := s.Items.WhereIn("supplier", []string{"camac", "innova"}).Find[s.Item](r, f.Item)
-	if e != nil || f.Position >= len(item.Data.V.Images) {
+	item, e := s.Items.Find[s.Item](r, f.Item)
+	if e != nil || !(koala.Supported(item.Supplier) || gor.Supported(item.Supplier) || item.Supplier == "camac" || item.Supplier == "innova") || f.Position >= len(item.Data.V.Images) {
 		return web.Abort(404)
 	}
 	var b []byte
-	if item.Supplier == "innova" {
+	if koala.Supported(item.Supplier) {
+		b, e = s.SupplierImage(r, item.Supplier, item.Data.V.Images[f.Position])
+	} else if gor.Supported(item.Supplier) {
+		b, e = s.GorFile(r, item.Supplier, item.Data.V.Images[f.Position])
+	} else if item.Supplier == "innova" {
 		b, e = s.InnovaFile(r, "image", item.Data.V.Images[f.Position])
 	} else {
 		b, e = services.From(r).Suppliers.Fetch(r, camac.Request{Operation: "image", Path: item.Data.V.Images[f.Position]})
@@ -239,4 +245,26 @@ func Image(r *web.Request) *web.Response {
 		return web.Abort(415)
 	}
 	return web.Stream(func(w io.Writer) error { _, err := w.Write(b); return err }).WithHeader("Content-Type", mime).WithHeader("X-Content-Type-Options", "nosniff").WithHeader("Cache-Control", "private, max-age=900")
+}
+
+func TopTex(r *web.Request) *web.Response {
+	f, e := r.Query[struct {
+		Brand string `json:"brand"`
+		Page  int    `json:"page"`
+	}]()
+	if e != nil || !koala.ValidTopPage(f.Brand, f.Page) {
+		return web.Abort(422)
+	}
+	data, e := s.TopTexPage(r, f.Brand, f.Page)
+	if e != nil {
+		return web.Abort(502)
+	}
+	return web.Stream(func(w io.Writer) error { _, err := w.Write(data); return err }).WithHeader("Content-Disposition", "attachment; filename=toptex.json").WithHeader("Content-Type", "application/json").WithHeader("Cache-Control", "private, no-store").WithHeader("X-Content-Type-Options", "nosniff")
+}
+func Siggi(r *web.Request) *web.Response {
+	data, e := s.SiggiCSV(r)
+	if e != nil {
+		return web.Abort(502)
+	}
+	return web.Stream(func(w io.Writer) error { _, err := w.Write(data); return err }).WithHeader("Content-Disposition", "attachment; filename=dispo.csv").WithHeader("Content-Type", "text/csv").WithHeader("Cache-Control", "private, no-store").WithHeader("X-Content-Type-Options", "nosniff")
 }

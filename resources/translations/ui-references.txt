@@ -11430,6 +11430,8 @@
     "support/storefront/listing.go",
     "support/suppliers/acquisition.go",
     "support/suppliers/direct.go",
+    "support/suppliers/files.go",
+    "support/suppliers/gor.go",
     "support/suppliers/innova.go",
     "support/suppliers/worker.go"
   ],
@@ -12925,6 +12927,10 @@
   "suppliers.access.arrivals": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
+  "suppliers.access.autoFile": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
   "suppliers.access.cleartext": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
@@ -12940,11 +12946,21 @@
   "suppliers.access.descriptions": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
+  "suppliers.access.discount": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
   "suppliers.access.extra": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
   "suppliers.access.file": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.gorFiles": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.access.gorStock": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.access.hint": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"
@@ -12974,6 +12990,9 @@
   "suppliers.access.latest": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
+  "suppliers.access.logica": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
   "suppliers.access.new": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
@@ -12985,6 +13004,9 @@
   ],
   "suppliers.access.open": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.others": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.access.password": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"
@@ -13015,6 +13037,10 @@
   ],
   "suppliers.access.sources": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.toptex": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.access.user": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"

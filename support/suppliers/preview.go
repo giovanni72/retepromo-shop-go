@@ -414,7 +414,7 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 		}
 		return before, "ready", "Collega senza modificare il prodotto", nil
 	}
-	if p.Problem != "" && r.Operation == "import" {
+	if p.Problem != "" && (r.Operation == "import" || r.Operation == "refresh") {
 		return problem(p.Problem)
 	}
 	o := r.Options.V
@@ -506,7 +506,7 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 		}
 		return r.stockPlan(ctx, item, before, next, index)
 	}
-	if r.Supplier == "innova" && r.Operation == "import" && field("stock") {
+	if r.Supplier != "camac" && r.Operation == "import" && field("stock") {
 		check := &stockCheck{Checked: len(p.Variants), Unmatched: true}
 		for _, v := range p.Variants {
 			if index[v.SKU].Stock == nil {
@@ -516,7 +516,7 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 			}
 		}
 		if check.Unmatched {
-			return problem("Nessuna giacenza Innova acquisita")
+			return problem("Nessuna giacenza acquisita")
 		}
 		if len(check.Missing) > 0 {
 			warning = fmt.Sprintf("%d SKU assenti · %.100s", len(check.Missing), check.Missing[0])
@@ -541,7 +541,7 @@ func (r Run) plan(ctx context.Context, item Item, before State, settings fiscal.
 			a.Stock = int(*x.Stock)
 			matched++
 		}
-		manual := r.Supplier == "innova" && exists && a.Price != baseline.Variants[v.SKU].Price
+		manual := r.Supplier != "camac" && exists && a.Price != baseline.Variants[v.SKU].Price
 		if !exists || !manual && field("prices") && (r.Operation != "prices" || x.PriceRun != nil && *x.PriceRun == r.ID) {
 			net := v.Net
 			if x.PriceRun != nil && UseListPrice(net, x.Net, *x.PriceRun, item.RunID) {

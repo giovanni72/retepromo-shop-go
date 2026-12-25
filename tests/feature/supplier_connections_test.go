@@ -1,7 +1,10 @@
 package feature_test
 
 import (
+	"app/internal/supplierconnectors/koala"
 	"context"
+	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -69,4 +72,112 @@ func TestSupplierConnections(t *testing.T) {
 	admin.Get(page).AssertProp("sources.0.catalog", false).AssertProp("connections.0.revision", 2)
 	svc.Managed = true
 	admin.PostJSON(path, data).AssertNotFound()
+}
+
+type basicFixture struct {
+	checkFixture
+	requests int
+}
+
+func (b *basicFixture) SupplierFile(_ context.Context, r sc.FileRequest) ([]byte, error) {
+	b.requests++
+	return []byte(`{"barcodes":[{"barcode":"TEST","qta":12}]}`), nil
+}
+
+func TestSupplierBasicCooldown(t *testing.T) {
+	c := tests.NewAdmin(t, laraveltest.Env(map[string]string{"APP_KEY": crypt.GenerateKey(crypt.AES256CBC)}))
+	u := c.Create(factories.User.State(factories.Admin))
+	admin := c.ActingAs(&u)
+	ctx := admin.Context()
+	api := new(basicFixture)
+	services.From(ctx).Suppliers = api
+	const path = "/admin/suppliers"
+	card := map[string]any{"action": "save", "id": "basic", "name": "Basic", "active": true, "config": sc.Config{API: koala.Remotes["basic"].Endpoint}, "secrets": map[string]string{"catalog": "sensitive-basic"}}
+	admin.PostJSON(path+"/connections", card).AssertRedirectContains("settings")
+	stock := func() {
+		admin.PostJSON(path, map[string]any{"action": "start", "supplier": "basic", "operation": "stock"}).AssertRedirectContains("run=")
+	}
+	stock()
+	if api.requests != 1 {
+		t.Fatal("primo accesso", api.requests)
+	}
+	admin.AssertDatabaseHas("supplier_values", db.Values{"supplier": "basic", "sku": "BAS-TEST", "stock": 12})
+	if _, err := db.Exec(ctx, `update suppliers set checks=checks||'{"api":{"status":"ok"}}'::jsonb where id='basic'`); err != nil {
+		t.Fatal(err)
+	}
+	card["revision"] = 1
+	card["name"] = "Basic JHK"
+	delete(card, "secrets")
+	admin.PostJSON(path+"/connections", card).AssertRedirectContains("settings")
+	admin.AssertDatabaseHas("suppliers", db.Values{"id": "basic", "revision": 2})
+	stock()
+	if api.requests != 1 {
+		t.Fatalf("salvataggio scheda ha annullato il limite orario, richieste %d", api.requests)
+	}
+	if _, err := db.Exec(ctx, `update suppliers set checks=jsonb_set(checks,'{availability,at}',to_jsonb(now()-interval '61 minutes')) where id='basic' AND checks->'api' IS NULL`); err != nil {
+		t.Fatal(err)
+	}
+	stock()
+	if api.requests != 2 {
+		t.Fatal("limite non scaduto o esito obsoleto", api.requests)
+	}
+
+}
+
+func TestSupplierPresetCredentials(t *testing.T) {
+	c := tests.NewAdmin(t, laraveltest.Env(map[string]string{"APP_KEY": crypt.GenerateKey(crypt.AES256CBC)}))
+	u := c.Create(factories.User.State(factories.Admin))
+	admin := c.ActingAs(&u)
+	ctx := admin.Context()
+	api := new(checkFixture)
+	services.From(ctx).Suppliers = api
+	const path = "/admin/suppliers/connections"
+	for id, src := range koala.Remotes {
+		channel := koala.Channel(id)
+		config := sc.Config{API: src.Endpoint}
+		if channel == "transfer" {
+			endpoint, err := url.Parse(src.Endpoint)
+			if err != nil {
+				t.Fatal(err)
+			}
+			port, err := strconv.Atoi(endpoint.Port())
+			if err != nil {
+				t.Fatal(err)
+			}
+			config = sc.Config{Protocol: endpoint.Scheme, Host: endpoint.Hostname(), Port: port}
+		}
+		secrets := map[string]string{}
+		for _, key := range src.Keys {
+			secrets[key] = "sensitive-" + id + "-" + key
+		}
+		if id == "socim" {
+			config.Portal = sc.SocimPortal
+			secrets["portal_user"] = "sensitive-socim-portal_user"
+			secrets["portal_password"] = "sensitive-socim-portal_password"
+		}
+		card := map[string]any{"action": "save", "id": id, "name": koala.Sources[id].Name, "active": true, "config": config, "secrets": secrets}
+		admin.PostJSON(path, card).AssertRedirectContains("settings")
+		card["revision"] = 1
+		delete(card, "secrets")
+		card["name"] = koala.Sources[id].Name + " Test"
+		admin.PostJSON(path, card).AssertRedirectContains("settings")
+		admin.AssertDatabaseHas("suppliers", db.Values{"id": id, "revision": 2})
+		raw, e := db.SelectOne[string](ctx, "select row_to_json(s)::text from suppliers s where id=?", id)
+		if e != nil || strings.Contains(raw, "sensitive-") {
+			t.Fatal(id, "credenziali in chiaro")
+		}
+		if len(src.Keys) == 0 {
+			continue
+		}
+		admin.PostJSON(path, map[string]any{"action": "check", "id": id, "channel": channel, "revision": 2}).AssertRedirectContains("settings")
+		if api.probe.Supplier != id || api.probe.Endpoint != src.Endpoint || len(api.probe.Credentials) != len(src.Keys) {
+			t.Fatal(id, "canale errato")
+		}
+		for _, key := range src.Keys {
+			if api.probe.Credentials[key] != secrets[key] {
+				t.Fatal(id, key)
+			}
+		}
+	}
+	admin.Get("/admin/suppliers?tab=settings").AssertOK().AssertDontSee("sensitive-")
 }

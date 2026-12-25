@@ -1,6 +1,8 @@
 package suppliers
 
 import (
+	"app/internal/supplierconnectors/gor"
+	"app/internal/supplierconnectors/koala"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,11 +17,13 @@ import (
 	"app/models"
 	"app/services"
 	"app/support/adminaccess"
+	"app/support/catalog"
 	"go.laravel.com/db"
 	"go.laravel.com/lang"
 )
 
 type Options struct {
+	Discount    string   `json:"discount,omitempty"`
 	DirectBrand int64    `json:"direct_brand,omitempty"`
 	TaxID       int64    `json:"tax_id"`
 	Brand       string   `json:"brand"`
@@ -97,8 +101,8 @@ func StartFor(ctx context.Context, supplier string, actor int64, op string, o Op
 	if err != nil {
 		return 0, err
 	}
-	if !active && supplier == "innova" {
-		return 0, errors.New("Innova non attivo")
+	if !active && supplier != "camac" {
+		return 0, errors.New("Fornitore non attivo")
 	}
 	if !active {
 		return 0, errors.New("attiva Camac prima di procedere")
@@ -157,6 +161,13 @@ func (r Run) progress(ctx context.Context, state string, cursor, total int, msg 
  WHERE supplier_values.%s IS NULL OR supplier_values.%s<excluded.%s`, col, ref, col, col, ref, ref, ref, ref, ref), r.Supplier, r.ID)
 			if err != nil {
 				return err
+			}
+			if r.Operation == "stock" && (gor.Supported(r.Supplier) || (koala.Supported(r.Supplier) && r.Supplier != "toptex")) {
+				// These suppliers provide full snapshots. Missing SKUs must not inherit stale quantities on import.
+				_, err = db.Exec(tx, `UPDATE supplier_values SET stock=NULL, stock_run=? WHERE supplier=? AND stock_run<? AND stock IS NOT NULL`, r.ID, r.Supplier, r.ID)
+				if err != nil {
+					return err
+				}
 			}
 			if r.Operation == "stock" && r.ProfileID != nil {
 				// A SKU may already be zero locally after a sale, but still have a positive cached quantity.
@@ -231,6 +242,20 @@ func (r Run) acquire(ctx context.Context) error {
 			return r.progress(tx, "completed", len(rows), len(rows), "Elenco marchi aggiornato")
 		})
 	case "catalog":
+		if src, ok := koala.Sources[r.Supplier]; ok {
+			data, err := r.input(ctx)
+			if err != nil {
+				return err
+			}
+			c, err := koala.List(r.Supplier, data, r.Options.V.Discount)
+			if err != nil {
+				return err
+			}
+			return r.storeCatalog(ctx, src.Name, c.Brands, c.Products, "")
+		}
+		if gor.Supported(r.Supplier) {
+			return r.gorCatalog(ctx)
+		}
 		if r.Supplier == "innova" {
 			return r.innovaCatalog(ctx)
 		}
@@ -242,7 +267,23 @@ func (r Run) acquire(ctx context.Context) error {
 		}
 		var values map[string]int64
 		var invalid []string
-		if r.Supplier == "innova" {
+		if koala.Supported(r.Supplier) {
+			if r.Operation == "stock" {
+				values, err = koala.Stock(r.Supplier, data)
+			} else {
+				var c koala.Catalog
+				c, err = koala.List(r.Supplier, data, r.Options.V.Discount)
+				values = c.Prices
+			}
+		} else if gor.Supported(r.Supplier) {
+			if r.Operation == "stock" {
+				values, err = gor.Stock(r.Supplier, data)
+			} else {
+				var c gor.Catalog
+				c, err = gor.List(r.Supplier, data)
+				values = c.Prices
+			}
+		} else if r.Supplier == "innova" {
 			if r.Operation == "stock" {
 				values, err = innova.Stock(data, &invalid)
 			} else {
@@ -257,6 +298,14 @@ func (r Run) acquire(ctx context.Context) error {
 		}
 		if err != nil {
 			return err
+		}
+		if koala.Supported(r.Supplier) && r.Operation == "stock" {
+			for sku, q := range values {
+				if q > catalog.MaxQuantity {
+					invalid = append(invalid, sku)
+					delete(values, sku)
+				}
+			}
 		}
 		msg := fmt.Sprintf("%d SKU validi", len(values))
 		if len(invalid) > 0 {
@@ -497,12 +546,23 @@ func (r Run) catalog(ctx context.Context) error {
 }
 
 func ValidateFor(supplier, op string, o Options, uploaded, auto bool) error {
-	if supplier == "innova" {
-		if op == "catalog" && uploaded && !auto {
+	if supplier == "siggi" {
+		return errors.New("Siggi permette solo il download del file")
+	}
+	if supplier == "basic" && op == "catalog" && !uploaded && koala.BasicBrands[o.Brand] == "" {
+		return errors.New("Seleziona un marchio Basic")
+	}
+	if koala.Supported(supplier) {
+		if op == "stock" && (!uploaded && (koala.Remotes[supplier].Endpoint == "" || supplier == "toptex") || uploaded && auto || koala.Sources[supplier].File == "") || (op == "prices" || op == "catalog") && koala.CatalogFiles()[supplier] == "" {
+			return errors.New("Operazione non disponibile per questo file")
+		}
+	}
+	if supplier == "innova" || gor.Supported(supplier) || koala.Supported(supplier) {
+		if op == "catalog" && (uploaded || koala.OnlineCatalogs[supplier]) && !auto {
 			return validateOptions(o)
 		}
 		if op == "brands" || op == "diagnostics" || op == "catalog" {
-			return errors.New("Operazione Innova non disponibile")
+			return errors.New("Operazione non disponibile per questo fornitore")
 		}
 	} else if supplier != "camac" {
 		return errors.New("Fornitore non disponibile")
