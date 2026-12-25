@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import CategoryPicker from '../../../components/catalog/CategoryPicker.vue';
-import Connections, { type SupplierCard } from './Connections.vue';
-import BatchControls from './BatchControls.vue';
+import Connections, { type SupplierCard } from '../../../components/admin/SupplierConnections.vue';
+import BatchControls from '../../../components/admin/SupplierBatchControls.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import Alert from '../../../components/Alert.vue';

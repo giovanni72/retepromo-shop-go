@@ -4,6 +4,7 @@ import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 import type { Store } from '../../composables/shopProvisioning';
 import { jsonRequest } from '../../types/requests';
+import Alert from '../Alert.vue';
 import Button from '../Button.vue';
 import PropertyRow from '../PropertyRow.vue';
 
@@ -109,9 +110,9 @@ onMounted(() => execute('load'));
                         /></label>
                         <Button type="submit">{{ tr('Verify and activate') }}</Button>
                     </fieldset>
-                    <p v-if="saved" role="status" class="font-medium text-emerald-800">
+                    <Alert v-if="saved" tone="success">
                         {{ tr('Connection verified and model saved.') }}
-                    </p>
+                    </Alert>
                 </form>
                 <form
                     v-if="state?.model && selected === state.model"
@@ -142,10 +143,10 @@ onMounted(() => execute('load'));
                     </p>
                 </form>
                 <p v-if="busy" role="status">{{ tr('Checking local AI…') }}</p>
-                <div v-if="error" class="flex flex-wrap items-center gap-3">
-                    <p role="alert" class="text-red-700">{{ error }} {{ tr('Check oMLX and reload the settings.') }}</p>
-                    <Button variant="secondary" @click="execute('load')">{{ tr('Reload') }}</Button>
-                </div>
+                <Alert v-if="error" tone="error">
+                    <span>{{ error }} {{ tr('Check oMLX and reload the settings.') }}</span>
+                    <div><Button variant="secondary" @click="execute('load')">{{ tr('Reload') }}</Button></div>
+                </Alert>
             </div>
         </template>
     </PropertyRow>

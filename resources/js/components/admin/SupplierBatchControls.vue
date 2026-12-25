@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import Alert from '../../../components/Alert.vue';
-import Button from '../../../components/Button.vue';
-import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
-import labels from '../../../../translations/ui/suppliers.json';
+import Alert from '../Alert.vue';
+import Button from '../Button.vue';
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import labels from '../../../translations/ui/suppliers.json';
 const tr = useInterfaceLanguage(labels);
 type Run = {
     state: string;

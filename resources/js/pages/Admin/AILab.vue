@@ -4,6 +4,7 @@ import { computed, ref, onUnmounted } from 'vue';
 import cases from '../../../../docs/modulo-ai/casi.json';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import Alert from '../../components/Alert.vue';
 import PageHeader from '../../components/PageHeader.vue';
 import Button from '../../components/Button.vue';
 import Card from '../../components/Card.vue';
@@ -135,7 +136,7 @@ async function compare() {
                 /></label>
             </div>
             <p v-if="busy" role="status">{{ tr('Running both models sequentially…') }}</p>
-            <p v-if="error" role="alert" class="text-red-700">{{ error }}</p>
+            <Alert v-if="error" tone="error">{{ error }}</Alert>
         </Card>
         <div class="flex flex-wrap justify-between gap-3 rounded-xl bg-zinc-100 p-4 text-sm">
             <div class="space-y-1">

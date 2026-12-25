@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, toRaw } from 'vue';
 import { router } from '@inertiajs/vue3';
-import Card from '../../../components/Card.vue';
-import Button from '../../../components/Button.vue';
-import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
-import labels from '../../../../translations/ui/suppliers.json';
+import Card from '../Card.vue';
+import Button from '../Button.vue';
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import labels from '../../../translations/ui/suppliers.json';
 const tr = useInterfaceLanguage(labels);
 type Config = {
     api: string;
@@ -539,7 +539,7 @@ function submit(channel = '') {
     </div>
 </template>
 <style scoped>
-@reference "../../../../css/app.css";
+@reference "../../../css/app.css";
 label:not(.flex) {
     @apply grid min-w-0 gap-1.5 font-medium;
 }
