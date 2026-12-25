@@ -1199,12 +1199,14 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_24_000161_supplier_catalog",
 		"2026_12_25_000162_supplier_batches",
 		"2026_12_25_000163_supplier_safety",
+		"2026_12_25_000164_supplier_connections",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
 DROP TRIGGER record_publication ON jobs;
 DROP FUNCTION record_queue_publication();
 DROP TABLE supplier_proposals,supplier_images,supplier_profiles,supplier_changes,supplier_values,supplier_links,supplier_products,supplier_snapshots,supplier_runs,supplier_brands,suppliers;
+DROP FUNCTION revise_supplier();
 DROP TABLE queue_publications;
 DROP TRIGGER reserve_slug ON catalog_products;
 DROP TABLE product_local_slugs;

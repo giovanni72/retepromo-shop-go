@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Connections, { type SupplierCard } from './Connections.vue';
 import BatchControls from './BatchControls.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, onMounted, onUnmounted } from 'vue';
@@ -99,6 +100,7 @@ type Product = {
 };
 const props = defineProps<{
     sources: Source[];
+    connections?: SupplierCard[];
     brands: Brand[];
     filters: { brand: string; q: string; filter: string; tab: string; page: number };
     references: CatalogReferences;
@@ -222,14 +224,6 @@ const options = computed<Options>(() => ({
     force: ['import', 'descriptions'].includes(operation.value) && force.value,
     restore: 0,
 }));
-const config = useForm({
-    action: 'settings',
-    name: source.value?.name ?? 'Camac',
-    active: source.value?.active ?? true,
-    settings: source.value?.settings ?? { contact: '', email: '', phone: '', notes: '' },
-    token: '',
-    stock_token: '',
-});
 const form = useForm({ action: '' });
 const destinations: Record<string, string> = {
     brand: 'brands',
@@ -396,17 +390,21 @@ onUnmounted(() => clearInterval(timer));
     <Head :title="tr('supplier.Suppliers · Camac')" />
     <div class="suppliers grid min-w-0 gap-5 text-sm text-zinc-800">
         <PageHeader
-            :title="source?.name ?? tr('Fornitori', 'Suppliers')"
-            :description="tr('supplier.Central catalogue · Camac · Magento API · CMC-')"
+            :title="tab === 'settings' ? tr('Fornitori', 'Suppliers') : (source?.name ?? tr('Fornitori', 'Suppliers'))"
+            :description="
+                tab === 'settings'
+                    ? tr('supplier.Connection and details')
+                    : tr('supplier.Central catalogue · Camac · Magento API · CMC-')
+            "
         >
-            <template #badges
+            <template v-if="tab !== 'settings'" #badges
                 ><span
                     class="rounded-full px-3 py-1 text-xs font-medium"
                     :class="source?.active ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'"
                     >{{ source?.active ? tr('Active') : source ? tr('Suspended') : tr('To set up') }}</span
                 ></template
             >
-            <template #actions
+            <template v-if="tab !== 'settings'" #actions
                 ><Button
                     v-if="source?.active"
                     variant="secondary"
@@ -441,51 +439,10 @@ onUnmounted(() => clearInterval(timer));
                 >{{ p.name }} · {{ tr('supplier.Schedule suspended') }} · {{ message(p.suspension) }}</Link
             >
         </Alert>
-        <Alert v-if="form.hasErrors || config.hasErrors" tone="error">
-            {{ Object.values(form.errors)[0] ?? Object.values(config.errors)[0] }}
+        <Alert v-if="form.hasErrors" tone="error">
+            {{ Object.values(form.errors)[0] }}
         </Alert>
-        <Card
-            v-if="tab === 'settings'"
-            :title="tr('supplier.Connection and details')"
-            :description="tr('supplier.Camac URLs are preset. Leave tokens blank to keep saved credentials.')"
-        >
-            <form
-                class="grid gap-4 md:grid-cols-2"
-                @submit.prevent="
-                    config.post(path + '/settings', { onSuccess: () => config.reset('token', 'stock_token') })
-                "
-            >
-                <label
-                    >{{ tr('supplier.Supplier name') }}<input v-model="config.name" required maxlength="150"
-                /></label>
-                <label>{{ tr('supplier.Contact person') }}<input v-model="config.settings.contact" /></label>
-                <label>{{ tr('Email') }}<input v-model="config.settings.email" type="email" /></label>
-                <label>{{ tr('Phone') }}<input v-model="config.settings.phone" /></label>
-                <label
-                    >{{ tr('supplier.Catalogue token')
-                    }}<input
-                        v-model="config.token"
-                        type="password"
-                        autocomplete="new-password"
-                        :placeholder="source?.catalog ? tr('Configured') : tr('supplier.API token')"
-                /></label>
-                <label
-                    >{{ tr('supplier.Stock token')
-                    }}<input
-                        v-model="config.stock_token"
-                        type="password"
-                        autocomplete="new-password"
-                        :placeholder="source?.stock ? tr('Configured') : tr('supplier.Use catalogue token')"
-                /></label>
-                <label class="md:col-span-2"
-                    >{{ tr('supplier.Internal notes') }}<textarea v-model="config.settings.notes" rows="3" />
-                </label>
-                <label class="inline"
-                    ><input v-model="config.active" type="checkbox" />{{ tr('supplier.Active supplier') }}</label
-                >
-                <Button type="submit" :disabled="config.processing">{{ tr('supplier.Save configuration') }}</Button>
-            </form>
-        </Card>
+        <Connections v-if="tab === 'settings'" :cards="connections ?? []" />
         <Card
             v-else-if="!source"
             :title="tr('supplier.Set up your first supplier')"

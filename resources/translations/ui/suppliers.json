@@ -1135,5 +1135,150 @@
         "en": "Fruit of the Loom matches recovered (+)",
         "it": "corrispondenze Fruit of the Loom recuperate (+)",
         "id": "suppliers.log.Fruit of the Loom matches recovered (+)"
+    },
+    "supplier.access.new": {
+        "en": "New supplier",
+        "it": "Nuovo fornitore",
+        "id": "suppliers.access.new"
+    },
+    "supplier.access.code": {
+        "en": "Supplier code",
+        "it": "Codice fornitore",
+        "id": "suppliers.access.code"
+    },
+    "supplier.access.website": {
+        "en": "Website",
+        "it": "Sito web",
+        "id": "suppliers.access.website"
+    },
+    "supplier.access.portal": {
+        "en": "Customer portal",
+        "it": "Portale clienti",
+        "id": "suppliers.access.portal"
+    },
+    "supplier.access.open": {
+        "en": "Open portal",
+        "it": "Apri portale",
+        "id": "suppliers.access.open"
+    },
+    "supplier.access.user": {
+        "en": "Username",
+        "it": "Nome utente",
+        "id": "suppliers.access.user"
+    },
+    "supplier.access.password": {
+        "en": "Password",
+        "it": "Password",
+        "id": "suppliers.access.password"
+    },
+    "supplier.access.customer": {
+        "en": "Customer code",
+        "it": "Codice cliente",
+        "id": "suppliers.access.customer"
+    },
+    "supplier.access.company": {
+        "en": "Company code",
+        "it": "Codice azienda",
+        "id": "suppliers.access.company"
+    },
+    "supplier.access.key": {
+        "en": "Private key",
+        "it": "Chiave privata",
+        "id": "suppliers.access.key"
+    },
+    "supplier.access.phrase": {
+        "en": "Key passphrase",
+        "it": "Passphrase della chiave",
+        "id": "suppliers.access.phrase"
+    },
+    "supplier.access.price": {
+        "en": "Price token",
+        "it": "Token prezzi",
+        "id": "suppliers.access.price"
+    },
+    "supplier.access.port": {
+        "en": "Port",
+        "it": "Porta",
+        "id": "suppliers.access.port"
+    },
+    "supplier.access.file": {
+        "en": "Manual file",
+        "it": "File manuale",
+        "id": "suppliers.access.file"
+    },
+    "supplier.access.sources": {
+        "en": "Data sources",
+        "it": "Fonti dei dati",
+        "id": "suppliers.access.sources"
+    },
+    "supplier.access.descriptions": {
+        "en": "Descriptions",
+        "it": "Descrizioni",
+        "id": "suppliers.access.descriptions"
+    },
+    "supplier.access.arrivals": {
+        "en": "Incoming stock",
+        "it": "Arrivi",
+        "id": "suppliers.access.arrivals"
+    },
+    "supplier.access.primary": {
+        "en": "Primary",
+        "it": "Principale",
+        "id": "suppliers.access.primary"
+    },
+    "supplier.access.extra": {
+        "en": "Supplementary",
+        "it": "Integrativa",
+        "id": "suppliers.access.extra"
+    },
+    "supplier.access.ok": {
+        "en": "Verified",
+        "it": "Verificato",
+        "id": "suppliers.access.ok"
+    },
+    "supplier.access.failed": {
+        "en": "Verification failed",
+        "it": "Verifica fallita",
+        "id": "suppliers.access.failed"
+    },
+    "supplier.access.unavailable": {
+        "en": "Verification unavailable for this destination",
+        "it": "Verifica non disponibile per questa destinazione",
+        "id": "suppliers.access.unavailable"
+    },
+    "supplier.access.hint": {
+        "en": "Leave credentials blank to keep them. To change destinations, replace or delete the associated credentials.",
+        "it": "Lascia vuote le credenziali per conservarle. Se cambi destinazione, sostituisci o elimina le credenziali associate.",
+        "id": "suppliers.access.hint"
+    },
+    "supplier.access.future": {
+        "en": "Setup only. Imports and schedules are available for Camac.",
+        "it": "Solo configurazione. Importazioni e pianificazioni disponibili per Camac.",
+        "id": "suppliers.access.future"
+    },
+    "supplier.access.latest": {
+        "en": "Prices use the latest confirmed catalogue or CSV data.",
+        "it": "Per i prezzi prevale il dato confermato più recente tra catalogo e CSV.",
+        "id": "suppliers.access.latest"
+    },
+    "supplier.access.cleartext": {
+        "en": "Plain FTP is for setup only. Use SFTP or explicit FTPS for verification.",
+        "it": "FTP in chiaro solo per configurazione. Per la verifica usa SFTP o FTPS esplicito.",
+        "id": "suppliers.access.cleartext"
+    },
+    "supplier.access.saved": {
+        "en": "Configuration saved",
+        "it": "Configurazione salvata",
+        "id": "suppliers.access.saved"
+    },
+    "supplier.access.saveFirst": {
+        "en": "Save changes before checking access.",
+        "it": "Salva le modifiche prima di verificare gli accessi.",
+        "id": "suppliers.access.saveFirst"
+    },
+    "supplier.access.problem": {
+        "en": "Check fields, destinations and credentials. Reload if another administrator saved changes.",
+        "it": "Verifica campi, destinazioni e credenziali. Ricarica se un altro amministratore ha salvato modifiche.",
+        "id": "suppliers.access.problem"
     }
 }

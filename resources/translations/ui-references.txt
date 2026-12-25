@@ -352,6 +352,7 @@
     "resources/js/pages/Admin/Customers/Editor.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
@@ -1452,6 +1453,7 @@
     "resources/js/pages/Admin/Dashboard.vue",
     "resources/js/pages/Admin/Modules.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Catalogue fees": [
@@ -2129,7 +2131,7 @@
     "resources/js/components/admin/LocalShopDetail.vue",
     "resources/js/composables/shopNetwork.ts",
     "resources/js/pages/Admin/Settings/Koala.vue",
-    "resources/js/pages/Admin/Suppliers/Index.vue"
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
   "Configured password. Fill to replace it.": [
     "resources/js/components/admin/SMTPTransport.vue"
@@ -2756,6 +2758,7 @@
     "resources/js/pages/Admin/Catalog/References.vue",
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Content/Popups.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/Index.vue",
     "resources/js/pages/Admin/Taxes/Zones.vue"
@@ -3258,7 +3261,7 @@
     "resources/js/pages/Admin/Settings/Email.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
     "resources/js/pages/Admin/Setup.vue",
-    "resources/js/pages/Admin/Suppliers/Index.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Shop/Account.vue",
     "resources/js/pages/Shop/Auth/ActivationNotice.vue",
     "resources/js/pages/Shop/Auth/ForgotPassword.vue",
@@ -4432,6 +4435,7 @@
     "resources/js/components/media/MediaBrowser.vue",
     "resources/js/composables/productTabs.ts",
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Images for product": [
@@ -6890,7 +6894,7 @@
     "resources/js/pages/Admin/Content/Identity.vue",
     "resources/js/pages/Admin/Orders/Show.vue",
     "resources/js/pages/Admin/Settings/Index.vue",
-    "resources/js/pages/Admin/Suppliers/Index.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Shop/Account.vue",
     "support/customerfields/policy.go"
   ],
@@ -7130,6 +7134,7 @@
   ],
   "Prices": [
     "modules/product-configurator/ui/Customizations.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
@@ -9305,6 +9310,7 @@
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/Variants.vue",
     "resources/js/pages/Admin/Components.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/suppliers/preview.go"
   ],
@@ -9483,6 +9489,7 @@
     "resources/js/components/admin/RemoteShop.vue",
     "resources/js/components/admin/RemoteShopDetail.vue",
     "resources/js/components/admin/StorefrontState.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/types/catalog-import.ts"
   ],
@@ -10263,6 +10270,7 @@
     "resources/js/components/admin/ShopManagement.vue",
     "resources/js/composables/shopNetwork.ts",
     "resources/js/pages/Admin/Settings/Koala.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "To update an existing code, choose": [
@@ -10943,6 +10951,7 @@
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/Variants.vue",
     "resources/js/pages/Admin/Components.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/suppliers/acquisition.go",
     "support/suppliers/preview.go"
@@ -11001,6 +11010,7 @@
   "Verify connection": [
     "resources/js/components/admin/PayPalSettings.vue",
     "resources/js/components/admin/PaymentConnections.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Verify email": [
@@ -11337,6 +11347,7 @@
     "handlers/admin/productvariants/list.go",
     "handlers/admin/productvariants/productvariants.go",
     "handlers/admin/storesettings/settings.go",
+    "handlers/admin/suppliers/connections.go",
     "handlers/admin/suppliers/index.go",
     "handlers/admin/suppliers/store.go",
     "handlers/admin/taxes/charges.go",
@@ -11442,6 +11453,7 @@
     "resources/js/pages/Admin/Customers/Editor.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
@@ -11547,6 +11559,7 @@
     "resources/js/pages/Admin/Customers/Editor.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
@@ -11622,6 +11635,7 @@
     "resources/js/pages/Admin/Customers/Editor.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
@@ -11749,6 +11763,7 @@
     "resources/js/pages/Admin/Customers/Editor.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
@@ -12105,6 +12120,7 @@
     "handlers/admin/orders/forms.go",
     "handlers/admin/orders/list.go",
     "handlers/admin/orders/orders.go",
+    "handlers/admin/suppliers/connections.go",
     "resources/js/components/ModuleMount.vue",
     "resources/js/components/admin/FirstStepGuide.vue",
     "resources/js/components/admin/PaymentConnections.vue",
@@ -12119,6 +12135,7 @@
     "resources/js/pages/Admin/Settings/Email.vue",
     "resources/js/pages/Admin/Shops.vue",
     "resources/js/pages/Admin/Suppliers/BatchControls.vue",
+    "resources/js/pages/Admin/Suppliers/Connections.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Support.vue",
     "resources/js/pages/Shop/Orders/Payment.vue",
@@ -12521,11 +12538,8 @@
     "resources/js/composables/networkNodes.ts",
     "resources/js/pages/Admin/Shops.vue"
   ],
-  "suppliers.API token": [
-    "resources/js/pages/Admin/Suppliers/Index.vue"
-  ],
   "suppliers.Active supplier": [
-    "resources/js/pages/Admin/Suppliers/Index.vue"
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
   "suppliers.Activity log": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
@@ -12575,9 +12589,6 @@
   "suppliers.CSV price list · up to 192 MB": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
-  "suppliers.Camac URLs are preset. Leave tokens blank to keep saved credentials.": [
-    "resources/js/pages/Admin/Suppliers/Index.vue"
-  ],
   "suppliers.Camac ZIP · leave empty to use the API": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
@@ -12594,7 +12605,7 @@
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.Catalogue token": [
-    "resources/js/pages/Admin/Suppliers/Index.vue"
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
   "suppliers.Central brand": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
@@ -12624,7 +12635,7 @@
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.Contact person": [
-    "resources/js/pages/Admin/Suppliers/Index.vue"
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
   "suppliers.Daily": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
@@ -12690,7 +12701,7 @@
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.Internal notes": [
-    "resources/js/pages/Admin/Suppliers/Index.vue"
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
   "suppliers.Issue": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
@@ -12813,7 +12824,7 @@
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.Save configuration": [
-    "resources/js/pages/Admin/Suppliers/Index.vue"
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
   "suppliers.Save mapping": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
@@ -12843,13 +12854,13 @@
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.Stock token": [
-    "resources/js/pages/Admin/Suppliers/Index.vue"
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
   "suppliers.Supplier catalogue": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.Supplier name": [
-    "resources/js/pages/Admin/Suppliers/Index.vue"
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
   "suppliers.Suppliers · Camac": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
@@ -12897,7 +12908,7 @@
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.Use catalogue token": [
-    "resources/js/pages/Admin/Suppliers/Index.vue"
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
   "suppliers.VAT for new items": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
@@ -12907,6 +12918,84 @@
   ],
   "suppliers.Weekly": [
     "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.access.arrivals": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.cleartext": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.code": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.company": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.customer": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.descriptions": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.extra": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.file": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.future": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.hint": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.key": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.latest": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.new": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.open": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.password": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.phrase": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.port": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.portal": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.price": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.primary": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.problem": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.saveFirst": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.saved": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.sources": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.user": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.website": [
+    "resources/js/pages/Admin/Suppliers/Connections.vue"
   ],
   "suppliers.changes": [
     "resources/js/pages/Admin/Suppliers/BatchControls.vue"

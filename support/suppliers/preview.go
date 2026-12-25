@@ -144,7 +144,7 @@ func (r Run) preview(ctx context.Context) error {
 		q = Selection(o).WhereEq("excluded", false).WhereRaw("brand IN (SELECT code FROM supplier_brands WHERE supplier='camac' AND NOT excluded)")
 	}
 	if r.Operation == "restore" {
-		q = Items.WhereRaw("id IN (SELECT item_id FROM supplier_changes WHERE run_id=? AND state='applied')", o.Restore)
+		q = Items.WhereEq("supplier", r.Supplier).WhereRaw("id IN (SELECT item_id FROM supplier_changes WHERE run_id=? AND state='applied')", o.Restore)
 	}
 	if r.direct() {
 		q = Selection(o).WhereEq("run_id", r.ID).WhereEq("missing", r.Operation == "outlet")

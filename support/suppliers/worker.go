@@ -23,6 +23,9 @@ func Step(ctx context.Context, id int64) (bool, error) {
 	if !slices.Contains(Pending, r.State) || r.RetryAt != nil && r.RetryAt.After(time.Now()) {
 		return false, nil
 	}
+	if r.Supplier != "camac" {
+		return false, r.progress(ctx, "failed", r.Cursor, r.Total, "Connettore non disponibile")
+	}
 	if err = Authorize(ctx, r.Actor); err != nil {
 		return false, r.progress(ctx, "failed", r.Cursor, r.Total, err.Error())
 	}
@@ -67,7 +70,7 @@ func temporary(msg string) bool {
 }
 
 func Control(ctx context.Context, id int64, command string) error {
-	r, err := Runs.LockForUpdate().Find[Run](ctx, id)
+	r, err := Runs.WhereEq("supplier", "camac").LockForUpdate().Find[Run](ctx, id)
 	if err != nil {
 		return err
 	}
@@ -145,7 +148,7 @@ func Schedule(ctx context.Context) error {
 	for range 20 {
 		suspended := false
 		err = db.Transaction(ctx, func(tx context.Context) error {
-			profile, err := Profiles.WhereRaw("frequency>0 AND next_at<=now() AND supplier IN (SELECT id FROM suppliers WHERE active)").OrderBy("next_at").LockForUpdate().First[Profile](tx)
+			profile, err := Profiles.WhereEq("supplier", "camac").WhereRaw("frequency>0 AND next_at<=now() AND supplier IN (SELECT id FROM suppliers WHERE active)").OrderBy("next_at").LockForUpdate().First[Profile](tx)
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil
 			}

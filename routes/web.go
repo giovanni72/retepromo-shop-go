@@ -237,6 +237,7 @@ func AdminEndpoints(route *routing.Router) {
 			route.Get("/suppliers/image", suppliers.Image).Middleware(web.MiddlewareFunc(suppliers.Guard))
 			route.Get("/suppliers", suppliers.Index).Middleware(web.MiddlewareFunc(suppliers.Guard))
 			route.Post("/suppliers", suppliers.Store).Middleware(web.MiddlewareFunc(suppliers.Guard)).Limits(web.Limits{Uploads: 193 << 20, Files: 1})
+			route.Post("/suppliers/connections", suppliers.Connections).Middleware(web.MiddlewareFunc(suppliers.Guard))
 			route.Post("/suppliers/settings", suppliers.Settings).Middleware(web.MiddlewareFunc(suppliers.Guard))
 			route.Post("/suppliers/brands", suppliers.Brands).Middleware(web.MiddlewareFunc(suppliers.Guard))
 			route.Post("/suppliers/profiles", suppliers.Profiles).Middleware(web.MiddlewareFunc(suppliers.Guard))

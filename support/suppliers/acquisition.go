@@ -114,6 +114,9 @@ func (r Run) fetch(ctx context.Context, in camac.Request) ([]byte, error) {
 	if !Enabled(ctx) {
 		return nil, errors.New("modulo disattivato")
 	}
+	if r.Supplier != "camac" {
+		return nil, camac.ErrCredential
+	}
 	if in.Operation != "image" {
 		key := "catalog_secret"
 		if in.Operation == "stock" {

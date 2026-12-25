@@ -721,15 +721,15 @@ i risultati dei collaudi e le procedure delle versioni precedenti.
 #### Fornitori e Camac sul centrale
 
 Il modulo `suppliers` è riservato al centrale. Installa base e connettore
-dalla stessa revisione. Esegui le migrazioni della base fino alla 000163
+dalla stessa revisione. Esegui le migrazioni della base fino alla 000164
 prima di avviare i nuovi worker. Durante l’aggiornamento sospendi il vecchio
 worker e lo scheduler. Le migrazioni separano le proposte dai dati confermati
 e registrano le sospensioni dei profili. Se un file annullato aveva già
 sovrascritto un valore, occorre riacquisire quel dato.
 
 ```sh
-go build -trimpath -ldflags '-X main.version=1.0.2' -o /percorso/suppliers ./modules/suppliers
-shop-module pack --id suppliers --version 1.0.2 --executable /percorso/suppliers --output suppliers.rpmodule
+go build -trimpath -ldflags '-X main.version=1.1.0' -o /percorso/suppliers ./modules/suppliers
+shop-module pack --id suppliers --version 1.1.0 --executable /percorso/suppliers --output suppliers.rpmodule
 shop-module verify --artifact suppliers.rpmodule
 shop-module install --root /percorso/moduli --artifact suppliers.rpmodule --expect IMPRONTA_MANIFEST
 ```
@@ -754,7 +754,50 @@ centrale. Se mancano, configura come segue.
    Lo scheduler recupera ogni minuto i lotti in corso. Controlla che il
    primo lotto esca dalla coda nel registro di **Fornitori**.
 
-Salva i token in **Fornitori → Impostazioni**, verifica la connessione,
+In **Fornitori → Configurazione** seleziona Camac, Innovative Wear o un nuovo
+fornitore con codice univoco. Le altre schede del pannello, i lotti e le
+pianificazioni operano ancora su Camac. Per gli altri fornitori le preferenze
+di fonte principale e integrativa descrivono i dati da acquisire quando
+sarà installato il relativo importatore. La sola configurazione non crea lotti.
+
+I campi di accesso sono cifrati con la chiave applicativa. Conserva la chiave
+anche per il ripristino. I campi vuoti mantengono le credenziali correnti.
+Per cambiarle inserisci i nuovi valori o seleziona Elimina. Per cambiare
+destinazione sostituisci o elimina tutte le credenziali del canale. Usa
+solo URL HTTPS senza credenziali o query. Note, URL e percorsi sono visibili
+agli amministratori abilitati. Carica le chiavi SFTP come file testuali
+OpenSSH o PEM fino a 32 KiB. La verifica usa la configurazione salvata
+e registra solo esito e data. Il salvataggio invalida le verifiche precedenti.
+Apri portale apre il sito in una nuova scheda. Le sessioni di verifica del
+modulo sono separate dal browser e scadono alla fine della richiesta.
+
+Il modulo verifica le API Camac e i login web Camac e Innovative Wear
+su indirizzi prestabiliti. Il token giacenze Camac vuoto usa il token catalogo.
+Per verificare le altre API e i trasferimenti aggiungi un file privato
+`suppliers.sock.endpoints.json` accanto al socket del modulo con permessi
+0600. Esempio con valori fittizi da sostituire.
+
+```json
+{
+  "esempio": {
+    "api": "https://api.example.org/account",
+    "stock": "https://api.example.org/account",
+    "prices": "https://api.example.org/account",
+    "transfer": "sftp://files.example.org:22",
+    "host_key": "SHA256:IMPRONTA_CONFERMATA_DAL_FORNITORE"
+  }
+}
+```
+
+Per ogni canale consenti solo l’indirizzo esatto verificato col fornitore.
+Per le API scegli una risorsa protetta in lettura che risponde 2xx solo
+dopo autenticazione, senza HTML o reindirizzamenti. Il token Bearer ha
+priorità sulle credenziali Basic. Per SFTP serve l’impronta SHA256 del
+server e la chiave privata ha precedenza sulla password. Per FTPS esplicito
+usa `ftps://files.example.org:21`. FTP in chiaro è solo anagrafico.
+Gli altri portali richiedono un adattatore per la procedura di login.
+
+Salva i token Camac, verifica la connessione,
 aggiorna e associa i marchi. I nuovi prodotti iniziano in bozza. Per i
 prezzi prevale il lotto più recente per SKU tra catalogo acquisito e CSV
 completato, in ordine di avvio. Il registro conserva le modifiche già

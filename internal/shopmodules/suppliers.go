@@ -1,6 +1,7 @@
 package shopmodules
 
 import (
+	sc "app/internal/supplierconnectors"
 	"app/internal/supplierconnectors/camac"
 	"bytes"
 	"context"
@@ -42,6 +43,17 @@ func (c *SupplierClient) Fetch(ctx context.Context, in camac.Request) ([]byte, e
 	}
 	return c.call(ctx, "POST", "/camac", data)
 }
+func (c *SupplierClient) Check(ctx context.Context, p sc.Probe) string {
+	data, e := json.Marshal(p)
+	if e != nil {
+		return sc.Unavailable
+	}
+	b, e := c.call(ctx, "POST", "/check", data)
+	if e != nil {
+		return sc.Unavailable
+	}
+	return string(b)
+}
 func (c *SupplierClient) call(ctx context.Context, method, path string, data []byte) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, method, "http://module"+path, bytes.NewReader(data))
 	if err != nil {
@@ -73,6 +85,17 @@ func ServeSuppliers(ctx context.Context, socket, token string, d Descriptor) err
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { _ = json.NewEncoder(w).Encode(d) })
+	mux.HandleFunc("POST /check", func(w http.ResponseWriter, r *http.Request) {
+		var p sc.Probe
+		if decodeJSON(r.Body, 256<<10, &p) != nil {
+			w.WriteHeader(400)
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+		defer cancel()
+		policy, _ := ReadPrivate(socket+".endpoints.json", 64<<10)
+		_, _ = io.WriteString(w, sc.Check(ctx, p, policy))
+	})
 	mux.HandleFunc("POST /camac", func(w http.ResponseWriter, r *http.Request) {
 		var in camac.Request
 		if decodeJSON(r.Body, 16384, &in) != nil {

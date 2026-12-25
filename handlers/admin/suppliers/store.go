@@ -7,12 +7,10 @@ import (
 	"go.laravel.com/lang"
 	"log/slog"
 	"slices"
-	"strings"
 	"time"
 
 	"app/jobs"
 	"app/models"
-	"app/services"
 	"app/support/adminaccess"
 	"app/support/operationlog"
 	s "app/support/suppliers"
@@ -104,26 +102,9 @@ var (
 )
 
 func saveSettings(ctx context.Context, i input, actor int64) (int64, error) {
-	var err error
-	key := services.From(ctx).SupplierKey
-	if strings.TrimSpace(i.Name) == "" || len(i.Name) > 150 || len(i.Token) > 4096 || len(i.StockToken) > 4096 {
-		return 0, errors.New("verifica nome e credenziali")
-	}
-	row := db.Values{"id": "camac", "name": strings.TrimSpace(i.Name), "active": i.Active, "settings": db.NewJSON(i.Settings), "updated_at": db.Raw("now()")}
-	columns := []string{"name", "active", "settings", "updated_at"}
-	for col, value := range map[string]string{"catalog_secret": i.Token, "stock_secret": i.StockToken} {
-		if value == "" {
-			continue
-		}
-		if key == nil {
-			return 0, errors.New("chiave applicazione non configurata")
-		}
-		row[col] = key.EncryptString(strings.TrimSpace(value))
-		columns = append(columns, col)
-	}
-	_, err = s.Sources.Upsert(ctx, []db.Values{row}, []string{"id"}, columns)
-
-	return 0, err
+	// The original endpoint can initialize Camac. Updates require a revision.
+	i2 := change{ID: "camac", Name: i.Name, Active: i.Active, Settings: i.Settings, Secrets: map[string]string{"catalog": i.Token, "stock": i.StockToken}}
+	return 0, i2.save(ctx)
 }
 
 func saveBrand(ctx context.Context, i input, actor int64) (int64, error) {
@@ -140,7 +121,7 @@ func saveBrand(ctx context.Context, i input, actor int64) (int64, error) {
 func saveProfile(ctx context.Context, i input, actor int64) (int64, error) {
 	var err error
 	if i.Action == "delete" {
-		_, err = s.Profiles.WhereEq("id", i.ID).Delete(ctx)
+		_, err = s.Profiles.WhereEq("supplier", "camac").WhereEq("id", i.ID).Delete(ctx)
 		return 0, err
 	}
 	if i.Name == "" || len(i.Name) > 100 || i.Frequency < 0 || i.Frequency > 525600 || i.Frequency > 0 && i.Frequency < 15 || i.Options.Force || i.Operation == "restore" || i.Operation == "prices" || i.Operation == "reconcile" {
@@ -157,9 +138,9 @@ func saveProfile(ctx context.Context, i input, actor int64) (int64, error) {
 func saveProduct(ctx context.Context, i input, actor int64) (int64, error) {
 	var err error
 	if i.Action == "protect" {
-		_, err = s.Links.WhereEq("item_id", i.ID).Update(ctx, db.Values{"protected": db.NewJSON(i.Fields)})
+		_, err = s.Links.WhereRaw("item_id IN (SELECT id FROM supplier_products WHERE supplier='camac')").WhereEq("item_id", i.ID).Update(ctx, db.Values{"protected": db.NewJSON(i.Fields)})
 	} else {
-		_, err = s.Items.WhereEq("id", i.ID).Update(ctx, db.Values{"excluded": i.Excluded})
+		_, err = s.Items.WhereEq("supplier", "camac").WhereEq("id", i.ID).Update(ctx, db.Values{"excluded": i.Excluded})
 	}
 	return 0, err
 }
