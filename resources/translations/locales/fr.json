@@ -5572,5 +5572,7 @@
     "suppliers.access.innovaFiles": "Prix et variantes du CSV, couleurs, descriptions et stocks par FTP, images du portail.",
     "suppliers.access.innovaStock": "Laissez vide pour télécharger InnovaCSV.csv par FTP.",
     "suppliers.access.innovaBrand": "Marque exacte du CSV, vide pour toutes",
-    "suppliers.access.innovaOther": "Configuration seule. Imports pour Camac et Innova."
+    "suppliers.access.innovaOther": "Configuration seule. Imports pour Camac et Innova.",
+    "suppliers.access.oneMissing": "1 SKU manquant",
+    "suppliers.access.oneIssue": "1 anomalie"
 }

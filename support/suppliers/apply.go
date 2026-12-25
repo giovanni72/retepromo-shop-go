@@ -59,7 +59,7 @@ func (r Run) apply(ctx context.Context) error {
 		}
 	}
 	warning := ""
-	if next.StockCheck != nil {
+	if next.StockCheck != nil && (r.Operation == "stock" || ch.State == "warning") {
 		warning = ch.Message
 	}
 	if next.Images {

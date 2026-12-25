@@ -189,7 +189,7 @@ func Index(r *web.Request) *web.Response {
 		}
 		q := s.Changes.WhereEq("run_id", run.ID)
 		if f.Filter == "error" {
-			q = q.WhereRaw("(state IN ('error','warning') OR (state='unchanged' AND message='Nessuno SKU aggiornabile') OR (after_data->'StockCheck'->>'Checked' IS NOT NULL AND message<>''))")
+			q = q.WhereRaw("(state IN ('error','warning') OR (state='unchanged' AND message='Nessuno SKU aggiornabile') OR jsonb_exists_any(after_data->'StockCheck',ARRAY['Missing','Limited','Expired']) OR (state='applied' AND message<>'' AND message NOT IN ('Nuova bozza','Aggiornamento')))")
 		} else if f.Filter != "" {
 			q = q.WhereEq("state", f.Filter)
 		}

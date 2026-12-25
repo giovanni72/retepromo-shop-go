@@ -127,9 +127,12 @@ const logLabels = Object.entries(labels)
 function message(text: string) {
     if (!text) return '';
     return text
+        .replace(/^·\s*/, '')
         .split(' · ')
         .filter(Boolean)
         .map((part) => {
+            if (part === '1 SKU assenti') return tr('supplier.access.oneMissing');
+            if (part === '1 anomalie') return tr('supplier.access.oneIssue');
             const prefix = part.match(/^\d+ /)?.[0] ?? '';
             const detail = part.slice(prefix.length);
             const entry = logLabels.find(

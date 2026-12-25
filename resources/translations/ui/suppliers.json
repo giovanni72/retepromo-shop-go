@@ -1310,5 +1310,15 @@
         "en": "Setup only. Imports are available for Camac and Innova.",
         "it": "Solo configurazione. Importazioni disponibili per Camac e Innova.",
         "id": "suppliers.access.innovaOther"
+    },
+    "supplier.access.oneMissing": {
+        "en": "1 missing SKU",
+        "it": "1 SKU assente",
+        "id": "suppliers.access.oneMissing"
+    },
+    "supplier.access.oneIssue": {
+        "en": "1 issue",
+        "it": "1 anomalia",
+        "id": "suppliers.access.oneIssue"
     }
 }

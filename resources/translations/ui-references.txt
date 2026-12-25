@@ -3600,6 +3600,7 @@
     "resources/js/components/admin/ShopContract.vue"
   ],
   "Expired": [
+    "handlers/admin/suppliers/index.go",
     "resources/js/components/admin/NodeArchives.vue",
     "support/suppliers/acquisition.go"
   ],
@@ -5379,6 +5380,7 @@
     "resources/js/pages/Admin/Catalog/Products.vue"
   ],
   "Missing": [
+    "handlers/admin/suppliers/index.go",
     "resources/js/components/catalog/CatalogOperatorBar.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
     "support/suppliers/preview.go",
@@ -12974,6 +12976,12 @@
   ],
   "suppliers.access.new": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"
+  ],
+  "suppliers.access.oneIssue": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "suppliers.access.oneMissing": [
+    "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "suppliers.access.open": [
     "resources/js/pages/Admin/Suppliers/Connections.vue"

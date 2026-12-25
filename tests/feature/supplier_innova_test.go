@@ -71,6 +71,7 @@ func TestSupplierInnova(t *testing.T) {
 	}
 	run("stock", "completed")
 	id := run("import", "review")
+	admin.Get(fmt.Sprintf("%s?tab=history&supplier=innova&run=%d&filter=error", path, id)).AssertOK().AssertProp("total", 0)
 	admin.Get(fmt.Sprintf("%s?tab=history&run=%d", path, id)).AssertNotFound()
 	confirm := func(id int64) {
 		admin.PostJSON(path+"/controls", map[string]any{"supplier": "innova", "action": "confirm", "id": id}).AssertRedirectContains("run=")

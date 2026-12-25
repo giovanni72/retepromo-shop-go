@@ -728,8 +728,8 @@ e registrano le sospensioni dei profili. Se un file annullato aveva già
 sovrascritto un valore, occorre riacquisire quel dato.
 
 ```sh
-go build -trimpath -ldflags '-X main.version=1.2.0' -o /percorso/suppliers ./modules/suppliers
-shop-module pack --id suppliers --version 1.2.0 --executable /percorso/suppliers --output suppliers.rpmodule
+go build -trimpath -ldflags '-X main.version=1.2.1' -o /percorso/suppliers ./modules/suppliers
+shop-module pack --id suppliers --version 1.2.1 --executable /percorso/suppliers --output suppliers.rpmodule
 shop-module verify --artifact suppliers.rpmodule
 shop-module install --root /percorso/moduli --artifact suppliers.rpmodule --expect IMPRONTA_MANIFEST
 ```
