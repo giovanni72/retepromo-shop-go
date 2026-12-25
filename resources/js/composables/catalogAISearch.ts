@@ -45,8 +45,8 @@ export function useCatalogAISearch(close: () => void) {
             if (typeof value === 'string') params.set(key, value);
         });
         const q = params.get('q')?.trim() ?? '';
-        // Leave exact references and short literal searches on the regular path.
-        if (!q || (!/\s/.test(q) && (/\d/.test(q) || q.length < 3 || /^[A-Z_-]+$/.test(q)))) return;
+        // Only interpret phrases. A single term uses the same lookup as the suggestions.
+        if (!/\s/.test(q)) return;
         event.preventDefault();
         event.stopPropagation();
         if (pending.value) return;
@@ -56,7 +56,7 @@ export function useCatalogAISearch(close: () => void) {
         const timer = window.setTimeout(() => operation.abort(), 12500);
         let message: 'fallback' | 'applied' | 'partial' = 'fallback';
         try {
-            const result = await jsonRequest<Omit<CatalogFilters, 'view'> & { partial: boolean }>(
+            const result = await jsonRequest<Omit<CatalogFilters, 'view'> & { partial: boolean; inferred: boolean }>(
                 '/ai-search',
                 'post',
                 { q, locale: locale.value },
@@ -68,10 +68,11 @@ export function useCatalogAISearch(close: () => void) {
             for (const key of ['category', 'brand', 'color'] as const) {
                 if (result[key]) params.set(key, result[key]);
             }
+            if (result.inferred) params.set('inferred', 'true');
             if (result.available) params.set('available', 'true');
             message = result.partial ? 'partial' : 'applied';
         } catch {
-            // Keep the original query and filters on timeout or rejection.
+            // Keep the original phrase on timeout or rejection.
         } finally {
             window.clearTimeout(timer);
         }
@@ -84,7 +85,10 @@ export function useCatalogAISearch(close: () => void) {
                 onSuccess: () => {
                     close();
                     original.value = q;
-                    feedback.value = message;
+                    feedback.value =
+                        params.has('inferred') && !(page.props.filters as CatalogFilters | undefined)?.category
+                            ? 'partial'
+                            : message;
                 },
                 onFinish: () => {
                     pending.value = false;

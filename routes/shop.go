@@ -85,6 +85,7 @@ func shopPublicRoutes(route *routing.Router) {
 	route.Get("/products", products.Index)
 	route.Get("/assistant/products", products.AssistantProducts{}.Index).Middleware(web.MiddlewareFunc(privateCustomerPage), middleware.ThrottlePerMinute(40).WithBucket("assistant-catalog"))
 	route.Get("/assistant/products/{slug}", products.AssistantProducts{}.Show).Middleware(web.MiddlewareFunc(privateCustomerPage), middleware.ThrottlePerMinute(40).WithBucket("assistant-variants"))
+	route.Get("/search-suggestions", products.SearchSuggestions{}.Index).Middleware(web.MiddlewareFunc(privateCustomerPage), middleware.ThrottlePerMinute(90).WithBucket("search-suggestions"))
 	route.Get("/search", products.StartSearch)
 	route.Get("/search/{term...}", products.SearchResults)
 	route.Get("/catalog", products.RedirectCatalog)

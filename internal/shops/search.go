@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -153,7 +154,12 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, s Store,
 		json.NewEncoder(w).Encode(map[string]any{"q": f.Term, "brand": vocab.Brands[f.Brand], "category": vocab.Categories[f.Category], "color": f.Color, "available": f.Available, "partial": f.Partial, "quantity": f.Quantity, "compare": f.Compare, "size": f.Size})
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{"q": searchTerm(vocab.Input.Query, f), "category": vocab.Categories[f.Category], "brand": vocab.Brands[f.Brand], "color": f.Color, "available": f.Available, "partial": f.Partial})
+	json.NewEncoder(w).Encode(map[string]any{
+		"q":        searchTerm(vocab.Input.Query, f),
+		"inferred": f.Category != "" && !strings.Contains(strings.ToLower(vocab.Input.Query), strings.ToLower(f.Category)),
+		"category": vocab.Categories[f.Category], "brand": vocab.Brands[f.Brand],
+		"color": f.Color, "available": f.Available, "partial": f.Partial,
+	})
 }
 
 // Do not rely on the model for numeric precision or order of alternatives.

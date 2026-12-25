@@ -6,6 +6,7 @@ import { useCatalogAISearch } from '../composables/catalogAISearch';
 import { Form, Link, usePage } from '@inertiajs/vue3';
 import { defineAsyncComponent, computed, ref, useTemplateRef, watch } from 'vue';
 
+import SearchSuggestions from '../components/catalog/SearchSuggestions.vue';
 import StorePopups from '../components/StorePopups.vue';
 import AppLogo from '../components/AppLogo.vue';
 import Button from '../components/Button.vue';
@@ -58,6 +59,18 @@ const searchFilters = computed(() =>
 );
 const searchPageSize = computed(() => (searchFilters.value ? (page.props.products as PageInfo).per_page : undefined));
 const searchQuery = ref('');
+const suggestionQuery = ref('');
+function editSearch(event: Event) {
+    cancelAI();
+    suggestionQuery.value = (event.target as HTMLInputElement).value;
+}
+function toggleSearch() {
+    if (search.value?.open) searchInput.value?.focus();
+    else {
+        cancelAI();
+        suggestionQuery.value = '';
+    }
+}
 watch(searchFilters, (filters) => (searchQuery.value = filters?.q ?? ''), { immediate: true });
 
 const {
@@ -180,7 +193,7 @@ watch(
                     <details
                         ref="catalogSearch"
                         name="store-header-controls"
-                        @toggle="search?.open ? searchInput?.focus() : cancelAI()"
+                        @toggle="toggleSearch"
                         @keydown.esc.stop="closeSearch(true)"
                     >
                         <summary
@@ -198,7 +211,10 @@ watch(
                             >
                         </summary>
                         <div
-                            @submit.capture="submitAI"
+                            @submit.capture="
+                                suggestionQuery = '';
+                                submitAI($event);
+                            "
                             class="absolute inset-x-0 top-full border-b border-zinc-200 bg-white shadow-sm"
                         >
                             <Form
@@ -216,30 +232,23 @@ watch(
                                     id="store-catalog-search"
                                     ref="catalogSearchInput"
                                     v-model="searchQuery"
-                                    @input="cancelAI()"
+                                    @input="editSearch"
+                                    autocomplete="off"
                                     name="q"
                                     type="search"
                                     maxlength="120"
                                     class="form-field min-w-0 flex-1"
                                     :placeholder="tr('Product name or code')"
                                 />
-                                <input
-                                    v-if="searchFilters?.category"
-                                    type="hidden"
-                                    name="category"
-                                    :value="searchFilters.category"
-                                />
-                                <input
-                                    v-if="searchFilters?.brand"
-                                    type="hidden"
-                                    name="brand"
-                                    :value="searchFilters.brand"
-                                />
-                                <input v-if="page.props.scope === 'brand'" type="hidden" name="scope" value="brand" />
-                                <input v-if="searchFilters?.available" type="hidden" name="available" value="true" />
+                                <input type="hidden" name="header" value="true" />
                                 <input v-if="searchPageSize" type="hidden" name="per_page" :value="searchPageSize" />
                                 <Button type="submit" :disabled="aiPending">{{ tr('Search') }}</Button>
                             </Form>
+                            <SearchSuggestions
+                                v-if="suggestionQuery"
+                                :query="suggestionQuery"
+                                @choose="closeSearch()"
+                            />
                             <p
                                 v-if="aiPending"
                                 role="status"

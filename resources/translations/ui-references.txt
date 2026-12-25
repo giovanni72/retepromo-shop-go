@@ -11753,7 +11753,7 @@
     "support/shoplocale/registry.go",
     "support/storecontent/banners.go",
     "support/storecontent/popups.go",
-    "support/storefront/listing.go",
+    "support/storefront/search.go",
     "support/suppliers/acquisition.go",
     "support/suppliers/direct.go",
     "support/suppliers/files.go",
@@ -12279,7 +12279,6 @@
     "resources/js/composables/catalogAISearch.ts",
     "resources/js/composables/catalogFilters.ts",
     "resources/js/composables/commercialAssistant.ts",
-    "resources/js/layouts/PublicLayout.vue",
     "resources/js/pages/Admin/Plans.vue",
     "resources/js/pages/Shop/Products/Index.vue",
     "support/appupdates/updates.go",
@@ -12340,7 +12339,6 @@
     "resources/js/composables/catalogAISearch.ts",
     "resources/js/composables/catalogFilters.ts",
     "resources/js/composables/commercialAssistant.ts",
-    "resources/js/layouts/PublicLayout.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/Taxonomy.vue",
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue",
@@ -12541,7 +12539,8 @@
   "from": [
     "handlers/admin/products/promotion.go",
     "handlers/admin/suppliers/store.go",
-    "resources/js/components/catalog/ProductCards.vue"
+    "resources/js/components/catalog/ProductCards.vue",
+    "resources/js/components/catalog/SearchSuggestions.vue"
   ],
   "future changes to the list will update all linked rows.": [
     "modules/product-configurator/ui/Customizations.vue"
@@ -12745,6 +12744,7 @@
     "resources/js/components/cart/ConfigurationDetails.vue",
     "resources/js/components/catalog/CommercialAssistant.vue",
     "resources/js/components/catalog/ProductCards.vue",
+    "resources/js/components/catalog/SearchSuggestions.vue",
     "resources/js/components/orders/CommercialSummary.vue",
     "resources/js/components/orders/OrderItems.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",

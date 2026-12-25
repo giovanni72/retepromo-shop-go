@@ -143,3 +143,41 @@ func TestSearchKeepsOnlyVisibleMatchesAndLinkedCategories(t *testing.T) {
 	shop.Get("/search/prova").AssertProp("products.total", 0).AssertPropMissing("categories.0").
 		AssertPropMissing("catalogNavigation.category_photos.cappelli")
 }
+
+func TestHeaderSearchRanksReferencesAndRecoversOnlyInferredCategories(t *testing.T) {
+	shop := tests.New(t)
+	ctx := shop.Context()
+	tax := catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT")
+	brand, err := db.Table("catalog_brands").InsertGetID(ctx, db.Values{"name": "Russell", "slug": "russell"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Table("catalog_categories").Insert(ctx, db.Values{"name": "Abbigliamento", "slug": "abbigliamento"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(ctx, `INSERT INTO catalog_products (name,model,slug,brand_id,tax_class_id,price_cents,stock,status,created_at,updated_at)
+ SELECT CASE WHEN n=25 THEN 'Z' ELSE 'A' END || ' T-shirt', CASE WHEN n=25 THEN 'JE180' ELSE 'JE180-'||n END, 'shirt-'||n, ?, ?, 1200, 5, CASE WHEN n=26 THEN 'draft' ELSE 'published' END, now(), now()
+ FROM generate_series(1,26) n`, brand, tax); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get("/search/je180").AssertProp("products.data.0.model", "JE180").AssertProp("products.total", 25)
+	shop.Get("/search-suggestions?q=je180").AssertStatus(200).AssertHeader("Cache-Control", "no-store").AssertJSONCount("", 5).AssertJSONPath("0.model", "JE180")
+	shop.Get("/search-suggestions?q=JE180-26").AssertJSONCount("", 0)
+	shop.Get("/search-suggestions?q=je").AssertStatus(400)
+	if _, err = db.Exec(ctx, `INSERT INTO catalog_variants (product_id,sku,price_cents,stock,value_ids,created_at,updated_at)
+ SELECT id,CASE WHEN model='JE180' THEN 'SKU-9' ELSE 'SKU-90' END,1200,5,'[1]',now(),now() FROM catalog_products WHERE model IN ('JE180','JE180-1')`); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get("/search/sku-9").AssertProp("products.data.0.model", "JE180").AssertProp("products.total", 2)
+	shop.Get("/search-suggestions?q=sku-9").AssertJSONPath("0.model", "JE180")
+	shop.Get("/en/search-suggestions?q=magliete").AssertStatus(200).AssertJSONPath("0.name", "A T-shirt")
+	const query = "/search?header=true&q=t-shirt&category=abbigliamento&available=true&brand=russell"
+	shop.WithoutRedirects().Get(query).AssertRedirect("/search/t-shirt?available=true&brand=russell&category=abbigliamento")
+	shop.WithoutRedirects().Get(query + "&inferred=true").AssertRedirect("/search/t-shirt?available=true&brand=russell")
+	shop.WithoutRedirects().Get(query + "&inferred=true&color=red").AssertRedirect("/search/t-shirt?available=true&brand=russell&category=abbigliamento&color=red")
+	for _, term := range []string{"magliette", "maglietta", "magliete", "magliettee", "magliettaa", "magilette", "tshirt"} {
+		shop.WithoutRedirects().Get("/search?header=true&q=" + term).AssertRedirect("/search/t-shirt")
+	}
+	shop.WithoutRedirects().Get("/search?header=true&q=maglietta1").AssertRedirect("/search/maglietta1")
+	shop.WithoutRedirects().Get("/search?q=magliette").AssertRedirect("/search/magliette")
+}

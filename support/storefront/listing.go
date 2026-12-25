@@ -106,16 +106,7 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 		}
 		scope = catalog.ProductsInCategories(scope, branch)
 	}
-	query := scope
-	if filters.Search != "" {
-		// A literal contains match, including user-entered LIKE metacharacters.
-		pattern := catalog.ContainsPattern(filters.Search)
-		textMatches := db.Table("catalog_products").Select("id").WhereRaw(
-			"lower("+ProductName(locale)+" || ' ' || catalog_products.model || ' ' || "+
-				ProductDescription(locale, shoplocale.For(ctx).Primary)+") LIKE lower(?) ESCAPE '!'", pattern)
-		skuMatches := db.Table("catalog_variants").Select("product_id").WhereRaw("active").WhereContains("sku", filters.Search)
-		query = query.WhereIn("id", textMatches.Union(skuMatches))
-	}
+	query := matchingProducts(ctx, scope, filters.Search)
 	var facetProducts *db.Query
 	if fixed == Search {
 		facetProducts = catalog.PublicProducts
@@ -154,8 +145,7 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 	page.Number = min(max(1, page.Number), max(1, (total+page.Size-1)/page.Size))
 	cards := []Card{}
 	if len(selection.IDs.V) > 0 {
-		cards, err = Cards(ctx, db.Table("catalog_products").WhereIn("id", selection.IDs.V)).
-			OrderBy("sort_order").OrderByRaw("lower(" + ProductName(locale) + ")").OrderBy("id").Get[Card](ctx)
+		cards, err = orderedCards(ctx, db.Table("catalog_products").WhereIn("id", selection.IDs.V), filters.Search).Get[Card](ctx)
 		if err != nil {
 			return result, err
 		}
@@ -209,6 +199,11 @@ type pageSelection struct {
 // The color facet includes other colors even when the customer has selected one.
 func listingPage(ctx context.Context, query *db.Query, filters CatalogFilters, locale string, page pagination.Page) (pageSelection, error) {
 	query = query.Select("id", "sort_order").SelectRaw("lower(" + ProductName(locale) + ") AS title")
+	if filters.Search != "" {
+		query = query.SelectRaw(codeRank+" AS priority", filters.Search, filters.Search)
+	} else {
+		query = query.SelectRaw("0 AS priority")
+	}
 	if filters.Color == "" {
 		query = query.SelectRaw("true AS selected")
 	} else {
@@ -244,7 +239,7 @@ func listingPage(ctx context.Context, query *db.Query, filters CatalogFilters, l
       SELECT DISTINCT pc.families FROM catalog_product_colors pc JOIN candidates c ON c.id=pc.product_id
       WHERE cardinality(pc.families)>0
    ) palettes)) AS colors,
-   to_json(ARRAY(SELECT id FROM candidates WHERE selected ORDER BY sort_order,title,id
+   to_json(ARRAY(SELECT id FROM candidates WHERE selected ORDER BY priority,sort_order,title,id
       LIMIT %d OFFSET least(%d, greatest(total-1,0)/%d)*%d)) AS ids
  FROM totals`, sql, page.Size, max(0, page.Number-1), page.Size, page.Size), args...)
 }

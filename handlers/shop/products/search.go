@@ -5,10 +5,12 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
+	"app/support/cart"
 	"app/support/catalog"
 	"app/support/shoplocale"
 	"app/support/storefront"
@@ -16,8 +18,10 @@ import (
 
 type searchInput struct {
 	ListingInput
-	Page  *int                    `json:"page"`
-	Scope storefront.CatalogScope `json:"scope"`
+	Header   bool                    `json:"header"`
+	Inferred bool                    `json:"inferred"`
+	Page     *int                    `json:"page"`
+	Scope    storefront.CatalogScope `json:"scope"`
 }
 
 func StartSearch(r *web.Request) *web.Response {
@@ -31,6 +35,12 @@ func StartSearch(r *web.Request) *web.Response {
 	size, valid := input.resolvePageSize(r)
 	if !valid {
 		return web.Abort(400)
+	}
+	if input.Header && input.Search != "" {
+		input.CatalogFilters, err = storefront.ResolveHeaderSearch(r, input.CatalogFilters, input.Inferred && input.Category != "")
+		if err != nil {
+			return web.Fail(err)
+		}
 	}
 	path, scope := "/products", storefront.AllProducts
 	var taxonomy *db.Query
@@ -88,4 +98,35 @@ func searchPath(term string) string {
 		segment += "%20"
 	}
 	return "/search/" + segment
+}
+
+type SearchSuggestions struct{}
+
+func (SearchSuggestions) Index(r *web.Request) *web.Response {
+	input, err := r.Query[ListingInput]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !input.normalize() || utf8.RuneCountInString(input.Search) < 3 {
+		return web.Abort(400)
+	}
+	cards, err := storefront.Suggestions(r, input.Search)
+	if err != nil {
+		return web.Fail(err)
+	}
+	group, err := cart.RequestOwner(r).QuantitySchedule(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err = storefront.PrepareCards(r, cards, "", group.Tiers); err != nil {
+		return web.Fail(err)
+	}
+	items := make([]map[string]any, 0, len(cards))
+	for _, card := range cards {
+		items = append(items, map[string]any{
+			"name": card.Name, "model": card.Model, "slug": card.Slug, "image": card.Image, "photo": card.Photo,
+			"configured": card.Configured, "net_cents": card.NetCents, "price_cents": card.PriceCents, "tiers": card.Tiers,
+		})
+	}
+	return web.JSON(items)
 }
