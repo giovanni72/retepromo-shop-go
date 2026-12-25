@@ -236,7 +236,7 @@ func AdminEndpoints(route *routing.Router) {
 			route.Put("/settings/storefront/languages", storelanguages.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
 			route.Get("/suppliers/image", suppliers.Image).Middleware(web.MiddlewareFunc(suppliers.Guard))
 			route.Get("/suppliers", suppliers.Index).Middleware(web.MiddlewareFunc(suppliers.Guard))
-			route.Post("/suppliers", suppliers.Store).Middleware(web.MiddlewareFunc(suppliers.Guard)).Limits(web.Limits{Uploads: 193 << 20, Files: 1})
+			route.Post("/suppliers", suppliers.Store).Middleware(web.MiddlewareFunc(suppliers.Guard)).Limits(web.Limits{Uploads: 193 << 20, Files: 2})
 			route.Post("/suppliers/connections", suppliers.Connections).Middleware(web.MiddlewareFunc(suppliers.Guard))
 			route.Post("/suppliers/settings", suppliers.Settings).Middleware(web.MiddlewareFunc(suppliers.Guard))
 			route.Post("/suppliers/brands", suppliers.Brands).Middleware(web.MiddlewareFunc(suppliers.Guard))

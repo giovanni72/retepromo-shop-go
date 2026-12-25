@@ -1,6 +1,8 @@
 package feature_test
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"fmt"
 	"net/url"
@@ -49,7 +51,17 @@ func TestSupplierInnova(t *testing.T) {
 	services.From(ctx).Suppliers = api
 	const path = "/admin/suppliers"
 	admin.PostJSON(path+"/connections", map[string]any{"action": "save", "id": "innova", "active": true, "name": "Innova", "config": map[string]any{"protocol": "ftp", "host": "ftp.innovaspa.it", "port": 21, "portal": sc.InnovaPortal}, "secrets": map[string]string{"transfer_user": "account", "transfer_password": "test-password", "portal_password": "other"}}).AssertRedirectContains("settings")
-	admin.Upload(path, url.Values{"action": {"start"}, "supplier": {"innova"}, "operation": {"catalog"}, "options[brand]": {"Gildan"}}, webtest.File{Field: "file", Name: "listino.csv", Content: []byte("Marca,Codice articolo,Codice variante,Descrizione articolo - variante,Colorazione,Scaglione,Prezzo\nGildan,GL10,10;7XXXL,Felpa Blue-XXXL,B,1,7.48\n")}).AssertRedirectContains("supplier=innova")
+	var excel bytes.Buffer
+	writer := zip.NewWriter(&excel)
+	sheet, err := writer.Create("xl/worksheets/sheet1.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = sheet.Write([]byte(`<worksheet><sheetData><row><c r="A1"><is><t>Gildan</t></is></c><c r="B1"><is><t>GL10</t></is></c><c r="C1"/><c r="D1"><is><t>B</t></is></c><c r="E1"><v>1</v></c><c r="F1"><v>7.48</v></c></row></sheetData></worksheet>`))
+	if err != nil || writer.Close() != nil {
+		t.Fatal("xlsx")
+	}
+	admin.Upload(path, url.Values{"action": {"start"}, "supplier": {"innova"}, "operation": {"catalog"}, "options[brand]": {"Gildan"}}, webtest.File{Field: "file", Name: "listino.csv", Content: []byte("Marca,Codice articolo,Codice variante,Descrizione articolo - variante,Colorazione,Scaglione,Prezzo\nGildan,GL10,10;7XXXL,Felpa Blue-XXXL,B,1,7.48\n")}, webtest.File{Field: "workbook", Name: "listino.xlsx", Content: excel.Bytes()}).AssertRedirectContains("supplier=innova")
 	last := func(state string) int64 {
 		t.Helper()
 		r, e := suppliers.Runs.OrderByDesc("id").First[suppliers.Run](ctx)
@@ -58,7 +70,10 @@ func TestSupplierInnova(t *testing.T) {
 		}
 		return r.ID
 	}
-	last("completed")
+	catalogRun := last("completed")
+	if data, err := suppliers.File(ctx, catalogRun, "innova.xlsx"); err != nil || !bytes.Equal(data, excel.Bytes()) {
+		t.Fatal("allegato Excel assente", err)
+	}
 	admin.Get(path+"?tab=catalog&supplier=innova").AssertOK().AssertProp("counts.Variants", 1).AssertProp("items.0.model", "INV-GL10").AssertDontSee("test-password")
 	admin.Get(path).AssertProp("counts.Variants", 0)
 	admin.PostJSON("/admin/catalog/references/brands", map[string]any{"name": "Gildan", "slug": "gildan", "active": true})

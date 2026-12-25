@@ -65,7 +65,7 @@ func resource(tab string, fn action, allowed ...string) func(*web.Request) *web.
 		if !slices.Contains(allowed, i.Action) {
 			return web.Invalid("action", lang.Get(r, "Check the supplier data and mappings."))
 		}
-		if i.Workbook != nil && (i.File == nil || i.Supplier != "innova" || i.Operation != "catalog" || i.Options.Brand != "Gildan" || i.Workbook.Size <= 0 || i.Workbook.Size > 2<<20) {
+		if i.Workbook != nil && (i.File == nil || i.Supplier != "innova" || i.Operation != "catalog" || i.Options.Brand != "Gildan" || i.Workbook.Size <= 0 || i.Workbook.Size > 2<<20 || i.Workbook.Size+i.File.Size > 192<<20) {
 			return web.Invalid("action", lang.Get(r, "Invalid or oversized supplier file."))
 		}
 		if i.File != nil {
