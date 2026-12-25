@@ -124,3 +124,31 @@ func TestGildanOrdinaryPrice(t *testing.T) {
 		}
 	}
 }
+
+func TestGildanPortalLabelsKeepStockAndImageKeys(t *testing.T) {
+	c, err := List(strings.NewReader("Marca,Codice articolo,Codice variante,Descrizione,Colorazione,Scaglione,Prezzo\n" +
+		"Gildan,GL10,765;YXL5,Felpa Deep Royal-5XL,B,1,7.48\n" +
+		"Gildan,GL10,10F;5XL,Felpa,B,1,7.48\n" +
+		"Gildan,GL10,PFD;3M,Felpa,B,1,7.48\n" +
+		"Fruit,FR1,765;YXL5,Maglia,B,1,2.50"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = c.Enrich(strings.NewReader("GL10,,Tessuto,Cotone\n"), strings.NewReader("COGI;Gildan;765;Sport Royal\nCOFR;Fruit;765;Blue\n")); err != nil {
+		t.Fatal(err)
+	}
+	v := c.Products["GL10"].Variants
+	if v[0].Color != "Deep Royal" || v[0].Size != "5XL" || v[0].SKU != "INV-GL10-765-YXL5" || v[0].Image != "GL10:765" || c.Products["GL10"].Name != "Felpa GL10" || v[1].Color != "Fan Dark Green" || v[1].Size != "XL" || v[2].Color != "Prepared for Dye" {
+		t.Fatal(v)
+	}
+	if other := c.Products["FR1"].Variants[0]; other.Color != "Blue" || other.Size != "YXL5" {
+		t.Fatal(other)
+	}
+	row := make([]string, 30)
+	row[0], row[1], row[27], row[28] = "GL10", "765", "0", "YXL5"
+	var bad []string
+	stock, err := Stock(strings.NewReader(`"`+strings.Join(row, `","`)+`"`), &bad)
+	if q, ok := stock[v[0].SKU]; err != nil || !ok || q != 0 {
+		t.Fatal(stock, err)
+	}
+}

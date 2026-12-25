@@ -97,7 +97,7 @@ func (r Run) apply(ctx context.Context) error {
 			return errConflict
 		}
 		if r.Operation != "reconcile" {
-			if err := save(tx, actual, next); err != nil {
+			if err := save(tx, actual, next, item); err != nil {
 				return err
 			}
 		}
@@ -199,18 +199,30 @@ func (r Run) reject(ctx context.Context, id int64, msg string) error {
 		return r.progress(tx, r.State, r.Cursor+1, r.Total, r.Message)
 	})
 }
-func save(ctx context.Context, before, next State) error {
+func save(ctx context.Context, before, next State, item Item) error {
 	if before.ID != 0 && next.Status != "" && before.Status != next.Status {
 		_, err := db.Table("catalog_products").WhereEq("id", before.ID).Update(ctx, db.Values{"status": next.Status, "revision": db.Raw("revision + 1"), "updated_at": date.Now(ctx)})
 		return err
 	}
 	p := catalogimport.Product{Model: next.Model, BrandID: next.Brand, CategoryID: next.Category, TaxClassID: next.Tax, Packs: next.Packs, MinimumQuantity: 1, Slug: strings.ToLower(next.Model), NamedAxes: []string{"Colore", "Taglia"}, Translation: catalog.Translation{Name: next.Name, Description: next.Description}}
+	if item.Supplier == "innova" && len(item.Data.V.Variants) > 0 {
+		colorOnly := true
+		for _, v := range item.Data.V.Variants {
+			if v.Size != "" || v.Color == "" {
+				colorOnly = false
+				break
+			}
+		}
+		if colorOnly {
+			p.NamedAxes = []string{"Colore"}
+		}
+	}
 	now := date.Now(ctx)
 	for _, sku := range slices.Sorted(maps.Keys(next.Variants)) {
 		v := next.Variants[sku]
 		old, exists := before.Variants[sku]
 		if !exists {
-			p.Variants = append(p.Variants, catalogimport.Variant{SKU: sku, Stock: v.Stock, Price: fmt.Sprintf("%d.%02d", v.Price/100, v.Price%100), Active: true, ValueNames: []string{v.Color, v.Size}})
+			p.Variants = append(p.Variants, catalogimport.Variant{SKU: sku, Stock: v.Stock, Price: fmt.Sprintf("%d.%02d", v.Price/100, v.Price%100), Active: true, ValueNames: []string{v.Color, v.Size}[:len(p.NamedAxes)]})
 			continue
 		}
 		if reflect.DeepEqual(old, v) {

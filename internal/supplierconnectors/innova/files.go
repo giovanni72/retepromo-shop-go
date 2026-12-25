@@ -190,20 +190,19 @@ func (c Catalog) Enrich(descriptions, colors io.Reader) error {
 	}
 	for code, p := range c.Products {
 		for i, v := range p.Variants {
-			if v.PriceSource != "" {
-				switch v.Image {
-				case "GL18500B:10F":
-					p.Variants[i].Color = "Fan Dark Green"
-				case "GL18500B:23F":
-					p.Variants[i].Color = "Fan Charcoal Heather"
-				case "GL65000L:51":
-					p.Variants[i].Color = "Royal"
-				}
-			}
 			for _, prefix := range prefixes[c.Brands[code]] {
 				if label := names[prefix+"|"+v.Color]; label != "" {
 					p.Variants[i].Color = label
 					break
+				}
+			}
+			if c.Brands[code] == "Gildan" {
+				// Keep the FTP identifiers in SKU and Image for subsequent imports.
+				if label := gildanColors[v.Color]; label != "" {
+					p.Variants[i].Color = label
+				}
+				if v.Size == "YXL5" {
+					p.Variants[i].Size = "5XL"
 				}
 			}
 		}
@@ -216,6 +215,15 @@ func (c Catalog) Enrich(descriptions, colors io.Reader) error {
 		p.Name += " " + code
 	}
 	return nil
+}
+
+// Verified against the Gildan colour labels on the Innova portal.
+// The FTP dictionary omits some codes and calls 765 Sport Royal.
+var gildanColors = map[string]string{
+	"04F": "Fan Dark Purple", "07F": "Fan Marine Green", "10F": "Fan Dark Green",
+	"11F": "Fan Deep Royal", "23F": "Fan Charcoal Heather", "27F": "Fan Candy Pink",
+	"32F": "Fan Texas Orange", "6GI": "Heather Black", "765": "Deep Royal",
+	"PFD": "Prepared for Dye", "51": "Royal",
 }
 
 var prefixes = map[string][]string{
