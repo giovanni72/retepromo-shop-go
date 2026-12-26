@@ -9,9 +9,11 @@ import (
 )
 
 type AISettings struct {
-	Model    string `json:"model"`
-	Version  int64  `json:"version"`
-	Revision int64  `json:"revision"`
+	Scope    string                      `json:"inference_id"`
+	Policy   shopmodules.InferencePolicy `json:"policy"`
+	Model    string                      `json:"model"`
+	Version  int64                       `json:"version"`
+	Revision int64                       `json:"revision"`
 }
 
 // Only the central registry holds the binding. The worker never receives tenant credentials.
@@ -20,7 +22,7 @@ func (n *Network) AISettings(ctx context.Context, domain, ref string) (AISetting
 }
 
 func (n *Network) SaveAI(ctx context.Context, domain, ref string, next AISettings, actor int64) (AISettings, error) {
-	if actor <= 0 || !(shopmodules.AIInput{Model: next.Model}).Valid() {
+	if actor <= 0 || !next.Policy.Valid() || !(shopmodules.AIInput{Model: next.Model}).Valid() {
 		return AISettings{}, ErrDomain
 	}
 	return n.aiSettings(ctx, domain, ref, &next, actor)
@@ -38,10 +40,11 @@ func (n *Network) aiSettings(ctx context.Context, domain, ref string, next *AISe
 	if s.Removal != "" || !slices.Contains(s.Modules, shopmodules.Assistant) {
 		return AISettings{}, ErrDomain
 	}
-	current := AISettings{Revision: s.Revision}
-	if err = conn.QueryRow(ctx, "SELECT ai_model,ai_version FROM public.managed_shops WHERE id=$1", s.ID).Scan(&current.Model, &current.Version); err != nil {
+	current := AISettings{Revision: s.Revision, Scope: s.ID}
+	if err = conn.QueryRow(ctx, "SELECT ai_model,ai_version,ai_policy FROM public.managed_shops WHERE id=$1", s.ID).Scan(&current.Model, &current.Version, &current.Policy); err != nil {
 		return AISettings{}, err
 	}
+	current.Policy = current.Policy.Defaults()
 	if next == nil {
 		return current, nil
 	}
@@ -49,11 +52,11 @@ func (n *Network) aiSettings(ctx context.Context, domain, ref string, next *AISe
 		return AISettings{}, ErrRevision
 	}
 	tag, err := conn.Exec(ctx, `WITH changed AS (
- UPDATE public.managed_shops SET ai_model=$1,ai_version=ai_version+1
+ UPDATE public.managed_shops SET ai_model=$1,ai_policy=$7,ai_version=ai_version+1
  WHERE id=$2 AND module_revision=$3 AND ai_version=$4 AND 'ai-assistant'=ANY(modules)
  AND removal='' AND hold='' AND node_id='local' RETURNING domain)
  INSERT INTO public.managed_activity(domain,actor,action,detail)
- SELECT domain,$5,'Assistente AI',$6 FROM changed`, next.Model, s.ID, s.Revision, current.Version, actor, current.Model+" → "+next.Model)
+ SELECT domain,$5,'Assistente AI',$6 FROM changed`, next.Model, s.ID, s.Revision, current.Version, actor, current.Model+" → "+next.Model, next.Policy.Defaults())
 	if err != nil {
 		return AISettings{}, err
 	}
@@ -61,6 +64,8 @@ func (n *Network) aiSettings(ctx context.Context, domain, ref string, next *AISe
 		return AISettings{}, ErrRevision
 	}
 	next.Version++
+	next.Scope = s.ID
+	next.Policy = next.Policy.Defaults()
 	return *next, nil
 }
 
@@ -72,7 +77,9 @@ func (n *Network) CatalogAISettings(ctx context.Context) (AISettings, error) {
 	if n.registry == nil {
 		return current, ErrDomain
 	}
-	err := n.registry.QueryRow(ctx, `SELECT model,version FROM public.managed_catalog_ai WHERE singleton`).Scan(&current.Model, &current.Version)
+	err := n.registry.QueryRow(ctx, `SELECT model,version,ai_policy FROM public.managed_catalog_ai WHERE singleton`).Scan(&current.Model, &current.Version, &current.Policy)
+	current.Scope = CatalogAI
+	current.Policy = current.Policy.Defaults()
 	if current.Version == 0 && (shopmodules.AIInput{Model: n.catalogModel}).Valid() {
 		current.Model = n.catalogModel
 	}
@@ -80,7 +87,7 @@ func (n *Network) CatalogAISettings(ctx context.Context) (AISettings, error) {
 }
 
 func (n *Network) SaveCatalogAI(ctx context.Context, next AISettings, actor int64) (AISettings, error) {
-	if actor <= 0 || next.Revision != 0 || !(shopmodules.AIInput{Model: next.Model}).Valid() {
+	if actor <= 0 || !next.Policy.Valid() || next.Revision != 0 || !(shopmodules.AIInput{Model: next.Model}).Valid() {
 		return AISettings{}, ErrDomain
 	}
 	conn, err := pgx.Connect(ctx, n.provision.String())
@@ -89,8 +96,8 @@ func (n *Network) SaveCatalogAI(ctx context.Context, next AISettings, actor int6
 	}
 	defer conn.Close(context.Background())
 	tag, err := conn.Exec(ctx, `WITH changed AS (
- UPDATE public.managed_catalog_ai SET model=$1,version=version+1 WHERE singleton AND version=$2 RETURNING model)
- INSERT INTO public.managed_activity(domain,actor,action,detail) SELECT $3,$4,'Assistente AI',model FROM changed`, next.Model, next.Version, CatalogAI, actor)
+ UPDATE public.managed_catalog_ai SET model=$1,ai_policy=$5,version=version+1 WHERE singleton AND version=$2 RETURNING model)
+ INSERT INTO public.managed_activity(domain,actor,action,detail) SELECT $3,$4,'Assistente AI',model FROM changed`, next.Model, next.Version, CatalogAI, actor, next.Policy.Defaults())
 	if err != nil {
 		return AISettings{}, err
 	}
@@ -98,6 +105,8 @@ func (n *Network) SaveCatalogAI(ctx context.Context, next AISettings, actor int6
 		return AISettings{}, ErrRevision
 	}
 	next.Version++
+	next.Scope = CatalogAI
+	next.Policy = next.Policy.Defaults()
 	return next, nil
 }
 
@@ -158,10 +167,17 @@ func (n *Network) runLocalAI(ctx context.Context, domain, ref string, cmd AIComm
 	if current.Version != cmd.Settings.Version || current.Revision != cmd.Settings.Revision {
 		return result, ErrRevision
 	}
-	in := shopmodules.AIInput{}
+	in := shopmodules.AIInput{Scope: current.Scope, Policy: current.Policy}
 	switch cmd.Operation {
 	case "save":
+		if cmd.Settings.Policy == (shopmodules.InferencePolicy{}) {
+			cmd.Settings.Policy = current.Policy
+		}
+		if !cmd.Settings.Policy.Valid() {
+			return result, ErrDomain
+		}
 		in.Model = cmd.Settings.Model
+		in.Policy = cmd.Settings.Policy
 	case "preview":
 		if cmd.Product == "" {
 			return result, ErrDomain

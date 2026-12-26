@@ -51,3 +51,24 @@ func TestNoExternalTraffic(t *testing.T) {
 		}
 	}
 }
+
+func TestDedicatedBackendBoundToOwner(t *testing.T) {
+	c := laraveltest.New(t, laravel.Options{Env: config.NewEnv(map[string]string{"APP_ENV": "testing"})})
+	fake := aitest.New(c).PreventStrayPrompts()
+	file := filepath.Join(t.TempDir(), "settings.json")
+	t.Setenv("SHOP_AI_SETTINGS", file)
+	if err := os.WriteFile(file, []byte(`{"backends":{"dedicated":{"inference_id":"shop_aaaaaaaaaaaaaaaaaaaaaaaa","port":8201,"api_key":"test"}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	in := shopmodules.AIInput{Model: shopmodules.Qwen4, Scope: "@catalog", Policy: shopmodules.InferencePolicy{}.Defaults()}
+	in.Policy.Backend = "dedicated"
+	if _, err := generate(c.Context(), in); err == nil {
+		t.Fatal("cross store")
+	}
+	fake.AssertNothingPrompted()
+	in.Scope = "shop_aaaaaaaaaaaaaaaaaaaaaaaa"
+	fake.Respond(aitest.Text("PRONTO"))
+	if _, err := generate(c.Context(), in); err != nil {
+		t.Fatal(err)
+	}
+}

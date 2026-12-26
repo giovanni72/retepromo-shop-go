@@ -277,7 +277,7 @@ func (n LocalNode) provisionShop(ctx context.Context, s Store, assistance *Assis
 	var binding AISettings
 	if restore != nil && slices.Contains(s.Modules, shopmodules.Assistant) {
 		binding = restore.AI
-		if binding.Model != "" && !(shopmodules.AIInput{Model: binding.Model}).Valid() {
+		if !binding.Policy.Valid() || binding.Model != "" && !(shopmodules.AIInput{Model: binding.Model}).Valid() {
 			return Store{}, "", ErrDamagedArchive
 		}
 	}

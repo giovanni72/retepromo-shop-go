@@ -227,7 +227,7 @@ func (n *Network) writeArchiveAt(ctx context.Context, s Store, mode string, tran
 			return "", err
 		}
 		var binding AISettings
-		if err = n.registry.QueryRow(ctx, "SELECT ai_model,ai_version FROM public.managed_shops WHERE id=$1 AND domain=$2", s.ID, s.Domain).Scan(&binding.Model, &binding.Version); err != nil {
+		if err = n.registry.QueryRow(ctx, "SELECT ai_model,ai_version,ai_policy FROM public.managed_shops WHERE id=$1 AND domain=$2", s.ID, s.Domain).Scan(&binding.Model, &binding.Version, &binding.Policy); err != nil {
 			return "", err
 		}
 		data, err := json.MarshalIndent(snapshot{AI: binding, SSRMode: s.SSRMode, History: history, Revision: s.Revision, Hold: s.hold, Generation: s.Generation, Contract: s.Contract, CreatedAt: s.CreatedAt, DeliveredAt: s.DeliveredAt, Storefront: s.Storefront, ID: s.ID, Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules, Owner: s.AssistedOwnerID, Release: n.release, Database: dump, Stripe: s.stripe, PayPal: s.paypal, Previous: s.previousKeys, Initial: s.assistedSecret, Packages: versions, Schema: s.Database.Applied}, "", "  ")

@@ -89,6 +89,8 @@ var registryMigrations = []string{
 	`ALTER TABLE public.managed_shops ADD COLUMN ai_model text NOT NULL DEFAULT '', ADD COLUMN ai_version bigint NOT NULL DEFAULT 0;`,
 	`CREATE TABLE public.managed_catalog_ai(singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton), model text NOT NULL DEFAULT '', version bigint NOT NULL DEFAULT 0);
  INSERT INTO public.managed_catalog_ai DEFAULT VALUES;`,
+	`ALTER TABLE public.managed_shops ADD COLUMN ai_policy jsonb NOT NULL DEFAULT '{}';
+ ALTER TABLE public.managed_catalog_ai ADD COLUMN ai_policy jsonb NOT NULL DEFAULT '{}';`,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {

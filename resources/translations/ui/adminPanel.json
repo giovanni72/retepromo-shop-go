@@ -1,4 +1,10 @@
 {
+    "Dedicated inference": "Inferenza dedicata",
+    "Local backend alias": "Alias del server locale",
+    "Concurrent requests": "Richieste simultanee",
+    "Queue capacity": "Posti in coda",
+    "Maximum wait (s)": "Attesa massima (s)",
+    "Search timeout (s)": "Timeout ricerca (s)",
     "AI assistant": "Assistente AI",
     "Configure LLM": "Configura LLM",
     "One local model for all AI operations in this store.": "Un solo modello locale per tutte le operazioni AI del negozio.",

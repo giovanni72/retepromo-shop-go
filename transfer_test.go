@@ -84,7 +84,10 @@ func TestTransferNodes(t *testing.T) {
 	check(e)
 	s, e = a.ChangeModules(ctx, s.Domain, s.Reference, shops.ModuleChange{Revision: &s.Revision, Actor: 1, Add: []string{shopmodules.Stripe, shopmodules.PayPal, shopmodules.Assistant}, Stripe: &shopmodules.TenantStripe{Account: "acct_transfer", Secret: "sk_test_fixture", Webhook: "whsec_fixture"}})
 	check(e)
-	binding, e := a.SaveAI(ctx, s.Domain, s.Reference, shops.AISettings{Model: shopmodules.Qwen4, Revision: s.Revision}, 1)
+	policy := shopmodules.InferencePolicy{}.Defaults()
+	policy.Parallel = 3
+	policy.Wait = 4
+	binding, e := a.SaveAI(ctx, s.Domain, s.Reference, shops.AISettings{Model: shopmodules.Qwen4, Revision: s.Revision, Policy: policy}, 1)
 	check(e)
 	for _, hours := range []int{24, 168} {
 		rows, e := a.Samples(ctx, "local", hours)

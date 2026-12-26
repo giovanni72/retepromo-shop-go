@@ -1,4 +1,10 @@
 {
+    "Dedicated inference": "Inferencia dedicada",
+    "Local backend alias": "Alias del servidor local",
+    "Concurrent requests": "Solicitudes simultáneas",
+    "Queue capacity": "Capacidad de la cola",
+    "Maximum wait (s)": "Espera máxima (s)",
+    "Search timeout (s)": "Tiempo límite de búsqueda (s)",
     "Assistant name": "Nombre del asistente",
     "Leave blank to use :name.": "Deja el campo en blanco para usar :name.",
     "Suggested products": "Productos sugeridos",

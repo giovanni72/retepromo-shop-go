@@ -67,19 +67,20 @@ type AIChange struct {
 func (AI) Update(r *web.Request) *web.Response {
 	f, err := r.Bind[struct {
 		AIChange
-		Password string `json:"password"`
-		Model    string `json:"model"`
+		Password string                      `json:"password"`
+		Model    string                      `json:"model"`
+		Policy   shopmodules.InferencePolicy `json:"policy"`
 	}]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !(shopmodules.AIInput{Model: f.Model}).Valid() || len(f.Password) > 1024 || f.Version == nil || f.Revision == nil {
+	if !f.Policy.Valid() || !(shopmodules.AIInput{Model: f.Model}).Valid() || len(f.Password) > 1024 || f.Version == nil || f.Revision == nil {
 		return web.Abort(422)
 	}
 	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), f.Password); err != nil {
 		return web.Fail(err)
 	}
-	return f.run(r, shops.AICommand{Operation: "save", Settings: shops.AISettings{Model: f.Model, Version: *f.Version, Revision: *f.Revision}})
+	return f.run(r, shops.AICommand{Operation: "save", Settings: shops.AISettings{Model: f.Model, Policy: f.Policy, Version: *f.Version, Revision: *f.Revision}})
 }
 
 func (AIPreview) Store(r *web.Request) *web.Response {

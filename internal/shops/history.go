@@ -55,8 +55,8 @@ type HistoryPage struct {
 
 func (n *Network) register(ctx context.Context, conn *pgx.Conn, s Store, task string, history []ContractRecord, binding AISettings) error {
 	_, err := conn.Exec(ctx, `WITH created AS (
- INSERT INTO public.managed_shops(domain,id,name,email,modules,assisted_owner_id,assisted_secret,stripe_credentials,previous_keys,storefront,contract,created_at,delivered_at,hold,assignment_generation,paypal_credentials,module_revision,ssr_mode,ai_model,ai_version)
- VALUES($1,$2,$3,$4,$5,$6,$10,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$23,$24,$25) RETURNING id,domain,modules,hold,assignment_generation
+ INSERT INTO public.managed_shops(domain,id,name,email,modules,assisted_owner_id,assisted_secret,stripe_credentials,previous_keys,storefront,contract,created_at,delivered_at,hold,assignment_generation,paypal_credentials,module_revision,ssr_mode,ai_model,ai_version,ai_policy)
+ VALUES($1,$2,$3,$4,$5,$6,$10,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$23,$24,$25,$26) RETURNING id,domain,modules,hold,assignment_generation
  ), reset_reports AS (
  DELETE FROM public.managed_backups b USING created WHERE b.domain=created.domain AND b.kind IN ('database','full')
  ), contract_log AS (
@@ -73,7 +73,7 @@ func (n *Network) register(ctx context.Context, conn *pgx.Conn, s Store, task st
  SELECT domain,coalesce((SELECT actor FROM public.managed_provisioning WHERE token_hash=$11),0),'Negozio creato',array_to_string(modules,', ') FROM created)
  INSERT INTO public.managed_shop_history(shop_id,domain,release,target,outcome,report)
  SELECT id,domain,$7,$8,'created',$9 FROM created`,
-		s.Domain, s.ID, s.Name, s.Email, s.Modules, s.AssistedOwnerID, n.release, len(migrations.All), s.Database, s.assistedSecret, task, s.stripe, s.previousKeys, s.Storefront, s.Contract, s.CreatedAt, s.DeliveredAt, s.hold, s.Generation, s.paypal, s.Revision, history, s.SSRMode, binding.Model, binding.Version)
+		s.Domain, s.ID, s.Name, s.Email, s.Modules, s.AssistedOwnerID, n.release, len(migrations.All), s.Database, s.assistedSecret, task, s.stripe, s.previousKeys, s.Storefront, s.Contract, s.CreatedAt, s.DeliveredAt, s.hold, s.Generation, s.paypal, s.Revision, history, s.SSRMode, binding.Model, binding.Version, binding.Policy.Defaults())
 	return err
 }
 

@@ -1,8 +1,8 @@
 # Modulo AI di RetePromo Go
 
-## Configurazione multi-negozio · preview 373
+## Configurazione multi-negozio
 
-Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.2.0) include il worker su socket Unix per oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
+Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.3.0) include il worker su socket Unix per oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
 
 ### Configurazione dal centrale
 
@@ -31,11 +31,15 @@ La prima versione considera fino a 100 termini dei primi 160 titoli pubblici, fi
 
 ### Worker e verifica
 
-Il processo del modulo accetta esclusivamente Chat Completions su `http://127.0.0.1:8200/v1`. Usa il file privato `ai-assistant.settings.json` nella radice dei moduli oppure, se assente, `~/.omlx/settings.json` dell'utente che avvia il worker. Il formato richiesto è quello di oMLX con il campo `auth.api_key`. Permessi 0600. Nessuna chiave nel registro dei negozi o nel browser. Su una VM il loopback identifica la VM stessa. Prima dell'attivazione in OrbStack occorre un collegamento privato al servizio del Mac e una credenziale locale del worker. Non esporre la porta sulla rete pubblica.
+Aggiornare insieme base, worker 1.3.0 e, per OrbStack, entrambe le estremità del ponte. Le richieste al worker includono l’identità dell’inferenza ricavata dal registro del nodo. Il catalogo ha l’identità riservata `@catalog`. In **Configura LLM** il centrale sceglie modello, alias locale, concorrenza, posti in coda, attesa e timeout. L’identità segue il negozio anche dopo un trasferimento. Le credenziali rimangono sul nodo.
+
+Con l’alias `local` le inferenze dei negozi condividono la capacità fisica di oMLX. Per dedicare anche un server a un negozio, predisporre un collegamento loopback privato sul nodo, quindi aggiungere nel file privato del modulo una voce `backends` indicizzata per alias. Ogni voce richiede `inference_id` uguale all’identità visualizzata dal centrale, `port` tra 1024 e 65535 diversa da 8200 e `api_key` del servizio. Predisporre lo stesso alias associato alla stessa identità sulla VPS di arrivo prima del trasferimento. Un alias mancante o di un altro negozio interrompe la richiesta senza ripiego sul servizio condiviso.
+
+Il processo del modulo accetta esclusivamente Chat Completions su loopback. Il servizio predefinito è `http://127.0.0.1:8200/v1`. Usa il file privato `ai-assistant.settings.json` nella radice dei moduli oppure, se assente, `~/.omlx/settings.json` dell'utente che avvia il worker. Il formato richiesto è quello di oMLX con il campo `auth.api_key`. Permessi 0600. Nessuna chiave nel registro dei negozi o nel browser. Su una VM il loopback identifica la VM stessa. Prima dell'attivazione in OrbStack occorre un collegamento privato al servizio del Mac e una credenziale locale del worker. Non esporre la porta sulla rete pubblica.
 
 ### Collegamento privato della preview 357
 
-Il LaunchAgent utente `it.retepromo.preview.omlx` avvia con Python 3 la copia di [orbstack-omlx.py](../../scripts/orbstack-omlx.py) installata in `~/.local/share/retepromo-omlx/bridge.py`. Il Mac deve avere una sessione utente attiva, OrbStack e oMLX avviati. Il processo apre un canale standard di input e output con `vps-node-1-centrale`. Nella VM ascolta solo su `127.0.0.1:8200` e genera al primo avvio una credenziale privata del worker. La chiave oMLX viene letta sul Mac a ogni chiamata. Le richieste sono seriali, limitate ai due modelli previsti e senza streaming. Il laboratorio comparativo sulla 8211 è indipendente.
+Il LaunchAgent utente `it.retepromo.preview.omlx` avvia con Python 3 la copia di [orbstack-omlx.py](../../scripts/orbstack-omlx.py) installata in `~/.local/share/retepromo-omlx/bridge.py`. Il Mac deve avere una sessione utente attiva, OrbStack e oMLX avviati. Il processo apre un canale standard di input e output con `vps-node-1-centrale`. Nella VM ascolta solo su `127.0.0.1:8200` e genera al primo avvio una credenziale privata del worker. La chiave oMLX viene letta sul Mac a ogni chiamata. Il ponte associa ogni risposta alla richiesta, annulla le connessioni scadute e gestisce fino a 16 richieste in parallelo, limitate ai due modelli previsti e senza streaming. Il laboratorio comparativo sulla 8211 è indipendente.
 
 Per la diagnosi controllare sul Mac `launchctl print gui/$(id -u)/it.retepromo.preview.omlx` e nella VM `systemctl --user status retepromo-module-ai-assistant`. Dopo modifiche allo script aggiornare la copia installata e riavviare il LaunchAgent. Il controllo completo è **Genera anteprima** dal dettaglio negozio. Se oMLX è spento il worker può comunque risultare attivo.
 
@@ -45,7 +49,7 @@ Dalla radice del progetto, per il test HTTP con un negozio temporaneo e oMLX gi�
 NETWORK_TEST_OMLX=1 bash scripts/test-shop-network.sh
 ```
 
-Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.2.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
+Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.3.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
 
 Il resto del documento descrive il progetto esteso. API dedicate, provider cloud, crediti, lavorazioni in coda e integrazione nell'editor prodotto sono ancora da implementare. Il selettore locale non richiede al negoziante di configurare nulla.
 

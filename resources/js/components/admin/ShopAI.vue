@@ -15,13 +15,21 @@ const props = defineProps<{
 }>();
 defineEmits<{ toggle: [] }>();
 const tr = useInterfaceLanguage(messagesIT);
-type Settings = { model: string; version: number; revision: number };
+type Policy = { backend: string; parallel: number; queue: number; wait: number; timeout: number };
+type Settings = { inference_id: string; policy: Policy; model: string; version: number; revision: number };
 const options: Record<string, string> = {
     'qwen4-35b': 'Qwen4 · 35B',
     'NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp': 'Mistral · 95B',
 };
 const state = ref<Settings>();
 const selected = ref('qwen4-35b');
+const policy = ref<Policy>();
+const limits = [
+    ['parallel', tr('Concurrent requests'), 1, 4],
+    ['queue', tr('Queue capacity'), 1, 32],
+    ['wait', tr('Maximum wait (s)'), 1, 8],
+    ['timeout', tr('Search timeout (s)'), 5, 40],
+] as const;
 const password = ref('');
 const product = ref('');
 const output = ref('');
@@ -45,6 +53,7 @@ async function execute(action: 'load' | 'save' | 'preview') {
     try {
         if (action === 'load') {
             state.value = await jsonRequest<Settings>('/admin/shops/ai?' + new URLSearchParams(scope));
+            policy.value = { ...state.value.policy };
             selected.value = state.value.model || 'qwen4-35b';
         } else if (state.value) {
             const data = {
@@ -57,6 +66,7 @@ async function execute(action: 'load' | 'save' | 'preview') {
                 state.value = await jsonRequest<Settings>('/admin/shops/ai', 'put', {
                     ...data,
                     model: selected.value,
+                    policy: policy.value,
                     password: password.value,
                 });
                 saved.value = true;
@@ -102,6 +112,38 @@ onMounted(() => execute('load'));
                         }}</template>
                         <strong>{{ store?.domain ?? tr('Central catalogue') }}</strong>
                     </p>
+                    <fieldset
+                        v-if="policy"
+                        class="grid gap-3 sm:grid-cols-2"
+                        :disabled="busy"
+                        @input="
+                            saved = false;
+                            output = '';
+                        "
+                    >
+                        <legend class="mb-2 text-sm font-medium">
+                            {{ tr('Dedicated inference') }} · <code class="break-all">{{ state.inference_id }}</code>
+                        </legend>
+                        <label class="col-span-full"
+                            >{{ tr('Local backend alias')
+                            }}<input
+                                v-model.trim="policy.backend"
+                                required
+                                pattern="[a-z][a-z0-9_\-]{0,31}"
+                                class="form-field"
+                                maxlength="32"
+                        /></label>
+                        <label v-for="[field, label, min, max] in limits" :key="field"
+                            >{{ label
+                            }}<input
+                                v-model.number="policy[field]"
+                                required
+                                type="number"
+                                :min="min"
+                                :max="max"
+                                class="form-field"
+                        /></label>
+                    </fieldset>
                     <fieldset class="flex flex-wrap items-end gap-3" :disabled="busy">
                         <label
                             >{{ tr('LLM to use')

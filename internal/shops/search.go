@@ -42,7 +42,7 @@ func (c *searchCache) interpret(ctx context.Context, client *shopmodules.AIClien
 	if ok && time.Now().Before(hit.expires) {
 		return hit.filters, nil
 	}
-	out, err := client.Generate(ctx, shopmodules.AIInput{Model: settings.Model, Search: &input})
+	out, err := client.Generate(ctx, shopmodules.AIInput{Scope: settings.Scope, Policy: settings.Policy, Model: settings.Model, Search: &input})
 	if err != nil {
 		return shopmodules.SearchFilters{}, err
 	}
@@ -65,9 +65,11 @@ func (n *Network) searchEnabled(s Store) bool {
 
 func (n *Network) searchSettings(ctx context.Context, s Store) (AISettings, error) {
 	var current AISettings
-	err := n.registry.QueryRow(ctx, `SELECT ai_model,ai_version,module_revision FROM public.managed_shops
+	err := n.registry.QueryRow(ctx, `SELECT ai_model,ai_version,module_revision,ai_policy FROM public.managed_shops
  WHERE id=$1 AND domain=$2 AND module_revision=$3 AND node_id='local' AND hold='' AND removal=''
- AND 'ai-assistant'=ANY(modules) AND ai_model<>''`, s.ID, s.Domain, s.Revision).Scan(&current.Model, &current.Version, &current.Revision)
+ AND 'ai-assistant'=ANY(modules) AND ai_model<>''`, s.ID, s.Domain, s.Revision).Scan(&current.Model, &current.Version, &current.Revision, &current.Policy)
+	current.Scope = s.ID
+	current.Policy = current.Policy.Defaults()
 	return current, err
 }
 

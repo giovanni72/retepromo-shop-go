@@ -2172,6 +2172,9 @@
   "Compulsory option": [
     "resources/js/pages/Admin/Components.vue"
   ],
+  "Concurrent requests": [
+    "resources/js/components/admin/ShopAI.vue"
+  ],
   "Configuration Guide": [
     "resources/js/components/admin/FirstStepGuide.vue"
   ],
@@ -2837,6 +2840,9 @@
   ],
   "Deadline for the link": [
     "modules/product-configurator/ui/OrderMockup.vue"
+  ],
+  "Dedicated inference": [
+    "resources/js/components/admin/ShopAI.vue"
   ],
   "Default": [
     "resources/js/components/admin/PlanTree.vue",
@@ -5295,6 +5301,9 @@
   "Local access revoked": [
     "resources/js/components/admin/VpsInstaller.vue"
   ],
+  "Local backend alias": [
+    "resources/js/components/admin/ShopAI.vue"
+  ],
   "Local total": [
     "resources/js/components/admin/NetworkMediaSpace.vue"
   ],
@@ -5459,6 +5468,9 @@
   ],
   "Maximum number of variants you can still add to this cart: %d.": [
     "handlers/shop/productcustomizations/quote.go"
+  ],
+  "Maximum wait (s)": [
+    "resources/js/components/admin/ShopAI.vue"
   ],
   "Measures not updated": [
     "resources/js/components/admin/NetworkNodes.vue"
@@ -7750,6 +7762,9 @@
   "Quantity tiers": [
     "resources/js/layouts/AdminLayout.vue"
   ],
+  "Queue capacity": [
+    "resources/js/components/admin/ShopAI.vue"
+  ],
   "Queued": [
     "resources/js/composables/shopProvisioning.ts",
     "resources/js/pages/Admin/Settings/Email.vue",
@@ -8843,6 +8858,9 @@
   ],
   "Search the library": [
     "resources/js/components/media/MediaBrowser.vue"
+  ],
+  "Search timeout (s)": [
+    "resources/js/components/admin/ShopAI.vue"
   ],
   "Secondary": [
     "resources/js/pages/Admin/Components.vue"

@@ -19,13 +19,15 @@ const (
 var ErrAI = errors.New("verifica oMLX non riuscita")
 
 type AIInput struct {
-	Model   string       `json:"model"`
-	Search  *SearchInput `json:"search,omitempty"`
-	Product string       `json:"product"`
+	Scope   string          `json:"scope,omitempty"`
+	Policy  InferencePolicy `json:"policy"`
+	Model   string          `json:"model"`
+	Search  *SearchInput    `json:"search,omitempty"`
+	Product string          `json:"product"`
 }
 
 func (in AIInput) Valid() bool {
-	return (in.Model == Qwen4 || in.Model == Mistral) && len(in.Product) <= 1200 && (in.Search == nil || (in.Product == "" && in.Search.Valid()))
+	return in.Policy.Valid() && (in.Scope == "" || ValidScope(in.Scope)) && (in.Model == Qwen4 || in.Model == Mistral) && len(in.Product) <= 1200 && (in.Search == nil || (in.Product == "" && in.Search.Valid()))
 }
 
 type AIOutput struct {
@@ -85,7 +87,7 @@ func (c *AIClient) Version() string { return c.descriptor.Version }
 
 func (c *AIClient) Generate(ctx context.Context, in AIInput) (AIOutput, error) {
 	var out AIOutput
-	if !in.Valid() || c.call(ctx, "POST", "/generate", in, &out) != nil || (in.Search == nil && out.Text == "") || (in.Search != nil && (out.Filters == nil || !in.Search.Accepts(*out.Filters))) {
+	if !ValidScope(in.Scope) || !in.Valid() || c.call(ctx, "POST", "/generate", in, &out) != nil || (in.Search == nil && out.Text == "") || (in.Search != nil && (out.Filters == nil || !in.Search.Accepts(*out.Filters))) {
 		return AIOutput{}, ErrAI
 	}
 	return out, nil
@@ -100,7 +102,7 @@ func ServeAI(ctx context.Context, socket, token string, d Descriptor, generate f
 	busy := make(chan struct{}, 1)
 	mux.HandleFunc("POST /generate", func(w http.ResponseWriter, r *http.Request) {
 		var in AIInput
-		if decodeJSON(r.Body, 16<<10, &in) != nil || !in.Valid() {
+		if decodeJSON(r.Body, 16<<10, &in) != nil || !ValidScope(in.Scope) || !in.Valid() {
 			w.WriteHeader(400)
 			return
 		}

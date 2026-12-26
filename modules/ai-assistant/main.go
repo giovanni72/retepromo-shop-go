@@ -20,14 +20,25 @@ import (
 	"app/internal/shopmodules"
 )
 
-var version = "1.2.0"
+var version = "1.3.0"
 
 const endpoint = "http://127.0.0.1:8200/v1"
+
+type routeKey struct{}
+type backend struct {
+	Scope string `json:"inference_id"`
+	Port  int    `json:"port"`
+	Key   string `json:"api_key"`
+}
 
 type localOnly struct{ transport http.RoundTripper }
 
 func (l localOnly) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.Method != "POST" || r.URL.String() != endpoint+"/chat/completions" {
+	allowed, _ := r.Context().Value(routeKey{}).(string)
+	if allowed == "" {
+		allowed = endpoint
+	}
+	if r.Method != "POST" || r.URL.String() != allowed+"/chat/completions" {
 		return nil, shopmodules.ErrAI
 	}
 	if deadline, ok := r.Context().Deadline(); ok {
@@ -71,13 +82,26 @@ func run() error {
 func generate(ctx context.Context, in shopmodules.AIInput) (shopmodules.AIOutput, error) {
 	raw, err := shopmodules.ReadPrivate(os.Getenv("SHOP_AI_SETTINGS"), 64<<10)
 	var settings struct {
-		Auth struct {
+		Backends map[string]backend `json:"backends"`
+		Auth     struct {
 			Key string `json:"api_key"`
 		}
 	}
-	if err != nil || json.Unmarshal(raw, &settings) != nil || settings.Auth.Key == "" || !in.Valid() {
+	if err != nil || json.Unmarshal(raw, &settings) != nil || !in.Valid() {
 		return shopmodules.AIOutput{}, shopmodules.ErrAI
 	}
+	url, key := endpoint, settings.Auth.Key
+	if alias := in.Policy.Defaults().Backend; alias != "local" {
+		b, ok := settings.Backends[alias]
+		if !ok || !shopmodules.ValidScope(in.Scope) || b.Scope != in.Scope || b.Port < 1024 || b.Port > 65535 || b.Port == 8200 {
+			return shopmodules.AIOutput{}, shopmodules.ErrAI
+		}
+		url, key = fmt.Sprintf("http://127.0.0.1:%d/v1", b.Port), b.Key
+	}
+	if key == "" {
+		return shopmodules.AIOutput{}, shopmodules.ErrAI
+	}
+	ctx = context.WithValue(ctx, routeKey{}, url)
 	if in.Search != nil {
 		data, err := json.Marshal(in.Search)
 		if err != nil || len(data) > 6000 {
@@ -87,7 +111,7 @@ func generate(ctx context.Context, in shopmodules.AIInput) (shopmodules.AIOutput
 		if in.Search.Chat != "" {
 			prompt = searchPrompt + commercialPrompt
 		}
-		res, err := ai.Structured[shopmodules.SearchFilters](string(data)).Instructions(prompt).Provider(ai.OpenAICompatible(endpoint, settings.Auth.Key).WithModel(ai.ModelID(in.Model))).Temperature(0).MaxOutputTokens(384).Timeout(10 * time.Second).Run(ctx)
+		res, err := ai.Structured[shopmodules.SearchFilters](string(data)).Instructions(prompt).Provider(ai.OpenAICompatible(url, key).WithModel(ai.ModelID(in.Model))).Temperature(0).MaxOutputTokens(384).Timeout(10 * time.Second).Run(ctx)
 		if err != nil || !in.Search.Accepts(res.Output) {
 			return shopmodules.AIOutput{}, shopmodules.ErrAI
 		}
@@ -101,7 +125,7 @@ func generate(ctx context.Context, in shopmodules.AIInput) (shopmodules.AIOutput
 	if input == "" {
 		input = "Verifica collegamento"
 	}
-	res, err := ai.Prompt(input).Instructions(prompt).Provider(ai.OpenAICompatible(endpoint, settings.Auth.Key).WithModel(ai.ModelID(in.Model))).Temperature(0).MaxOutputTokens(512).Timeout(48 * time.Second).Run(ctx)
+	res, err := ai.Prompt(input).Instructions(prompt).Provider(ai.OpenAICompatible(url, key).WithModel(ai.ModelID(in.Model))).Temperature(0).MaxOutputTokens(512).Timeout(48 * time.Second).Run(ctx)
 	if err != nil {
 		return shopmodules.AIOutput{}, shopmodules.ErrAI
 	}

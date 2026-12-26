@@ -107,8 +107,11 @@ func TestPlanRegistry(t *testing.T) {
 				if _, err = network.AISettings(ctx, a.Domain, b.Reference); !errors.Is(err, ErrDomain) {
 					t.Fatal("cross store", err)
 				}
-				saved, err := network.SaveAI(ctx, a.Domain, a.Reference, AISettings{Model: shopmodules.Qwen4}, 1)
-				if err != nil || saved.Version != 1 {
+				policy := shopmodules.InferencePolicy{}.Defaults()
+				policy.Backend = "local-a"
+				policy.Parallel = 3
+				saved, err := network.SaveAI(ctx, a.Domain, a.Reference, AISettings{Model: shopmodules.Qwen4, Policy: policy}, 1)
+				if err != nil || saved.Version != 1 || saved.Policy != policy || saved.Scope != a.ID || central.Scope != CatalogAI {
 					t.Fatal(saved, err)
 				}
 				if _, err = network.SaveAI(ctx, a.Domain, a.Reference, AISettings{Model: shopmodules.Mistral}, 1); !errors.Is(err, ErrRevision) {
