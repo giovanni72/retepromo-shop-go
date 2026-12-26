@@ -12,7 +12,7 @@ const props = defineProps<{
     store?: { domain: string; reference: string };
     node?: string;
     generation?: number;
-    open: boolean;
+    open?: boolean;
 }>();
 defineEmits<{ toggle: [] }>();
 const tr = useInterfaceLanguage(messagesIT);
@@ -122,17 +122,17 @@ async function execute(action: 'load' | 'save' | 'preview') {
 onMounted(() => execute('load'));
 </script>
 <template>
-    <PropertyRow :label="tr('AI assistant')" :open="open">
+    <PropertyRow :label="tr('AI assistant')" :open="!store || open">
         {{
             state?.model
                 ? 'oMLX · ' + options[state.model]
                 : state
                   ? tr('Not configured')
-                  : busy
+                  : !error || busy
                     ? '…'
                     : tr('Unavailable')
         }}
-        <template #actions
+        <template v-if="store" #actions
             ><Button size="sm" variant="secondary" :aria-expanded="open" @click="$emit('toggle')">{{
                 tr('Configure LLM')
             }}</Button></template
@@ -140,11 +140,9 @@ onMounted(() => execute('load'));
         <template #panel>
             <div class="grid gap-4">
                 <form v-if="state" class="grid gap-3" @submit.prevent="execute('save')">
-                    <p>
-                        <template v-if="store">{{
-                            tr('One local model for all AI operations in this store.')
-                        }}</template>
-                        <strong>{{ store?.domain ?? tr('Central catalogue') }}</strong>
+                    <p v-if="store">
+                        {{ tr('One local model for all AI operations in this store.') }}
+                        <strong>{{ store.domain }}</strong>
                     </p>
                     <fieldset
                         v-if="policy"

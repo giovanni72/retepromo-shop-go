@@ -26,7 +26,7 @@ import (
 	"app/tests"
 )
 
-func TestAILabCentralOwner(t *testing.T) {
+func TestCentralAISettings(t *testing.T) {
 	client := tests.NewAdmin(t)
 	owner := client.Create(factories.User.State(factories.Admin))
 	admin := client.ActingAs(&owner)
@@ -34,7 +34,11 @@ func TestAILabCentralOwner(t *testing.T) {
 	admin.Get("/admin/shops/ai?domain=a.test&reference=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa").AssertNotFound()
 	admin.PutJSON("/admin/shops/ai", map[string]any{"model": "external", "revision": 0, "version": 0}).AssertUnprocessable()
 	admin.PostJSON("/admin/shops/ai/preview", map[string]any{"domain": "a.test", "reference": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}).AssertNotFound()
-	admin.Get("/admin/ai-lab").AssertOK().AssertInertia("Admin/AILab")
+	admin.Get("/admin/settings/ai").AssertOK().AssertInertia("Admin/Settings/AI").
+		AssertHeader("Cache-Control", "no-store").AssertProp("shopNetwork", true)
+	admin.Get("/admin/ai-lab").AssertNotFound()
+	services.From(admin.Context()).Managed = true
+	admin.Get("/admin/settings/ai").AssertNotFound()
 }
 
 func TestAdminModuleInventoryRequiresOperationsAccess(t *testing.T) {
@@ -68,7 +72,7 @@ func TestAdminModuleInventoryRequiresOperationsAccess(t *testing.T) {
 	catalog.Get("/admin/shops").AssertForbidden()
 	catalog.PostJSON("/admin/shops/nodes", nil).AssertForbidden()
 	catalog.DeleteJSON("/admin/shops/nodes", nil).AssertForbidden()
-	for _, url := range []string{"/admin/ai-lab", "/admin/plans", "/admin/plans/history", "/admin/shops/contract-history", "/admin/shops/resources"} {
+	for _, url := range []string{"/admin/settings/ai", "/admin/plans", "/admin/plans/history", "/admin/shops/contract-history", "/admin/shops/resources"} {
 		client.Get(url).AssertRedirect("/admin/login")
 		catalog.Get(url).AssertForbidden()
 		admin.Get(url).AssertNotFound()

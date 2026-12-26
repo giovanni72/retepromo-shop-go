@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { iconPaths } from '../resources/js/components/icons.ts';
 
 const root = new URL('../resources/js/', import.meta.url).pathname;
 const pagesDir = join(root, 'pages/Admin');
@@ -50,6 +51,28 @@ const adminSources = [
 function offenders(list, check) {
     return list.filter(check).map(({ name }) => name);
 }
+
+test('Sidebar links, groups and actions use distinct icons across all optional modules', () => {
+    const layout = readFileSync(join(root, 'layouts/AdminLayout.vue'), 'utf8');
+    const menu = layout.slice(layout.indexOf('const items ='), layout.indexOf('function showLink'));
+    const names = [...menu.matchAll(/\bicon: '([^']+)'/g)].map(([, name]) => name);
+    assert.ok(names.length > 0);
+    assert.equal(names.length, menu.match(/\blabel:/g).length);
+
+    const sidebar = layout.slice(layout.indexOf('<aside'), layout.indexOf('</aside>'));
+    const actions = sidebar.slice(sidebar.indexOf('class="mt-auto'));
+    for (const [, icon, link] of actions.matchAll(/<Icon name="([^"]+)"|icon: '([^']+)'/g)) {
+        names.push(icon ?? link);
+    }
+
+    const used = new Map();
+    for (const name of names) {
+        const path = iconPaths[name];
+        assert.ok(path, `Missing sidebar icon: ${name}`);
+        assert.ok(!used.has(path), `Sidebar icons ${used.get(path)} and ${name} share the same drawing`);
+        used.set(path, name);
+    }
+});
 
 test('Standalone admin routes match the Inertia layout configuration', () => {
     const source = readFileSync(join(root, 'app.ts'), 'utf8');

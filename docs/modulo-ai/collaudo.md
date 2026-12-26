@@ -4,16 +4,15 @@ Protocollo proposto per [il modulo AI](README.md). Prima prova eseguita il 25 di
 
 ## Esecuzione sul Mac
 
-Dalla radice del progetto, con oMLX attivo su 127.0.0.1 porta 8200 e la chiave configurata in ~/.omlx/settings.json, eseguire uno dei due comandi.
+Il confronto dei modelli è uno strumento di sviluppo. Per eseguirlo dalla radice del progetto servono oMLX attivo su `127.0.0.1:8200` e la chiave in `~/.omlx/settings.json`.
 
 ```sh
 go run ./cmd/ai-lab > confronto.jsonl
-go run ./cmd/ai-lab -serve
 ```
 
-Il primo comando esegue i modelli in sequenza, con un riscaldamento ciascuno (passaggio 0) e tre passaggi completi. Per una prova breve aggiungere `-passes 1`. Il secondo apre il collegamento interattivo su 127.0.0.1 porta 8211. Dal pannello centrale aggiornato su http://admin.retepromo.localhost:8000, come proprietario aprire **Laboratorio AI** (/admin/ai-lab), inserire il codice temporaneo stampato a terminale, scegliere il caso e confrontare. Chiudere con Ctrl+C. Il codice non è la chiave oMLX. Il browser chiama il processo sul Mac, quindi il server OrbStack non deve raggiungere il modello. Il processo locale accetta solo gli otto identificativi, una coppia alla volta. Non serve per una distribuzione pubblica.
+Il comando esegue i modelli in sequenza, con un riscaldamento ciascuno (passaggio 0) e tre passaggi completi. Per una prova breve aggiungere `-passes 1`. Il file JSONL contiene un risultato per riga. Escludere il passaggio 0 dal calcolo dei tempi a caldo. È disponibile anche il [rapporto della prova del 25 dicembre](confronto-omlx.jsonl).
 
-Con **Apri rapporto** leggere [il risultato reale](confronto-omlx.jsonl) direttamente nel browser senza inviare il file al server. Un nuovo confronto sostituisce la vista corrente. Il passaggio di riscaldamento è escluso dai calcoli. La prova singola interattiva comprende anche gli eventuali tempi di caricamento e non equivale alla mediana a caldo.
+Per test di sviluppo su un singolo caso, `go run ./cmd/ai-lab -serve` avvia il servizio locale su `127.0.0.1:8211` e stampa un codice temporaneo. Il servizio accetta una coppia di modelli alla volta sui casi predefiniti. Chiuderlo con Ctrl+C. Il pannello amministrativo funziona indipendentemente da questo servizio.
 
 ## Risultati del 25 dicembre 2026
 

@@ -19,6 +19,7 @@ import AuthForm from '../components/AuthForm.vue';
 import AdminNavItems from '../components/admin/AdminNavItems.vue';
 import Toaster from '../components/Toaster.vue';
 import Icon from '../components/Icon.vue';
+import type { IconName } from '../components/icons';
 import NavLink from '../components/NavLink.vue';
 import { useAdminLanguage } from '../composables/adminLanguage';
 import { useAdminPermissions } from '../composables/adminPermissions';
@@ -29,7 +30,7 @@ const FirstStepGuide = defineAsyncComponent(() => import('../components/admin/Fi
 const ShopWelcome = defineAsyncComponent(() => import('../components/admin/ShopWelcome.vue'));
 
 const tr = useInterfaceLanguage(messagesIT);
-type AdminNavLink = NavItem & { localOnly?: boolean; permission?: string[]; owner?: boolean };
+type AdminNavLink = NavItem & { icon: IconName; localOnly?: boolean; permission?: string[]; owner?: boolean };
 type AdminNavGroup = Omit<NavGroup, 'children'> & { needsKoala?: boolean; children: AdminNavLink[] };
 
 const props = defineProps<{ title?: string }>();
@@ -56,27 +57,28 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         ? [
               {
                   label: tr('Subscription plans'),
+                  icon: 'layers' as const,
                   href: '/admin/plans',
-                  icon: 'tag' as const,
                   owner: true,
               },
-              { label: tr('AI lab'), href: '/admin/ai-lab', icon: 'box' as const, owner: true },
-              { label: tr('Stores'), href: '/admin/shops', icon: 'box' as const, owner: true },
+              { label: tr('Stores'), icon: 'storefront' as const, href: '/admin/shops', owner: true },
           ]
         : []),
-    { label: 'Dashboard', href: '/admin', icon: 'dashboard', exact: true },
+    { label: 'Dashboard', icon: 'dashboard', href: '/admin', exact: true },
     {
         label: tr('Catalogue'),
-        icon: 'tag',
+        icon: 'book-open',
         children: [
             {
                 label: tr('Products'),
+                icon: 'package',
                 href: '/admin/catalog/products',
                 permission: ['products.read'],
                 excludes: ['/admin/catalog/products/import'],
             },
             {
                 label: tr('Import products'),
+                icon: 'fileImport',
                 href: '/admin/catalog/products/import',
                 permission: ['products.import'],
                 excludes: [koalaImportRoutes.products],
@@ -85,6 +87,7 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
                 ? [
                       {
                           label: tr('Central catalogue'),
+                          icon: 'database' as const,
                           href: '/admin/catalog/central',
                           permission: ['products.import'],
                       },
@@ -92,26 +95,31 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
                 : []),
             {
                 label: tr('Brands'),
+                icon: 'tag',
                 href: '/admin/catalog/brands',
                 permission: ['brands.read'],
             },
             {
                 label: tr('Categories'),
+                icon: 'hierarchy',
                 href: '/admin/catalog/categories',
                 permission: ['categories.read'],
             },
             {
                 label: tr('Options'),
+                icon: 'sliders',
                 href: '/admin/catalog/options',
                 permission: ['products.read'],
             },
             {
                 label: tr('Attributes'),
+                icon: 'list',
                 href: '/admin/catalog/attributes',
                 permission: ['products.read'],
             },
             {
                 label: tr('Colours'),
+                icon: 'palette',
                 href: '/admin/catalog/colors',
                 permission: ['products.read'],
             },
@@ -125,31 +133,37 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
                 ? [
                       {
                           label: tr('Techniques'),
+                          icon: 'printer',
                           href: '/admin/catalog/customizations/types',
                           permission: ['products.read'],
                       },
                       {
                           label: tr('Positions'),
+                          icon: 'center',
                           href: '/admin/catalog/customizations/positions',
                           permission: ['products.read'],
                       },
                       {
                           label: tr('Print codes'),
+                          icon: 'barcode',
                           href: '/admin/catalog/customizations/codes',
                           permission: ['products.read'],
                       },
                       {
                           label: tr('Quantity tiers'),
+                          icon: 'stairs',
                           href: '/admin/catalog/customizations/tiers',
                           permission: ['products.read'],
                       },
                       {
                           label: tr('Print price lists'),
+                          icon: 'receipt',
                           href: '/admin/catalog/customizations/lists',
                           permission: ['products.read'],
                       },
                       {
                           label: tr('Matrix'),
+                          icon: 'matrix',
                           href: '/admin/catalog/customizations/matrix',
                           permission: ['products.read'],
                       },
@@ -165,23 +179,31 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         ? [
               {
                   label: tr('Fornitori', 'Suppliers'),
-                  icon: 'box' as const,
-                  children: [{ label: tr('Gestione fornitori', 'Manage suppliers'), href: '/admin/suppliers' }],
+                  icon: 'factory' as const,
+                  children: [
+                      {
+                          label: tr('Gestione fornitori', 'Manage suppliers'),
+                          icon: 'addressBook' as const,
+                          href: '/admin/suppliers',
+                      },
+                  ],
               },
           ]
         : []),
     {
         needsKoala: true,
         label: tr('Koala import'),
-        icon: 'box',
+        icon: 'koala',
         children: [
             {
                 label: tr('Settings'),
+                icon: 'wrench',
                 href: koalaImportRoutes.settings,
                 permission: ['integrations.read'],
             },
             {
                 label: tr('Imports'),
+                icon: 'download',
                 href: koalaImportRoutes.index,
                 permission: ['products.import', 'categories.write', 'brands.write'],
                 matches: [koalaImportRoutes.products, koalaImportRoutes.taxonomy],
@@ -194,24 +216,33 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         children: [
             {
                 label: tr('Orders'),
+                icon: 'bag',
                 href: '/admin/orders',
                 permission: ['orders.read'],
                 excludes: ['/admin/orders/drafts'],
             },
-            { label: tr('Order drafts'), href: '/admin/orders/drafts', permission: ['orders.write'] },
+            {
+                label: tr('Order drafts'),
+                icon: 'fileClock',
+                href: '/admin/orders/drafts',
+                permission: ['orders.write'],
+            },
             {
                 label: tr('Order statuses'),
+                icon: 'checklist',
                 href: '/admin/settings/order-statuses',
                 permission: ['statuses.read'],
             },
-            { label: tr('Coupons'), href: '/admin/settings/coupons', permission: ['promotions.read'] },
+            { label: tr('Coupons'), icon: 'ticket', href: '/admin/settings/coupons', permission: ['promotions.read'] },
             {
                 label: tr('Shipping'),
+                icon: 'truck',
                 href: '/admin/settings/shipping',
                 permission: ['shipping.read'],
             },
             {
                 label: tr('Payments'),
+                icon: 'card',
                 href: '/admin/settings/payments',
                 permission: ['payment_methods.read'],
             },
@@ -221,14 +252,16 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         label: tr('Customers'),
         icon: 'users',
         children: [
-            { label: tr('Customers'), href: '/admin/catalog/customers', permission: ['customers.read'] },
+            { label: tr('Customers'), icon: 'user', href: '/admin/catalog/customers', permission: ['customers.read'] },
             {
                 label: tr('Customer fields'),
+                icon: 'fields',
                 href: '/admin/settings/customer-fields',
                 permission: ['registration.read'],
             },
             {
                 label: tr('Customer groups'),
+                icon: 'groups',
                 href: '/admin/catalog/customer-groups',
                 permission: ['groups.read'],
             },
@@ -236,8 +269,8 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
     },
     {
         label: 'Marketing',
-        icon: 'tag',
-        children: [{ label: 'SEO', href: '/admin/marketing/seo', permission: ['settings.read'] }],
+        icon: 'megaphone',
+        children: [{ label: 'SEO', icon: 'search', href: '/admin/marketing/seo', permission: ['settings.read'] }],
     },
     {
         label: tr('Settings'),
@@ -245,53 +278,78 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         children: [
             {
                 label: tr('Lingue e traduzioni', 'Languages and translations'),
+                icon: 'languages',
                 href: '/admin/settings/translations',
                 permission: ['settings.read'],
             },
-            { label: tr('Store settings'), href: '/admin/settings', permission: ['settings.read'], exact: true },
-            { label: tr('Taxes'), href: '/admin/settings/taxes', permission: ['taxes.read'] },
-            { label: tr('Email', 'Email'), href: '/admin/settings/email', permission: ['email.read'] },
+            {
+                label: tr('Store settings'),
+                icon: 'home',
+                href: '/admin/settings',
+                permission: ['settings.read'],
+                exact: true,
+            },
+            ...(page.props.shopNetwork
+                ? [
+                      {
+                          label: tr('Artificial intelligence'),
+                          icon: 'sparkles' as const,
+                          href: '/admin/settings/ai',
+                          owner: true,
+                      },
+                  ]
+                : []),
+            { label: tr('Taxes'), icon: 'calculator', href: '/admin/settings/taxes', permission: ['taxes.read'] },
+            {
+                label: tr('Email', 'Email'),
+                icon: 'envelope',
+                href: '/admin/settings/email',
+                permission: ['email.read'],
+            },
         ],
     },
     {
         label: tr('Users'),
-        icon: 'users',
+        icon: 'shield',
         children: [
             {
                 label: tr('Administrators'),
+                icon: 'badge',
                 href: '/admin/settings/administrators',
                 permission: ['users.read'],
             },
-            { label: tr('Roles'), href: '/admin/settings/roles', permission: ['roles.read'] },
+            { label: tr('Roles'), icon: 'key', href: '/admin/settings/roles', permission: ['roles.read'] },
         ],
     },
     {
         localOnly: true,
         label: tr('Modules'),
+        icon: 'puzzle',
         href: '/admin/modules',
-        icon: 'box',
         permission: ['operations.read'],
     },
     {
         label: 'Utility',
         icon: 'folder',
         children: [
-            { label: tr('Media library'), href: '/admin/media', permission: ['media.read'] },
+            { label: tr('Media library'), icon: 'image', href: '/admin/media', permission: ['media.read'] },
             {
                 label: tr('Popups and messages'),
+                icon: 'chat',
                 href: '/admin/content/popups',
                 permission: ['pages.read'],
             },
-            { label: tr('Home banners'), href: '/admin/content/banners', permission: ['pages.read'] },
-            { label: tr('Store pages'), href: '/admin/content/pages', permission: ['pages.read'] },
-            { label: tr('Diagnostics'), href: '/admin/diagnostics', permission: ['operations.read'] },
+            { label: tr('Home banners'), icon: 'flag', href: '/admin/content/banners', permission: ['pages.read'] },
+            { label: tr('Store pages'), icon: 'document', href: '/admin/content/pages', permission: ['pages.read'] },
+            { label: tr('Diagnostics'), icon: 'pulse', href: '/admin/diagnostics', permission: ['operations.read'] },
             ...(page.props.errorJournalEnabled
-                ? [{ label: tr('Error log'), href: '/admin/error-logs', owner: true }]
+                ? [{ label: tr('Error log'), icon: 'warning' as const, href: '/admin/error-logs', owner: true }]
                 : []),
-            { localOnly: true, label: tr('Updates'), href: '/admin/updates', owner: true },
-            { label: tr('Components'), href: '/admin/components', permission: ['operations.read'] },
+            { localOnly: true, label: tr('Updates'), icon: 'refresh', href: '/admin/updates', owner: true },
+            { label: tr('Components'), icon: 'shapes', href: '/admin/components', permission: ['operations.read'] },
             {
                 label: tr('Operation log'),
+                icon: 'history',
                 href: '/admin/operations',
                 permission: ['operations.read'],
             },
@@ -419,7 +477,7 @@ watch(
                     >
                         <Icon name="external" size="md" /> {{ tr('View site') }}
                     </a>
-                    <NavLink v-else :item="{ label: tr('View store'), href: '/', icon: 'external' }" variant="side" />
+                    <NavLink v-else :item="{ label: tr('View store'), href: '/', icon: 'globe' }" variant="side" />
                     <AuthForm
                         v-if="page.props.adminCsrfToken"
                         action="/admin/logout"
@@ -480,11 +538,7 @@ watch(
                         >
                             <Icon name="external" size="md" /> {{ tr('View site') }}
                         </a>
-                        <NavLink
-                            v-else
-                            :item="{ label: tr('View store'), href: '/', icon: 'external' }"
-                            variant="side"
-                        />
+                        <NavLink v-else :item="{ label: tr('View store'), href: '/', icon: 'globe' }" variant="side" />
                         <AuthForm
                             v-if="page.props.adminCsrfToken"
                             action="/admin/logout"

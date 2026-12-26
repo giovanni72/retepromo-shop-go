@@ -119,7 +119,7 @@ func AdminEndpoints(route *routing.Router) {
 			route.Get("/payment-connections", paymentconnections.Index).Middleware(owner)
 			route.Post("/payment-connections", paymentconnections.Store).Middleware(owner, middleware.ThrottlePerMinute(10).WithBucket("owner-payments"))
 			route.Middleware(owner, web.MiddlewareFunc(requireNetwork)).Group(func(route *routing.Router) {
-				route.Get("/ai-lab", shops.AILab{}.Show)
+				route.Get("/settings/ai", shops.AI{}.Edit)
 				route.Get("/plans", shops.Plans{}.Index)
 				route.Get("/plans/history", shops.PlanHistory{}.Index)
 				route.Post("/plans", shops.Plans{}.Store).Limits(web.Limits{Body: 128 << 10}).Middleware(middleware.ThrottlePerMinute(30).WithBucket("central-plans"))

@@ -72,7 +72,9 @@ Il riordino fra categorie sorelle e le modifiche al menu della vetrina non richi
 
 Dalla preview 373 la disponibilità dipende dal modulo e dal modello del singolo negozio. Le vecchie liste `SHOPS_AI_SEARCH_DOMAINS` e `SHOPS_AI_ASSISTANT_DOMAINS` sono ignorate. Prima di aggiornare controllare quali negozi hanno già un modello e il modulo assegnato. I nuovi negozi partono senza modello.
 
-**Catalogo centrale**. Il proprietario sceglie il modello in **Laboratorio IA → Catalogo centrale → Configura LLM**. Prima del primo salvataggio è possibile indicare il modello iniziale del servizio web con `SHOPS_CATALOG_AI_MODEL=qwen4-35b`. Senza questa variabile la scelta iniziale è vuota. La prima scelta salvata nel registro prevale sulla variabile anche dopo un riavvio. L’accesso al catalogo richiede una sessione operatore valida.
+Il proprietario del centrale apre **Impostazioni → Intelligenza artificiale** (`/admin/settings/ai`) per scegliere il modello del catalogo centrale e impostare i limiti delle richieste. Con **Verifica e attiva** conferma la modifica usando la propria password. Nella stessa pagina può provare una descrizione senza salvare il prodotto e aggiornare le statistiche del servizio. Le impostazioni dei singoli negozi restano nelle rispettive schede in **Negozi**.
+
+Prima del primo salvataggio è possibile indicare il modello iniziale del servizio web con `SHOPS_CATALOG_AI_MODEL=qwen4-35b`. Senza questa variabile la scelta iniziale è vuota. La prima scelta salvata nel registro prevale sulla variabile anche dopo un riavvio. L’accesso al catalogo richiede una sessione operatore valida.
 
 **Più VPS**. Installare e attivare il modulo sul nodo che ospita il negozio e predisporre su quel nodo il collegamento privato a oMLX. Il centrale invia il comando al nodo assegnato, che verifica il modello tramite il proprio worker. Il trasferimento completo conserva modello e versione. Le credenziali rimangono sul nodo. Verificare la disponibilità del modello sulla destinazione prima del trasferimento.
 

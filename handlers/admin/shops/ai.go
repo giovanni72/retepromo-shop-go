@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 
+	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"app/internal/shopmodules"
@@ -15,6 +16,10 @@ import (
 
 type AI struct{}
 type AIPreview struct{}
+
+func (AI) Edit(*web.Request) *web.Response {
+	return inertia.Render("Admin/Settings/AI").WithHeader("Cache-Control", "no-store")
+}
 
 type AITarget struct {
 	Domain     string `json:"domain"`

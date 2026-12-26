@@ -255,10 +255,6 @@
   "AI catalogue search": [
     "resources/js/layouts/PublicLayout.vue"
   ],
-  "AI lab": [
-    "resources/js/layouts/AdminLayout.vue",
-    "resources/js/pages/Admin/AILab.vue"
-  ],
   "AI search filters applied": [
     "resources/js/layouts/PublicLayout.vue"
   ],
@@ -918,6 +914,10 @@
   "Articles in draft": [
     "resources/js/pages/Admin/Orders/Editor.vue"
   ],
+  "Artificial intelligence": [
+    "resources/js/layouts/AdminLayout.vue",
+    "resources/js/pages/Admin/Settings/AI.vue"
+  ],
   "Artwork and confirmation": [
     "modules/product-configurator/rules/native.go",
     "modules/product-configurator/ui/useConfiguratorSteps.ts",
@@ -1394,7 +1394,6 @@
     "resources/js/components/media/MediaBrowser.vue",
     "resources/js/components/orders/CustomerProof.vue",
     "resources/js/components/orders/OrderDocuments.vue",
-    "resources/js/pages/Admin/AILab.vue",
     "resources/js/pages/Admin/Access/Administrators.vue",
     "resources/js/pages/Admin/Access/Roles.vue",
     "resources/js/pages/Admin/Catalog/Colors.vue",
@@ -1584,12 +1583,11 @@
   "Central catalogue": [
     "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/admin/CentralImportProgress.vue",
-    "resources/js/components/admin/ShopAI.vue",
     "resources/js/components/catalog/CatalogOperatorBar.vue",
     "resources/js/layouts/AdminLayout.vue",
-    "resources/js/pages/Admin/AILab.vue",
     "resources/js/pages/Admin/Catalog/Central.vue",
-    "resources/js/pages/Admin/Dashboard.vue"
+    "resources/js/pages/Admin/Dashboard.vue",
+    "resources/js/pages/Admin/Settings/AI.vue"
   ],
   "Central database": [
     "resources/js/components/admin/ShopOverview.vue"
@@ -1700,7 +1698,6 @@
     "resources/js/components/admin/NetworkNodes.vue"
   ],
   "Check failed": [
-    "resources/js/pages/Admin/AILab.vue",
     "resources/js/pages/Admin/SEO.vue"
   ],
   "Check for example": [
@@ -1746,9 +1743,6 @@
   ],
   "Check the information you entered.": [
     "resources/js/pages/errorText.ts"
-  ],
-  "Check the local lab and pairing code.": [
-    "resources/js/pages/Admin/AILab.vue"
   ],
   "Check the outcome before repeating the operation.": [
     "resources/js/components/errors/ErrorHeading.vue"
@@ -1915,6 +1909,9 @@
   ],
   "Choose the list and press": [
     "modules/product-configurator/ui/Customizations.vue"
+  ],
+  "Choose the model and request limits for the central catalogue. Each store has its own settings.": [
+    "resources/js/pages/Admin/Settings/AI.vue"
   ],
   "Choose the starting list and rewards": [
     "modules/product-configurator/ui/Customizations.vue"
@@ -2111,12 +2108,6 @@
   "Compare": [
     "resources/js/components/catalog/CommercialAssistant.vue",
     "resources/js/pages/Admin/Plans.vue"
-  ],
-  "Compare local models on synthetic catalogue data. No product will be changed.": [
-    "resources/js/pages/Admin/AILab.vue"
-  ],
-  "Compare models": [
-    "resources/js/pages/Admin/AILab.vue"
   ],
   "Compare with (pcs)": [
     "resources/js/components/catalog/CommercialAssistant.vue"
@@ -5008,9 +4999,6 @@
   "Invalid file. Maximum 10 MB per file and 25 MB in total.": [
     "support/checkout/artwork.go"
   ],
-  "Invalid lab report": [
-    "resources/js/pages/Admin/AILab.vue"
-  ],
   "Invalid password reset link": [
     "resources/js/pages/Shop/Auth/ResetPassword.vue"
   ],
@@ -5494,9 +5482,6 @@
     "resources/js/components/dashboard/MediaSpace.vue",
     "resources/js/pages/Admin/Shops.vue",
     "support/operations/report.go"
-  ],
-  "Median": [
-    "resources/js/pages/Admin/AILab.vue"
   ],
   "Men": [
     "resources/js/composables/commercialAssistant.ts"
@@ -6225,9 +6210,6 @@
   "No report available.": [
     "resources/js/components/admin/BackupReports.vue"
   ],
-  "No result for this case yet.": [
-    "resources/js/pages/Admin/AILab.vue"
-  ],
   "No results with these filters.": [
     "modules/product-configurator/ui/PrintDirectory.vue"
   ],
@@ -6481,9 +6463,6 @@
   ],
   "Open preview": [
     "resources/js/pages/Admin/Settings/Translations.vue"
-  ],
-  "Open report": [
-    "resources/js/pages/Admin/AILab.vue"
   ],
   "Open the": [
     "resources/js/components/admin/PaymentConnections.vue"
@@ -6928,9 +6907,6 @@
   "Paid on": [
     "resources/js/pages/Shop/Orders/Show.vue"
   ],
-  "Pairing code": [
-    "resources/js/pages/Admin/AILab.vue"
-  ],
   "Palette": [
     "resources/js/pages/Admin/Catalog/Colors.vue",
     "resources/js/pages/Admin/Settings/Index.vue",
@@ -6950,9 +6926,6 @@
   ],
   "Parent folder": [
     "resources/js/components/media/MediaLibraryForms.vue"
-  ],
-  "Pass number": [
-    "resources/js/pages/Admin/AILab.vue"
   ],
   "Passage completed.": [
     "resources/js/components/admin/FirstStepGuide.vue"
@@ -8466,9 +8439,6 @@
   "Rules by country": [
     "resources/js/pages/Admin/Taxes/Index.vue"
   ],
-  "Running both models sequentially…": [
-    "resources/js/pages/Admin/AILab.vue"
-  ],
   "SEO description": [
     "resources/js/components/catalog/ProductCopy.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
@@ -9535,9 +9505,6 @@
   "Start setup": [
     "resources/js/components/admin/ShopWelcome.vue"
   ],
-  "Start the lab on your Mac or open a JSONL report in this browser.": [
-    "resources/js/pages/Admin/AILab.vue"
-  ],
   "Starting": [
     "resources/js/components/admin/BackupReports.vue"
   ],
@@ -9924,9 +9891,6 @@
   "Technical assignment of modules and suspension remain manual. Deadlines are calculated in UTC.": [
     "resources/js/components/admin/ShopContract.vue"
   ],
-  "Technical checks": [
-    "resources/js/pages/Admin/AILab.vue"
-  ],
   "Technical issue": [
     "resources/js/pages/errorText.ts"
   ],
@@ -9956,9 +9920,6 @@
   ],
   "Test Restore": [
     "resources/js/components/admin/BackupReports.vue"
-  ],
-  "Test case": [
-    "resources/js/pages/Admin/AILab.vue"
   ],
   "Test emails in progress. Automatic control every 5 seconds for a maximum of 2 minutes.": [
     "resources/js/components/admin/FirstStepGuide.vue"
