@@ -78,7 +78,7 @@ def relay(source, target, command):
                         active[uid].kill()
                     continue
                 duration, _, payload = body.partition(b" ")
-                if (len(active) < MAX_ACTIVE and uid not in active and len(payload) <= 32768
+                if (len(active) < MAX_ACTIVE and uid not in active and len(payload) <= LIMIT
                         and 1 <= len(duration) <= 2 and duration.isdigit() and 0 < int(duration) <= 46):
                     proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                             stderr=subprocess.DEVNULL)
@@ -130,7 +130,7 @@ def vm():
             try:
                 seconds = min(46, max(1, int(self.headers.get("X-Inference-Timeout", "46"))))
                 size = int(self.headers.get("Content-Length", "0"))
-                if not 0 < size <= 16384:
+                if not 0 < size <= LIMIT:
                     return self.send_error(413)
                 payload = json.loads(self.rfile.read(size))
                 if not isinstance(payload, dict):
@@ -187,7 +187,7 @@ def vm():
 if __name__ == "__main__":
     if sys.platform == "darwin" and sys.argv[1:] == ["--infer"]:
         try:
-            sys.stdout.buffer.write(infer(sys.stdin.buffer.read(32769)))
+            sys.stdout.buffer.write(infer(sys.stdin.buffer.read(LIMIT + 1)))
         except (ValueError, KeyError, TypeError):
             sys.stdout.buffer.write(b"!422")
         except TimeoutError:

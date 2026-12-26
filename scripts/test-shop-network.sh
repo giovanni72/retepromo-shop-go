@@ -64,7 +64,7 @@ if [[ ${NETWORK_TEST_OMLX:-} == 1 || ${NETWORK_TEST_OMLX:-} == fixture ]]; then
     else
         go build -o "$work/ai" ./modules/ai-assistant
     fi
-    digest=$("$work/tool" pack --id ai-assistant --version 1.4.0 --executable "$work/ai" --output "$work/ai.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
+    digest=$("$work/tool" pack --id ai-assistant --version 1.5.0 --executable "$work/ai" --output "$work/ai.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
     "$work/tool" install --root "$NETWORK_TEST_MODULES" --artifact "$work/ai.rpmodule" --expect "$digest" >/dev/null
     "$work/tool" enable --root "$NETWORK_TEST_MODULES" --id ai-assistant >/dev/null
     "$work/tool" run --root "$NETWORK_TEST_MODULES" --id ai-assistant &

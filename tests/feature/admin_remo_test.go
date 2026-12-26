@@ -1,14 +1,20 @@
 package feature_test
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"fmt"
+	"image"
+	"image/png"
 	"strings"
 	"testing"
 	"time"
 
 	"app/database/factories"
+	"app/internal/shopmodules"
 	"app/models"
 	"app/services"
+	"app/support/media"
 	"app/tests"
 	"go.laravel.com/db"
 	"go.laravel.com/factory"
@@ -31,6 +37,7 @@ func TestAdminRemoReadOnlyScopeAndPermissions(t *testing.T) {
 	}))
 	other := admin.NewBrowser().ActingAs(&reader)
 	other.Get("/admin/remo/orders").AssertForbidden()
+	other.PostJSON("/admin/remo/category-analysis", map[string]any{}).AssertForbidden()
 	other.PostJSON("/admin/remo/category-matches", map[string]any{"question": "Abbina categorie"}).AssertForbidden()
 	other.PutJSON("/admin/remo/category-matches", map[string]any{}).AssertForbidden()
 	other.DeleteJSON("/admin/remo/category-matches", map[string]any{}).AssertForbidden()
@@ -270,4 +277,62 @@ func TestAdminRemoCategoryReorderingAndMoves(t *testing.T) {
 		AssertJSONPath("rows.0.reason", "Articolo simile già abbinato in questo catalogo")
 	admin.PutJSON(endpoint, review(ids[1])).AssertOK()
 	admin.AssertDatabaseHas("catalog_product_categories", db.Values{"product_id": ids[1], "category_id": bottles})
+}
+
+func TestAdminRemoCategoryAnalysisOnlyUsesAuthorizedProductPhotos(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	ctx := admin.Context()
+	svc := services.From(ctx)
+	svc.AISearch = true
+	svc.SharedPhotos = media.SharedArchive{Root: t.TempDir()}
+	var img bytes.Buffer
+	if err := png.Encode(&img, image.NewRGBA(image.Rect(0, 0, 800, 400))); err != nil {
+		t.Fatal(err)
+	}
+	digest := fmt.Sprintf("%x", sha256.Sum256(img.Bytes()))
+	if err := svc.SharedPhotos.Receive(ctx, digest, img.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	admin.PostJSON("/admin/catalog/references/categories", map[string]any{"name": "Linea Orione"}).AssertRedirect("/admin/catalog/references")
+	for _, name := range []string{"prova", "secondo"} {
+		admin.WithoutRedirects().PostJSON(productsPath, catalogProductData(name, name)).AssertStatus(302)
+	}
+	id := catalogID(t, admin, "catalog_products", "slug", "prova")
+	otherID := catalogID(t, admin, "catalog_products", "slug", "secondo")
+	url := media.SharedPrefix + digest + "/original"
+	if _, err := db.Exec(ctx, "UPDATE catalog_products SET image_key=?, description='Tessuto',description_rich=false", url); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, "INSERT INTO catalog_central_links(central_id,product_id,baseline) VALUES (10,?,'{}')", id); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Table("catalog_image_grants").Insert(ctx, db.Values{"product_id": id, "digest": digest}); err != nil {
+		t.Fatal(err)
+	}
+	const path = "/admin/remo/category-analysis"
+	preview := admin.PostJSON("/admin/remo/category-matches", map[string]any{"question": "Abbina categorie"}).AssertOK().JSON[struct {
+		Token string `json:"token"`
+	}]()
+	ask := map[string]any{"token": preview.Token, "product": id}
+	admin.NewBrowser().ActingAs(&owner).PostJSON(path, ask).AssertStatus(409)
+	prompt := admin.PostJSON(path, ask).AssertOK().JSON[shopmodules.CategoryPrompt]()
+	if !prompt.Input.Valid() || len(prompt.Input.Photos) != 1 || prompt.Input.Description != "Tessuto" || len(prompt.Input.Options) != 1 {
+		t.Fatal("missing local data")
+	}
+	ask["product"] = otherID
+	other := admin.PostJSON(path, ask).AssertOK().JSON[shopmodules.CategoryPrompt]()
+	if len(other.Input.Photos) != 0 {
+		t.Fatal("shared image grant crossed products")
+	}
+	ask["product"] = int64(987654321)
+	admin.PostJSON(path, ask).AssertUnprocessable()
+	ask["product"] = id
+	if _, err := db.Exec(ctx, "UPDATE catalog_products SET revision=revision+1 WHERE id=?", id); err != nil {
+		t.Fatal(err)
+	}
+	admin.PostJSON(path, ask).AssertStatus(409)
+	admin.PutJSON("/admin/remo/settings", map[string]any{"enabled": false}).AssertOK()
+	admin.PostJSON(path, ask).AssertForbidden()
 }

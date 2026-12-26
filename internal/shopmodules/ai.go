@@ -44,15 +44,19 @@ func AIModels() []string { return slices.Clone(modelIDs) }
 var ErrAI = errors.New("verifica oMLX non riuscita")
 
 type AIInput struct {
-	Admin   *AdminPrompt    `json:"admin,omitempty"`
-	Scope   string          `json:"scope,omitempty"`
-	Policy  InferencePolicy `json:"policy"`
-	Model   string          `json:"model"`
-	Search  *SearchInput    `json:"search,omitempty"`
-	Product string          `json:"product"`
+	Category *CategoryInput  `json:"category,omitempty"`
+	Admin    *AdminPrompt    `json:"admin,omitempty"`
+	Scope    string          `json:"scope,omitempty"`
+	Policy   InferencePolicy `json:"policy"`
+	Model    string          `json:"model"`
+	Search   *SearchInput    `json:"search,omitempty"`
+	Product  string          `json:"product"`
 }
 
 func (in AIInput) Valid() bool {
+	if in.Category != nil && (in.Admin != nil || in.Search != nil || in.Product != "" || !in.Category.Valid()) {
+		return false
+	}
 	if in.Admin != nil && (!in.Admin.Valid() || in.Search != nil || in.Product != "") {
 		return false
 	}
@@ -60,12 +64,13 @@ func (in AIInput) Valid() bool {
 }
 
 type AIOutput struct {
-	Plan         *ProductPlan   `json:"plan,omitempty"`
-	InputTokens  uint64         `json:"input_tokens,omitempty"`
-	OutputTokens uint64         `json:"output_tokens,omitempty"`
-	Filters      *SearchFilters `json:"filters,omitempty"`
-	Text         string         `json:"text"`
-	Tokens       uint64         `json:"tokens"`
+	Prediction   *CategoryPrediction `json:"prediction,omitempty"`
+	Plan         *ProductPlan        `json:"plan,omitempty"`
+	InputTokens  uint64              `json:"input_tokens,omitempty"`
+	OutputTokens uint64              `json:"output_tokens,omitempty"`
+	Filters      *SearchFilters      `json:"filters,omitempty"`
+	Text         string              `json:"text"`
+	Tokens       uint64              `json:"tokens"`
 }
 
 type AIClient struct {
@@ -117,9 +122,22 @@ func (c *AIClient) Ready(ctx context.Context) error {
 
 func (c *AIClient) Version() string { return c.descriptor.Version }
 
+func (in AIInput) acceptsOutput(out AIOutput) bool {
+	switch {
+	case in.Category != nil:
+		return out.Prediction != nil && in.Category.Accepts(*out.Prediction)
+	case in.Admin != nil:
+		return out.Plan != nil
+	case in.Search != nil:
+		return out.Filters != nil && in.Search.Accepts(*out.Filters)
+	default:
+		return out.Text != ""
+	}
+}
+
 func (c *AIClient) Generate(ctx context.Context, in AIInput) (AIOutput, error) {
 	var out AIOutput
-	if !ValidScope(in.Scope) || !in.Valid() || c.call(ctx, "POST", "/generate", in, &out) != nil || (in.Admin != nil && out.Plan == nil) || (in.Admin == nil && in.Search == nil && out.Text == "") || (in.Search != nil && (out.Filters == nil || !in.Search.Accepts(*out.Filters))) {
+	if !ValidScope(in.Scope) || !in.Valid() || c.call(ctx, "POST", "/generate", in, &out) != nil || !in.acceptsOutput(out) {
 		return AIOutput{}, ErrAI
 	}
 	return out, nil
@@ -142,7 +160,7 @@ func ServeAI(ctx context.Context, socket, token string, d Descriptor, generate f
 	})
 	mux.HandleFunc("POST /generate", func(w http.ResponseWriter, r *http.Request) {
 		var in AIInput
-		if decodeJSON(r.Body, 16<<10, &in) != nil || !ValidScope(in.Scope) || !in.Valid() {
+		if decodeJSON(r.Body, 1<<20, &in) != nil || !ValidScope(in.Scope) || !in.Valid() {
 			w.WriteHeader(400)
 			return
 		}

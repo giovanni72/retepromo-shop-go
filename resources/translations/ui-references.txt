@@ -12886,6 +12886,7 @@
     "handlers/admin/customizations/products.go",
     "handlers/admin/dashboard/first_steps.go",
     "handlers/admin/productattributes/productattributes.go",
+    "handlers/admin/products/category_analysis.go",
     "handlers/admin/products/category_matches.go",
     "handlers/admin/products/products.go",
     "handlers/admin/productvariants/editor.go",

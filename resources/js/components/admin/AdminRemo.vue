@@ -10,6 +10,9 @@ import AssistantAvatar from '../catalog/AssistantAvatar.vue';
 import { assistantIdentity } from '../../types/assistantIdentity';
 import {
     categoryIntent,
+    attachAnalysis,
+    type CategoryAnalysis,
+    needsAnalysis,
     prepareReview,
     type CategoryReview,
     type CategoryDecision,
@@ -195,10 +198,15 @@ function toggle() {
     if (mode.value !== 'closed' && mode.value !== 'mini') change('closed');
     else change(review.value ? 'expanded' : unread.value || !state.value?.settings.enabled ? 'talk' : 'bar');
 }
-async function api<T>(path: string, body?: unknown, method = body ? 'POST' : 'GET'): Promise<T> {
+async function api<T>(
+    path: string,
+    body?: unknown,
+    method = body ? 'POST' : 'GET',
+    signal = controller.signal,
+): Promise<T> {
     const response = await fetch('/admin/remo/' + path, {
         method,
-        signal: controller.signal,
+        signal,
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',
@@ -208,7 +216,16 @@ async function api<T>(path: string, body?: unknown, method = body ? 'POST' : 'GE
         cache: 'no-store',
         redirect: 'error',
     });
-    if (!response.ok && path.startsWith('category-matches') && [403, 409, 422].includes(response.status)) {
+    if (path === 'category-analysis' && response.status === 412)
+        throw new Error(tr('Scegli un modello nelle impostazioni di Remo.', 'Choose a model in Remo settings.'));
+    if (path === 'category-analysis' && response.status === 426)
+        throw new Error(
+            tr(
+                'Aggiorna il modulo AI alla versione 1.5.0 o successiva.',
+                'Update the AI module to version 1.5.0 or later.',
+            ),
+        );
+    if (!response.ok && path.startsWith('category-') && [403, 409, 422].includes(response.status)) {
         throw new Error(
             response.status === 403
                 ? tr('Operazione non autorizzata.', 'Action not authorised.')
@@ -285,7 +302,49 @@ const confirmUndo = ref(false);
 watch(canMatch, (allowed) => {
     if (!allowed) discardReview();
 });
+const analysisProgress = ref('');
+const analysisError = ref('');
+let analysisController: AbortController | undefined;
+function pauseAnalysis() {
+    analysisController?.abort();
+}
+async function analyseCategories(products: number[]) {
+    const target = review.value;
+    if (!target?.token || !canMatch.value || busy.value || !products.length) return;
+    const stop = new AbortController();
+    analysisController = stop;
+    const signal = AbortSignal.any([controller.signal, stop.signal]);
+    analysisError.value = '';
+    try {
+        for (const [index, id] of products.entries()) {
+            if (signal.aborted || review.value !== target || !canMatch.value) break;
+            const row = target.rows.find((r) => r.id === id);
+            if (!row || !needsAnalysis(row)) continue;
+            working.value = analysisProgress.value = tr(
+                'AI locale · :current di :total',
+                'Local AI · :current of :total',
+                { current: index + 1, total: products.length },
+            );
+            const result = await api<CategoryAnalysis>(
+                'category-analysis',
+                { token: target.token, product: id },
+                'POST',
+                signal,
+            );
+            if (signal.aborted || review.value !== target || !canMatch.value) break;
+            attachAnalysis(target, id, result);
+        }
+    } catch (e) {
+        if (!signal.aborted) analysisError.value = (e as Error).message;
+    } finally {
+        analysisController = undefined;
+        working.value = analysisProgress.value = '';
+        unread.value = !conversation.value;
+    }
+}
 function discardReview() {
+    pauseAnalysis();
+    analysisError.value = '';
     review.value = undefined;
     batch.value = undefined;
     nextBatch.value = 0;
@@ -307,6 +366,7 @@ async function previewCategories(after: number) {
         if (!canMatch.value || batch.value !== source) return;
         source.after = after;
         review.value = prepareReview(data);
+        analysisError.value = '';
         receipt.value = undefined;
         confirmUndo.value = false;
         if (conversation.value) change('expanded');
@@ -582,6 +642,10 @@ function showResults(url: string) {
                                 v-model="review"
                                 :busy="busy"
                                 :failed="!!error"
+                                :progress="analysisProgress"
+                                :analysis-error="analysisError"
+                                @analyse="analyseCategories"
+                                @pause="pauseAnalysis"
                                 @cancel="discardReview"
                                 @apply="commitCategories"
                                 @retry="previewCategories(batch?.after ?? 0)"

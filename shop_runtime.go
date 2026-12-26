@@ -192,6 +192,7 @@ func runShopRuntime() error {
 	run(worker, "queue:work", "--queue="+queues, "--concurrency=2")
 	run(shop, "schedule:work")
 
+	services.From(admin.Context(life)).SharedPhotos = archive
 	storefront := catalogimport.SharedImages(shop, archive, shop.Context)
 	server := http.Server{ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.RemoteAddr = r.Header.Get(peerHeader)

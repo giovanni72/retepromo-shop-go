@@ -31,6 +31,13 @@ class BridgeTest(unittest.TestCase):
                 client.write(c+b' 1 slow\n')
                 self.assertTrue(select.select([result], [], [], 3)[0])
                 self.assertEqual(result.readline(), c+b' \n')
+                payload = b"x" * 131072
+                client.write(a+b' 10 '+payload+b'\n')
+                self.assertTrue(select.select([result], [], [], 5)[0])
+                self.assertEqual(result.readline(), a+b' '+payload+b'\n')
+                client.write(b+b' 10 '+b"x" * (bridge['LIMIT']+1)+b'\n')
+                self.assertTrue(select.select([result], [], [], 3)[0])
+                self.assertEqual(result.readline(), b+b' \n')
             finally:
                 client.close()
                 worker.join(3)

@@ -2,8 +2,11 @@
 package main
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"image/jpeg"
 	"io"
 	"net/http"
 	"strings"
@@ -19,15 +22,63 @@ func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	var body struct {
 		Messages []struct {
-			Content string `json:"content"`
+			Content json.RawMessage `json:"content"`
 		} `json:"messages"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Messages) == 0 {
 		return nil, fmt.Errorf("invalid request")
 	}
-	prompt := body.Messages[len(body.Messages)-1].Content
+	raw := body.Messages[len(body.Messages)-1].Content
+	var prompt string
+	if json.Unmarshal(raw, &prompt) != nil {
+		var parts []struct {
+			Text  string
+			Image struct{ URL string } `json:"image_url"`
+		}
+		if err := json.Unmarshal(raw, &parts); err != nil || len(parts) != 2 {
+			return nil, fmt.Errorf("expected text and one photo")
+		}
+		var input struct {
+			Options []struct {
+				Number int
+				Path   string
+			}
+			Description string
+		}
+		var img string
+		for _, part := range parts {
+			if part.Text != "" {
+				if err := json.Unmarshal([]byte(part.Text), &input); err != nil {
+					return nil, err
+				}
+			}
+			if part.Image.URL != "" {
+				img = part.Image.URL
+			}
+		}
+		data, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(img, "data:image/jpeg;base64,"))
+		if err != nil {
+			return nil, err
+		}
+		photo, err := jpeg.Decode(bytes.NewReader(data))
+		if err != nil {
+			return nil, err
+		}
+		red, _, blue, _ := photo.At(5, 5).RGBA()
+		expected := "Campioni blu"
+		if red > blue {
+			expected = "Campioni rossi"
+		}
+		for _, opt := range input.Options {
+			if opt.Path == expected && strings.Contains(input.Description, "monocromatico") {
+				prompt = fmt.Sprintf("vision-%d", opt.Number)
+			}
+		}
+	}
 	text := ""
 	switch {
+	case strings.HasPrefix(prompt, "vision-"):
+		text = fmt.Sprintf(`{"choice":%s,"certain":true,"evidence":"Colore visibile nella foto"}`, strings.TrimPrefix(prompt, "vision-"))
 	case strings.Contains(prompt, "senza immagine"):
 		text = `{"tool":"search_products","missing_image":true,"q":"","model":"","brand":"","category":"","status":"","type":"","missing_category":false,"missing_print":false,"price":"","price_op":"","stock":"","stock_op":""}`
 	case strings.Contains(prompt, "Verifica collegamento"):
@@ -47,7 +98,7 @@ func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	default:
 		return nil, fmt.Errorf("unknown synthetic query")
 	}
-	if strings.HasPrefix(text, "{") && !strings.Contains(text, "search_products") {
+	if strings.HasPrefix(text, "{") && !strings.Contains(text, "search_products") && !strings.Contains(text, "evidence") {
 		fields := map[string]any{"term": "", "category": "", "brand": "", "quantity": 0, "size": "", "compare": 0, "partial": false, "available": false, "color": ""}
 		if err := json.Unmarshal([]byte(text), &fields); err != nil {
 			return nil, err

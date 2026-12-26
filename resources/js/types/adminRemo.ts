@@ -54,16 +54,38 @@ export type CategoryPreview = {
     rows: CategoryProposal[];
     leaves: { id: number; path: string }[] | null;
 };
+export type CategoryAnalysis = { category: number; evidence: string; photos: number; partial: boolean };
 export type CategoryDecision = { product: number; override: number };
 export function prepareReview(preview: CategoryPreview) {
     return {
         ...preview,
-        rows: preview.rows.map((row) => ({ ...row, selected: !!row.categories?.length, override: 0 })),
+        rows: preview.rows.map((row) => ({
+            ...row,
+            selected: !!row.categories?.length,
+            override: 0,
+            analysis: undefined as CategoryAnalysis | undefined,
+        })),
     };
 }
 export type CategoryReview = ReturnType<typeof prepareReview>;
+export type ReviewRow = CategoryReview['rows'][number];
+export function needsAnalysis(row: ReviewRow) {
+    return !row.override && !row.categories?.length && !row.analysis?.category;
+}
+export function attachAnalysis(review: CategoryReview, id: number, analysis: CategoryAnalysis) {
+    const row = review.rows.find((item) => item.id === id);
+    if (
+        !row ||
+        !needsAnalysis(row) ||
+        (analysis.category !== 0 && !review.leaves?.some((leaf) => leaf.id === analysis.category))
+    )
+        return false;
+    row.analysis = analysis;
+    row.selected = false;
+    return true;
+}
 export function approvedMatches(review: CategoryReview) {
     return review.rows
-        .filter((row) => row.selected && (row.override || row.categories?.length))
-        .map((row) => ({ product: row.id, override: row.override }));
+        .filter((row) => row.selected && (row.override || row.categories?.length || row.analysis?.category))
+        .map((row) => ({ product: row.id, override: row.override || row.analysis?.category || 0 }));
 }

@@ -2,7 +2,7 @@
 
 ## Configurazione multi-negozio
 
-Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.4.0) include il worker su socket Unix per oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
+Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.5.0) include il worker su socket Unix per oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
 
 ### Configurazione dal centrale
 
@@ -13,7 +13,7 @@ Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.4.0) includ
 
 ### Remo in amministrazione · fase 1
 
-Aggiornare la base con la migrazione 169 e il worker **1.4.0** su ogni nodo interessato. Se il modulo è attivo, aprire **Remo** nella barra superiore dell’amministrazione. Servono il permesso di lettura prodotti e una sessione personale. Le sessioni di assistenza aperte dal centrale non accedono alla cronologia del proprietario.
+Aggiornare la base con la migrazione 169 e il worker **1.5.0** su ogni nodo interessato. Se il modulo è attivo, aprire **Remo** nella barra superiore dell’amministrazione. Servono il permesso di lettura prodotti e una sessione personale. Le sessioni di assistenza aperte dal centrale non accedono alla cronologia del proprietario.
 
 - Dal centrale e dai negozi, **Remo** apre una barra in basso al centro dell’area di lavoro. Un clic sul campo di testo apre la conversazione. Si può anche usare **⌘ K** o **Ctrl K** da fuori dei campi di modifica. L’avatar riporta alla barra. **Esc** riduce la conversazione e poi chiude la barra.
 - Trascinare la maniglia in alto per spostare la finestra. Un doppio clic sulla maniglia o **Ricentra** ripristina la posizione iniziale. **Espandi** mostra più messaggi. **Minimizza** lascia visibile lo stato del lavoro. Fare clic su **Risultati pronti** per leggere la risposta. La pagina resta utilizzabile anche durante l’elaborazione.
@@ -24,19 +24,29 @@ Aggiornare la base con la migrazione 169 e il worker **1.4.0** su ogni nodo inte
 - Remo cerca per nome, codice, marca o categoria esplicita, stato, tipologia, prezzo e scorte. Rileva l’assenza di categoria, immagine principale e codice stampa (con configuratore disponibile). Se la categoria ha nomi duplicati selezionarla nell’elenco prima di interrogare Remo. Ricerca e analisi sono in sola lettura.
 - **Analizza**, **Verifica selezione** e **Verifica scheda** contano le schede nel contesto scelto, quelle senza categoria, quelle senza immagine e gli esauriti con gestione scorte attiva. Se ci sono prodotti senza categoria, il collegamento apre quel sottoinsieme. Dalla scheda si possono anche cercare i prodotti correlati salvati o, in loro assenza, quelli della prima categoria associata. Se la scheda ha soltanto la marca, Remo propone gli articoli della stessa marca.
 - Nella lista ordini, chi può leggere gli ordini dispone dei pulsanti **Da evadere** e **Totale ordini**. Il primo considera gli ordini in attesa di spedizione o in preparazione. Il secondo comprende tutti gli ordini confermati. I totali lordi sono suddivisi per valuta ed escludono gli annullati. **Mostra ordini** apre l’elenco corrispondente. Questi riepiloghi vengono calcolati dal gestionale e rimangono fuori dalla cronologia prodotti.
-- Il modello riceve la domanda, senza lo storico o le righe prodotto. Il gestionale applica il contesto, controlla i filtri e restituisce il conteggio e fino a tre esempi. Ogni database conserva domande, risposte e filtri per operatore. Il pannello mostra gli ultimi 100 scambi. Non inserire credenziali o dati personali nella domanda.
+- Nella ricerca prodotti il modello riceve la domanda, senza lo storico o le righe prodotto. Il gestionale applica il contesto, controlla i filtri e restituisce il conteggio e fino a tre esempi. Ogni database conserva domande, risposte e filtri per operatore. Il pannello mostra gli ultimi 100 scambi. Non inserire credenziali o dati personali nella domanda.
 
 ### Remo in amministrazione · fase 2 · Abbinamento categorie
 
-Il centrale lavora sul proprio catalogo. Ogni negozio usa i propri prodotti e il proprio albero delle categorie. L’operatore deve accedere con una sessione personale e avere i permessi di lettura e modifica multipla prodotti (`products.read` e `products.bulk`). Per questa funzione basta aggiornare la base con Remo già attivo. Il worker AI resta alla versione 1.4.0.
+Il centrale lavora sul proprio catalogo. Ogni negozio usa i propri prodotti e il proprio albero delle categorie. L’operatore deve accedere con una sessione personale e avere i permessi di lettura e modifica multipla prodotti (`products.read` e `products.bulk`). Per analizzare anche le schede incerte aggiornare la base, il worker **1.5.0** e il ponte oMLX su OrbStack. Non occorrono nuove migrazioni per questa analisi.
 
 1. Per limitare l’intervento, filtrare l’elenco, selezionare le righe o eseguire prima una ricerca con Remo. Controllare **Cerca in**. È questo campo a stabilire su quali prodotti lavorare. I filtri aggiunti nel testo del comando di abbinamento non restringono il lotto.
 2. Scegliere **Abbina categorie** oppure scrivere “Abbina i prodotti senza categoria alle categorie corrette”. L’anteprima considera fino a 500 schede alla volta, comprese le bozze. Esclude ogni prodotto che abbia già almeno una categoria.
-3. Controllare i percorsi proposti e la motivazione. I casi **Da verificare** restano esclusi finché si sceglie una categoria con la matita. La matita permette anche di sostituire una proposta con una categoria scelta a mano. Si possono togliere singole spunte. La ricerca per nome o codice filtra la vista e conserva le selezioni nascoste. Controllare il totale in **Selezionati** prima di procedere.
+3. Controllare i percorsi proposti e la motivazione. Per i casi **Da verificare** scegliere una categoria con la matita oppure richiedere un parere all’AI locale e selezionare le proposte da accettare. La matita permette anche di sostituire una proposta con una categoria scelta a mano. Si possono togliere singole spunte. La ricerca per nome o codice filtra la vista e conserva le selezioni nascoste. Controllare il totale in **Selezionati** prima di procedere.
 4. Scegliere **Applica abbinamenti** e poi **Conferma abbinamenti**. Solo ora Remo scrive le righe selezionate e salva nella conversazione il riepilogo con il collegamento ai prodotti. Se nel frattempo cambia la revisione di una scheda selezionata o l’elenco delle categorie disponibili, l’intero lotto si ferma. Usare **Ricalcola proposte**.
 5. Se necessario, scegliere **Annulla ultimo abbinamento** e confermare. L’annullamento è disponibile fino a 30 minuti nella stessa sessione, prima di aprire un’altra anteprima, cambiare conversazione o ricaricare la pagina. Richiede che i dati siano ancora invariati. Anche l’anteprima scade dopo 30 minuti. Per proseguire usare **Lotto successivo**. **Salta lotto senza applicare** lascia invariate tutte le righe mostrate.
 
-La classificazione usa regole locali su nome, descrizione e attributi. Cerca categorie attive senza sottocategorie, con tutti i livelli superiori attivi. Per esempio, una maglietta unisex a manica corta può ricevere entrambe le categorie uomo e donna se sono disponibili. Un’indicazione incompleta o ambigua richiede una verifica. Il motore non analizza fotografie e non invia schede al modello. L’abbinamento lascia invariati i codici stampa e la configurazione dei menu della vetrina.
+La prima classificazione usa regole locali su nome, descrizione e attributi. Cerca categorie attive senza sottocategorie, con tutti i livelli superiori attivi. Per esempio, una maglietta unisex a manica corta può ricevere entrambe le categorie uomo e donna se sono disponibili. Un’indicazione incompleta o ambigua richiede una verifica. Questa prima analisi avviene senza chiamare il modello. L’abbinamento lascia invariati i codici stampa e la configurazione dei menu della vetrina.
+
+#### Analizza con AI locale
+
+1. Aprire **Abbina categorie → Da verificare**. Il pulsante sulla riga analizza un solo articolo. **Analizza con AI locale** in alto elabora in sequenza le righe ancora da esaminare che corrispondono al filtro corrente. Il numero sul pulsante indica quante sono.
+2. Si può ridurre Remo mentre lavora. Tenere aperta la pagina. **Interrompi analisi** conserva nella vista i risultati ricevuti. Per riprendere, tornare a **Da verificare** e usare di nuovo **Analizza con AI locale**. In caso di lotti grandi restringere il filtro, tenendo conto dei 30 minuti di validità dell’anteprima.
+3. In **Esiti AI** verificare il percorso, la motivazione e il numero di foto. Se gli indizi non bastano, il prodotto resta da verificare. Si può riprovare o scegliere la categoria a mano. Le proposte AI partono senza spunta. La conferma include anche i prodotti selezionati fuori dal filtro corrente, indicati con un conteggio separato. Per limitare l’intervento alle sole proposte AI, togliere prima le altre spunte in **Selezionati**.
+
+Remo usa il modello locale configurato per il catalogo corrente. Per le immagini scegliere un modello multimodale. Il collaudo con oMLX usa **Qwen4 · 35B**. Per ciascuna analisi il modello riceve nome, descrizione (fino a 4096 caratteri), attributi (fino a 2048 caratteri) e fino a due foto ridotte a 512 pixel sul lato maggiore. Remo cerca fra le prime otto immagini della scheda, della galleria e delle varianti attive. Usa la libreria locale e le immagini condivise autorizzate per quel prodotto. In assenza di foto leggibili compare **Solo testo**. Non vengono scaricate immagini da indirizzi esterni.
+
+Il modello può suggerire una categoria finale attiva fra i percorsi del catalogo corrente. Quando disponibili, Remo include fino a due titoli di esempio per categoria, presi da articoli assegnati a una sola categoria di quel catalogo. Con alberi oltre 512 categorie finali o 48 KiB di percorsi, Remo dà priorità alle parole presenti nella scheda e segnala **Categorie preselezionate**. Il centrale e ciascun negozio mantengono alberi ed esempi indipendenti. L’analisi da sola non modifica i prodotti.
 
 #### Se il negozio personalizza le categorie
 
@@ -66,7 +76,7 @@ La ricerca seleziona fino a otto parole della richiesta, cerca i titoli pubblici
 
 ### Worker e verifica
 
-Aggiornare insieme base, worker 1.4.0 e, per OrbStack, entrambe le estremità del ponte. Le richieste al worker includono l’identità dell’inferenza ricavata dal registro del nodo. Il catalogo ha l’identità riservata `@catalog`. In **Configura LLM** il centrale sceglie modello, alias locale, concorrenza, posti in coda, attesa e timeout. L’identità segue il negozio anche dopo un trasferimento. Le credenziali rimangono sul nodo.
+Aggiornare insieme base, worker 1.5.0 e, per OrbStack, entrambe le estremità del ponte. Le richieste al worker includono l’identità dell’inferenza ricavata dal registro del nodo. Il catalogo ha l’identità riservata `@catalog`. In **Configura LLM** il centrale sceglie modello, alias locale, concorrenza, posti in coda, attesa e timeout. L’identità segue il negozio anche dopo un trasferimento. Le credenziali rimangono sul nodo.
 
 Ogni negozio ha una coda separata. Il worker dà precedenza alle richieste della vetrina e alterna i negozi in attesa. I valori iniziali sono 2 richieste simultanee, 10 posti in coda, 5 secondi di attesa e 30 secondi di timeout. All’avvio il nodo prova in background i modelli assegnati e ripete il controllo dopo un riavvio del worker. Una prima ricerca può ancora arrivare durante il caricamento.
 
@@ -78,7 +88,7 @@ Il processo del modulo accetta esclusivamente Chat Completions su loopback. Il s
 
 ### Collegamento privato della preview 357
 
-Il LaunchAgent utente `it.retepromo.preview.omlx` avvia con Python 3 la copia di [orbstack-omlx.py](../../scripts/orbstack-omlx.py) installata in `~/.local/share/retepromo-omlx/bridge.py`. Copiare anche [ai_models.json](../../internal/shopmodules/ai_models.json) accanto a `bridge.py` a ogni aggiornamento. Il file definisce i modelli autorizzati anche per base, worker, interfaccia e laboratorio. Il Mac deve avere una sessione utente attiva, OrbStack e oMLX avviati. Il processo apre un canale standard di input e output con `vps-node-1-centrale`. Nella VM ascolta solo su `127.0.0.1:8200` e genera al primo avvio una credenziale privata del worker. La chiave oMLX viene letta sul Mac a ogni chiamata. Il ponte associa ogni risposta alla richiesta, annulla le connessioni scadute e gestisce fino a 16 richieste in parallelo, limitate ai due modelli previsti e senza streaming. Il laboratorio comparativo sulla 8211 è indipendente.
+Il LaunchAgent utente `it.retepromo.preview.omlx` avvia con Python 3 la copia di [orbstack-omlx.py](../../scripts/orbstack-omlx.py) installata in `~/.local/share/retepromo-omlx/bridge.py`. Copiare anche [ai_models.json](../../internal/shopmodules/ai_models.json) accanto a `bridge.py` a ogni aggiornamento. Il file definisce i modelli autorizzati anche per base, worker, interfaccia e laboratorio. Il Mac deve avere una sessione utente attiva, OrbStack e oMLX avviati. Il processo apre un canale standard di input e output con `vps-node-1-centrale`. Nella VM ascolta solo su `127.0.0.1:8200` e genera al primo avvio una credenziale privata del worker. La chiave oMLX viene letta sul Mac a ogni chiamata. Per trasportare le foto il ponte accetta richieste fino a 1 MiB. Il ponte associa ogni risposta alla richiesta, annulla le connessioni scadute e gestisce fino a 16 richieste in parallelo, limitate ai due modelli previsti e senza streaming. Il laboratorio comparativo sulla 8211 è indipendente.
 
 Per la diagnosi controllare sul Mac `launchctl print gui/$(id -u)/it.retepromo.preview.omlx` e nella VM `systemctl --user status retepromo-module-ai-assistant`. Dopo modifiche allo script aggiornare la copia installata e riavviare il LaunchAgent. Il controllo completo è **Genera anteprima** dal dettaglio negozio. Se oMLX è spento il worker può comunque risultare attivo.
 
@@ -90,7 +100,7 @@ Dalla radice del progetto, per il test HTTP con un negozio temporaneo e oMLX gi�
 NETWORK_TEST_OMLX=1 bash scripts/test-shop-network.sh
 ```
 
-Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.4.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
+Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.5.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
 
 Il resto del documento descrive il progetto esteso. API dedicate, provider cloud, crediti, lavorazioni in coda e integrazione nell'editor prodotto sono ancora da implementare. Il selettore locale non richiede al negoziante di configurare nulla.
 

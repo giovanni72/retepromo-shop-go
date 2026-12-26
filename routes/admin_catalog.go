@@ -39,6 +39,7 @@ func adminCatalog(route *routing.Router) {
 			route.Delete("/", products.CategoryMatches{}.Destroy).Limits(web.Limits{Body: 512})
 		})
 		route.Get("/orders", products.RemoOrders{}.Index).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead), middleware.ThrottlePerMinute(30).WithBucket("remo-orders"))
+		route.Post("/category-analysis", products.CategoryAnalysis{}.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsBulk), middleware.ThrottlePerMinute(90).WithBucket("remo-category-analysis")).Limits(web.Limits{Body: 512})
 		route.Post("/interpret", products.Interpretation{}.Store).Middleware(middleware.ThrottlePerMinute(15).WithBucket("remo-interpret")).Limits(web.Limits{Body: 2048})
 		route.Post("/messages", products.Remo{}.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("remo-messages")).Limits(web.Limits{Body: 8192})
 		route.Put("/settings", products.RemoSettings{}.Update).Middleware(web.MiddlewareFunc(adminaccess.RequireOwner)).Limits(web.Limits{Body: 512})

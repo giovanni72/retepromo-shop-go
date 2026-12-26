@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     prepareReview,
+    attachAnalysis,
+    needsAnalysis,
     approvedMatches,
     categoryIntent,
     panelPosition,
@@ -76,4 +78,32 @@ test('Remo requires a deliberate choice for unresolved rows and respects exclusi
     assert.deepEqual(approvedMatches(review), []);
     review.rows[1].override = 2;
     assert.deepEqual(approvedMatches(review), [{ product: 7, override: 2 }]);
+});
+
+test('Remo accepts local AI proposals only for unresolved items and waits for selection', () => {
+    const review = prepareReview({
+        token: 'abc',
+        next: 0,
+        leaves: [
+            { id: 3, path: 'Sport / Corsa' },
+            { id: 5, path: 'Viaggio' },
+        ],
+        rows: [
+            { id: 11, name: 'A', model: 'SKU1', categories: [3], reason: 'nome' },
+            { id: 12, name: 'B', model: 'SKU2', categories: null, reason: 'incerto' },
+            { id: 13, name: 'C', model: 'SKU3', categories: null, reason: 'incerto' },
+        ],
+    });
+    const prediction = { category: 5, photos: 2, evidence: 'Due foto', partial: false };
+    assert.equal(attachAnalysis(review, 11, prediction), false);
+    assert.equal(attachAnalysis(review, 12, { ...prediction, category: 71 }), false);
+    assert.equal(attachAnalysis(review, 12, prediction), true);
+    assert.equal(attachAnalysis(review, 13, { ...prediction, category: 0 }), true);
+    assert.deepEqual(review.rows.map(needsAnalysis), [false, false, true]);
+    assert.deepEqual(approvedMatches(review), [{ product: 11, override: 0 }]);
+    review.rows[1].selected = true;
+    assert.deepEqual(approvedMatches(review)[1], { product: 12, override: 5 });
+    review.rows[1].override = 3;
+    assert.deepEqual(approvedMatches(review)[1], { product: 12, override: 3 });
+    assert.equal(attachAnalysis(review, 12, prediction), false);
 });

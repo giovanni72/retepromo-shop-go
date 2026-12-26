@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"app/internal/releasefeed"
 	"app/internal/shopmodules"
 )
 
@@ -31,7 +32,8 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 		w.WriteHeader(503)
 		return
 	}
-	if r.URL.Path != "/admin/remo/interpret" || r.Method != "POST" {
+	category := r.URL.Path == "/admin/remo/category-analysis"
+	if (!category && r.URL.Path != "/admin/remo/interpret") || r.Method != "POST" {
 		t.serve(w, r, next)
 		return
 	}
@@ -42,7 +44,6 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 	for _, cookie := range rec.Header().Values("Set-Cookie") {
 		w.Header().Add("Set-Cookie", cookie)
 	}
-	var prompt shopmodules.AdminPrompt
 	if rec.Code != 200 {
 		if rec.Code >= 400 {
 			w.WriteHeader(rec.Code)
@@ -51,19 +52,39 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 		}
 		return
 	}
-	if json.Unmarshal(rec.Body.Bytes(), &prompt) != nil || !prompt.Valid() {
-		w.WriteHeader(422)
-		return
+	input := shopmodules.AIInput{Model: current.Model, Scope: current.Scope, Policy: current.Policy}
+	var prompt shopmodules.AdminPrompt
+	var review shopmodules.CategoryPrompt
+	if category {
+		if releasefeed.CompareVersion(client.Version(), shopmodules.CategoryWorkerVersion) < 0 {
+			w.WriteHeader(http.StatusUpgradeRequired)
+			return
+		}
+		if json.Unmarshal(rec.Body.Bytes(), &review) != nil || !review.Input.Valid() || len(review.IDs) != len(review.Input.Options) {
+			w.WriteHeader(422)
+			return
+		}
+		input.Category = &review.Input
+		prompt.Model = review.Model
+	} else {
+		if json.Unmarshal(rec.Body.Bytes(), &prompt) != nil || !prompt.Valid() {
+			w.WriteHeader(422)
+			return
+		}
+		input.Admin = &prompt
 	}
-	model := current.Model
 	if prompt.Model != "" {
-		model = prompt.Model
+		input.Model = prompt.Model
 	}
-	if model == "" {
+	if input.Model == "" {
+		if category {
+			w.WriteHeader(http.StatusPreconditionFailed)
+			return
+		}
 		w.WriteHeader(409)
 		return
 	}
-	out, err := client.Generate(ctx, shopmodules.AIInput{Admin: &prompt, Model: model, Scope: current.Scope, Policy: current.Policy})
+	out, err := client.Generate(ctx, input)
 	if err != nil {
 		w.WriteHeader(503)
 		return
@@ -74,6 +95,14 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if category {
+		var id int64
+		if out.Prediction.Certain && out.Prediction.Choice > 0 {
+			id = review.IDs[out.Prediction.Choice-1]
+		}
+		json.NewEncoder(w).Encode(map[string]any{"category": id, "evidence": out.Prediction.Evidence, "photos": len(review.Input.Photos), "partial": review.Partial})
+		return
+	}
 	json.NewEncoder(w).Encode(out.Plan.Grounded(prompt.Question))
 }
 

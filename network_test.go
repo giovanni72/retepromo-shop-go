@@ -6,6 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -545,6 +549,8 @@ func TestShopNetwork(t *testing.T) {
 			if len(review.Rows) != 1 || len(review.Rows[0].Categories) != 1 || review.Token == "" {
 				t.Fatal("missing local category proposal", host)
 			}
+			const analysisPath = "/admin/remo/category-analysis"
+			request(host, analysisPath, map[string]any{"token": review.Token, "product": review.Rows[0].ID}, 422)
 			body := map[string]any{"token": review.Token, "confirm": true, "selected": []map[string]any{{"product": review.Rows[0].ID}}}
 			if host == store.Domain {
 				perform("PUT", "central.test", matchPath, body, 409)
@@ -559,6 +565,59 @@ func TestShopNetwork(t *testing.T) {
 			}
 			perform("DELETE", host, matchPath, map[string]any{"token": receipt.Undo, "confirm": true}, 200)
 			t.Log("Remo abbinamento e annullamento", host)
+			conn, root, expected := db, env.String("CATALOG_MEDIA_ROOT"), "campioni-rossi"
+			colour := color.RGBA{R: 245, G: 25, B: 35, A: 255}
+			if host == store.Domain {
+				conn, root, expected = tenant, filepath.Join(env.String("SHOPS_ROOT"), database, "media"), "campioni-blu"
+				colour = color.RGBA{R: 10, G: 20, B: 240, A: 255}
+			}
+			dir := filepath.Join(root, "test-vision")
+			check(os.MkdirAll(dir, 0700))
+			photo := image.NewRGBA(image.Rect(0, 0, 320, 320))
+			draw.Draw(photo, photo.Bounds(), image.NewUniform(colour), image.Point{}, draw.Src)
+			file, err := os.Create(filepath.Join(dir, "original"))
+			check(err)
+			check(png.Encode(file, photo))
+			stat, err := file.Stat()
+			check(err)
+			check(file.Close())
+			_, err = conn.Exec(ctx, `INSERT INTO catalog_categories(name,slug) VALUES ('Campioni rossi','campioni-rossi'),('Campioni blu','campioni-blu')`)
+			check(err)
+			var wanted int64
+			check(conn.QueryRow(ctx, `SELECT id FROM catalog_categories WHERE slug=$1`, expected).Scan(&wanted))
+			_, err = conn.Exec(ctx, `WITH f AS (INSERT INTO media_files(folder_id,name,storage_key,content_type,width,height,byte_size,created_at)
+				VALUES(1,'vision.png','test-vision','image/png',320,320,$1,now()) RETURNING id)
+				INSERT INTO catalog_products(name,model,slug,media_id,description,price_cents,stock,status,created_at,updated_at)
+				SELECT 'Campione di tessuto','TEST-VISION','test-vision',f.id,'Campione monocromatico di tessuto, le collezioni si distinguono per il colore visibile.',100,1,'draft',now(),now() FROM f`, stat.Size())
+			check(err)
+			check(json.Unmarshal([]byte(request(host, matchPath+"?model=TEST-VISION", map[string]any{"question": "Abbina categorie"}, 200)), &review))
+			if len(review.Rows) != 1 || len(review.Rows[0].Categories) != 0 {
+				t.Fatal("expected unresolved product")
+			}
+			ask := map[string]any{"token": review.Token, "product": review.Rows[0].ID}
+			if host == store.Domain {
+				request("central.test", analysisPath, ask, 409)
+			}
+			var result struct {
+				Category int64
+				Evidence string
+				Photos   int
+			}
+			raw := request(host, analysisPath, ask, 200)
+			check(json.Unmarshal([]byte(raw), &result))
+			if result.Photos != 1 || result.Category != wanted || result.Evidence == "" || strings.Contains(raw, "options") || strings.Contains(raw, "base64") {
+				t.Fatalf("%s unexpected visual classification %+v expected %d", host, result, wanted)
+			}
+			t.Log("Remo AI foto", host, result)
+			var assigned int
+			check(conn.QueryRow(ctx, "SELECT count(*) FROM catalog_product_categories WHERE product_id=$1", review.Rows[0].ID).Scan(&assigned))
+			if assigned != 0 {
+				t.Fatal("analysis wrote to catalogue")
+			}
+			check(json.Unmarshal([]byte(perform("PUT", host, matchPath, map[string]any{"token": review.Token, "confirm": true, "selected": []map[string]any{{"product": review.Rows[0].ID, "override": result.Category}}}, 200)), &receipt))
+			request(host, analysisPath, ask, 409)
+			perform("DELETE", host, matchPath, map[string]any{"token": receipt.Undo, "confirm": true}, 200)
+
 		}
 		result = request(store.Domain, "/ai-search", map[string]any{"q": "Cerco borse Alba disponibili subito", "locale": "it"}, 200)
 		if !strings.Contains(result, `"category":"borse"`) || !strings.Contains(result, `"brand":"alba"`) {

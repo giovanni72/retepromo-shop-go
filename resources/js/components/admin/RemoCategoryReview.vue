@@ -1,22 +1,32 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
-import { approvedMatches, type CategoryReview, type CategoryDecision } from '../../types/adminRemo';
+import { needsAnalysis, approvedMatches, type CategoryReview, type CategoryDecision } from '../../types/adminRemo';
+import Alert from '../Alert.vue';
 import Icon from '../Icon.vue';
 
 const review = defineModel<CategoryReview>({ required: true });
-defineProps<{ busy: boolean; failed: boolean }>();
-const emit = defineEmits<{ apply: [rows: CategoryDecision[]]; cancel: []; next: []; retry: [] }>();
+defineProps<{ busy: boolean; failed: boolean; progress: string; analysisError: string }>();
+const emit = defineEmits<{
+    apply: [rows: CategoryDecision[]];
+    cancel: [];
+    next: [];
+    retry: [];
+    analyse: [ids: number[]];
+    pause: [];
+}>();
 const tr = useInterfaceLanguage({});
-const filter = ref<'all' | 'review' | 'selected'>('all');
+const filter = ref<'all' | 'review' | 'selected' | 'ai'>('all');
 const editing = ref(0);
 const term = ref('');
 const confirming = ref(false);
 const paths = computed(() => new Map(review.value.leaves?.map((c) => [c.id, c.path])));
-const unresolved = computed(() => review.value.rows.filter((row) => !row.override && !row.categories?.length));
+const unresolved = computed(() => review.value.rows.filter(needsAnalysis));
+const analysed = computed(() => review.value.rows.filter((row) => row.analysis && !row.override));
 const approved = computed(() => approvedMatches(review.value));
 const visible = computed(() => {
-    const source = filter.value === 'review' ? unresolved.value : review.value.rows;
+    const source =
+        filter.value === 'review' ? unresolved.value : filter.value === 'ai' ? analysed.value : review.value.rows;
     const search = term.value.trim().toLowerCase();
     return source.filter(
         (row) =>
@@ -24,7 +34,11 @@ const visible = computed(() => {
             (row.name + ' ' + row.model).toLowerCase().includes(search),
     );
 });
-const suggestions = computed(() => visible.value.filter((row) => !row.override && row.categories?.length));
+const hiddenSelected = computed(() => approved.value.length - visible.value.filter((row) => row.selected).length);
+const pending = computed(() => visible.value.filter((row) => needsAnalysis(row) && !row.analysis).map((row) => row.id));
+const suggestions = computed(() =>
+    visible.value.filter((row) => !row.override && (row.categories?.length || row.analysis?.category)),
+);
 function toggleSuggested() {
     const select = !suggestions.value.every((row) => row.selected);
     for (const row of suggestions.value) row.selected = select;
@@ -54,6 +68,13 @@ function choose(row: CategoryReview['rows'][number], value: number) {
                     )
                 }}
             </p>
+            <p v-if="hiddenSelected > 0" class="text-xs font-semibold text-amber-900">
+                {{
+                    tr('Selezionati fuori dal filtro corrente · :n', 'Selected outside the current filter · :n', {
+                        n: hiddenSelected,
+                    })
+                }}
+            </p>
             <div class="flex flex-wrap justify-end gap-2">
                 <button type="button" class="px-3 py-2" :disabled="busy" @click="confirming = false">
                     {{ tr('Indietro', 'Back') }}
@@ -79,6 +100,55 @@ function choose(row: CategoryReview['rows'][number], value: number) {
                     )
                 }}
             </p>
+            <div
+                v-if="pending.length || progress || analysed.length"
+                class="flex flex-wrap items-center gap-2 rounded-xl bg-mare-500/5 px-3 py-2 text-xs"
+            >
+                <template v-if="progress">
+                    <span class="flex-1 font-semibold text-mare-800" role="status">{{ progress }}</span>
+                    <button
+                        type="button"
+                        class="rounded-lg border border-mare-700 px-3 py-1.5 text-mare-800"
+                        @click="emit('pause')"
+                    >
+                        {{ tr('Interrompi analisi', 'Stop analysis') }}
+                    </button>
+                </template>
+                <template v-else>
+                    <button
+                        v-if="pending.length"
+                        type="button"
+                        :disabled="busy"
+                        class="rounded-lg bg-mare-800 px-3 py-2 font-semibold text-white"
+                        @click="emit('analyse', pending)"
+                    >
+                        {{ tr('Analizza con AI locale', 'Analyse with local AI') }} · {{ pending.length }}
+                    </button>
+                    <button
+                        v-if="analysed.length"
+                        class="font-semibold text-mare-800 underline"
+                        type="button"
+                        @click="
+                            filter = 'ai';
+                            term = '';
+                        "
+                    >
+                        {{ tr('Esiti AI', 'AI results') }} · {{ analysed.length }}
+                    </button>
+                    <span class="min-w-36 flex-1 text-zinc-600">{{
+                        tr(
+                            'Testo e foto disponibili. Seleziona le proposte AI da applicare.',
+                            'Available text and photos. Select AI suggestions to apply.',
+                        )
+                    }}</span>
+                </template>
+            </div>
+            <Alert v-if="analysisError" tone="error">
+                {{ analysisError }}
+                <button class="font-semibold underline" type="button" :disabled="busy" @click="emit('retry')">
+                    {{ tr('Ricalcola proposte', 'Recalculate suggestions') }}
+                </button>
+            </Alert>
             <div class="flex flex-wrap items-center gap-1 text-xs">
                 <select
                     v-model="filter"
@@ -87,6 +157,7 @@ function choose(row: CategoryReview['rows'][number], value: number) {
                 >
                     <option value="all">{{ tr('Tutti', 'All items') }} · {{ review.rows.length }}</option>
                     <option value="review">{{ tr('Da verificare', 'Needs review') }} · {{ unresolved.length }}</option>
+                    <option value="ai">{{ tr('Esiti AI', 'AI results') }} · {{ analysed.length }}</option>
                     <option value="selected">
                         {{ tr('Selezionati · :n', 'Selected · :n', { n: approved.length }) }}
                     </option>
@@ -125,7 +196,7 @@ function choose(row: CategoryReview['rows'][number], value: number) {
                         type="checkbox"
                         class="mt-1 size-4 shrink-0 accent-mare-800"
                         v-model="row.selected"
-                        :disabled="!row.override && !row.categories?.length"
+                        :disabled="needsAnalysis(row)"
                         :aria-label="row.model + ' ' + row.name"
                     />
                     <div class="min-w-0 flex-1 space-y-1 wrap-anywhere">
@@ -141,7 +212,7 @@ function choose(row: CategoryReview['rows'][number], value: number) {
                             >
                                 <option :value="0">
                                     {{
-                                        row.categories?.length
+                                        row.categories?.length || row.analysis?.category
                                             ? tr('Proposta di Remo', 'Remo suggestion')
                                             : tr('Da verificare', 'Needs review')
                                     }}
@@ -155,6 +226,9 @@ function choose(row: CategoryReview['rows'][number], value: number) {
                             <p v-if="row.override" class="font-medium text-mare-800">
                                 {{ tr('Manuale', 'Manual') }} · {{ paths.get(row.override) }}
                             </p>
+                            <p v-else-if="row.analysis?.category" class="font-semibold text-mare-800">
+                                {{ tr('AI locale', 'Local AI') }} · {{ paths.get(row.analysis.category) }}
+                            </p>
                             <p v-else-if="!row.categories?.length" class="font-medium text-amber-800">
                                 {{ tr('Da verificare', 'Needs review') }}
                             </p>
@@ -165,7 +239,36 @@ function choose(row: CategoryReview['rows'][number], value: number) {
                             >
                                 {{ paths.get(id) }}
                             </p>
-                            <p v-if="!row.override" class="text-zinc-500">{{ row.reason }}</p>
+                            <template v-if="row.analysis && !row.override">
+                                <p class="text-zinc-700">{{ row.analysis.evidence }}</p>
+                                <p class="text-zinc-500">
+                                    {{
+                                        row.analysis.photos
+                                            ? tr('Foto analizzate · :n', 'Photos analysed · :n', {
+                                                  n: row.analysis.photos,
+                                              })
+                                            : tr('Solo testo', 'Text only')
+                                    }}
+                                    <span v-if="row.analysis.partial">
+                                        · {{ tr('Categorie preselezionate', 'Shortlisted categories') }}</span
+                                    >
+                                </p>
+                            </template>
+                            <p v-else-if="!row.override" class="text-zinc-500">{{ row.reason }}</p>
+                            <button
+                                type="button"
+                                v-if="needsAnalysis(row)"
+                                :disabled="busy"
+                                class="py-1 font-semibold text-mare-800 hover:underline disabled:opacity-50"
+                                :aria-label="tr('Analizza con AI locale', 'Analyse with local AI') + ' · ' + row.model"
+                                @click="emit('analyse', [row.id])"
+                            >
+                                {{
+                                    row.analysis
+                                        ? tr('Riprova con AI', 'Retry with AI')
+                                        : tr('Analizza con AI locale', 'Analyse with local AI')
+                                }}
+                            </button>
                         </template>
                     </div>
                     <button

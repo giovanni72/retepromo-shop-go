@@ -21,6 +21,7 @@ import (
 	"app/support/customization"
 	"app/support/errorjournal"
 	"app/support/koalasource"
+	"app/support/media"
 	"app/support/paymentgateways"
 )
 
@@ -30,6 +31,7 @@ type SupplierConnector interface {
 	Fetch(context.Context, camac.Request) ([]byte, error)
 }
 type Services struct {
+	SharedPhotos        media.SharedArchive
 	TranslationEditor   func(context.Context, string) int64
 	CustomerAccess      func(context.Context, string, string, bool) (adminaccess.CustomerAccess, bool)
 	CanPreview          func(context.Context, string) bool
