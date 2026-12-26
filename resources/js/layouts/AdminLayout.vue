@@ -446,7 +446,7 @@ watch(
             :class="!sidebarHidden && 'lg:pl-60'"
         >
             <header
-                class="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-zinc-200 bg-white/80 admin-gutter backdrop-blur"
+                class="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-zinc-200 bg-white/80 admin-gutter backdrop-blur sm:gap-4"
             >
                 <button
                     v-if="enhanced"
@@ -548,16 +548,18 @@ watch(
                     href="/admin/open-catalog"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="rounded-lg px-2 py-1 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
+                    :aria-label="tr('View catalogue')"
+                    class="shrink-0 rounded-lg px-2 py-1 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
                 >
-                    {{ tr('View catalogue') }}
+                    <Icon name="external" class="sm:hidden" />
+                    <span class="max-sm:hidden">{{ tr('View catalogue') }}</span>
                 </a>
                 <Link
                     v-if="page.props.admin"
                     href="/admin/account"
                     :aria-label="tr('My account')"
                     :aria-current="page.component === 'Admin/Account' ? 'page' : undefined"
-                    class="flex max-w-[55%] items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium text-zinc-700 hover:bg-zinc-100 aria-[current=page]:bg-zinc-100"
+                    class="flex min-w-0 max-w-[55%] items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium text-zinc-700 hover:bg-zinc-100 aria-[current=page]:bg-zinc-100"
                 >
                     <img
                         v-if="page.props.admin.avatar"
@@ -570,7 +572,7 @@ watch(
                     <span v-else class="grid size-8 shrink-0 place-items-center rounded-full bg-zinc-100 text-zinc-600">
                         <Icon name="users" size="md" />
                     </span>
-                    <span class="truncate">{{ page.props.admin.name }}</span>
+                    <span class="truncate max-sm:hidden">{{ page.props.admin.name }}</span>
                 </Link>
             </header>
             <div

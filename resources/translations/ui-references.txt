@@ -8007,6 +8007,7 @@
     "resources/js/pages/Admin/Orders/Show.vue"
   ],
   "Related products": [
+    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/catalog/RelatedFields.vue",
     "resources/js/pages/Shop/Products/Show.vue"
   ],
@@ -8539,6 +8540,7 @@
     "resources/js/components/dashboard/SalesHistory.vue"
   ],
   "Same brand": [
+    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/catalog/RelatedFields.vue"
   ],
   "Same variants of Button, for actions opening a page.": [
@@ -12892,7 +12894,8 @@
     "resources/js/pages/Admin/Catalog/AttributeForm.vue",
     "resources/js/pages/Admin/Catalog/Central.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
-    "resources/js/pages/Shop/Products/Show.vue"
+    "resources/js/pages/Shop/Products/Show.vue",
+    "resources/js/types/adminRemo.ts"
   ],
   "products": [
     "handlers/admin/dashboard/dashboard.go",

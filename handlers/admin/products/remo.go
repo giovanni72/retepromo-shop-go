@@ -17,6 +17,7 @@ import (
 	"app/models"
 	"app/services"
 	"app/support/adminaccess"
+	"app/support/checkout"
 )
 
 type Remo struct{}
@@ -26,7 +27,7 @@ type RemoSettings struct {
 	Model   string `json:"model"`
 }
 
-var remoTools = []string{"search_products", "help"}
+var remoTools = []string{"search_products", "analyze_products", "help"}
 
 func RequireRemo(r *web.Request, next web.Next) *web.Response {
 	svc := services.From(r)
@@ -134,7 +135,7 @@ func (Remo) Store(r *web.Request) *web.Response {
 	switch in.Plan.Tool {
 	case "help":
 		m.Answer = "Posso cercare e contare prodotti per nome, codice, marca, categoria, stato, prezzo e scorte. Posso anche trovare schede incomplete. Non modifico il catalogo."
-	case "search_products":
+	case "search_products", "analyze_products":
 		f, err := r.Query[filters]()
 		if err != nil {
 			return web.Fail(err)
@@ -147,6 +148,12 @@ func (Remo) Store(r *web.Request) *web.Response {
 		}
 		if !f.parseComparisons() || f.PrintCodeID != 0 && !services.From(r).ConfiguratorReady(r) {
 			return web.Abort(422)
+		}
+		if in.Plan.Tool == "analyze_products" {
+			if err := m.analyze(r, f); err != nil {
+				return web.Fail(err)
+			}
+			break
 		}
 		page, err := readProductPage(r, f, pagination.Page{Number: 1, Size: 3})
 		if err != nil {
@@ -165,6 +172,61 @@ func (Remo) Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return web.JSON(m)
+}
+
+func (m *message) analyze(r *web.Request, f filters) error {
+	query, err := filteredProducts(r, f)
+	if err != nil {
+		return err
+	}
+	counts, err := query.SelectRaw("count(*) AS total").
+		SelectRaw("count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM catalog_product_categories c WHERE c.product_id=p.id)) AS uncategorized").
+		SelectRaw("count(*) FILTER (WHERE " + missingImage + ") AS unpictured").
+		SelectRaw("count(*) FILTER (WHERE p.manage_stock AND coalesce((" + stock + "),0) <= 0) AS depleted").
+		First[struct{ Total, Uncategorized, Unpictured, Depleted int64 }](r)
+	if err != nil {
+		return err
+	}
+	m.Answer = fmt.Sprintf("Schede verificate · %d\nSenza categoria · %d\nSenza immagine · %d\nEsauriti · %d",
+		counts.Total, counts.Uncategorized, counts.Unpictured, counts.Depleted)
+	if counts.Uncategorized > 0 {
+		f.MissingCategory = true
+		m.Answer += "\nL’elenco mostra i prodotti senza categoria."
+	}
+	m.Filters = f.link()
+	return nil
+}
+
+// Keep order summaries out of product history, which remains visible without orders.read.
+type RemoOrders struct{}
+
+func (RemoOrders) Index(r *web.Request) *web.Response {
+	s, err := preferences(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !s.Enabled {
+		return web.Abort(403)
+	}
+	query := checkout.Orders.WhereEq("status", "placed")
+	switch r.URL.Query().Get("work") {
+	case checkout.ShipmentWork:
+		query = checkout.WorkOrders(query, checkout.ShipmentWork)
+	case "":
+	default:
+		return web.Abort(422)
+	}
+	type summary struct {
+		Currency string `json:"currency"`
+		Total    int64  `json:"total"`
+		Cents    string `json:"cents"`
+	}
+	rows, err := query.SelectRaw(checkout.OrderCurrency + " AS currency, count(*) AS total, sum(gross_cents)::text AS cents").
+		GroupBy("currency").OrderBy("currency").Get[summary](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(rows)
 }
 
 var errFilter = errors.New("invalid filter")

@@ -524,6 +524,13 @@ func TestShopNetwork(t *testing.T) {
 				t.Fatal("history missing")
 			}
 			t.Log("Remo amministrativo", host, answer)
+			analysis := map[string]any{"question": "Analizza", "plan": shopmodules.ProductPlan{Tool: "analyze_products"}}
+			check(json.Unmarshal([]byte(request(host, messages+"?model=AI-1", analysis, 200)), &answer))
+			if !strings.HasPrefix(answer.Answer, "Schede verificate · ") || (host == store.Domain && !strings.Contains(answer.Answer, "Senza immagine · 1")) {
+				t.Fatal(answer)
+			}
+			request(host, "/admin/remo/orders?work=shipment", nil, 200)
+			t.Log("Analisi Remo", host, answer)
 		}
 		result = request(store.Domain, "/ai-search", map[string]any{"q": "Cerco borse Alba disponibili subito", "locale": "it"}, 200)
 		if !strings.Contains(result, `"category":"borse"`) || !strings.Contains(result, `"brand":"alba"`) {

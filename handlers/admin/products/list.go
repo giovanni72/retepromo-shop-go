@@ -198,6 +198,18 @@ func (f *filters) parseComparisons() bool {
 	return true
 }
 
+func filteredProducts(ctx context.Context, f filters) (*db.Query, error) {
+	var zone string
+	if f.Modified != "" {
+		settings, err := regional.Load(ctx)
+		if err != nil {
+			return nil, err
+		}
+		zone = settings.TimeZone
+	}
+	return productScope(f, zone), nil
+}
+
 func readProductPage(ctx context.Context, f filters, page pagination.Page) (*pagination.Paginator[productRow], error) {
 	nested := db.From(ctx).InTransaction()
 	return db.TransactionValue(ctx, func(ctx context.Context) (*pagination.Paginator[productRow], error) {
@@ -206,15 +218,10 @@ func readProductPage(ctx context.Context, f filters, page pagination.Page) (*pag
 				return nil, err
 			}
 		}
-		var zone string
-		if f.Modified != "" {
-			settings, err := regional.Load(ctx)
-			if err != nil {
-				return nil, err
-			}
-			zone = settings.TimeZone
+		query, err := filteredProducts(ctx, f)
+		if err != nil {
+			return nil, err
 		}
-		query := productScope(f, zone)
 		total, err := query.Count(ctx)
 		if err != nil {
 			return nil, err
@@ -265,6 +272,7 @@ func (f filters) filtered() bool {
 }
 
 const (
+	missingImage = "p.media_id IS NULL AND coalesce(p.image_key,'')=''"
 	hasOptions   = "EXISTS (SELECT 1 FROM catalog_product_options a WHERE a.product_id = p.id)"
 	variantPrice = "(SELECT min(v.price_cents) FROM catalog_variants v WHERE v.product_id = p.id AND v.active)"
 	variantStock = "(SELECT sum(v.stock) FROM catalog_variants v WHERE v.product_id = p.id AND v.active)"
@@ -289,7 +297,7 @@ func productScope(f filters, zone string) *db.Query {
 		query = query.WhereNotIn("p.id", catalog.ProductCategories.Select("product_id"))
 	}
 	if f.MissingImage {
-		query = query.WhereRaw("p.media_id IS NULL AND coalesce(p.image_key,'')=''")
+		query = query.WhereRaw(missingImage)
 	}
 	if f.PrintCodeID != 0 {
 		assignments := db.Table("product_print_codes").Select("product_id")
