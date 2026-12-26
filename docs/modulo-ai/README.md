@@ -27,7 +27,7 @@ Con **✦ AI** attivo, solo l’invio di una frase con più parole interroga il 
 
 Il negozio applica CSRF e un limite di 12 richieste al minuto. Fornisce al centrale solo il vocabolario pubblico della ricerca. Il centrale seleziona il modello dal registro del dominio, controlla il modulo prima e dopo l’inferenza e conserva per cinque minuti al massimo 512 interpretazioni in memoria, separate per negozio, versione e vocabolario. Il browser riceve filtri e nessuna credenziale. In caso di errore o timeout viene cercata la frase originale.
 
-La prima versione considera fino a 100 termini dei primi 160 titoli pubblici, fino a 50 categorie e fino a 20 marchi nominati nella frase tra i primi 1.000 attivi. Questi limiti riguardano il vocabolario fornito al modello. Il catalogo applica i filtri su tutti i prodotti pubblici. Colore e disponibilità sono controlli distinti a livello prodotto. Prezzi, quantitativi e giacenza per singola combinazione richiedono ulteriori verifiche.
+La ricerca seleziona fino a otto parole della richiesta, cerca i titoli pubblici pertinenti nella lingua del negozio (fino a dodici per parola) e completa il vocabolario con 64 articoli recenti. I nomi e le traduzioni sono letti dal catalogo corrente, senza copie da rigenerare. Il modello riceve fino a 100 termini, 50 categorie e 20 marchi nominati nella frase, entro 6000 byte complessivi di input JSON. Il filtro dei marchi considera tutti i marchi attivi. Questi limiti riguardano il vocabolario fornito al modello. Il catalogo applica i filtri su tutti i prodotti pubblici. Colore e disponibilità sono controlli distinti a livello prodotto. Prezzi, quantitativi e giacenza per singola combinazione richiedono ulteriori verifiche.
 
 ### Worker e verifica
 

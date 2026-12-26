@@ -1,7 +1,10 @@
 package products
 
 import (
+	"context"
+	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
 
 	"go.laravel.com/web"
@@ -90,25 +93,101 @@ func (SearchVocabulary) Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	brands, err := catalog.ActiveBrands.Select("slug").SelectRaw(catalog.BrandName(f.Locale) + " AS name").OrderBy("id").Limit(1000).Get[catalog.TaxonomyChoice](r)
+	brandName := catalog.BrandName(f.Locale)
+	brands, err := catalog.ActiveBrands.Select("slug").SelectRaw(brandName+" AS name").
+		WhereRaw("strpos(?, ' ' || trim(regexp_replace(lower("+brandName+"), '[^[:alnum:]]+', ' ', 'g')) || ' ') > 0", normalizedPhrase(in.Query)).
+		OrderBy("id").Get[catalog.TaxonomyChoice](r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	titles, err := catalog.PublicProducts.SelectRaw(storefront.ProductName(f.Locale)).OrderBy("id").Limit(160).Get[string](r)
+	in.Terms, err = productTerms(r, f.Locale, in.Query)
 	if err != nil {
 		return web.Fail(err)
-	}
-	seen := map[string]bool{}
-	for _, title := range titles {
-		for _, word := range titleWord.FindAllString(strings.ToLower(title), -1) {
-			if len(word) <= 32 && !seen[word] && len(in.Terms) < 100 {
-				in.Terms = append(in.Terms, word)
-				seen[word] = true
-			}
-		}
 	}
 	var cats, marks map[string]string
 	in.Categories, cats = choices(categories, in.Query, 50, false)
 	in.Brands, marks = choices(brands, in.Query, 20, true)
+	fitVocabulary(&in)
 	return web.JSON(map[string]any{"input": in, "categories": cats, "brands": marks}).WithHeader("Cache-Control", "no-store")
+}
+
+// Search the indexed names before sampling recent titles. Always return words
+// from visible localized titles, never promote raw customer input to a filter.
+func productTerms(ctx context.Context, locale, query string) ([]string, error) {
+	words := titleWord.FindAllString(strings.ToLower(query), -1)
+	slices.SortStableFunc(words, func(a, b string) int { return len(b) - len(a) })
+	stems := []string{}
+	for _, word := range words {
+		r := []rune(word)
+		if len(r) < 3 || len(word) > 32 {
+			continue
+		}
+		if locale == "it" && len(r) > 4 && strings.ContainsRune("aeio", r[len(r)-1]) {
+			word = string(r[:len(r)-1])
+		}
+		if !slices.Contains(stems, word) {
+			stems = append(stems, word)
+		}
+		if len(stems) == 8 {
+			break
+		}
+	}
+	titles := []string{}
+	name := storefront.ProductName(locale)
+	for _, stem := range stems {
+		pattern := "%" + stem + "%"
+		products := catalog.PublicProducts
+		if locale == "it" {
+			products = products.WhereRaw("lower(catalog_products.name) LIKE ?", pattern)
+		} else {
+			products = products.WhereRaw("(lower(catalog_products.name) LIKE ? OR id IN (SELECT entity_id FROM catalog_products_translations WHERE locale=? AND lower(name) LIKE ?))", pattern, locale, pattern).
+				WhereRaw("lower("+name+") LIKE ?", pattern)
+		}
+		hits, err := products.SelectRaw(name).OrderByDesc("id").Limit(12).Get[string](ctx)
+		if err != nil {
+			return nil, err
+		}
+		titles = append(titles, hits...)
+	}
+	recent, err := catalog.PublicProducts.SelectRaw(name).OrderByDesc("id").Limit(64).Get[string](ctx)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	matches, others := []string{}, []string{}
+	for _, title := range append(titles, recent...) {
+		for _, word := range titleWord.FindAllString(strings.ToLower(title), -1) {
+			if len(word) > 32 || seen[word] {
+				continue
+			}
+			seen[word] = true
+			if slices.ContainsFunc(stems, func(stem string) bool { return strings.Contains(word, stem) }) {
+				matches = append(matches, word)
+			} else {
+				others = append(others, word)
+			}
+		}
+	}
+	terms := append(matches, others...)
+	return terms[:min(len(terms), 100)], nil
+}
+
+func fitVocabulary(in *shopmodules.SearchInput) {
+	// Keep the most relevant matches within the worker's JSON input budget.
+	for {
+		data, _ := json.Marshal(in)
+		if len(data) <= 6000 {
+			return
+		}
+		switch {
+		case len(in.Terms) > 16:
+			in.Terms = in.Terms[:len(in.Terms)-8]
+		case len(in.Categories) > 1:
+			in.Categories = in.Categories[:len(in.Categories)-1]
+		case len(in.Brands) > 1:
+			in.Brands = in.Brands[:len(in.Brands)-1]
+		default:
+			return
+		}
+	}
 }
