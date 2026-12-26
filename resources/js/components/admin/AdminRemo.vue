@@ -4,10 +4,21 @@ import { computed, ref, onMounted, nextTick, onBeforeUnmount, watch } from 'vue'
 import Alert from '../Alert.vue';
 import Icon from '../Icon.vue';
 import type { IconName } from '../icons';
+import RemoCategoryReview from './RemoCategoryReview.vue';
 import RemoButton from './RemoButton.vue';
 import AssistantAvatar from '../catalog/AssistantAvatar.vue';
 import { assistantIdentity } from '../../types/assistantIdentity';
-import { productList, productContext, productParams, type Scope } from '../../types/adminRemo';
+import {
+    categoryIntent,
+    prepareReview,
+    type CategoryReview,
+    type CategoryDecision,
+    type CategoryPreview,
+    productList,
+    productContext,
+    productParams,
+    type Scope,
+} from '../../types/adminRemo';
 import { formatLocale, minorMoney, type ProductChoice } from '../../types/catalog';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import { useAdminPermissions } from '../../composables/adminPermissions';
@@ -182,7 +193,7 @@ watch(mode, () => {
 });
 function toggle() {
     if (mode.value !== 'closed' && mode.value !== 'mini') change('closed');
-    else change(unread.value || !state.value?.settings.enabled ? 'talk' : 'bar');
+    else change(review.value ? 'expanded' : unread.value || !state.value?.settings.enabled ? 'talk' : 'bar');
 }
 async function api<T>(path: string, body?: unknown, method = body ? 'POST' : 'GET'): Promise<T> {
     const response = await fetch('/admin/remo/' + path, {
@@ -197,6 +208,21 @@ async function api<T>(path: string, body?: unknown, method = body ? 'POST' : 'GE
         cache: 'no-store',
         redirect: 'error',
     });
+    if (!response.ok && path.startsWith('category-matches') && [403, 409, 422].includes(response.status)) {
+        throw new Error(
+            response.status === 403
+                ? tr('Operazione non autorizzata.', 'Action not authorised.')
+                : response.status === 422
+                  ? tr(
+                        'Verifica i filtri e la selezione delle categorie. Nessuna modifica applicata.',
+                        'Check the filters and selected categories. No changes applied.',
+                    )
+                  : tr(
+                        'Anteprima scaduta o dati cambiati. Nessuna modifica applicata.',
+                        'Preview expired or data changed. No changes applied.',
+                    ),
+        );
+    }
     if (!response.ok)
         throw new Error(
             response.status === 409
@@ -219,6 +245,7 @@ onMounted(() =>
     }),
 );
 function switchThread(value: string) {
+    discardReview();
     thread.value = value;
     error.value = '';
     text.value = '';
@@ -248,9 +275,94 @@ async function summarizeOrders(question: string, work: 'shipment' | 'placed') {
         url: '/admin/orders' + (query || '?status=placed'),
     };
 }
+const canMatch = computed(() => can('products.bulk') && state.value?.settings.enabled);
+const review = ref<CategoryReview>();
+const batch = ref<{ filters: string; question: string; label: string; after: number }>();
+type Receipt = { message: Message; undo: string; count: number };
+const receipt = ref<Receipt>();
+const nextBatch = ref(0);
+const confirmUndo = ref(false);
+watch(canMatch, (allowed) => {
+    if (!allowed) discardReview();
+});
+function discardReview() {
+    review.value = undefined;
+    batch.value = undefined;
+    nextBatch.value = 0;
+    receipt.value = undefined;
+    confirmUndo.value = false;
+    error.value = '';
+}
+async function previewCategories(after: number) {
+    if (!canMatch.value || !batch.value || busy.value) return;
+    const source = batch.value;
+    working.value = tr('Cerco le categorie…', 'Matching categories…');
+    error.value = '';
+    try {
+        const data = await api<CategoryPreview>('category-matches?' + source.filters, {
+            after,
+            question: source.question,
+            thread: thread.value,
+        });
+        if (!canMatch.value || batch.value !== source) return;
+        source.after = after;
+        review.value = prepareReview(data);
+        receipt.value = undefined;
+        confirmUndo.value = false;
+        if (conversation.value) change('expanded');
+        else {
+            if (mode.value === 'bar') change('mini');
+            unread.value = true;
+        }
+    } catch (e) {
+        error.value = (e as Error).message;
+        unread.value = !conversation.value;
+    } finally {
+        working.value = '';
+        scrollChat();
+    }
+}
+async function commitCategories(selected?: CategoryDecision[]) {
+    if (!canMatch.value || busy.value || !state.value) return;
+    const token = selected ? review.value?.token : receipt.value?.undo;
+    if (!token || (!selected && !confirmUndo.value)) return;
+    working.value = tr('Elaborazione in corso…', 'Working…');
+    error.value = '';
+    try {
+        const result = await api<Receipt>(
+            'category-matches',
+            { token, confirm: true, selected },
+            selected ? 'PUT' : 'DELETE',
+        );
+        if (!canMatch.value) return;
+        if (review.value) nextBatch.value = review.value.next;
+        receipt.value = result;
+        review.value = undefined;
+        thread.value = result.message.thread;
+        state.value.messages = [result.message, ...(state.value.messages ?? [])].slice(0, 100);
+        if (context.value.list) router.reload({ only: ['products', 'filters'] });
+    } catch (e) {
+        error.value = (e as Error).message;
+        if (!selected) receipt.value = undefined;
+    } finally {
+        confirmUndo.value = false;
+        working.value = '';
+        unread.value = !conversation.value;
+        scrollChat();
+    }
+}
+
+function beginMatching(question: string) {
+    if (!canMatch.value || busy.value) return;
+    historyOpen.value = settingsOpen.value = false;
+    orderResult.value = undefined;
+    nextBatch.value = 0;
+    batch.value = { filters: params.value, question, label: scopeLabel.value, after: 0 };
+    return previewCategories(0);
+}
 async function send(question: string, shortcut?: Suggestion) {
     question = question.trim();
-    if (!state.value?.settings.enabled || busy.value) return;
+    if (!state.value?.settings.enabled || busy.value || review.value) return;
     if (!question) {
         historyOpen.value = settingsOpen.value = false;
         return change('talk', true);
@@ -266,6 +378,18 @@ async function send(question: string, shortcut?: Suggestion) {
     orderResult.value = undefined;
     historyOpen.value = settingsOpen.value = false;
     if (!conversation.value) change('talk');
+    if (!shortcut && categoryIntent(question)) {
+        if (!canMatch.value) {
+            error.value = tr(
+                'Per abbinare le categorie serve il permesso di modifica multipla prodotti.',
+                'Bulk product permission is required to match categories.',
+            );
+            return;
+        }
+        await beginMatching(question);
+        if (review.value) text.value = '';
+        return;
+    }
     working.value = tr('Elaborazione in corso…', 'Working…');
     scrollChat();
     try {
@@ -378,14 +502,17 @@ function showResults(url: string) {
                     <template v-if="conversation">
                         <div class="flex items-center gap-0.5 pt-1 pb-1.5 ps-1.5 max-[455px]:flex-wrap">
                             <strong class="text-[15px] text-mare-800 max-[455px]:grow">Remo</strong>
+                            <span v-if="review" class="min-w-0 flex-1 truncate px-1 text-xs text-zinc-600"
+                                >{{ batch?.label }} · {{ tr('Anteprima', 'Preview') }}</span
+                            >
                             <label
-                                v-if="state.settings.enabled"
+                                v-else-if="state.settings.enabled"
                                 class="relative mx-1 flex min-w-0 flex-1 items-center gap-0.5 rounded text-xs text-zinc-500 focus-within:ring-2 focus-within:ring-mare-500 max-[455px]:order-last max-[455px]:mx-0 max-[455px]:basis-full"
                                 :title="scopeLabel"
                             >
                                 <span class="truncate">{{ scopeLabel }}</span>
                                 <Icon name="chevron-down" size="sm" />
-                                <span class="ms-1 shrink-0 text-[11px] text-zinc-500"
+                                <span v-if="!canMatch" class="ms-1 shrink-0 text-[11px] text-zinc-500"
                                     >· {{ tr('Sola lettura', 'Read only') }}</span
                                 >
                                 <select
@@ -412,7 +539,7 @@ function showResults(url: string) {
                             <span v-else class="grow"></span>
                             <RemoButton icon="center" :label="tr('Ricentra', 'Centre')" @click="center" />
                             <RemoButton
-                                v-if="state.settings.enabled"
+                                v-if="state.settings.enabled && !review"
                                 icon="history"
                                 :label="tr('Conversazioni', 'Conversations')"
                                 :aria-pressed="historyOpen"
@@ -423,14 +550,14 @@ function showResults(url: string) {
                                 "
                             />
                             <RemoButton
-                                v-if="state.settings.enabled"
+                                v-if="state.settings.enabled && !review"
                                 icon="plus"
                                 :label="tr('Nuova conversazione', 'New conversation')"
                                 :disabled="busy"
                                 @click="switchThread('')"
                             />
                             <RemoButton
-                                v-if="page.props.admin?.owner && state.settings.enabled"
+                                v-if="page.props.admin?.owner && state.settings.enabled && !review"
                                 icon="settings"
                                 :label="tr('Impostazioni', 'Settings')"
                                 :aria-pressed="settingsOpen"
@@ -449,8 +576,19 @@ function showResults(url: string) {
                             <RemoButton icon="close" :label="tr('Chiudi', 'Close')" @click="change('closed')" />
                         </div>
                         <div class="min-h-0 overflow-y-auto overscroll-contain">
+                            <RemoCategoryReview
+                                v-if="review"
+                                :key="review.token"
+                                v-model="review"
+                                :busy="busy"
+                                :failed="!!error"
+                                @cancel="discardReview"
+                                @apply="commitCategories"
+                                @retry="previewCategories(batch?.after ?? 0)"
+                                @next="previewCategories(review.next)"
+                            />
                             <section
-                                v-if="page.props.admin?.owner && (settingsOpen || !state.settings.enabled)"
+                                v-else-if="page.props.admin?.owner && (settingsOpen || !state.settings.enabled)"
                                 class="grid gap-3 bg-zinc-50 p-4"
                             >
                                 <label class="flex items-center gap-2"
@@ -539,12 +677,69 @@ function showResults(url: string) {
                                             {{ tr('Mostra ordini', 'Show orders') }} →
                                         </button>
                                     </article>
+                                    <div v-if="canMatch && receipt" class="flex flex-wrap items-center gap-2 text-xs">
+                                        <template v-if="receipt.undo">
+                                            <button
+                                                v-if="!confirmUndo"
+                                                type="button"
+                                                class="font-semibold text-mare-800 underline"
+                                                :disabled="busy"
+                                                @click="
+                                                    confirmUndo = true;
+                                                    scrollChat();
+                                                "
+                                            >
+                                                {{
+                                                    tr('Annulla ultimo abbinamento · :n', 'Undo latest match · :n', {
+                                                        n: receipt.count,
+                                                    })
+                                                }}
+                                            </button>
+                                            <template v-else>
+                                                <button
+                                                    type="button"
+                                                    class="rounded-lg bg-red-700 px-3 py-2 font-semibold text-white"
+                                                    :disabled="busy"
+                                                    @click="commitCategories()"
+                                                >
+                                                    {{ tr('Conferma annullamento', 'Confirm undo') }} ·
+                                                    {{ receipt.count }}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    class="p-2"
+                                                    :disabled="busy"
+                                                    @click="confirmUndo = false"
+                                                >
+                                                    {{ tr('Indietro', 'Back') }}
+                                                </button>
+                                            </template>
+                                        </template>
+                                        <button
+                                            v-if="nextBatch"
+                                            type="button"
+                                            class="font-semibold text-mare-800 underline"
+                                            :disabled="busy"
+                                            @click="previewCategories(nextBatch)"
+                                        >
+                                            {{ tr('Lotto successivo', 'Next batch') }}
+                                        </button>
+                                    </div>
                                     <div v-if="busy" role="status" class="rounded-xl bg-zinc-50 p-3">
                                         {{ working
                                         }}<progress class="mt-1.5 block h-1 w-full accent-mare-600"></progress>
                                     </div>
                                 </div>
                                 <div class="tips flex flex-wrap gap-1.5 px-0.5 pt-1.5 pb-2.5">
+                                    <button
+                                        v-if="canMatch && !orders"
+                                        type="button"
+                                        :disabled="busy"
+                                        class="inline-flex items-center gap-1 rounded-full border border-mare-600/30 bg-mare-500/10 px-2 py-1.5 text-xs font-semibold text-mare-800 disabled:opacity-50"
+                                        @click="beginMatching(tr('Abbina categorie', 'Match categories'))"
+                                    >
+                                        <Icon name="layers" size="sm" />{{ tr('Abbina categorie', 'Match categories') }}
+                                    </button>
                                     <button
                                         v-for="tip in suggestions"
                                         :key="tip.label"
@@ -561,7 +756,7 @@ function showResults(url: string) {
                         </div>
                     </template>
                     <form
-                        v-if="state.settings.enabled"
+                        v-if="state.settings.enabled && !review"
                         class="flex items-center gap-1.5"
                         :class="conversation && 'border-t border-zinc-200 pt-2'"
                         @submit.prevent="send(text)"

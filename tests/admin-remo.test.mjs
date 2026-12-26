@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { panelPosition, productContext, productList, productParams } from '../resources/js/types/adminRemo.ts';
+import {
+    prepareReview,
+    approvedMatches,
+    categoryIntent,
+    panelPosition,
+    productContext,
+    productList,
+    productParams,
+} from '../resources/js/types/adminRemo.ts';
 
 test('Remo keeps the original query when Inertia changes page or clears selection', () => {
     const url = productList + '?status=draft&page=4&q=penna+blu';
@@ -32,4 +40,40 @@ test('Remo centres on the available workspace and keeps dragged windows inside a
         left: 160,
         bottom: 8,
     });
+});
+
+test('Remo distinguishes matching requests from catalogue searches', () => {
+    for (const q of [
+        'Fammi l’abbinamento di tutti i prodotti non assegnati alle categorie corrette',
+        'assegna le categorie',
+        'Abbina categorie',
+        'Categorizza la selezione',
+        'associa i prodotti alle categorie',
+    ])
+        assert.ok(categoryIntent(q), q);
+    for (const q of [
+        'Trova articoli senza categoria',
+        'Elenca i prodotti associati alla categoria Borse',
+        'prodotti non abbinati alle categorie',
+        'Assegna il codice stampa',
+    ])
+        assert.equal(categoryIntent(q), false, q);
+});
+
+test('Remo requires a deliberate choice for unresolved rows and respects exclusions', () => {
+    const review = prepareReview({
+        token: 'abc',
+        leaves: [{ id: 2, path: 'Polo' }],
+        next: 0,
+        rows: [
+            { id: 3, name: 'Polo', model: 'P', categories: [2], reason: '' },
+            { id: 7, name: 'Incerto', model: 'U', categories: null, reason: '' },
+        ],
+    });
+    assert.deepEqual(approvedMatches(review), [{ product: 3, override: 0 }]);
+    review.rows[0].selected = false;
+    review.rows[1].selected = true;
+    assert.deepEqual(approvedMatches(review), []);
+    review.rows[1].override = 2;
+    assert.deepEqual(approvedMatches(review), [{ product: 7, override: 2 }]);
 });

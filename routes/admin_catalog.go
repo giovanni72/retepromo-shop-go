@@ -27,11 +27,17 @@ import (
 	"app/handlers/admin/productvariants"
 	"app/handlers/admin/taxes"
 	"app/support/adminaccess"
+	"app/support/catalog"
 )
 
 func adminCatalog(route *routing.Router) {
 	route.Prefix("/remo").Middleware(adminaccess.RequireAny(adminaccess.ProductsRead), web.MiddlewareFunc(products.RequireRemo)).Group(func(route *routing.Router) {
 		route.Get("/messages", products.Remo{}.Index)
+		route.Prefix("/category-matches").Middleware(adminaccess.RequireAny(adminaccess.ProductsBulk), middleware.ThrottlePerMinute(20).WithBucket("remo-category-matches")).Group(func(route *routing.Router) {
+			route.Post("/", products.CategoryMatches{}.Store).Limits(web.Limits{Body: 4096})
+			route.Put("/", products.CategoryMatches{}.Update).Limits(web.Limits{Body: 65536, Fields: 4*catalog.ProductBatchLimit + 10})
+			route.Delete("/", products.CategoryMatches{}.Destroy).Limits(web.Limits{Body: 512})
+		})
 		route.Get("/orders", products.RemoOrders{}.Index).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead), middleware.ThrottlePerMinute(30).WithBucket("remo-orders"))
 		route.Post("/interpret", products.Interpretation{}.Store).Middleware(middleware.ThrottlePerMinute(15).WithBucket("remo-interpret")).Limits(web.Limits{Body: 2048})
 		route.Post("/messages", products.Remo{}.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("remo-messages")).Limits(web.Limits{Body: 8192})

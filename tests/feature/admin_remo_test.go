@@ -31,6 +31,9 @@ func TestAdminRemoReadOnlyScopeAndPermissions(t *testing.T) {
 	}))
 	other := admin.NewBrowser().ActingAs(&reader)
 	other.Get("/admin/remo/orders").AssertForbidden()
+	other.PostJSON("/admin/remo/category-matches", map[string]any{"question": "Abbina categorie"}).AssertForbidden()
+	other.PutJSON("/admin/remo/category-matches", map[string]any{}).AssertForbidden()
+	other.DeleteJSON("/admin/remo/category-matches", map[string]any{}).AssertForbidden()
 	for _, key := range []string{"penna", "penna-blu"} {
 		item := catalogProductData(key, key)
 		item["price"] = "1,20"
@@ -95,4 +98,124 @@ func TestAdminRemoAnalysisRespectsSelectionAndOrderQueues(t *testing.T) {
 	}
 	admin.Get("/admin/remo/orders?work=shipment").AssertOK().AssertJSONPath("0.cents", "1200").AssertJSONPath("1.currency", "USD")
 	admin.Get("/admin/remo/orders?work=unknown").AssertUnprocessable()
+}
+
+func TestAdminRemoCategoryReviewApprovalAndUndo(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	services.From(admin.Context()).AISearch = true
+	const endpoint = "/admin/remo/category-matches"
+	const refs = "/admin/catalog/references/categories"
+	const links = "catalog_product_categories"
+	admin.PostJSON(refs, map[string]any{"name": "Borracce"}).AssertRedirect("/admin/catalog/references")
+	cat := catalogID(t, admin, "catalog_categories", "slug", "borracce")
+	other := admin.NewBrowser().ActingAs(&owner)
+	var ids []int64
+	for _, slug := range []string{"borraccia", "altro", "esistente"} {
+		item := catalogProductData(slug, slug)
+		if slug == "esistente" {
+			item["category_ids"] = []int64{cat}
+		}
+		admin.WithoutRedirects().PostJSON(productsPath, item).AssertStatus(302)
+		ids = append(ids, catalogID(t, admin, "catalog_products", "slug", slug))
+	}
+	input := map[string]any{"question": "Abbina le categorie"}
+	type result struct {
+		Token string `json:"token"`
+		Undo  string `json:"undo"`
+	}
+	preview := admin.PostJSON(endpoint, input).AssertOK().AssertJSONCount("rows", 2).AssertJSONPath("rows.0.id", ids[0]).AssertJSONPath("rows.0.categories.0", cat).JSON[result]()
+	if preview.Token == "" {
+		t.Fatal("missing review token")
+	}
+	admin.AssertDatabaseMissing(links, db.Values{"product_id": ids[0]})
+	admin.PostJSON(fmt.Sprintf("%s?selection=%d", endpoint, ids[2]), input).AssertOK().AssertJSONCount("rows", 0)
+	selected := []map[string]any{{"product": ids[0]}, {"product": ids[1], "override": cat}}
+	approval := map[string]any{"token": preview.Token, "selected": selected}
+	admin.PutJSON(endpoint, approval).AssertUnprocessable()
+	approval["confirm"] = true
+	other.PutJSON(endpoint, approval).AssertStatus(409)
+	done := admin.PutJSON(endpoint, approval).AssertOK().AssertJSONPath("count", 2).JSON[result]()
+	if done.Undo == "" {
+		t.Fatal("missing undo receipt")
+	}
+	for _, id := range ids[:2] {
+		admin.AssertDatabaseHas(links, db.Values{"product_id": id, "category_id": cat})
+		admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "revision": 1})
+	}
+	admin.PutJSON(endpoint, approval).AssertStatus(409)
+	revert := map[string]any{"token": done.Undo, "confirm": true}
+	admin.DeleteJSON(endpoint, revert).AssertOK().AssertJSONPath("count", 2)
+	admin.DeleteJSON(endpoint, revert).AssertStatus(409)
+	for _, id := range ids[:2] {
+		admin.AssertDatabaseMissing(links, db.Values{"product_id": id})
+		admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "revision": 2})
+	}
+	admin.AssertDatabaseHas(links, db.Values{"product_id": ids[2], "category_id": cat})
+	admin.Get("/admin/remo/messages").AssertJSONCount("messages", 2)
+	approval["token"] = admin.PostJSON(endpoint, input).AssertOK().JSON[result]().Token
+	admin.From(productsPath).PutJSON(productsPath+"/bulk", map[string]any{"products": []map[string]any{{"id": ids[1], "revision": 2}}, "category_ids": []int64{cat}, "confirm": true}).AssertRedirect(productsPath)
+	admin.PutJSON(endpoint, approval).AssertStatus(409)
+	admin.AssertDatabaseMissing(links, db.Values{"product_id": ids[0]})
+	admin.AssertDatabaseHas("catalog_products", db.Values{"id": ids[0], "revision": 2})
+	approval["token"] = admin.PostJSON(endpoint, input).AssertOK().JSON[result]().Token
+	approval["selected"] = selected[:1]
+	admin.PutJSON(fmt.Sprintf("%s/%d", refs, cat), map[string]any{"name": "Accessori", "active": true}).AssertRedirect("/admin/catalog/references")
+	admin.PutJSON(endpoint, approval).AssertStatus(409)
+	admin.AssertDatabaseMissing(links, db.Values{"product_id": ids[0]})
+	approval["token"] = admin.PostJSON(endpoint, input).AssertOK().JSON[result]().Token
+	admin.PutJSON(endpoint, approval).AssertUnprocessable()
+	admin.PutJSON("/admin/remo/settings", map[string]any{"enabled": false}).AssertOK()
+	admin.PostJSON(endpoint, input).AssertForbidden()
+}
+
+func TestAdminRemoCategoryBatchesRespectTreeAndConcurrentChanges(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	ctx := admin.Context()
+	services.From(ctx).AISearch = true
+	const endpoint = "/admin/remo/category-matches"
+	const refs = "/admin/catalog/references/categories"
+	admin.PostJSON(refs, map[string]any{"name": "Scrittura"}).AssertRedirect("/admin/catalog/references")
+	root := catalogID(t, admin, "catalog_categories", "slug", "scrittura")
+	admin.PostJSON(refs, map[string]any{"name": "Penne", "parent_id": root}).AssertRedirect("/admin/catalog/references")
+	leaf := catalogID(t, admin, "catalog_categories", "slug", "penne")
+	tax := catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT")
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_products(name,model,slug,tax_class_id,price_cents,stock,status,created_at,updated_at)
+ SELECT 'Penna blu','TEST-'||n,'prova-'||n,?,100,1,'published',now(),now() FROM generate_series(1,501) n`, tax); err != nil {
+		t.Fatal(err)
+	}
+	type preview struct {
+		Token string `json:"token"`
+		Next  int64  `json:"next"`
+		Rows  []struct {
+			ID int64 `json:"id"`
+		} `json:"rows"`
+	}
+	input := map[string]any{"question": "Abbina categorie"}
+	first := admin.PostJSON(endpoint, input).AssertOK().AssertJSONCount("rows", 500).AssertJSONCount("leaves", 1).AssertJSONPath("leaves.0.id", leaf).JSON[preview]()
+	if len(first.Rows) != 500 || first.Next != first.Rows[499].ID {
+		t.Fatal("wrong cursor")
+	}
+	last := admin.PostJSON(endpoint, map[string]any{"question": "Abbina categorie", "after": first.Next}).AssertOK().AssertJSONCount("rows", 1).JSON[preview]()
+	if len(last.Rows) != 1 || last.Next != 0 || last.Rows[0].ID <= first.Next {
+		t.Fatal("overlapping batches")
+	}
+	admin.PutJSON(endpoint, map[string]any{"token": last.Token, "confirm": true, "selected": []map[string]any{{"product": last.Rows[0].ID, "override": root}}}).AssertUnprocessable()
+	var selected []map[string]any
+	for _, row := range first.Rows {
+		selected = append(selected, map[string]any{"product": row.ID, "override": 0})
+	}
+	receipt := admin.PutJSON(endpoint, map[string]any{"token": first.Token, "confirm": true, "selected": selected}).AssertOK().AssertJSONPath("count", 500).JSON[struct {
+		Undo string `json:"undo"`
+	}]()
+	admin.AssertDatabaseMissing("catalog_product_categories", db.Values{"product_id": last.Rows[0].ID})
+	if _, err := db.Table("catalog_products").WhereEq("id", first.Next).Update(ctx, db.Values{"revision": 2}); err != nil {
+		t.Fatal(err)
+	}
+	admin.DeleteJSON(endpoint, map[string]any{"token": receipt.Undo, "confirm": true}).AssertStatus(409)
+	admin.AssertDatabaseHas("catalog_product_categories", db.Values{"product_id": first.Rows[0].ID, "category_id": leaf})
+	admin.PutJSON(fmt.Sprintf("%s/%d", refs, root), map[string]any{"name": "Scrittura", "active": false}).AssertRedirect("/admin/catalog/references")
+	admin.PostJSON(endpoint, input).AssertOK().AssertJSONCount("rows", 1).AssertJSONPath("token", "")
 }

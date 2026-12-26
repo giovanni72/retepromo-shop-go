@@ -32,3 +32,38 @@ export function panelPosition(area: Size, panel: Size, anchor?: Point) {
         bottom: Math.max(edge, Math.min(bottom, area.height - panel.height - edge)),
     };
 }
+
+export function categoryIntent(question: string) {
+    const text = question
+        .toLowerCase()
+        .replace(/[^\p{L}\d]+/gu, ' ')
+        .trim();
+    return (
+        (/\b(categori[ae]|categor(?:y|ies))\b/.test(text) &&
+            /\b(abbin(?:a|ami|are|amento|amenti)|assegn(?:a|ami|are|azione)|associa(?:mi|re|zione)?|classifica(?:mi|re|zione)?|attribuisci|collega|suggerisci|proponi|assign|match|suggest)\b/.test(
+                text,
+            )) ||
+        /\b(categorizza|categorizzare|categorizzazione|categorize|categorise)\b/.test(text)
+    );
+}
+
+export type CategoryProposal = { id: number; name: string; model: string; categories: number[] | null; reason: string };
+export type CategoryPreview = {
+    token: string;
+    next: number;
+    rows: CategoryProposal[];
+    leaves: { id: number; path: string }[] | null;
+};
+export type CategoryDecision = { product: number; override: number };
+export function prepareReview(preview: CategoryPreview) {
+    return {
+        ...preview,
+        rows: preview.rows.map((row) => ({ ...row, selected: !!row.categories?.length, override: 0 })),
+    };
+}
+export type CategoryReview = ReturnType<typeof prepareReview>;
+export function approvedMatches(review: CategoryReview) {
+    return review.rows
+        .filter((row) => row.selected && (row.override || row.categories?.length))
+        .map((row) => ({ product: row.id, override: row.override }));
+}

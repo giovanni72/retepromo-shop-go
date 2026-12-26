@@ -701,6 +701,7 @@
     "resources/js/components/media/MediaBrowser.vue"
   ],
   "All items": [
+    "resources/js/components/admin/RemoCategoryReview.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/Taxonomy.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
@@ -1101,7 +1102,9 @@
   ],
   "Back": [
     "modules/product-configurator/ui/ProductConfigurator.vue",
-    "resources/js/components/PageHeader.vue"
+    "resources/js/components/PageHeader.vue",
+    "resources/js/components/admin/AdminRemo.vue",
+    "resources/js/components/admin/RemoCategoryReview.vue"
   ],
   "Back to": [
     "modules/product-configurator/ui/ProductCustomizations.vue"
@@ -1983,6 +1986,7 @@
     "modules/product-configurator/ui/PrintDirectory.vue",
     "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/admin/PaymentConnections.vue",
+    "resources/js/components/admin/RemoCategoryReview.vue",
     "resources/js/components/admin/RemoteShop.vue",
     "resources/js/components/admin/RichEditor.vue",
     "resources/js/components/admin/ShopDatabaseHistory.vue",
@@ -5458,6 +5462,7 @@
     "resources/js/components/admin/RemoteShopDetail.vue"
   ],
   "Manual": [
+    "resources/js/components/admin/RemoCategoryReview.vue",
     "resources/js/pages/Admin/Customers/GroupEditor.vue",
     "resources/js/pages/Admin/Customers/Groups.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue"
@@ -5767,6 +5772,7 @@
     "resources/js/components/admin/SMTPTransport.vue"
   ],
   "Name or code": [
+    "resources/js/components/admin/RemoCategoryReview.vue",
     "resources/js/pages/Admin/Plans.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
@@ -7288,6 +7294,7 @@
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "Preview": [
+    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/orders/CustomerProof.vue",
     "resources/js/pages/Admin/Catalog/Colors.vue",
     "resources/js/pages/Admin/Content/Popups.vue",
@@ -11597,6 +11604,7 @@
     "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/admin/NetworkBackup.vue",
     "resources/js/components/admin/NodeArchives.vue",
+    "resources/js/components/admin/RemoCategoryReview.vue",
     "resources/js/components/admin/ShopManagement.vue",
     "resources/js/components/media/MediaBrowser.vue"
   ],
@@ -12368,6 +12376,7 @@
     "handlers/admin/catalogreferences/directory.go",
     "handlers/admin/catalogreferences/menu.go",
     "handlers/admin/productbatches/preview.go",
+    "handlers/admin/products/category_matches.go",
     "handlers/admin/translations/entries.go",
     "handlers/shop/products/ai_search.go",
     "handlers/shop/products/index.go",
@@ -12547,6 +12556,7 @@
     "resources/js/components/ModuleMount.vue",
     "resources/js/components/admin/FirstStepGuide.vue",
     "resources/js/components/admin/PaymentConnections.vue",
+    "resources/js/components/admin/RemoCategoryReview.vue",
     "resources/js/components/admin/RemoteShopDetail.vue",
     "resources/js/components/admin/ShopDatabaseHistory.vue",
     "resources/js/components/admin/ShopInvitations.vue",
@@ -12802,7 +12812,8 @@
     "resources/js/pages/Admin/Dashboard.vue"
   ],
   "pc": [
-    "resources/js/components/cart/MiniCart.vue"
+    "resources/js/components/cart/MiniCart.vue",
+    "support/catalog/category_match.go"
   ],
   "pcs": [
     "modules/product-configurator/ui/Examples.vue",
@@ -12875,6 +12886,7 @@
     "handlers/admin/customizations/products.go",
     "handlers/admin/dashboard/first_steps.go",
     "handlers/admin/productattributes/productattributes.go",
+    "handlers/admin/products/category_matches.go",
     "handlers/admin/products/products.go",
     "handlers/admin/productvariants/editor.go",
     "handlers/admin/productvariants/list.go",
@@ -12907,6 +12919,7 @@
     "handlers/shop/discovery/discovery.go",
     "handlers/shop/products/index.go",
     "handlers/shop/products/products.go",
+    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/composables/translator.ts",
     "resources/js/pages/Admin/Access/Roles.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",

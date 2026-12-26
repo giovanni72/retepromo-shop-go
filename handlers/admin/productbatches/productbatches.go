@@ -163,28 +163,8 @@ func applyBulkChange(ctx context.Context, form bulkForm, row models.CatalogProdu
 		return err
 	}
 	ids = catalog.CategorySet(append(ids, form.CategoryIDs...), nil)
-	validationForm := catalog.ProductFields{CategoryIDs: ids, BrandID: row.BrandID, TaxClassID: row.TaxClassID}
-	if err := catalog.ValidateProductReferences(ctx, &validationForm, status == models.CatalogPublished); err != nil {
-		var invalid *web.InputError
-		if errors.As(err, &invalid) && len(invalid.Fields) > 0 && len(invalid.Fields[0].Messages) > 0 {
-			return catalog.Invalid("action", row.Model+" · "+invalid.Fields[0].Messages[0])
-		}
+	if err := catalog.ValidateBatchProduct(ctx, row, status, ids); err != nil {
 		return err
-	}
-	if status == models.CatalogPublished {
-		configured, err := db.Table("catalog_product_options").WhereEq("product_id", row.ID).Exists(ctx)
-		if err != nil {
-			return err
-		}
-		if configured {
-			if err := catalog.ValidatePublicationVariants(ctx, row.ID); err != nil {
-				var invalid *web.InputError
-				if errors.As(err, &invalid) {
-					return catalog.Invalid("action", row.Model+" · "+lang.Get(ctx, "At least one active variant is required."))
-				}
-				return err
-			}
-		}
 	}
 	if _, err := products.WhereEq("id", row.ID).Update(ctx, db.Values{"status": status, "revision": row.Revision + 1, "updated_at": date.Now(ctx)}); err != nil {
 		return err

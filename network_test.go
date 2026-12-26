@@ -531,6 +531,34 @@ func TestShopNetwork(t *testing.T) {
 			}
 			request(host, "/admin/remo/orders?work=shipment", nil, 200)
 			t.Log("Analisi Remo", host, answer)
+			const matchPath = "/admin/remo/category-matches"
+			request(host, "/admin/catalog/references/categories", map[string]any{"name": "Taccuini aziendali", "slug": "taccuini-remo"}, 302)
+			request(host, "/admin/catalog/products", map[string]any{"name": "Taccuini aziendali A5", "slug": "taccuini-remo", "model": "TEST-REMO", "price": "1,00", "stock": 1, "status": "draft", "minimum_quantity": 1, "packs": 1}, 302)
+			var review struct {
+				Token string
+				Rows  []struct {
+					ID         int64
+					Categories []int64
+				}
+			}
+			check(json.Unmarshal([]byte(request(host, matchPath+"?model=TEST-REMO", map[string]any{"question": "Abbina categorie"}, 200)), &review))
+			if len(review.Rows) != 1 || len(review.Rows[0].Categories) != 1 || review.Token == "" {
+				t.Fatal("missing local category proposal", host)
+			}
+			body := map[string]any{"token": review.Token, "confirm": true, "selected": []map[string]any{{"product": review.Rows[0].ID}}}
+			if host == store.Domain {
+				perform("PUT", "central.test", matchPath, body, 409)
+			}
+			var receipt struct {
+				Undo  string
+				Count int
+			}
+			check(json.Unmarshal([]byte(perform("PUT", host, matchPath, body, 200)), &receipt))
+			if receipt.Count != 1 || receipt.Undo == "" {
+				t.Fatal("missing local approval", host)
+			}
+			perform("DELETE", host, matchPath, map[string]any{"token": receipt.Undo, "confirm": true}, 200)
+			t.Log("Remo abbinamento e annullamento", host)
 		}
 		result = request(store.Domain, "/ai-search", map[string]any{"q": "Cerco borse Alba disponibili subito", "locale": "it"}, 200)
 		if !strings.Contains(result, `"category":"borse"`) || !strings.Contains(result, `"brand":"alba"`) {

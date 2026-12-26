@@ -134,7 +134,10 @@ func (Remo) Store(r *web.Request) *web.Response {
 	m := message{Thread: in.Thread, Question: in.Question}
 	switch in.Plan.Tool {
 	case "help":
-		m.Answer = "Posso cercare e contare prodotti per nome, codice, marca, categoria, stato, prezzo e scorte. Posso anche trovare schede incomplete. Non modifico il catalogo."
+		m.Answer = "Posso cercare e contare prodotti per nome, codice, marca, categoria, stato, prezzo e scorte. Posso anche trovare schede incomplete."
+		if adminaccess.Current(r).Has(adminaccess.ProductsBulk) {
+			m.Answer += " Con «Abbina categorie» preparo le proposte per le schede senza categoria. Le applico solo dopo la tua conferma."
+		}
 	case "search_products", "analyze_products":
 		f, err := r.Query[filters]()
 		if err != nil {

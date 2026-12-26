@@ -203,6 +203,33 @@ func (f *ProductFields) ValidateImages(ctx context.Context, existing models.Cata
 	return images, media.CheckReferences(ctx, images)
 }
 
+func ValidateBatchProduct(ctx context.Context, row models.CatalogProduct, status string, ids []int64) error {
+	validationForm := ProductFields{CategoryIDs: ids, BrandID: row.BrandID, TaxClassID: row.TaxClassID}
+	if err := ValidateProductReferences(ctx, &validationForm, status == models.CatalogPublished); err != nil {
+		var invalid *web.InputError
+		if errors.As(err, &invalid) && len(invalid.Fields) > 0 && len(invalid.Fields[0].Messages) > 0 {
+			return Invalid("action", row.Model+" · "+invalid.Fields[0].Messages[0])
+		}
+		return err
+	}
+	if status == models.CatalogPublished {
+		configured, err := db.Table("catalog_product_options").WhereEq("product_id", row.ID).Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if configured {
+			if err := ValidatePublicationVariants(ctx, row.ID); err != nil {
+				var invalid *web.InputError
+				if errors.As(err, &invalid) {
+					return Invalid("action", row.Model+" · "+lang.Get(ctx, "At least one active variant is required."))
+				}
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func ValidateProductReferences(ctx context.Context, f *ProductFields, published bool) error {
 	if err := ValidateCategories(ctx, f.CategoryIDs, published); err != nil {
 		return err
