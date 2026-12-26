@@ -116,7 +116,7 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, target s
 		w.WriteHeader(405)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 52*time.Second)
 	defer cancel()
 	var vocab struct {
 		Input              shopmodules.SearchInput

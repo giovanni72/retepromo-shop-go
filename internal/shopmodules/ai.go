@@ -99,21 +99,22 @@ func ServeAI(ctx context.Context, socket, token string, d Descriptor, generate f
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { json.NewEncoder(w).Encode(d) })
-	busy := make(chan struct{}, 1)
+	queue := newInferenceQueue()
 	mux.HandleFunc("POST /generate", func(w http.ResponseWriter, r *http.Request) {
 		var in AIInput
 		if decodeJSON(r.Body, 16<<10, &in) != nil || !ValidScope(in.Scope) || !in.Valid() {
 			w.WriteHeader(400)
 			return
 		}
-		select {
-		case busy <- struct{}{}:
-			defer func() { <-busy }()
-		default:
+		ctx, cancel := context.WithTimeout(r.Context(), 51*time.Second)
+		defer cancel()
+		release, ok := queue.acquire(ctx, in)
+		if !ok {
 			w.WriteHeader(429)
 			return
 		}
-		out, err := generate(r.Context(), in)
+		defer release()
+		out, err := generate(ctx, in)
 		if err != nil {
 			w.WriteHeader(503)
 			return

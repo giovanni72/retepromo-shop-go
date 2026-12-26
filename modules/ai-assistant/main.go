@@ -111,7 +111,7 @@ func generate(ctx context.Context, in shopmodules.AIInput) (shopmodules.AIOutput
 		if in.Search.Chat != "" {
 			prompt = searchPrompt + commercialPrompt
 		}
-		res, err := ai.Structured[shopmodules.SearchFilters](string(data)).Instructions(prompt).Provider(ai.OpenAICompatible(url, key).WithModel(ai.ModelID(in.Model))).Temperature(0).MaxOutputTokens(384).Timeout(10 * time.Second).Run(ctx)
+		res, err := ai.Structured[shopmodules.SearchFilters](string(data)).Instructions(prompt).Provider(ai.OpenAICompatible(url, key).WithModel(ai.ModelID(in.Model))).Temperature(0).MaxOutputTokens(384).Timeout(time.Duration(in.Policy.Defaults().Timeout) * time.Second).Run(ctx)
 		if err != nil || !in.Search.Accepts(res.Output) {
 			return shopmodules.AIOutput{}, shopmodules.ErrAI
 		}
@@ -125,7 +125,7 @@ func generate(ctx context.Context, in shopmodules.AIInput) (shopmodules.AIOutput
 	if input == "" {
 		input = "Verifica collegamento"
 	}
-	res, err := ai.Prompt(input).Instructions(prompt).Provider(ai.OpenAICompatible(url, key).WithModel(ai.ModelID(in.Model))).Temperature(0).MaxOutputTokens(512).Timeout(48 * time.Second).Run(ctx)
+	res, err := ai.Prompt(input).Instructions(prompt).Provider(ai.OpenAICompatible(url, key).WithModel(ai.ModelID(in.Model))).Temperature(0).MaxOutputTokens(512).Timeout(42 * time.Second).Run(ctx)
 	if err != nil {
 		return shopmodules.AIOutput{}, shopmodules.ErrAI
 	}
