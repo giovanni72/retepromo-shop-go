@@ -1,4 +1,7 @@
 {
+    "Excluded from batch": "Exclus du lot",
+    "No unique brand found. Check the name or select the brand in the product filters.": "Aucune marque unique trouvée. Vérifiez le nom ou sélectionnez la marque dans les filtres produits.",
+    "Why are they uncategorised?": "Pourquoi sont-ils sans catégorie ?",
     "Selected outside the current filter · :n": "Sélectionnés hors du filtre actuel · :n",
     "Choose a model in Remo settings.": "Choisissez un modèle dans les paramètres de Remo.",
     "Update the AI module to version 1.5.0 or later.": "Mettez à jour le module IA vers la version 1.5.0 ou ultérieure.",

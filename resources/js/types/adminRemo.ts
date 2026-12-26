@@ -33,11 +33,24 @@ export function panelPosition(area: Size, panel: Size, anchor?: Point) {
     };
 }
 
+export function categorySelection(ids: string) {
+    if (!/^[1-9]\d*(?:,[1-9]\d*){0,499}$/.test(ids)) return '';
+    return new URLSearchParams({ selection: ids, missing_category: 'true' }).toString();
+}
+
+export function conversationScope(message?: { filters: string; remaining?: string }) {
+    const ids = message?.remaining;
+    if (!ids) return message?.filters;
+    const query = categorySelection(ids);
+    return query ? productList + '?' + query : undefined;
+}
+
 export function categoryIntent(question: string) {
     const text = question
         .toLowerCase()
         .replace(/[^\p{L}\d]+/gu, ' ')
         .trim();
+    if (/(?:perch[éeè]|come mai|per quale motivo|spieg[a-z]*|motivi?|ragion[ei]|why)\s/u.test(text)) return false;
     return (
         (/\b(categori[ae]|categor(?:y|ies))\b/.test(text) &&
             /\b(abbin(?:a|ami|are|amento|amenti)|assegn(?:a|ami|are|azione)|associa(?:mi|re|zione)?|classifica(?:mi|re|zione)?|attribuisci|collega|suggerisci|proponi|assign|match|suggest)\b/.test(

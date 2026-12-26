@@ -1,4 +1,7 @@
 {
+    "Excluded from batch": "Vom Stapel ausgeschlossen",
+    "No unique brand found. Check the name or select the brand in the product filters.": "Keine eindeutige Marke gefunden. Prüfen Sie den Namen oder wählen Sie die Marke in den Produktfiltern.",
+    "Why are they uncategorised?": "Warum sind sie ohne Kategorie?",
     "Selected outside the current filter · :n": "Außerhalb des aktuellen Filters ausgewählt · :n",
     "Choose a model in Remo settings.": "Wählen Sie ein Modell in den Remo-Einstellungen aus.",
     "Update the AI module to version 1.5.0 or later.": "Aktualisiere das KI-Modul auf Version 1.5.0 oder neuer.",

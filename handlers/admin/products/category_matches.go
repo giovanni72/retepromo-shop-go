@@ -52,10 +52,11 @@ type categoryReview struct {
 }
 
 type categoryBatch struct {
-	Products []categoryProposal
-	Leaves   []catalog.CategoryLeaf
-	Thread   string
-	Question string
+	Remaining string
+	Products  []categoryProposal
+	Leaves    []catalog.CategoryLeaf
+	Thread    string
+	Question  string
 }
 
 const reviewLifetime = 30 * time.Minute
@@ -112,35 +113,44 @@ func (CategoryMatches) Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	rows, err := categorySources(r, query.WhereGt("p.id", input.After).OrderBy("p.id").Limit(catalog.ProductBatchLimit+1))
+	review, next, err := categoryReviewRows(r, query, input.After, leaves)
 	if err != nil {
 		return web.Fail(err)
 	}
-	var next int64
-	if len(rows) > catalog.ProductBatchLimit {
-		rows = rows[:catalog.ProductBatchLimit]
-		next = rows[len(rows)-1].ID
-	}
 	batch := categoryBatch{Leaves: leaves, Thread: input.Thread, Question: input.Question}
-	matcher := catalog.NewCategoryMatcher(leaves)
-	if err := loadLocalExamples(r, matcher, leaves, rows); err != nil {
-		return web.Fail(err)
-	}
-	review := make([]categoryReview, 0, len(rows))
-	for _, row := range rows {
-		ids, reason := matcher.Match(row.Name, row.details())
-		item := categoryProposal{ID: row.ID, Revision: row.Revision, Categories: ids}
-		batch.Products = append(batch.Products, item)
-		review = append(review, categoryReview{item, row.Name, row.Model, reason})
+	for _, row := range review {
+		batch.Products = append(batch.Products, row.categoryProposal)
 	}
 	token := ""
-	if len(rows) > 0 && len(leaves) > 0 {
+	if len(review) > 0 && len(leaves) > 0 {
 		token = rand.Text()
 		if err := cache.Put(r, reviewKey(r, token, false), batch, reviewLifetime); err != nil {
 			return web.Fail(err)
 		}
 	}
 	return web.JSON(map[string]any{"token": token, "rows": review, "leaves": leaves, "next": next})
+}
+
+func categoryReviewRows(ctx context.Context, query *db.Query, after int64, leaves []catalog.CategoryLeaf) ([]categoryReview, int64, error) {
+	rows, err := categorySources(ctx, query.WhereGt("p.id", after).OrderBy("p.id").Limit(catalog.ProductBatchLimit+1))
+	if err != nil {
+		return nil, 0, err
+	}
+	var next int64
+	if len(rows) > catalog.ProductBatchLimit {
+		rows = rows[:catalog.ProductBatchLimit]
+		next = rows[len(rows)-1].ID
+	}
+	matcher := catalog.NewCategoryMatcher(leaves)
+	if err := loadLocalExamples(ctx, matcher, leaves, rows); err != nil {
+		return nil, 0, err
+	}
+	review := make([]categoryReview, 0, len(rows))
+	for _, row := range rows {
+		ids, reason := matcher.Match(row.Name, row.details())
+		review = append(review, categoryReview{categoryProposal{ID: row.ID, Revision: row.Revision, Categories: ids}, row.Name, row.Model, reason})
+	}
+	return review, next, nil
 }
 
 type categorySource struct {
@@ -265,8 +275,7 @@ func commitReview(r *web.Request, undo bool) *web.Response {
 			return err
 		}
 		reply = batch.result(undo)
-		_, err = db.Exec(ctx, "INSERT INTO admin_remo_messages(user_id,thread,question,answer,filters) VALUES(?,?,?,?,?)", models.CurrentUser(r).ID, reply.Thread, reply.Question, reply.Answer, reply.Filters)
-		return err
+		return reply.save(ctx, models.CurrentUser(r).ID)
 	})
 	if errors.Is(err, errReviewChanged) {
 		return web.Abort(409)
@@ -293,10 +302,12 @@ func (b *categoryBatch) selectRows(requested []categoryChoice) bool {
 		}
 		choices[choice.Product] = choice.Override
 	}
+	var remaining []string
 	selected := make([]categoryProposal, 0, len(requested))
 	for _, proposal := range b.Products {
 		override, ok := choices[proposal.ID]
 		if !ok {
+			remaining = append(remaining, strconv.FormatInt(proposal.ID, 10))
 			continue
 		}
 		if override != 0 {
@@ -310,6 +321,7 @@ func (b *categoryBatch) selectRows(requested []categoryChoice) bool {
 		}
 		selected = append(selected, proposal)
 	}
+	b.Remaining = strings.Join(remaining, ",")
 	b.Products = selected
 	return len(selected) == len(requested)
 }
@@ -367,6 +379,10 @@ func (b categoryBatch) result(undo bool) message {
 	if undo {
 		m.Question = "Annulla abbinamento"
 		m.Answer = fmt.Sprintf("Abbinamento annullato per %d prodotti.", len(ids))
+	}
+	if !undo && b.Remaining != "" {
+		m.Remaining = b.Remaining
+		m.Answer += fmt.Sprintf("\nNon selezionati nel lotto · %d", strings.Count(b.Remaining, ",")+1)
 	}
 	m.Filters = filters{Selection: strings.Join(ids, ",")}.link()
 	return m

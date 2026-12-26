@@ -1,6 +1,7 @@
 package products
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -27,7 +28,7 @@ type RemoSettings struct {
 	Model   string `json:"model"`
 }
 
-var remoTools = []string{"search_products", "analyze_products", "help"}
+var remoTools = []string{"search_products", "analyze_products", "explain_categories", "help"}
 
 func RequireRemo(r *web.Request, next web.Next) *web.Response {
 	svc := services.From(r)
@@ -56,10 +57,17 @@ func (RemoSettings) Update(r *web.Request) *web.Response {
 }
 
 type message struct {
-	Thread   string `json:"thread"`
-	Question string `json:"question"`
-	Answer   string `json:"answer"`
-	Filters  string `json:"filters"`
+	Remaining  string `json:"remaining,omitempty"`
+	AIProducts string `json:"ai_products,omitempty" db:"ai_products"`
+	Thread     string `json:"thread"`
+	Question   string `json:"question"`
+	Answer     string `json:"answer"`
+	Filters    string `json:"filters"`
+}
+
+func (m message) save(ctx context.Context, user int64) error {
+	_, err := db.Exec(ctx, "INSERT INTO admin_remo_messages(user_id,thread,question,answer,filters,remaining,ai_products) VALUES(?,?,?,?,?,?,?)", user, m.Thread, m.Question, m.Answer, m.Filters, m.Remaining, m.AIProducts)
+	return err
 }
 
 func (Remo) Index(r *web.Request) *web.Response {
@@ -69,7 +77,7 @@ func (Remo) Index(r *web.Request) *web.Response {
 	}
 	rows := []message{}
 	if s.Enabled {
-		rows, err = db.Select[message](r, "SELECT thread,question,answer,filters FROM admin_remo_messages WHERE user_id=? ORDER BY id DESC LIMIT 100", models.CurrentUser(r).ID)
+		rows, err = db.Select[message](r, "SELECT thread,question,answer,filters,remaining,ai_products FROM admin_remo_messages WHERE user_id=? ORDER BY id DESC LIMIT 100", models.CurrentUser(r).ID)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -132,16 +140,32 @@ func (Remo) Store(r *web.Request) *web.Response {
 		}
 	}
 	m := message{Thread: in.Thread, Question: in.Question}
+	var correction string
+	if in.Plan.Tool == "help" || in.Plan.Tool == "search_products" || in.Plan.Tool == "explain_categories" {
+		in.Plan = in.Plan.Grounded(in.Question)
+	}
 	switch in.Plan.Tool {
 	case "help":
 		m.Answer = "Posso cercare e contare prodotti per nome, codice, marca, categoria, stato, prezzo e scorte. Posso anche trovare schede incomplete."
 		if adminaccess.Current(r).Has(adminaccess.ProductsBulk) {
 			m.Answer += " Con «Abbina categorie» preparo le proposte per le schede senza categoria. Le applico solo dopo la tua conferma."
 		}
-	case "search_products", "analyze_products":
+	case "search_products", "analyze_products", "explain_categories":
 		f, err := r.Query[filters]()
 		if err != nil {
 			return web.Fail(err)
+		}
+		if in.Plan.Brand != "" {
+			if strings.ContainsRune(in.Plan.Brand, 0) || len([]rune(in.Plan.Brand)) > 120 {
+				return web.Abort(422)
+			}
+			f.BrandID, correction, err = resolveBrand(r, in.Plan.Brand)
+			if errors.Is(err, errFilter) {
+				return web.JSON(map[string]string{"code": "brand_not_unique"}).WithStatus(422)
+			}
+			if err != nil {
+				return web.Fail(err)
+			}
 		}
 		if err = f.applyPlan(r, in.Plan); err != nil {
 			if errors.Is(err, errFilter) {
@@ -151,6 +175,16 @@ func (Remo) Store(r *web.Request) *web.Response {
 		}
 		if !f.parseComparisons() || f.PrintCodeID != 0 && !services.From(r).ConfiguratorReady(r) {
 			return web.Abort(422)
+		}
+		if in.Plan.Tool == "explain_categories" {
+			if !f.filtered() && shopmodules.CategoryFollowUp(in.Question) {
+				m.Answer = "A quali prodotti ti riferisci? Apri la conversazione precedente oppure seleziona gli articoli da verificare."
+				break
+			}
+			if err = m.explainCategories(r, f); err != nil {
+				return web.Fail(err)
+			}
+			break
 		}
 		if in.Plan.Tool == "analyze_products" {
 			if err := m.analyze(r, f); err != nil {
@@ -170,8 +204,10 @@ func (Remo) Store(r *web.Request) *web.Response {
 	default:
 		return web.Abort(422)
 	}
-	_, err = db.Exec(r, "INSERT INTO admin_remo_messages(user_id,thread,question,answer,filters) VALUES(?,?,?,?,?)", user, m.Thread, m.Question, m.Answer, m.Filters)
-	if err != nil {
+	if correction != "" {
+		m.Answer = correction + "\n" + m.Answer
+	}
+	if err = m.save(r, user); err != nil {
 		return web.Fail(err)
 	}
 	return web.JSON(m)
@@ -273,21 +309,15 @@ func (f *filters) applyPlan(r *web.Request, p shopmodules.ProductPlan) error {
 	if p.MissingPrint {
 		f.PrintCodeID = -1
 	}
-	for _, ref := range []struct {
-		name, table string
-		target      *int64
-	}{{p.Brand, "catalog_brands", &f.BrandID}, {p.Category, "catalog_categories", &f.CategoryID}} {
-		if ref.name == "" {
-			continue
-		}
-		ids, err := db.Table(ref.table).WhereRaw("lower(name)=lower(?)", ref.name).Limit(2).Pluck[int64](r, "id")
+	if p.Category != "" {
+		ids, err := db.Table("catalog_categories").WhereRaw("lower(name)=lower(?)", p.Category).Limit(2).Pluck[int64](r, "id")
 		if err != nil {
 			return err
 		}
 		if len(ids) != 1 {
 			return errFilter
 		}
-		*ref.target = ids[0]
+		f.CategoryID = ids[0]
 	}
 	if f.CategoryID > 0 && f.MissingCategory || (f.Status != "" && f.Status != "draft" && f.Status != "published") || (f.Type != "" && f.Type != "simple" && f.Type != "variable") {
 		return errFilter

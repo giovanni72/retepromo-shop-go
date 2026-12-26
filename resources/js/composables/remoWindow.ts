@@ -6,7 +6,7 @@ type Mode = 'closed' | 'bar' | 'talk' | 'expanded' | 'mini';
 export function useRemoWindow() {
     const trigger = useTemplateRef<HTMLButtonElement>('trigger');
     const panel = useTemplateRef<HTMLElement>('panel');
-    const input = useTemplateRef<HTMLInputElement>('input');
+    const input = useTemplateRef<HTMLTextAreaElement>('input');
     const mode = ref<Mode>('closed');
     const conversation = computed(() => mode.value === 'talk' || mode.value === 'expanded');
     let anchor: { x: number; y: number } | undefined;

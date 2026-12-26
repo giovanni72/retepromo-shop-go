@@ -6,6 +6,8 @@ import {
     needsAnalysis,
     approvedMatches,
     categoryIntent,
+    categorySelection,
+    conversationScope,
     panelPosition,
     productContext,
     productList,
@@ -106,4 +108,21 @@ test('Remo accepts local AI proposals only for unresolved items and waits for se
     review.rows[1].override = 3;
     assert.deepEqual(approvedMatches(review)[1], { product: 12, override: 3 });
     assert.equal(attachAnalysis(review, 12, prediction), false);
+});
+
+test('Remo distinguishes requests for explanations from category assignment and keeps only excluded IDs', () => {
+    for (const text of [
+        'Perché non hai potuto assegnare le categorie?',
+        'Come mai alcuni prodotti Russel sono rimasti senza categoria?',
+        'Spiega il mancato abbinamento categorie',
+    ])
+        assert.equal(categoryIntent(text), false);
+    const filters = productList + '?selection=3';
+    assert.equal(conversationScope({ filters }), filters);
+    assert.deepEqual(
+        Object.fromEntries(new URL(conversationScope({ filters, remaining: '7,11' }), 'http://demo.test').searchParams),
+        { selection: '7,11', missing_category: 'true' },
+    );
+    for (const bad of ['', '0', '7&brand_id=1', '3,7,', Array(501).fill(1).join(',')])
+        assert.equal(categorySelection(bad), '');
 });

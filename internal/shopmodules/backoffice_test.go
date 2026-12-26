@@ -16,3 +16,16 @@ func TestAdminProductPlanRespectsExplicitStatus(t *testing.T) {
 		t.Fatal("mixed inference modes")
 	}
 }
+
+func TestCategoryQuestions(t *testing.T) {
+	for _, q := range []string{"Perché questi non li hai abbinati?", "Come mai non hai assegnato questi prodotti alle categorie?", "E gli altri?"} {
+		got := (ProductPlan{Tool: "help", Query: "questi"}).Grounded(q)
+		if got != (ProductPlan{Tool: "explain_categories"}) || !CategoryFollowUp(q) {
+			t.Fatal(q, got)
+		}
+	}
+	got := (ProductPlan{Tool: "search_products", Brand: "Russell", MissingCategory: true, Query: "Russel", PriceOp: "invalid", Type: "t-shirt"}).Grounded("come mai alcuni prodotti russel sono rimasti senza categoria?")
+	if got != (ProductPlan{Tool: "explain_categories", Brand: "russel"}) {
+		t.Fatal(got)
+	}
+}

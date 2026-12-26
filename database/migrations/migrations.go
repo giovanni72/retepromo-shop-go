@@ -177,4 +177,5 @@ var All = []db.Migration{
 	{Name: "2026_12_25_000167_store_menu", Run: storeMenu},
 	{Name: "2026_12_26_000168_assistant_avatar", Run: assistantAvatar},
 	{Name: "2026_12_26_000169_admin_remo", Run: adminRemo},
+	{Name: "2026_12_26_000170_remo_context", Run: remoContext},
 }

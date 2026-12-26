@@ -594,6 +594,27 @@ func TestShopNetwork(t *testing.T) {
 			if len(review.Rows) != 1 || len(review.Rows[0].Categories) != 0 {
 				t.Fatal("expected unresolved product")
 			}
+			_, err = conn.Exec(ctx, `WITH b AS (INSERT INTO catalog_brands(name,slug) VALUES('Russell','russell') RETURNING id)
+             UPDATE catalog_products SET brand_id=b.id FROM b WHERE model='TEST-VISION'`)
+			check(err)
+			why := map[string]any{"question": "come mai alcuni prodotti russel sono rimasti senza categoria?"}
+			var explanation shopmodules.ProductPlan
+			check(json.Unmarshal([]byte(request(host, "/admin/remo/interpret", why, 200)), &explanation))
+			if explanation.Tool != "explain_categories" || !strings.EqualFold(explanation.Brand, "russel") {
+				t.Fatalf("interpretation of Russell typo on %s: %+v", host, explanation)
+			}
+			t.Logf("Piano spiegazione %s %+v", host, explanation)
+			why["plan"] = explanation
+			var report struct {
+				Answer, Filters, Thread string
+				AIProducts              string `json:"ai_products"`
+			}
+			check(json.Unmarshal([]byte(request(host, messages, why, 200)), &report))
+			if report.AIProducts != fmt.Sprint(review.Rows[0].ID) || !strings.Contains(report.Answer, "«Russell»") || !strings.Contains(report.Answer, "1 su 1") {
+				t.Fatal(host, report)
+			}
+			request(host, report.Filters, nil, 200)
+			t.Log("Remo spiegazione", host, report.Answer)
 			ask := map[string]any{"token": review.Token, "product": review.Rows[0].ID}
 			if host == store.Domain {
 				request("central.test", analysisPath, ask, 409)
@@ -1491,6 +1512,7 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_25_000167_store_menu",
 		"2026_12_26_000168_assistant_avatar",
 		"2026_12_26_000169_admin_remo",
+		"2026_12_26_000170_remo_context",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `

@@ -216,6 +216,18 @@ func (m CategoryMatcher) Match(name, details string) ([]int64, string) {
 			return nil, "Nessuna categoria univoca nel catalogo"
 		}
 	}
+	// A conventional adult cut can use the men's branch only after
+	// checking this shop's examples and unisex or generic paths.
+	if len(keys) == 1 && len(m.paths[concept(keys[0])]) == 0 && (keys[0] == "tshirt" || strings.HasPrefix(keys[0], "tshirt manica ")) {
+		text := title + " " + body
+		if containsTerm(text, "adults", "adult", "adulto", "adulti", "classic", "classica", "classico", "regular fit", "taglio dritto") &&
+			!containsTerm(text, "unisex", "sciancrato", "sciancrata", "sagomata", "slim", "fitted", "bebe", "neonati", "baby", "infant", "junior", "teen", "youth", "kids", "bambino", "donna", "femminile", "women", "girl", "girls", "ragazze") {
+			target := strings.Replace(keys[0], "tshirt", "tshirt uomo", 1)
+			if matches := m.paths[concept(target)]; len(matches) == 1 {
+				return slices.Clone(matches), "T-shirt adulta di taglio standard · proposta linea uomo"
+			}
+		}
+	}
 	var ids []int64
 	for _, key := range keys {
 		found := m.paths[concept(key)]

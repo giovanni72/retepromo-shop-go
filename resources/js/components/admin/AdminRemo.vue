@@ -10,6 +10,8 @@ import AssistantAvatar from '../catalog/AssistantAvatar.vue';
 import { assistantIdentity } from '../../types/assistantIdentity';
 import {
     categoryIntent,
+    categorySelection,
+    conversationScope,
     attachAnalysis,
     type CategoryAnalysis,
     needsAnalysis,
@@ -28,7 +30,14 @@ import { useAdminPermissions } from '../../composables/adminPermissions';
 import { useRemoWindow } from '../../composables/remoWindow';
 import models from '../../../../internal/shopmodules/ai_models.json';
 
-type Message = { thread: string; question: string; answer: string; filters: string };
+type Message = {
+    remaining?: string;
+    ai_products?: string;
+    thread: string;
+    question: string;
+    answer: string;
+    filters: string;
+};
 type Settings = { enabled: boolean; model: string };
 type History = { settings: Settings; messages: Message[] | null; tools: string[] };
 type Plan = {
@@ -62,7 +71,10 @@ const thread = ref('');
 const scope = ref<Scope>('all');
 const messages = computed(() => (state.value?.messages ?? []).filter((m) => m.thread === thread.value).reverse());
 const threads = computed(() => Array.from(new Map((state.value?.messages ?? []).map((m) => [m.thread, m.question]))));
-const previous = computed(() => messages.value.findLast((m) => m.filters)?.filters);
+const recentlyClosed = ref('');
+const previousMessage = computed(() => messages.value.findLast((m) => m.filters));
+const previous = computed(() => recentlyClosed.value || conversationScope(previousMessage.value));
+const remainingScope = computed(() => !!recentlyClosed.value || !!previousMessage.value?.remaining);
 const params = computed(() => productParams(scope.value, page.url, props.selection, previous.value));
 const context = computed(() => productContext(page.url, props.selection));
 const canReadOrders = computed(() => can('orders.read'));
@@ -82,6 +94,11 @@ const selectionLabel = computed(() =>
         ? tr('1 prodotto selezionato', '1 selected product')
         : tr('Selezionati · :n', 'Selected · :n', { n: props.selection.length }),
 );
+const previousLabel = computed(() =>
+    remainingScope.value
+        ? tr('Esclusi dal lotto', 'Excluded from batch')
+        : tr('Risultati precedenti', 'Previous results'),
+);
 const scopeLabel = computed(() => {
     switch (scope.value) {
         case 'selected':
@@ -91,7 +108,7 @@ const scopeLabel = computed(() => {
         case 'product':
             return tr('Prodotto #', 'Product #') + context.value.product;
         case 'previous':
-            return tr('Risultati precedenti', 'Previous results');
+            return previousLabel.value;
         default:
             return page.props.managedShop ? tr('Negozio', 'Shop') : tr('Catalogo centrale', 'Central catalogue');
     }
@@ -216,6 +233,16 @@ async function api<T>(
         cache: 'no-store',
         redirect: 'error',
     });
+    if (path === 'messages' && response.status === 422) {
+        const issue = await response.json().catch(() => null);
+        if (issue?.code === 'brand_not_unique')
+            throw new Error(
+                tr(
+                    'Non trovo un marchio univoco. Controlla il nome o seleziona il marchio nei filtri prodotti.',
+                    'No unique brand found. Check the name or select the brand in the product filters.',
+                ),
+            );
+    }
     if (path === 'category-analysis' && response.status === 412)
         throw new Error(tr('Scegli un modello nelle impostazioni di Remo.', 'Choose a model in Remo settings.'));
     if (path === 'category-analysis' && response.status === 426)
@@ -263,6 +290,7 @@ onMounted(() =>
 );
 function switchThread(value: string) {
     discardReview();
+    recentlyClosed.value = '';
     thread.value = value;
     error.value = '';
     text.value = '';
@@ -352,7 +380,19 @@ function discardReview() {
     confirmUndo.value = false;
     error.value = '';
 }
-async function previewCategories(after: number) {
+function closeReview() {
+    const remaining = review.value?.rows
+        .filter((row) => !row.selected)
+        .map((row) => row.id)
+        .join(',');
+    const query = remaining && categorySelection(remaining);
+    discardReview();
+    if (query) {
+        recentlyClosed.value = productList + '?' + query;
+        scope.value = 'previous';
+    }
+}
+async function previewCategories(after: number, analyse = false) {
     if (!canMatch.value || !batch.value || busy.value) return;
     const source = batch.value;
     working.value = tr('Cerco le categorie…', 'Matching categories…');
@@ -366,6 +406,7 @@ async function previewCategories(after: number) {
         if (!canMatch.value || batch.value !== source) return;
         source.after = after;
         review.value = prepareReview(data);
+        if (analyse) for (const row of review.value.rows) row.selected = false;
         analysisError.value = '';
         receipt.value = undefined;
         confirmUndo.value = false;
@@ -380,6 +421,9 @@ async function previewCategories(after: number) {
     } finally {
         working.value = '';
         scrollChat();
+    }
+    if (analyse && review.value && batch.value === source && !error.value) {
+        await analyseCategories(review.value.rows.filter(needsAnalysis).map((row) => row.id));
     }
 }
 async function commitCategories(selected?: CategoryDecision[]) {
@@ -398,7 +442,9 @@ async function commitCategories(selected?: CategoryDecision[]) {
         if (review.value) nextBatch.value = review.value.next;
         receipt.value = result;
         review.value = undefined;
+        recentlyClosed.value = '';
         thread.value = result.message.thread;
+        scope.value = 'previous';
         state.value.messages = [result.message, ...(state.value.messages ?? [])].slice(0, 100);
         if (context.value.list) router.reload({ only: ['products', 'filters'] });
     } catch (e) {
@@ -412,16 +458,37 @@ async function commitCategories(selected?: CategoryDecision[]) {
     }
 }
 
-function beginMatching(question: string) {
+function analyseRemaining(message: Message) {
+    if (!message.ai_products) return;
+    const query = categorySelection(message.ai_products);
+    if (query) return beginMatching(tr('Analizza con AI locale', 'Analyse with local AI'), query);
+}
+function explainRemaining(message: Message) {
+    const query = message.remaining ? categorySelection(message.remaining) : message.filters.split('?')[1];
+    if (!query) return;
+    const label = tr('Perché sono senza categoria?', 'Why are they uncategorised?');
+    return send(label, { label, icon: 'folder', params: query, plan: { tool: 'explain_categories' } });
+}
+function beginMatching(question: string, analysisQuery?: string) {
     if (!canMatch.value || busy.value) return;
     historyOpen.value = settingsOpen.value = false;
     orderResult.value = undefined;
     nextBatch.value = 0;
-    batch.value = { filters: params.value, question, label: scopeLabel.value, after: 0 };
-    return previewCategories(0);
+    batch.value = {
+        filters: analysisQuery ?? params.value,
+        question,
+        label: analysisQuery ? tr('Da verificare', 'Needs review') : scopeLabel.value,
+        after: 0,
+    };
+    return previewCategories(0, !!analysisQuery);
+}
+function composerKey(event: KeyboardEvent) {
+    if (event.isComposing || event.shiftKey) return;
+    event.preventDefault();
+    if (!event.repeat) void send(text.value);
 }
 async function send(question: string, shortcut?: Suggestion) {
-    question = question.trim();
+    question = question.replace(/[\r\n\t]+/g, ' ').trim();
     if (!state.value?.settings.enabled || busy.value || review.value) return;
     if (!question) {
         historyOpen.value = settingsOpen.value = false;
@@ -470,6 +537,7 @@ async function send(question: string, shortcut?: Suggestion) {
                 plan,
             });
             state.value.messages = [m, ...(state.value.messages ?? [])].slice(0, 100);
+            recentlyClosed.value = '';
             thread.value = m.thread;
             if (m.filters && version === contextVersion) scope.value = 'previous';
         }
@@ -592,7 +660,7 @@ function showResults(url: string) {
                                         {{ tr('Prodotto #', 'Product #') }}{{ context.product }}
                                     </option>
                                     <option v-if="previous" value="previous">
-                                        {{ tr('Risultati precedenti', 'Previous results') }}
+                                        {{ previousLabel }}
                                     </option>
                                 </select>
                             </label>
@@ -646,7 +714,7 @@ function showResults(url: string) {
                                 :analysis-error="analysisError"
                                 @analyse="analyseCategories"
                                 @pause="pauseAnalysis"
-                                @cancel="discardReview"
+                                @cancel="closeReview"
                                 @apply="commitCategories"
                                 @retry="previewCategories(batch?.after ?? 0)"
                                 @next="previewCategories(review.next)"
@@ -733,6 +801,34 @@ function showResults(url: string) {
                                         >
                                             {{ tr('Apri elenco prodotti →', 'Open products →') }}
                                         </button>
+                                        <div
+                                            v-if="
+                                                m.ai_products ||
+                                                m.remaining ||
+                                                m.filters.includes('missing_category=true')
+                                            "
+                                            class="mt-1 flex flex-wrap items-center gap-2 text-xs"
+                                        >
+                                            <button
+                                                v-if="m.ai_products && canMatch"
+                                                type="button"
+                                                class="rounded-lg bg-mare-800 px-3 py-2 font-semibold text-white disabled:opacity-50"
+                                                :disabled="busy"
+                                                @click="analyseRemaining(m)"
+                                            >
+                                                {{ tr('Analizza con AI locale', 'Analyse with local AI') }} ·
+                                                {{ m.ai_products.split(',').length }}
+                                            </button>
+                                            <button
+                                                v-else-if="!m.ai_products"
+                                                type="button"
+                                                class="font-semibold text-mare-800 underline disabled:opacity-50"
+                                                :disabled="busy"
+                                                @click="explainRemaining(m)"
+                                            >
+                                                {{ tr('Perché sono senza categoria?', 'Why are they uncategorised?') }}
+                                            </button>
+                                        </div>
                                     </article>
                                     <article v-if="canReadOrders && orderResult">
                                         <p class="question">{{ orderResult.question }}</p>
@@ -840,15 +936,17 @@ function showResults(url: string) {
                                 class="absolute right-0.5 bottom-0.5 size-3.5 rounded-full border-2 border-white bg-emerald-500"
                             ></span>
                         </button>
-                        <input
+                        <textarea
                             ref="input"
+                            rows="2"
+                            @keydown.enter="composerKey"
                             v-model="text"
                             :aria-label="tr('Richiesta a Remo', 'Ask Remo')"
                             maxlength="300"
                             autocomplete="off"
                             :placeholder="placeholder"
                             :readonly="busy"
-                            class="min-w-0 flex-1 rounded-lg p-1 text-base outline-none placeholder:text-zinc-500 focus-visible:ring-2 focus-visible:ring-mare-500/30 sm:text-sm"
+                            class="composer min-w-0 flex-1 resize-none rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-base leading-6 outline-none placeholder:text-zinc-500 focus:border-mare-600 focus:bg-white focus:ring-2 focus:ring-mare-500/15"
                             @focus="mode === 'bar' && change('talk')"
                             @click="mode === 'bar' && change('talk')"
                         />
@@ -882,6 +980,14 @@ function showResults(url: string) {
     box-shadow:
         0 12px 40px #18394a24,
         0 3px 10px #18394a12;
+}
+.composer {
+    field-sizing: content;
+    min-height: 70px;
+    max-height: 142px;
+}
+.remo[data-mode='bar'] .composer {
+    min-height: 58px;
 }
 .remo[data-mode='expanded'] {
     width: 720px;

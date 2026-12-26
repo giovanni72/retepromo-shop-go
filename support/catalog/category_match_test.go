@@ -122,3 +122,40 @@ func TestCategoryMatchingUsesLocalPathsAndExamplesOnly(t *testing.T) {
 		t.Fatal("conflicting examples", got)
 	}
 }
+
+func TestCategoryMatchingClassicAdultTeeKeepsSpecificCutsAndLocalPaths(t *testing.T) {
+	leaves := []catalog.CategoryLeaf{
+		{ID: 1, Name: "Manica corta", Path: "Per lui / Magliette / Manica corta"},
+		{ID: 2, Name: "Manica corta", Path: "Per lei / Magliette / Manica corta"},
+		{ID: 3, Name: "Manica corta", Path: "Bambino / Magliette / Manica corta"},
+		{ID: 4, Name: "Manica lunga", Path: "Uomo / T-shirt / Manica lunga"},
+		{ID: 5, Name: "Manica tre quarti", Path: "Donna / T-shirt / Manica tre quarti"},
+	}
+	m := catalog.NewCategoryMatcher(leaves)
+	for _, tc := range []struct {
+		name, desc string
+		want       []int64
+	}{
+		{"ADULTS' CLASSIC T-SHIRT JEZT180", "T-shirt manica corta girocollo", []int64{1}},
+		{"T-shirt vestibilità classica", "manica lunga", []int64{4}},
+		{"T-shirt donna classica sciancrata", "manica corta", []int64{2}},
+		{"T-shirt taglio femminile", "manica corta", []int64{2}},
+		{"Ladies' 3/4 sleeve tee", "", []int64{5}},
+		{"Girls' classic short sleeve tee", "", []int64{3}},
+		{"Maglietta adulta unisex", "Manica corta", []int64{1, 2}},
+		{"Maglietta classic slim", "Manica corta", nil},
+		{"T-shirt regular fit sciancrata", "Manica corta", nil},
+		{"T-shirt classic", "", nil},
+		{"Maglietta classica", "Manica corta e manica lunga", nil},
+		{"Polo classica adulti", "Manica corta", nil},
+	} {
+		got, why := m.Match(tc.name, tc.desc)
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s matched %v (%s), want %v", tc.name, got, why, tc.want)
+		}
+	}
+	generic := catalog.NewCategoryMatcher(append(leaves, catalog.CategoryLeaf{ID: 6, Name: "T-shirt manica corta", Path: "Magliette / T-shirt manica corta"}))
+	if got, _ := generic.Match("Adult classic tee", "manica corta"); !slices.Equal(got, []int64{6}) {
+		t.Fatal(got)
+	}
+}

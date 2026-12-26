@@ -2,7 +2,7 @@
 
 ## Configurazione multi-negozio
 
-Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.5.0) include il worker su socket Unix per oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
+Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.6.0) include il worker su socket Unix per oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
 
 ### Configurazione dal centrale
 
@@ -13,9 +13,9 @@ Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.5.0) includ
 
 ### Remo in amministrazione · fase 1
 
-Aggiornare la base con la migrazione 169 e il worker **1.5.0** su ogni nodo interessato. Se il modulo è attivo, aprire **Remo** nella barra superiore dell’amministrazione. Servono il permesso di lettura prodotti e una sessione personale. Le sessioni di assistenza aperte dal centrale non accedono alla cronologia del proprietario.
+Aggiornare la base con le migrazioni fino alla 170 e il worker **1.6.0** su ogni nodo interessato. Se il modulo è attivo, aprire **Remo** nella barra superiore dell’amministrazione. Servono il permesso di lettura prodotti e una sessione personale. Le sessioni di assistenza aperte dal centrale non accedono alla cronologia del proprietario.
 
-- Dal centrale e dai negozi, **Remo** apre una barra in basso al centro dell’area di lavoro. Un clic sul campo di testo apre la conversazione. Si può anche usare **⌘ K** o **Ctrl K** da fuori dei campi di modifica. L’avatar riporta alla barra. **Esc** riduce la conversazione e poi chiude la barra.
+- Dal centrale e dai negozi, **Remo** apre una barra in basso al centro dell’area di lavoro. Un clic sul campo di testo apre la conversazione. Il campo parte da due righe e si allarga in altezza fino a cinque. **Invio** invia la richiesta e **Maiusc + Invio** va a capo. Si può anche usare **⌘ K** o **Ctrl K** da fuori dei campi di modifica. L’avatar riporta alla barra. **Esc** riduce la conversazione e poi chiude la barra.
 - Trascinare la maniglia in alto per spostare la finestra. Un doppio clic sulla maniglia o **Ricentra** ripristina la posizione iniziale. **Espandi** mostra più messaggi. **Minimizza** lascia visibile lo stato del lavoro. Fare clic su **Risultati pronti** per leggere la risposta. La pagina resta utilizzabile anche durante l’elaborazione.
 - La richiesta usa il contesto scelto alla partenza. Si può cambiare pagina all’interno del pannello durante la ricerca. Un ricaricamento completo interrompe l’attesa. Per recuperare una risposta già salvata aprire **Conversazioni**. La finestra e la bozza rimangono nella scheda corrente.
 - Nel pannello centrale il proprietario può scegliere **Remo → Impostazioni → Modello amministrativo** anche prima di configurare la vetrina del catalogo. Senza modello ereditabile occorre sceglierne uno.
@@ -28,7 +28,7 @@ Aggiornare la base con la migrazione 169 e il worker **1.5.0** su ogni nodo inte
 
 ### Remo in amministrazione · fase 2 · Abbinamento categorie
 
-Il centrale lavora sul proprio catalogo. Ogni negozio usa i propri prodotti e il proprio albero delle categorie. L’operatore deve accedere con una sessione personale e avere i permessi di lettura e modifica multipla prodotti (`products.read` e `products.bulk`). Per analizzare anche le schede incerte aggiornare la base, il worker **1.5.0** e il ponte oMLX su OrbStack. Non occorrono nuove migrazioni per questa analisi.
+Il centrale lavora sul proprio catalogo. Ogni negozio usa i propri prodotti e il proprio albero delle categorie. L’operatore deve accedere con una sessione personale e avere i permessi di lettura e modifica multipla prodotti (`products.read` e `products.bulk`). Per analizzare anche le schede incerte aggiornare la base, il worker **1.6.0** e il ponte oMLX su OrbStack. La migrazione 170 conserva nella conversazione i riferimenti agli articoli esclusi e a quelli da analizzare.
 
 1. Per limitare l’intervento, filtrare l’elenco, selezionare le righe o eseguire prima una ricerca con Remo. Controllare **Cerca in**. È questo campo a stabilire su quali prodotti lavorare. I filtri aggiunti nel testo del comando di abbinamento non restringono il lotto.
 2. Scegliere **Abbina categorie** oppure scrivere “Abbina i prodotti senza categoria alle categorie corrette”. L’anteprima considera fino a 500 schede alla volta, comprese le bozze. Esclude ogni prodotto che abbia già almeno una categoria.
@@ -37,6 +37,18 @@ Il centrale lavora sul proprio catalogo. Ogni negozio usa i propri prodotti e il
 5. Se necessario, scegliere **Annulla ultimo abbinamento** e confermare. L’annullamento è disponibile fino a 30 minuti nella stessa sessione, prima di aprire un’altra anteprima, cambiare conversazione o ricaricare la pagina. Richiede che i dati siano ancora invariati. Anche l’anteprima scade dopo 30 minuti. Per proseguire usare **Lotto successivo**. **Salta lotto senza applicare** lascia invariate tutte le righe mostrate.
 
 La prima classificazione usa regole locali su nome, descrizione e attributi. Cerca categorie attive senza sottocategorie, con tutti i livelli superiori attivi. Per esempio, una maglietta unisex a manica corta può ricevere entrambe le categorie uomo e donna se sono disponibili. Un’indicazione incompleta o ambigua richiede una verifica. Questa prima analisi avviene senza chiamare il modello. L’abbinamento lascia invariati i codici stampa e la configurazione dei menu della vetrina.
+
+#### Capire perché un prodotto è rimasto senza categoria
+
+- Scrivere “Come mai alcuni prodotti Russel sono rimasti senza categoria?”. Se nel catalogo corrente esiste solo **Russell** a una correzione di distanza, Remo indica il nome che ha riconosciuto e usa il marchio corretto. La correzione riguarda il filtro. I nomi registrati restano invariati. Il nome esatto ha la precedenza. Per nomi brevi o più corrispondenze scegliere il marchio nei filtri prodotti.
+- Remo conta le schede senza categoria nel gruppo richiesto e ripete la verifica sull’albero e sugli esempi attuali. Raggruppa le motivazioni e distingue le proposte già disponibili per la conferma. Su cataloghi grandi spiega i primi 500 articoli e indica quando conviene restringere la ricerca.
+- **Apri elenco prodotti** mostra le schede interessate. **Analizza con AI locale** apre l’anteprima sugli articoli dubbi della risposta, ricontrolla le schede ancora senza categoria e avvia l’analisi solo per quelle che richiedono ancora una verifica. Nessun risultato viene selezionato automaticamente in questa modalità.
+- Dopo una conferma parziale, chiedere “Perché questi non li hai abbinati?” oppure scegliere **Perché sono senza categoria?**. Il contesto **Esclusi dal lotto** identifica le righe non selezionate in quel lotto, anche dopo aver riaperto la conversazione. La risposta distingue i dati attuali dal conteggio registrato. Le operazioni precedenti alla migrazione 170 conservano solo i dati che erano già stati salvati.
+- Chiudendo una semplice anteprima, gli articoli non selezionati restano richiamabili nella scheda corrente. Per azzerare il contesto usare **Nuova conversazione** e controllare **Cerca in**. Una richiesta di spiegazioni richiede la lettura prodotti. Per avviare l’analisi fotografica serve anche il permesso di modifica multipla.
+
+#### Magliette e T-shirt
+
+Quando il negozio distingue le linee uomo e donna, una T-shirt adulta di taglio standard, classico o regular può ricevere la proposta uomo. Hanno la precedenza un percorso generico adatto nel negozio, i suoi esempi e le indicazioni specifiche del modello. “Ladies” o “taglio femminile” orientano verso donna. Una vestibilità slim o sciancrata da sola richiede verifica. Remo tiene distinti i capi da bambino e gli articoli dichiarati unisex. Se la lunghezza della manica è incerta, si può chiedere al modello di verificarla sulle foto. La persona che indossa la maglietta non determina la categoria.
 
 #### Analizza con AI locale
 
@@ -76,7 +88,7 @@ La ricerca seleziona fino a otto parole della richiesta, cerca i titoli pubblici
 
 ### Worker e verifica
 
-Aggiornare insieme base, worker 1.5.0 e, per OrbStack, entrambe le estremità del ponte. Le richieste al worker includono l’identità dell’inferenza ricavata dal registro del nodo. Il catalogo ha l’identità riservata `@catalog`. In **Configura LLM** il centrale sceglie modello, alias locale, concorrenza, posti in coda, attesa e timeout. L’identità segue il negozio anche dopo un trasferimento. Le credenziali rimangono sul nodo.
+Aggiornare insieme base, worker 1.6.0 e, per OrbStack, entrambe le estremità del ponte. Le richieste al worker includono l’identità dell’inferenza ricavata dal registro del nodo. Il catalogo ha l’identità riservata `@catalog`. In **Configura LLM** il centrale sceglie modello, alias locale, concorrenza, posti in coda, attesa e timeout. L’identità segue il negozio anche dopo un trasferimento. Le credenziali rimangono sul nodo.
 
 Ogni negozio ha una coda separata. Il worker dà precedenza alle richieste della vetrina e alterna i negozi in attesa. I valori iniziali sono 2 richieste simultanee, 10 posti in coda, 5 secondi di attesa e 30 secondi di timeout. All’avvio il nodo prova in background i modelli assegnati e ripete il controllo dopo un riavvio del worker. Una prima ricerca può ancora arrivare durante il caricamento.
 
@@ -100,7 +112,7 @@ Dalla radice del progetto, per il test HTTP con un negozio temporaneo e oMLX gi�
 NETWORK_TEST_OMLX=1 bash scripts/test-shop-network.sh
 ```
 
-Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.5.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
+Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.6.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
 
 Il resto del documento descrive il progetto esteso. API dedicate, provider cloud, crediti, lavorazioni in coda e integrazione nell'editor prodotto sono ancora da implementare. Il selettore locale non richiede al negoziante di configurare nulla.
 

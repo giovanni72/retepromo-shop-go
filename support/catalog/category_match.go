@@ -33,11 +33,11 @@ func categoryWords(s string) string {
 		{"per lei", "donna"}, {"per lui", "uomo"}, {"femminile", "donna"}, {"maschile", "uomo"}, {"bimbi", "bambino"}, {"bimbo", "bambino"},
 		{"t shirts", "tshirt"}, {"t shirt", "tshirt"}, {"tshirts", "tshirt"}, {"tee shirt", "tshirt"}, {"tee", "tshirt"},
 		{"magliette", "tshirt"}, {"maglietta", "tshirt"}, {"short sleeve", "manica corta"}, {"long sleeve", "manica lunga"},
-		{"longsleeve", "manica lunga"}, {"shortsleeve", "manica corta"}, {"m c", "manica corta"}, {"maniche", "manica"},
+		{"longsleeve", "manica lunga"}, {"shortsleeve", "manica corta"}, {"m c", "manica corta"}, {"maniche", "manica"}, {"short sleeves", "manica corta"}, {"long sleeves", "manica lunga"}, {"3 4 sleeve", "manica tre quarti"}, {"manica a 3 4", "manica tre quarti"}, {"manica a tre quarti", "manica tre quarti"},
 		{"corte", "corta"}, {"lunghe", "lunga"}, {"full zip", "zip lunga"}, {"mezza zip", "zip corta"},
 		{"half zip", "zip corta"}, {"zip intera", "zip lunga"}, {"zip integrale", "zip lunga"},
-		{"mens", "uomo"}, {"men", "uomo"}, {"man", "uomo"}, {"uomini", "uomo"}, {"ladies", "donna"}, {"ladie s", "donna"}, {"lady", "donna"}, {"women", "donna"}, {"woman", "donna"}, {"womens", "donna"}, {"donne", "donna"},
-		{"kids", "bambino"}, {"kid", "bambino"}, {"children", "bambino"}, {"junior", "bambino"}, {"bambini", "bambino"}, {"bambina", "bambino"}, {"bambine", "bambino"},
+		{"mens", "uomo"}, {"men", "uomo"}, {"man", "uomo"}, {"uomini", "uomo"}, {"ladies", "donna"}, {"girl", "bambino"}, {"boy", "bambino"}, {"ladie s", "donna"}, {"lady", "donna"}, {"women", "donna"}, {"woman", "donna"}, {"womens", "donna"}, {"donne", "donna"},
+		{"girls", "bambino"}, {"boys", "bambino"}, {"youth", "bambino"}, {"ragazzo", "bambino"}, {"ragazza", "bambino"}, {"ragazzi", "bambino"}, {"ragazze", "bambino"}, {"kids", "bambino"}, {"kid", "bambino"}, {"children", "bambino"}, {"junior", "bambino"}, {"bambini", "bambino"}, {"bambina", "bambino"}, {"bambine", "bambino"},
 		{"hooded", "cappuccio"}, {"hoodie", "felpe cappuccio"}, {"sweatshirt", "felpe"}, {"sweat", "felpe"}, {"felpa", "felpe"},
 		{"camicia", "camicie"}, {"shirt", "camicie"}, {"shorts", "pantaloncini"}, {"trousers", "pantaloni"},
 		{"giubbotto", "giubbotti"}, {"jacket", "giubbotti"}, {"giacca", "giubbotti"}, {"fleece", "pile"}, {"micropile", "pile"},
@@ -186,11 +186,14 @@ func garmentKeys(title, body string) ([]string, string) {
 		switch family {
 		case "tshirt", "polo", "camicie":
 			short, long := has("manica corta"), has("manica lunga")
-			if short && long {
+			threeQuarter := has("manica tre quarti", "manica 3 4")
+			if (short && long) || (threeQuarter && (short || long)) {
 				return nil, "Manica da verificare"
 			}
 			key := family + suffix
-			if short {
+			if threeQuarter {
+				key += " manica tre quarti"
+			} else if short {
 				key += " manica corta"
 			} else if long {
 				key += " manica lunga"

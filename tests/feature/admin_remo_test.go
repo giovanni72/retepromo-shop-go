@@ -336,3 +336,77 @@ func TestAdminRemoCategoryAnalysisOnlyUsesAuthorizedProductPhotos(t *testing.T) 
 	admin.PutJSON("/admin/remo/settings", map[string]any{"enabled": false}).AssertOK()
 	admin.PostJSON(path, ask).AssertForbidden()
 }
+
+func TestAdminRemoExplainsLocalCategoryDecisionsAndHistory(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	ctx := admin.Context()
+	services.From(ctx).AISearch = true
+	const messages = "/admin/remo/messages"
+	const matches = "/admin/remo/category-matches"
+	const cats = "/admin/catalog/references/categories"
+	admin.PostJSON(cats, map[string]any{"name": "T-shirt uomo manica corta"}).AssertRedirectContains("/admin/catalog/references")
+	cat := catalogID(t, admin, "catalog_categories", "slug", "t-shirt-uomo-manica-corta")
+	brand, err := db.Table("catalog_brands").InsertGetID(ctx, db.Values{"name": "Russell", "slug": "russell"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []int64
+	for i, name := range []string{"Adults' classic tee manica corta", "T-shirt uomo", "T-shirt adulto", "T-shirt uomo fuori marca"} {
+		slug := fmt.Sprintf("test-remo-%d", i)
+		data := catalogProductData(slug, slug)
+		data["name"] = name
+		if i != 3 {
+			data["brand_id"] = brand
+		}
+		if i == 2 {
+			data["category_ids"] = []int64{cat}
+		}
+		admin.WithoutRedirects().PostJSON(productsPath, data).AssertStatus(302)
+		ids = append(ids, catalogID(t, admin, "catalog_products", "slug", slug))
+	}
+	type answer struct {
+		Thread     string `json:"thread"`
+		Filters    string `json:"filters"`
+		Answer     string `json:"answer"`
+		Remaining  string `json:"remaining"`
+		AIProducts string `json:"ai_products"`
+	}
+	ask := map[string]any{"question": "come mai alcuni prodotti russel sono rimasti senza categoria?", "plan": map[string]any{"tool": "search_products", "brand": "russel", "missing_category": true}}
+	m := admin.PostJSON(messages, ask).AssertOK().JSON[answer]()
+	if !strings.Contains(m.Answer, "«Russell»") || !strings.Contains(m.Answer, "2 su 3") || !strings.Contains(m.Answer, "lunghezza della manica · 1") || m.AIProducts != fmt.Sprint(ids[1]) {
+		t.Fatal(m)
+	}
+	admin.Get(m.Filters).AssertProp("products.total", 2)
+	admin.Get(messages).AssertJSONPath("messages.0.ai_products", m.AIProducts)
+	admin.AssertDatabaseMissing("catalog_product_categories", db.Values{"product_id": ids[0]})
+	preview := admin.PostJSON(fmt.Sprintf("%s?brand_id=%d", matches, brand), map[string]any{"thread": m.Thread, "question": "Abbina categorie"}).AssertOK().AssertJSONCount("rows", 2).JSON[struct {
+		Token string `json:"token"`
+	}]()
+	receipt := admin.PutJSON(matches, map[string]any{"token": preview.Token, "confirm": true, "selected": []map[string]any{{"product": ids[0]}}}).AssertOK().JSON[struct {
+		Message answer `json:"message"`
+	}]()
+	if receipt.Message.Remaining != fmt.Sprint(ids[1]) || receipt.Message.Thread != m.Thread {
+		t.Fatal(receipt)
+	}
+	admin.NewBrowser().ActingAs(&owner).Get(messages).AssertJSONPath("messages.0.remaining", m.AIProducts)
+	next := map[string]any{"thread": m.Thread, "question": "Perché questi non li hai abbinati?", "plan": map[string]any{"tool": "help"}}
+	followup := admin.PostJSON(messages+"?selection="+receipt.Message.Remaining+"&missing_category=true", next).AssertOK().JSON[answer]()
+	if followup.AIProducts != m.AIProducts || !strings.Contains(followup.Answer, "1 su 1") {
+		t.Fatal(followup)
+	}
+	admin.Get(followup.Filters).AssertProp("products.total", 1).AssertProp("products.data.0.id", ids[1])
+	delete(next, "thread")
+	empty := admin.PostJSON(messages, next).AssertOK().JSON[answer]()
+	if empty.Filters != "" || empty.AIProducts != "" || !strings.Contains(empty.Answer, "A quali prodotti") {
+		t.Fatal(empty)
+	}
+	if err := db.Table("catalog_brands").Insert(ctx, db.Values{"name": "Russen", "slug": "russen"}); err != nil {
+		t.Fatal(err)
+	}
+	admin.PostJSON(messages, ask).AssertUnprocessable().AssertJSONPath("code", "brand_not_unique")
+	ask["question"] = "come mai alcuni prodotti Russell sono rimasti senza categoria?"
+	ask["plan"] = map[string]any{"tool": "explain_categories", "brand": "Russell"}
+	admin.PostJSON(messages, ask).AssertOK().AssertJSONPath("ai_products", m.AIProducts)
+}
