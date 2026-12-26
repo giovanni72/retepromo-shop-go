@@ -3,6 +3,7 @@ package orders
 import (
 	"app/handlers/configurator/mockups"
 	"app/handlers/orderdocuments"
+	"app/handlers/returns"
 	"app/handlers/shop/orderpayments"
 	texts "app/resources/translations"
 	"go.laravel.com/crypt"
@@ -97,6 +98,10 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Shop/Orders/Show", inertia.Props{"history": history, "proof": proof, "documents": files, "order": order.CustomerReceipt(), "onlinePayment": payment, "onlineRefund": refund,
+	panel, err := returns.Account.Panel(r, order.Order)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Shop/Orders/Show", inertia.Props{"afterSales": panel, "history": history, "proof": proof, "documents": files, "order": order.CustomerReceipt(), "onlinePayment": payment, "onlineRefund": refund,
 		"csrfToken": r.Session().Token()})
 }

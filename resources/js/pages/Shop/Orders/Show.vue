@@ -3,6 +3,8 @@ import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/shop.json';
 
 import CustomerProof, { type Proof, type CustomerEvent } from '../../../components/orders/CustomerProof.vue';
+import AfterSales from '@/components/orders/AfterSales.vue';
+import type { ReturnPanel } from '@/types/returns';
 import OrderDocuments, { type OrderDocument } from '../../../components/orders/OrderDocuments.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onMounted } from 'vue';
@@ -40,6 +42,7 @@ const regionalDate = useRegionalDate();
 const page = usePage();
 
 const props = defineProps<{
+    afterSales?: ReturnPanel | null;
     order: Order & CustomerStatus;
     documents: OrderDocument[];
     guest?: boolean;
@@ -201,6 +204,13 @@ function printReceipt() {
                 >{{ tr('Track shipment [2]') }}</a
             >
         </div>
+        <AfterSales
+            v-if="afterSales"
+            :key="order.reference + '-' + afterSales.revision"
+            :panel="afterSales"
+            :snapshot="order.snapshot"
+            :endpoint="receiptPath + '/returns'"
+        />
         <OrderDocuments
             :files="documents"
             :revision="order.commercial_revision"

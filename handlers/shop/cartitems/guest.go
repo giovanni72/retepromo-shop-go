@@ -3,6 +3,7 @@ package cartitems
 import (
 	"app/handlers/configurator/mockups"
 	"app/handlers/orderdocuments"
+	"app/handlers/returns"
 	"app/handlers/shop/orderpayments"
 	texts "app/resources/translations"
 	"go.laravel.com/crypt"
@@ -72,7 +73,7 @@ func GuestReceipt(r *web.Request) *web.Response {
 	if token == "" {
 		return web.Abort(404)
 	}
-	query := checkout.Orders.WhereEq("guest_token", token).Select("shop_orders.*")
+	query := checkout.Orders.WhereNull("customer_id").WhereEq("guest_token", token).Select("shop_orders.*")
 	order, err := checkout.CustomerStatus(r, checkout.OrderByReference(query, r.PathValue("order")), services.From(r).ConfiguratorViews() != nil).First[checkout.OrderView](r)
 	if err != nil {
 		return web.Fail(err)
@@ -97,6 +98,10 @@ func GuestReceipt(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Shop/Orders/Show", inertia.Props{"history": history, "proof": proof, "documents": files, "order": order.CustomerReceipt(), "guest": true, "onlinePayment": payment, "onlineRefund": refund,
+	panel, err := returns.Guest.Panel(r, order.Order)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Shop/Orders/Show", inertia.Props{"afterSales": panel, "history": history, "proof": proof, "documents": files, "order": order.CustomerReceipt(), "guest": true, "onlinePayment": payment, "onlineRefund": refund,
 		"csrfToken": r.Session().Token()})
 }

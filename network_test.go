@@ -1526,9 +1526,14 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_26_000169_admin_remo",
 		"2026_12_26_000170_remo_context",
 		"2026_12_26_000171_purchase_checks",
+		"2026_12_26_000172_after_sales",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+DROP INDEX shop_payment_refunds_original,shop_payment_refunds_external;
+ALTER TABLE shop_payment_refunds DROP COLUMN inspection_id,DROP COLUMN return_refund_id,DROP COLUMN amount_cents,ADD CONSTRAINT shop_payment_refunds_attempt_id_unique UNIQUE(attempt_id);
+ALTER TABLE shop_order_stock_movements DROP COLUMN return_event_id,ADD UNIQUE(order_id,revision,product_id,variant_id,kind);
+DROP TABLE shop_return_settings,shop_return_refunds,shop_return_events,shop_returns;
 DROP TABLE shop_purchase_check;
 DROP INDEX purchase_last_email_test;
 DROP TRIGGER record_publication ON jobs;
@@ -1676,6 +1681,11 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 		t.Fatalf("upgrade: %+v", updated)
 	}
 	var checkCount int
+	check(tenant.QueryRow(ctx, "SELECT count(*) FROM shop_return_settings WHERE id=1 AND revision=1 AND preferences='{}'").Scan(&checkCount))
+	if checkCount != 1 {
+		t.Fatal("impostazioni di reso mancanti dopo l'aggiornamento")
+	}
+
 	check(tenant.QueryRow(ctx, "SELECT count(*) FROM shop_purchase_check").Scan(&checkCount))
 	if checkCount != 0 {
 		t.Fatal("un negozio aggiornato non deve avere un esito di verifica inventato")

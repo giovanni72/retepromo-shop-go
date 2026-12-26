@@ -54,6 +54,14 @@ func TestPayPalREST(t *testing.T) {
 			fmt.Fprint(w, `{"id":"ORD","intent":"CAPTURE","status":"COMPLETED","purchase_units":[{"reference_id":"ref","payee":{"merchant_id":"SHOP"},"amount":{"currency_code":"EUR","value":"12.20"},"payments":{"captures":[{"id":"CAP","status":"COMPLETED","amount":{"value":"12.20","currency_code":"EUR"}}]}}]}`)
 		case captures + "CAP":
 			fmt.Fprint(w, `{"id":"CAP","status":"COMPLETED","amount":{"value":"12.20","currency_code":"EUR"}}`)
+		case captures + "PART":
+			fmt.Fprint(w, `{"id":"PART","status":"PARTIALLY_REFUNDED","amount":{"value":"12.20","currency_code":"EUR"}}`)
+		case captures + "PART/refund":
+			var body struct{ Amount money }
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Amount.Value != "3.15" || body.Amount.Currency != "EUR" {
+				t.Errorf("partial amount: %v %v", body, err)
+			}
+			fmt.Fprint(w, `{"id":"REF2","status":"COMPLETED","amount":{"value":"3.15","currency_code":"EUR"},"links":[{"rel":"up","href":"https://api.sandbox.paypal.com/v2/payments/captures/PART"}]}`)
 		case captures + "CAP/refund", "/v2/payments/refunds/REF":
 			fmt.Fprint(w, `{"id":"REF","status":"COMPLETED","amount":{"value":"12.20","currency_code":"EUR"},"links":[{"rel":"up","href":"https://api.sandbox.paypal.com/v2/payments/captures/CAP"}]}`)
 		case "/v1/notifications/webhooks/HOOK":
@@ -93,6 +101,10 @@ func TestPayPalREST(t *testing.T) {
 	if _, err := g.CreateRefund(ctx, "CAP", 1220, "USD", "ref"); err == nil || requests[captures+"CAP/refund"] != "" {
 		t.Fatal("currency mismatch must stop before refund POST")
 	}
+	partial, err := g.CreateRefund(ctx, "PART", 315, "EUR", "partial-ref")
+	if err != nil || partial.Cents != 315 || partial.IntentID != "PART" {
+		t.Fatal(partial, err)
+	}
 	refund, err := g.CreateRefund(ctx, "CAP", 1220, "EUR", "ref")
 	if err != nil || refund.IntentID != "CAP" || refund.State != pg.RefundSucceeded {
 		t.Fatal(refund, err)
@@ -100,7 +112,7 @@ func TestPayPalREST(t *testing.T) {
 	if got, e := g.InspectRefund(ctx, "REF"); e != nil || got != refund {
 		t.Fatal(got, e)
 	}
-	if tokenCalls != 1 || len(requests) != 3 || requests[orders] == requests[orders+"/ORD/capture"] {
+	if tokenCalls != 1 || len(requests) != 4 || requests[captures+"PART/refund"] == requests[captures+"CAP/refund"] || requests[orders] == requests[orders+"/ORD/capture"] {
 		t.Fatal("token or idempotency")
 	}
 	sig := `{"auth_algo":"RSA","cert_url":"url","transmission_id":"id","transmission_sig":"signed","transmission_time":"time"}`

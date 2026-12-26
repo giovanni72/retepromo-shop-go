@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import returnTexts from '../../../../translations/ui/returns.json';
+
 import { useRegistry } from '../../../composables/storeLanguage';
 const { languageNames, codes } = useRegistry();
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
@@ -27,6 +29,7 @@ import ImageField from '../../../components/media/ImageField.vue';
 import { countryOptions } from '../../../types/checkout-methods';
 import { storeLogoLabel } from '../../../components/catalog/photos';
 import { mediaRef } from '../../../types/media';
+const rt = useInterfaceLanguage(returnTexts);
 
 const tr = useInterfaceLanguage(messagesIT);
 type Identity = {
@@ -65,6 +68,7 @@ type Presentation = {
     presentation_revision: number;
 };
 type Settings = {
+    returns?: import('@/types/returns').ReturnPolicy;
     artwork_required?: boolean;
     mockup_enabled?: boolean;
     quantity_layout?: 'swatches' | 'table';
@@ -141,6 +145,7 @@ const sectors = [
         visible: !!props.current.destinations,
         fields: ['order_rules', 'checkout', 'destinations'],
     },
+    { id: 'returns', label: rt('After-sales'), visible: !!props.current.returns, fields: ['returns'] },
     { id: 'modules', label: tr('Modules'), visible: !!props.current.module_install, fields: ['module_install'] },
 ];
 const fieldErrors = Object.keys(props.issues ?? {});
@@ -194,6 +199,7 @@ async function submitSettings(event: SubmitEvent) {
 }
 
 const orderRules = ref(draft.order_rules ? { ...draft.order_rules } : undefined);
+const returnPolicy = ref(draft.returns ? { ...draft.returns } : null);
 const guestEnabled = ref(draft.checkout?.guest_enabled ?? false);
 const destinations = ref([...(draft.destinations?.countries ?? [])]);
 const countries = countryOptions(props.countries);
@@ -812,6 +818,111 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             </div>
                         </fieldset>
                     </Card>
+                </div>
+            </template>
+            <template #panel-returns>
+                <div v-if="returnPolicy" class="grid items-start gap-5 lg:grid-cols-2">
+                    <Card :title="rt('Returns and support')" icon="package">
+                        <fieldset :disabled="!allowGeneral" class="grid gap-3 text-sm">
+                            <input type="hidden" name="returns[revision]" :value="returnPolicy.revision" />
+                            <FormSwitch
+                                v-model="returnPolicy.enabled"
+                                name="returns[enabled]"
+                                value="true"
+                                :label="rt('Accept online return requests')"
+                            />
+                            <FormSwitch
+                                v-model="returnPolicy.partial"
+                                name="returns[partial]"
+                                value="true"
+                                :label="rt('Accept partial returns')"
+                            />
+                            <FormSwitch
+                                v-model="returnPolicy.cancel"
+                                name="returns[cancel]"
+                                value="true"
+                                :label="rt('Cancellation requests before shipment')"
+                            />
+                            <FormSwitch
+                                v-model="returnPolicy.photos"
+                                name="returns[photos]"
+                                value="true"
+                                :label="rt('Allow photo attachments')"
+                            />
+                            <label
+                                >{{ rt('Days after delivery (0 for unlimited)')
+                                }}<input
+                                    v-model.number="returnPolicy.days"
+                                    class="form-field"
+                                    name="returns[days]"
+                                    type="number"
+                                    min="0"
+                                    max="3650"
+                                    required
+                            /></label>
+                            <label
+                                >{{ rt('Reasons, one per line')
+                                }}<textarea
+                                    v-model="returnPolicy.reasons"
+                                    class="form-field"
+                                    name="returns[reasons]"
+                                    rows="6"
+                                    required
+                                    maxlength="2000"
+                                />
+                            </label>
+                            <p class="text-zinc-600">
+                                {{ rt('Support remains available. Staff confirm each return, restock and refund.') }}
+                            </p>
+                        </fieldset></Card
+                    >
+                    <Card :title="rt('Instructions and messages')" icon="truck">
+                        <fieldset :disabled="!allowGeneral" class="grid gap-4 text-sm">
+                            <label
+                                >{{ rt('Return address')
+                                }}<textarea
+                                    v-model="returnPolicy.address"
+                                    class="form-field"
+                                    name="returns[address]"
+                                    rows="3"
+                                    maxlength="1000"
+                                />
+                            </label>
+                            <label
+                                >{{ rt('Instructions sent on approval')
+                                }}<textarea
+                                    v-model="returnPolicy.instructions"
+                                    class="form-field"
+                                    name="returns[instructions]"
+                                    rows="4"
+                                    maxlength="4000"
+                                />
+                            </label>
+                            <label
+                                >{{ rt('Return shipping costs')
+                                }}<input
+                                    v-model="returnPolicy.costs"
+                                    class="form-field"
+                                    name="returns[costs]"
+                                    maxlength="500"
+                            /></label>
+                            <FormSwitch
+                                v-model="returnPolicy.notify"
+                                name="returns[notify]"
+                                value="true"
+                                :label="rt('Send email notifications')"
+                            />
+                            <label
+                                >{{ rt('Staff recipients, one per line')
+                                }}<textarea
+                                    v-model="returnPolicy.recipients"
+                                    class="form-field"
+                                    name="returns[recipients]"
+                                    :placeholder="rt('Use order notification recipients')"
+                                    rows="3"
+                                />
+                            </label></fieldset
+                    ></Card>
                 </div>
             </template>
             <template #panel-modules>

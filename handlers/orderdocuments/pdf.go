@@ -21,7 +21,7 @@ const (
 	Guest
 )
 
-func (a access) order(r *web.Request) (checkout.Order, error) {
+func (a access) Order(r *web.Request) (checkout.Order, error) {
 	q := checkout.Orders
 	switch a {
 	case Admin:
@@ -37,7 +37,7 @@ func (a access) order(r *web.Request) (checkout.Order, error) {
 		if token == "" {
 			return checkout.Order{}, nil
 		}
-		q = q.WhereEq("guest_token", token)
+		q = q.WhereNull("customer_id").WhereEq("guest_token", token)
 	default:
 		return checkout.Order{}, nil
 	}
@@ -45,7 +45,7 @@ func (a access) order(r *web.Request) (checkout.Order, error) {
 }
 
 func (a access) PDF(r *web.Request) *web.Response {
-	order, err := a.order(r)
+	order, err := a.Order(r)
 	if err != nil {
 		return web.Fail(err)
 	}

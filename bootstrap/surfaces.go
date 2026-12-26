@@ -31,6 +31,7 @@ import (
 	"app/support/shoplocale"
 	"app/support/storecontent"
 	"app/support/storefront"
+	"go.laravel.com/db"
 )
 
 func BindPreview(adminContext func(context.Context) context.Context, shop context.Context) {
@@ -329,6 +330,12 @@ func AdminOptions() laravel.Options {
 				props["configuratorViews"] = services.From(r).ConfiguratorViews()
 			}
 			props["errorJournalEnabled"] = services.From(r).ErrorJournal.Enabled()
+			props["returnCount"] = inertia.Lazy(func(ctx context.Context) (int, error) {
+				if !adminaccess.Current(ctx).Has(adminaccess.ReturnsRead) {
+					return 0, nil
+				}
+				return db.Table("shop_returns").WhereIn("stage", []string{"new", "refund", "review", "approved"}).Count(ctx)
+			})
 			props["adminPermissions"] = inertia.Lazy(func(ctx context.Context) ([]adminaccess.Permission, error) {
 				role := adminaccess.Current(ctx)
 				if role.ID == 0 {

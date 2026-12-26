@@ -65,7 +65,21 @@ func recordPaidRefundHistory(ctx context.Context, claim PaymentAttempt, result p
 }
 
 func observePaidRefund(ctx context.Context, order Order, attempt PaymentAttempt, result paymentgateways.Refund, issue string) error {
-	query := PaymentRefunds.WhereEq("attempt_id", attempt.ID)
+	if issue == "" && result.ID != "" {
+		// A rejected case refund remains in the provider history after the hold is released.
+		linked, err := PaymentRefunds.WhereEq("attempt_id", attempt.ID).WhereNotNull("return_refund_id").
+			WhereEq("provider_refund_id", result.ID).First[OnlineRefund](ctx)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if linked.ID != 0 {
+			if linked.State == result.State && linked.AmountCents == result.Cents {
+				return nil
+			}
+			issue = "refund-data-mismatch"
+		}
+	}
+	query := PaymentRefunds.WhereEq("attempt_id", attempt.ID).WhereNull("return_refund_id")
 	item, err := query.LockForUpdate().First[OnlineRefund](ctx)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
@@ -86,6 +100,15 @@ func observePaidRefund(ctx context.Context, order Order, attempt PaymentAttempt,
 		}
 	}
 	item.ProviderRefundID = nil
+	if issue == "" && result.State == "succeeded" {
+		exists, err := ReturnRefunds.WhereEq("order_id", order.ID).Where("state", "<>", "failed").Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if exists {
+			issue = "unexpected-full-refund"
+		}
+	}
 	if issue == "" {
 		issue = refundResultIssue(order, item, attempt, result)
 	}

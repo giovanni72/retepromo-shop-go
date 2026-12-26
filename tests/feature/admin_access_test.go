@@ -137,7 +137,7 @@ func TestAdminPermissionMatrix(t *testing.T) {
 		"groups.read": "/catalog/customer-groups", "users.read": "/settings/administrators", "roles.read": "/settings/roles", "orders.read": "/orders",
 		"products.read": "/catalog/products", "customers.read": "/catalog/customers", "media.read": "/media",
 		"pages.read": "/content/pages", "settings.read": "/settings/regional", "operations.read": "/operations",
-		"email.read": "/settings/email", "taxes.read": "/settings/taxes",
+		"returns.read": "/returns", "email.read": "/settings/email", "taxes.read": "/settings/taxes",
 	}
 	for _, area := range adminaccess.Areas {
 		permissions, err := adminaccess.NormalizePermissions(t.Context(), []adminaccess.Permission{area.Read})

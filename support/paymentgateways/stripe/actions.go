@@ -102,6 +102,9 @@ func (g *Gateway) ListRefunds(ctx context.Context, intent string) (paymentgatewa
 }
 
 type stripeRefund struct {
+	Metadata struct {
+		Reference string `json:"retepromo_refund"`
+	} `json:"metadata"`
 	ID       string `json:"id"`
 	Object   string `json:"object"`
 	IntentID string `json:"payment_intent"`
@@ -111,7 +114,7 @@ type stripeRefund struct {
 }
 
 func (row stripeRefund) normalize() (paymentgateways.Refund, error) {
-	result := paymentgateways.Refund{ID: row.ID, IntentID: row.IntentID, Cents: row.Amount, Currency: strings.ToUpper(row.Currency)}
+	result := paymentgateways.Refund{Reference: row.Metadata.Reference, ID: row.ID, IntentID: row.IntentID, Cents: row.Amount, Currency: strings.ToUpper(row.Currency)}
 	if row.Object != "refund" || !refundID.MatchString(row.ID) || !intentID.MatchString(row.IntentID) || row.Amount <= 0 {
 		return result, errors.New("Stripe returned an invalid refund")
 	}

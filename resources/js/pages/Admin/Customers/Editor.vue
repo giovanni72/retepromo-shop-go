@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import returnTexts from '../../../../translations/ui/returns.json';
+
 import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCustomers.json';
@@ -35,7 +37,10 @@ import { englishOrderStatus, orderStatus, type Order } from '../../../types/orde
 const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
+import { caseNumber, kinds, stages, type ReturnCase } from '@/types/returns';
+const rt = useInterfaceLanguage(returnTexts);
 const props = defineProps<{
+    returnCases?: ReturnCase[];
     customer: {
         id: number;
         customer_type: CustomerType;
@@ -89,6 +94,9 @@ const tabs = computed(() => [
         ? [
               { id: 'addresses', label: tr('Addresses'), count: props.addresses?.length },
               { id: 'billing', label: tr('Billing') },
+              ...(props.returnCases
+                  ? [{ id: 'returns', label: rt('After-sales'), count: props.returnCases.length }]
+                  : []),
               ...(props.orders ? [{ id: 'orders', label: tr('Orders') }] : []),
               ...(allowed('customers.recovery') ? [{ id: 'access', label: tr('Access') }] : []),
           ]
@@ -327,6 +335,19 @@ function deleteBilling() {
                         </div>
                     </fieldset>
                 </form>
+            </Card>
+        </template>
+        <template #panel-returns>
+            <Card :title="rt('Returns and support')" icon="package">
+                <p v-if="!returnCases?.length" class="text-sm text-zinc-600">{{ rt('No recorded cases.') }}</p>
+                <Link
+                    v-for="c in returnCases"
+                    :key="c.id"
+                    :href="'/admin/returns/' + c.id"
+                    class="flex flex-wrap justify-between gap-2 border-b border-zinc-200 py-3 text-sm text-mare-800"
+                    ><b>{{ caseNumber(c.id) }} · {{ rt(kinds[c.kind]!) }}</b
+                    ><span>{{ rt(stages[c.stage]!) }}</span></Link
+                >
             </Card>
         </template>
         <template #panel-orders>

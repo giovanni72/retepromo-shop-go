@@ -11,6 +11,7 @@ import (
 )
 
 const (
+	ReturnNotice = "returns"
 	StatusChange = "status"
 	StaffOrder   = "staff_order"
 	StaffCancel  = "staff_cancel"
@@ -44,7 +45,7 @@ type OrderNotice struct {
 
 func (m OrderNotice) Build(ctx context.Context) mail.Message {
 	ctx = m.Layout.localizedContext(ctx, m.Locale)
-	if m.Kind == StatusChange {
+	if m.Kind == StatusChange || m.Kind == ReturnNotice {
 		if !m.ShowSummary {
 			m.Summary = nil
 		}

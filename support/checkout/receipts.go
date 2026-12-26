@@ -373,6 +373,21 @@ func sendConfirmation(ctx context.Context, receipt Receipt) (bool, error) {
 
 func queueOutcomeNotice(ctx context.Context, order Order, kind string) error {
 	previous := Receipts.WhereEq("order_id", order.ID)
+	if order.Unshipped() {
+		cases, err := Returns.WhereEq("order_id", order.ID).WhereEq("kind", "cancel").WhereIn("stage", []string{"new", "waiting", "approved", "refund"}).LockForUpdate().Get[ReturnCase](ctx)
+		if err != nil {
+			return err
+		}
+		for _, c := range cases {
+			c.Stage = "closed"
+			if _, err := recordReturnEvent(ctx, order, c.ID, nil, "closed", "Annullamento dell’ordine confermato.", false, nil); err != nil {
+				return err
+			}
+			if err := saveReturn(ctx, c, nil); err != nil {
+				return err
+			}
+		}
+	}
 	if kind == StatusCancelled {
 		if err := supersedeNotices(ctx, previous.WhereIn("kind", []string{ReceiptKind, mails.StaffOrder})); err != nil {
 			return err

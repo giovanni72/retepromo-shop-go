@@ -264,6 +264,12 @@
   "Abandoned intervention": [
     "resources/js/components/admin/ShopContract.vue"
   ],
+  "Accept online return requests": [
+    "resources/js/pages/Admin/Settings/Index.vue"
+  ],
+  "Accept partial returns": [
+    "resources/js/pages/Admin/Settings/Index.vue"
+  ],
   "Access [2]": [
     "resources/js/pages/Admin/Plans.vue"
   ],
@@ -676,6 +682,12 @@
   "After the test": [
     "resources/js/components/admin/ShopOffer.vue"
   ],
+  "After-sales": [
+    "resources/js/components/orders/AfterSales.vue",
+    "resources/js/pages/Admin/Customers/Editor.vue",
+    "resources/js/pages/Admin/Returns/Index.vue",
+    "resources/js/pages/Admin/Settings/Index.vue"
+  ],
   "Alerts": [
     "resources/js/components/admin/CentralImportProgress.vue",
     "resources/js/pages/Admin/Components.vue"
@@ -687,6 +699,7 @@
     "modules/product-configurator/ui/PrintDirectory.vue",
     "resources/js/components/orders/OrderFilters.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
+    "resources/js/pages/Admin/Returns/Index.vue",
     "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "All brands": [
@@ -745,6 +758,9 @@
   "All statuses": [
     "resources/js/components/admin/ShopTree.vue"
   ],
+  "All types": [
+    "resources/js/pages/Admin/Returns/Index.vue"
+  ],
   "Allow indexing": [
     "resources/js/pages/Admin/Settings/Index.vue"
   ],
@@ -755,6 +771,9 @@
     "resources/js/components/admin/RemoteShop.vue"
   ],
   "Allow orders without accounts": [
+    "resources/js/pages/Admin/Settings/Index.vue"
+  ],
+  "Allow photo attachments": [
     "resources/js/pages/Admin/Settings/Index.vue"
   ],
   "Allow search engines to index public pages.": [
@@ -820,6 +839,9 @@
   ],
   "Amount to be recorded:": [
     "resources/js/pages/Admin/Orders/Show.vue"
+  ],
+  "Amount under review": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Amounts in": [
     "modules/product-configurator/ui/Customizations.vue",
@@ -895,8 +917,22 @@
   "Approval update": [
     "resources/js/components/admin/NetworkNodes.vue"
   ],
+  "Approve cancellation": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
+  "Approve direct refund": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "Approve proof": [
     "resources/js/components/orders/CustomerProof.vue"
+  ],
+  "Approve return shipment": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
+  "Approved": [
+    "resources/js/components/orders/AfterSales.vue",
+    "resources/js/components/orders/customerStatus.ts",
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Approved on": [
     "resources/js/components/orders/CustomerProof.vue"
@@ -1026,6 +1062,10 @@
   "Attach file": [
     "modules/product-configurator/ui/OrderMockup.vue"
   ],
+  "Attach photo · JPG or PNG, up to 3 MB": [
+    "resources/js/components/orders/AfterSales.vue",
+    "resources/js/components/orders/ReturnTimeline.vue"
+  ],
   "Attach the file for %s.": [
     "support/checkout/artwork.go"
   ],
@@ -1076,12 +1116,19 @@
   "Availability is checked for each combination.": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue"
   ],
+  "Available": [
+    "resources/js/components/LanguageRegistry.vue",
+    "resources/js/components/orders/AfterSales.vue"
+  ],
   "Available :value0": [
     "resources/js/components/catalog/PurchaseQuantity.vue",
     "resources/js/pages/Shop/Products/Show.vue"
   ],
   "Available payments": [
     "resources/js/components/admin/PurchaseChecks.vue"
+  ],
+  "Available to refund": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Average area of local shops": [
     "resources/js/components/admin/NetworkMediaSpace.vue"
@@ -1113,6 +1160,12 @@
     "resources/js/pages/Admin/Dashboard.vue",
     "resources/js/pages/Admin/Orders/Index.vue",
     "resources/js/types/orders.ts"
+  ],
+  "Awaiting return": [
+    "resources/js/types/returns.ts"
+  ],
+  "Awaiting review": [
+    "resources/js/types/returns.ts"
   ],
   "Azzera research": [
     "resources/js/pages/Admin/ShopGuide.vue"
@@ -1191,6 +1244,9 @@
     "resources/js/pages/Admin/Orders/Show.vue",
     "resources/js/types/checkout-methods.ts",
     "support/checkout/defaults.go"
+  ],
+  "Bank transfer, cash…": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Banner image": [
     "resources/js/pages/Admin/Content/BannerEditor.vue"
@@ -1417,6 +1473,7 @@
     "resources/js/components/admin/ShopOffer.vue",
     "resources/js/components/admin/SupplierBatchControls.vue",
     "resources/js/components/media/MediaBrowser.vue",
+    "resources/js/components/orders/AfterSales.vue",
     "resources/js/components/orders/CustomerProof.vue",
     "resources/js/components/orders/OrderDocuments.vue",
     "resources/js/pages/Admin/Access/Administrators.vue",
@@ -1439,6 +1496,9 @@
   "Cancel change programmed": [
     "resources/js/components/admin/ShopContract.vue"
   ],
+  "Cancel from the order details. Check the result before closing.": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "Cancel installation": [
     "resources/js/components/admin/VpsInstaller.vue"
   ],
@@ -1458,14 +1518,21 @@
   "Cancellation": [
     "resources/js/components/admin/NetworkNodes.vue",
     "resources/js/pages/Admin/Orders/Show.vue",
-    "resources/js/types/orders.ts"
+    "resources/js/types/orders.ts",
+    "resources/js/types/returns.ts"
   ],
   "Cancellation Confirmation": [
     "resources/js/components/admin/NetworkNodes.vue"
   ],
+  "Cancellation approved": [
+    "resources/js/types/returns.ts"
+  ],
   "Cancellation is being verified.": [
     "resources/js/pages/Admin/Orders/Show.vue",
     "resources/js/pages/Shop/Orders/Show.vue"
+  ],
+  "Cancellation requests before shipment": [
+    "resources/js/pages/Admin/Settings/Index.vue"
   ],
   "Cancelled": [
     "resources/js/components/admin/NetworkNodes.vue",
@@ -1511,6 +1578,12 @@
   ],
   "Cart summary": [
     "handlers/shop/cartitems/document.go"
+  ],
+  "Case, order, customer, email or product code": [
+    "resources/js/pages/Admin/Returns/Index.vue"
+  ],
+  "Cases": [
+    "resources/js/pages/Admin/Returns/Index.vue"
   ],
   "Cashed mark before shipment": [
     "resources/js/pages/Admin/Settings/Index.vue"
@@ -1791,6 +1864,9 @@
   ],
   "Check that the differences are desired.": [
     "resources/js/pages/Admin/Orders/Editor.vue"
+  ],
+  "Check the amount and shipping.": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Check the available offers on the site": [
     "resources/js/pages/Admin/Dashboard.vue"
@@ -2083,6 +2159,12 @@
   "Close the library": [
     "resources/js/pages/Admin/Content/BannerEditor.vue",
     "resources/js/pages/Admin/Content/PageForm.vue"
+  ],
+  "Close with resolution": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
+  "Closed": [
+    "resources/js/types/returns.ts"
   ],
   "Code": [
     "modules/product-configurator/ui/PrintDirectory.vue",
@@ -2399,8 +2481,17 @@
   "Confirmation of publication": [
     "resources/js/pages/Admin/Plans.vue"
   ],
+  "Confirmed": [
+    "resources/js/pages/Admin/Orders/Index.vue",
+    "resources/js/pages/Admin/Returns/Show.vue",
+    "resources/js/types/mockups.ts",
+    "resources/js/types/orders.ts"
+  ],
   "Confirmed attempt": [
     "resources/js/pages/Admin/Modules.vue"
+  ],
+  "Confirmed refunds": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Confirmed revision": [
     "resources/js/pages/Admin/Orders/Editor.vue"
@@ -2690,6 +2781,9 @@
     "resources/js/components/admin/NetworkBackup.vue",
     "resources/js/components/admin/RemoteShopDetail.vue"
   ],
+  "Create case": [
+    "resources/js/components/orders/AfterSales.vue"
+  ],
   "Create category": [
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue"
   ],
@@ -2769,6 +2863,9 @@
   "Custom existing · unregistered price": [
     "resources/js/components/admin/ShopContract.vue"
   ],
+  "Custom item · check the order before restocking.": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "Custom translations preserved": [
     "resources/js/pages/Admin/Settings/Translations.vue"
   ],
@@ -2776,6 +2873,7 @@
     "resources/js/components/admin/LocalShopDetail.vue",
     "resources/js/components/admin/RemoteShopDetail.vue",
     "resources/js/components/orders/OrderParties.vue",
+    "resources/js/components/orders/ReturnTimeline.vue",
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Admin/Orders/Index.vue"
@@ -2880,6 +2978,9 @@
   "Customize the template": [
     "resources/js/components/admin/EmailTemplate.vue"
   ],
+  "Damaged item": [
+    "resources/js/types/returns.ts"
+  ],
   "Danger": [
     "resources/js/pages/Admin/Components.vue"
   ],
@@ -2927,6 +3028,9 @@
     "resources/js/pages/Admin/Settings/Index.vue",
     "resources/js/pages/Admin/Settings/Regional.vue"
   ],
+  "Days after delivery (0 for unlimited)": [
+    "resources/js/pages/Admin/Settings/Index.vue"
+  ],
   "Days of trial": [
     "resources/js/pages/Admin/Plans.vue"
   ],
@@ -2944,6 +3048,9 @@
   ],
   "Deadline for the link": [
     "modules/product-configurator/ui/OrderMockup.vue"
+  ],
+  "Decision reason or instructions": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Dedicated inference": [
     "resources/js/components/admin/ShopAI.vue"
@@ -3223,6 +3330,9 @@
   "Direct links to the topic": [
     "resources/js/pages/Admin/ShopGuide.vue"
   ],
+  "Direct refund": [
+    "resources/js/types/returns.ts"
+  ],
   "Direction": [
     "resources/js/pages/Admin/Catalog/Products.vue"
   ],
@@ -3253,7 +3363,8 @@
     "resources/js/pages/Admin/Catalog/Central.vue",
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Customers/GroupEditor.vue",
-    "resources/js/pages/Admin/Customers/Groups.vue"
+    "resources/js/pages/Admin/Customers/Groups.vue",
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Discount (%)": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue"
@@ -3870,6 +3981,9 @@
   "Expected amounts, undetected cash. Renewal ·": [
     "resources/js/components/admin/ShopContract.vue"
   ],
+  "Expected restock": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "Expired": [
     "handlers/admin/suppliers/index.go",
     "resources/js/components/admin/NodeArchives.vue",
@@ -3883,6 +3997,9 @@
   ],
   "Expiry · automatic if empty": [
     "resources/js/components/admin/ShopOffer.vue"
+  ],
+  "Explain any adjustments in the decision field.": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Explore": [
     "resources/js/layouts/PublicLayout.vue"
@@ -3913,6 +4030,9 @@
   ],
   "FTPS explicit": [
     "resources/js/components/admin/KoalaFTP.vue"
+  ],
+  "Failed": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Featured Maintenance": [
     "resources/js/pages/Admin/Settings/Index.vue"
@@ -3973,6 +4093,7 @@
     "resources/js/pages/Admin/Customers/GroupEditor.vue"
   ],
   "Filter": [
+    "resources/js/pages/Admin/Returns/Index.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "Filter actions": [
@@ -4151,7 +4272,8 @@
     "resources/js/components/admin/ShopOffer.vue"
   ],
   "From": [
-    "resources/js/components/catalog/CommercialAssistant.vue"
+    "resources/js/components/catalog/CommercialAssistant.vue",
+    "resources/js/pages/Admin/Returns/Index.vue"
   ],
   "From ": [
     "resources/js/pages/Admin/Catalog/Central.vue",
@@ -4279,7 +4401,8 @@
     "resources/js/pages/Admin/Access/Administrators.vue"
   ],
   "Goods": [
-    "resources/js/components/catalog/CommercialAssistant.vue"
+    "resources/js/components/catalog/CommercialAssistant.vue",
+    "resources/js/pages/Admin/Returns/Index.vue"
   ],
   "Goods including VAT": [
     "resources/js/components/admin/CartSimulator.vue",
@@ -4342,7 +4465,8 @@
   ],
   "Guest": [
     "resources/js/components/admin/CartSimulator.vue",
-    "resources/js/pages/Admin/Orders/Index.vue"
+    "resources/js/pages/Admin/Orders/Index.vue",
+    "resources/js/pages/Admin/Returns/Index.vue"
   ],
   "Guest checkout enabled": [
     "resources/js/components/admin/PurchaseChecks.vue"
@@ -4470,6 +4594,10 @@
   "History": [
     "resources/js/components/admin/PlanDetail.vue"
   ],
+  "History and messages": [
+    "resources/js/components/orders/AfterSales.vue",
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "History and migration": [
     "resources/js/components/admin/RemoteShopDetail.vue"
   ],
@@ -4507,8 +4635,14 @@
   "How to use lists in the Matrix": [
     "modules/product-configurator/ui/Customizations.vue"
   ],
+  "I authorize submission to the payment provider": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "I can help you choose an item, compare models and prepare a quote. What do you need?": [
     "resources/js/composables/commercialAssistant.ts"
+  ],
+  "I checked the transaction on the original account": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "I confirm deletion of the empty folder": [
     "resources/js/components/media/MediaLibraryForms.vue"
@@ -4580,6 +4714,9 @@
   ],
   "I confirm the removal of the modules indicated to the additive": [
     "resources/js/components/admin/ShopOffer.vue"
+  ],
+  "I have already refunded the customer": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "I have checked the proof and authorize production.": [
     "resources/js/components/orders/CustomerProof.vue"
@@ -4898,6 +5035,7 @@
   ],
   "In progress": [
     "resources/js/components/media/MediaMaintenance.vue",
+    "resources/js/pages/Admin/Returns/Show.vue",
     "resources/js/types/catalog-import.ts"
   ],
   "In progress or interrupted": [
@@ -5118,6 +5256,12 @@
     "modules/product-configurator/ui/ProductConfigurator.vue",
     "resources/js/pages/Shop/Products/Show.vue"
   ],
+  "Instructions and messages": [
+    "resources/js/pages/Admin/Settings/Index.vue"
+  ],
+  "Instructions sent on approval": [
+    "resources/js/pages/Admin/Settings/Index.vue"
+  ],
   "Integrated": [
     "resources/js/pages/Admin/Modules.vue"
   ],
@@ -5141,7 +5285,11 @@
     "resources/js/pages/Admin/Content/BannerEditor.vue"
   ],
   "Internal note": [
+    "resources/js/components/orders/ReturnTimeline.vue",
     "resources/js/pages/Admin/Orders/Show.vue"
+  ],
+  "Internal note · staff only": [
+    "resources/js/components/orders/ReturnTimeline.vue"
   ],
   "Internal only · the customer will see In working": [
     "resources/js/pages/Admin/Orders/StatusEditor.vue"
@@ -5186,6 +5334,9 @@
   "Invoice required by default": [
     "resources/js/pages/Admin/Customers/Editor.vue"
   ],
+  "Issue refund": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "Issues to review": [
     "resources/js/components/dashboard/PurchaseStatus.vue"
   ],
@@ -5211,8 +5362,14 @@
     "modules/product-configurator/ui/ProductConfigurator.vue",
     "resources/js/pages/Admin/Orders/Show.vue"
   ],
+  "Item amount": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "Item code": [
     "resources/js/pages/Shop/Products/Show.vue"
+  ],
+  "Item reason (optional)": [
+    "resources/js/components/orders/AfterSales.vue"
   ],
   "Item subtotal": [
     "resources/js/components/cart/MiniCart.vue"
@@ -5685,6 +5842,8 @@
   ],
   "Message": [
     "resources/js/components/admin/EmailTemplate.vue",
+    "resources/js/components/orders/AfterSales.vue",
+    "resources/js/components/orders/ReturnTimeline.vue",
     "resources/js/pages/Admin/Content/Popups.vue",
     "resources/js/pages/Admin/Orders/StatusEditor.vue",
     "resources/js/pages/Admin/Settings/Email.vue"
@@ -5701,6 +5860,9 @@
   ],
   "Method tested": [
     "resources/js/components/admin/PurchaseChecks.vue"
+  ],
+  "Method used": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Methods of delivery": [
     "resources/js/pages/Admin/Checkout/MethodDirectory.vue"
@@ -5763,6 +5925,9 @@
   ],
   "Missing data": [
     "resources/js/components/admin/NetworkMediaSpace.vue"
+  ],
+  "Missing item": [
+    "resources/js/types/returns.ts"
   ],
   "Mobile navigation": [
     "resources/js/layouts/PublicLayout.vue"
@@ -5965,6 +6130,10 @@
   "Need help? Contact us": [
     "resources/js/components/errors/ErrorShop.vue"
   ],
+  "Needs verification": [
+    "resources/js/pages/Admin/Returns/Show.vue",
+    "resources/js/types/returns.ts"
+  ],
   "Net": [
     "resources/js/components/catalog/CommercialAssistant.vue",
     "support/documents/lines.go"
@@ -6108,6 +6277,12 @@
   "New rate": [
     "resources/js/pages/Admin/Taxes/Index.vue"
   ],
+  "New receipt": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
+  "New refund": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "New registration": [
     "resources/js/components/admin/CartSimulator.vue"
   ],
@@ -6149,6 +6324,7 @@
     "resources/js/pages/Admin/Catalog/Central.vue",
     "resources/js/pages/Admin/Content/BannerEditor.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
+    "resources/js/pages/Admin/Returns/Index.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
@@ -6222,6 +6398,9 @@
   ],
   "No brands available.": [
     "resources/js/pages/Shop/Brands/Index.vue"
+  ],
+  "No cases found.": [
+    "resources/js/pages/Admin/Returns/Index.vue"
   ],
   "No change of status recorded.": [
     "resources/js/pages/Admin/Orders/StatusHistory.vue"
@@ -6407,6 +6586,9 @@
   "No rate.": [
     "resources/js/pages/Admin/Taxes/Index.vue"
   ],
+  "No recorded cases.": [
+    "resources/js/pages/Admin/Customers/Editor.vue"
+  ],
   "No references": [
     "resources/js/pages/Admin/Settings/Translations.vue"
   ],
@@ -6523,6 +6705,9 @@
     "resources/js/components/admin/PaymentConnections.vue",
     "resources/js/components/admin/ShopManagement.vue"
   ],
+  "Not resalable": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "Notes": [
     "resources/js/pages/Admin/Components.vue"
   ],
@@ -6580,6 +6765,9 @@
   "Ocean": [
     "resources/js/pages/Admin/Settings/Index.vue",
     "resources/js/pages/Admin/Settings/Storefront.vue"
+  ],
+  "Of which resalable": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Off": [
     "resources/js/components/admin/PurchaseChecks.vue"
@@ -6654,17 +6842,30 @@
   "Open [2]": [
     "resources/js/components/admin/RemoteShop.vue"
   ],
+  "Open a case from the order details.": [
+    "resources/js/pages/Admin/Returns/Index.vue"
+  ],
   "Open a position and select at least one technique to enable it. The configurator shows only active items with complete prices in the Matrix.": [
     "modules/product-configurator/ui/PrintDirectory.vue"
   ],
   "Open administration panel ": [
     "resources/js/pages/Admin/Shops.vue"
   ],
+  "Open after-sales case": [
+    "resources/js/components/orders/AfterSales.vue",
+    "resources/js/pages/Admin/Orders/Show.vue"
+  ],
   "Open an order to see its status and items.": [
     "resources/js/pages/Shop/Orders/Index.vue"
   ],
+  "Open attached photo": [
+    "resources/js/components/orders/ReturnTimeline.vue"
+  ],
   "Open attribute card": [
     "resources/js/components/catalog/AttributeFields.vue"
+  ],
+  "Open case": [
+    "resources/js/pages/Admin/Orders/Index.vue"
   ],
   "Open drafts": [
     "resources/js/pages/Admin/Orders/Drafts.vue"
@@ -6739,6 +6940,7 @@
     "resources/js/components/media/MediaLibraryForms.vue",
     "resources/js/components/media/MediaMaintenance.vue",
     "resources/js/pages/Admin/Orders/Show.vue",
+    "resources/js/pages/Admin/Returns/Show.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Operation log": [
@@ -6747,6 +6949,12 @@
   ],
   "Operation on catalog": [
     "resources/js/pages/Admin/Catalog/Central.vue"
+  ],
+  "Operation pending or under review": [
+    "resources/js/components/orders/AfterSales.vue"
+  ],
+  "Operation pending or under review. Further refunds are on hold.": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Operation queued or in progress.": [
     "resources/js/components/media/MediaLibraryForms.vue"
@@ -6814,6 +7022,7 @@
     "resources/js/pages/Admin/Operations.vue",
     "resources/js/pages/Admin/Orders/Revision.vue",
     "resources/js/pages/Admin/Orders/StatusHistory.vue",
+    "resources/js/pages/Admin/Returns/Show.vue",
     "resources/js/pages/Shop/Orders/Payment.vue",
     "support/checkout/online.go"
   ],
@@ -6961,7 +7170,8 @@
     "resources/js/pages/Admin/Orders/Drafts.vue",
     "resources/js/pages/Admin/Orders/Index.vue",
     "resources/js/pages/Admin/Orders/Show.vue",
-    "resources/js/pages/Admin/Orders/Statuses.vue"
+    "resources/js/pages/Admin/Orders/Statuses.vue",
+    "resources/js/pages/Admin/Returns/Index.vue"
   ],
   "Orders 24 h": [
     "resources/js/components/admin/RemoteShopDetail.vue"
@@ -6983,8 +7193,14 @@
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Components.vue"
   ],
+  "Original account refund ID": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "Original domain": [
     "resources/js/components/admin/NetworkBackup.vue"
+  ],
+  "Original payment": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Other": [
     "resources/js/pages/Admin/Components.vue",
@@ -7003,6 +7219,9 @@
   ],
   "Outdated check": [
     "resources/js/components/admin/VpsInstaller.vue"
+  ],
+  "Outstanding units": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Overtaken share": [
     "resources/js/components/dashboard/MediaSpace.vue"
@@ -7067,6 +7286,7 @@
     "resources/js/components/catalog/CatalogPager.vue",
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Returns/Index.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Page 1": [
@@ -7174,6 +7394,9 @@
   "Parent folder": [
     "resources/js/components/media/MediaLibraryForms.vue"
   ],
+  "Partial refund": [
+    "resources/js/pages/Admin/Orders/Index.vue"
+  ],
   "Passage completed.": [
     "resources/js/components/admin/FirstStepGuide.vue"
   ],
@@ -7252,6 +7475,9 @@
   "Payment accounts": [
     "resources/js/components/admin/PaymentConnections.vue"
   ],
+  "Payment and refunds": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "Payment could not be confirmed. Check your card details and try again.": [
     "resources/js/pages/Shop/Orders/Payment.vue"
   ],
@@ -7266,7 +7492,8 @@
   ],
   "Payment method": [
     "handlers/orderdocuments/pdf.go",
-    "resources/js/components/admin/CartSimulator.vue"
+    "resources/js/components/admin/CartSimulator.vue",
+    "resources/js/pages/Admin/Returns/Index.vue"
   ],
   "Payment methods offered at checkout.": [
     "resources/js/pages/Admin/Checkout/MethodDirectory.vue"
@@ -7542,6 +7769,7 @@
     "resources/js/components/media/MediaBrowser.vue",
     "resources/js/pages/Admin/Content/BannerEditor.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
+    "resources/js/pages/Admin/Returns/Index.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
@@ -7747,6 +7975,9 @@
   ],
   "Privacy policy": [
     "mails/layout.go"
+  ],
+  "Private note": [
+    "resources/js/components/orders/ReturnTimeline.vue"
   ],
   "Problems": [
     "resources/js/components/admin/ShopOverview.vue"
@@ -8030,6 +8261,7 @@
     "resources/js/components/admin/CartSimulator.vue",
     "resources/js/components/catalog/CommercialAssistant.vue",
     "resources/js/components/catalog/PurchaseQuantity.vue",
+    "resources/js/components/orders/AfterSales.vue",
     "resources/js/components/orders/OrderItems.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Admin/Taxes/Index.vue",
@@ -8040,6 +8272,9 @@
   ],
   "Quantity tiers": [
     "resources/js/layouts/AdminLayout.vue"
+  ],
+  "Quantity to approve": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Queue capacity": [
     "resources/js/components/admin/ShopAI.vue"
@@ -8113,7 +8348,8 @@
     "resources/js/components/admin/PurchaseChecks.vue"
   ],
   "Reason": [
-    "resources/js/components/admin/RemoteShop.vue"
+    "resources/js/components/admin/RemoteShop.vue",
+    "resources/js/components/orders/AfterSales.vue"
   ],
   "Reason for intervention (without confidential data)": [
     "resources/js/pages/Admin/Shops.vue"
@@ -8123,6 +8359,14 @@
   ],
   "Reason or origin of the order": [
     "resources/js/pages/Admin/Orders/Editor.vue"
+  ],
+  "Reasons, one per line": [
+    "resources/js/pages/Admin/Settings/Index.vue"
+  ],
+  "Received": [
+    "resources/js/components/orders/AfterSales.vue",
+    "resources/js/components/orders/customerStatus.ts",
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Recent creations": [
     "resources/js/components/admin/ShopOverview.vue"
@@ -8153,6 +8397,15 @@
   ],
   "Reconnect node": [
     "resources/js/components/admin/VpsInstaller.vue"
+  ],
+  "Record an existing refund": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
+  "Record completed refund": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
+  "Record return and update stock": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Recorded operations": [
     "resources/js/pages/Admin/Operations.vue"
@@ -8228,6 +8481,21 @@
   "Refund confirmed for order %s": [
     "mails/order_outcome.go"
   ],
+  "Refund in progress": [
+    "resources/js/components/orders/customerStatus.ts",
+    "resources/js/types/returns.ts"
+  ],
+  "Refund total": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
+  "Refundable balance": [
+    "resources/js/components/orders/AfterSales.vue"
+  ],
+  "Refunded": [
+    "resources/js/components/orders/AfterSales.vue",
+    "resources/js/components/orders/customerStatus.ts",
+    "resources/js/types/orders.ts"
+  ],
   "Regenerate all copies": [
     "resources/js/components/media/MediaLibraryForms.vue",
     "resources/js/components/media/MediaMaintenance.vue"
@@ -8271,6 +8539,12 @@
   "Registration mode": [
     "resources/js/components/admin/PurchaseChecks.vue"
   ],
+  "Reject with reason": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
+  "Rejected": [
+    "resources/js/types/returns.ts"
+  ],
   "Related products": [
     "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/catalog/RelatedFields.vue",
@@ -8305,6 +8579,9 @@
   ],
   "Reloading also applies to promotional prices.": [
     "resources/js/pages/Admin/Customers/GroupEditor.vue"
+  ],
+  "Remaining payment": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Removal": [
     "resources/js/components/admin/LocalShopDetail.vue",
@@ -8473,6 +8750,12 @@
   "Replace the saved draft with this revision too?": [
     "resources/js/pages/Admin/Settings/Translations.vue"
   ],
+  "Reply to customer": [
+    "resources/js/components/orders/ReturnTimeline.vue"
+  ],
+  "Request": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "Request a new link": [
     "resources/js/pages/Admin/ResetPassword.vue",
     "resources/js/pages/Shop/Auth/Activate.vue",
@@ -8492,20 +8775,31 @@
   "Request confirmation mockup before shipment": [
     "resources/js/pages/Admin/Settings/Index.vue"
   ],
+  "Request information": [
+    "resources/js/components/orders/ReturnTimeline.vue"
+  ],
   "Request refund": [
     "resources/js/pages/Admin/Orders/Show.vue"
   ],
   "Request sent. Check the new version before continuing.": [
     "resources/js/components/admin/NetworkNodes.vue"
   ],
+  "Request support or a return": [
+    "resources/js/components/orders/AfterSales.vue"
+  ],
   "Request tracking code to ship": [
     "resources/js/pages/Admin/Settings/Index.vue"
+  ],
+  "Request type": [
+    "resources/js/components/orders/AfterSales.vue"
   ],
   "Request unsuccessful": [
     "resources/js/pages/errorText.ts"
   ],
   "Requested": [
-    "resources/js/components/catalog/CommercialAssistant.vue"
+    "resources/js/components/catalog/CommercialAssistant.vue",
+    "resources/js/components/orders/AfterSales.vue",
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Requested changes": [
     "resources/js/components/orders/CustomerProof.vue"
@@ -8537,6 +8831,9 @@
   "Requires shared catalogue and product authorization.": [
     "resources/js/pages/Admin/Plans.vue"
   ],
+  "Resalable": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "Rescue failed, try again soon.": [
     "resources/js/components/dashboard/FirstSteps.vue"
   ],
@@ -8555,7 +8852,8 @@
     "resources/js/components/admin/NodeHistory.vue",
     "resources/js/components/media/MediaBrowser.vue",
     "resources/js/components/media/MediaLibraryForms.vue",
-    "resources/js/pages/Admin/Catalog/Central.vue"
+    "resources/js/pages/Admin/Catalog/Central.vue",
+    "resources/js/pages/Admin/Returns/Index.vue"
   ],
   "Reset Modules": [
     "resources/js/components/admin/ShopOffer.vue"
@@ -8690,8 +8988,30 @@
   "Retry merge": [
     "resources/js/components/cart/PendingGuestCart.vue"
   ],
+  "Return": [
+    "resources/js/types/returns.ts"
+  ],
+  "Return address": [
+    "resources/js/pages/Admin/Settings/Index.vue"
+  ],
+  "Return instructions": [
+    "resources/js/components/admin/PurchaseChecks.vue"
+  ],
+  "Return shipping costs": [
+    "resources/js/pages/Admin/Settings/Index.vue"
+  ],
   "Return to administrators": [
     "resources/js/pages/Admin/Access/Administrators.vue"
+  ],
+  "Returns and refunds": [
+    "resources/js/layouts/AdminLayout.vue",
+    "resources/js/pages/Admin/Returns/Index.vue",
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
+  "Returns and support": [
+    "resources/js/pages/Admin/Customers/Editor.vue",
+    "resources/js/pages/Admin/Settings/Index.vue",
+    "support/adminaccess/access.go"
   ],
   "Reusable option": [
     "resources/js/pages/Admin/Catalog/OptionForm.vue"
@@ -8713,6 +9033,9 @@
   ],
   "Review print techniques.": [
     "modules/product-configurator/rules/native.go"
+  ],
+  "Review refund": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Revision": [
     "resources/js/components/admin/ShopContract.vue",
@@ -8961,6 +9284,9 @@
   "Save group": [
     "resources/js/pages/Admin/Customers/GroupEditor.vue"
   ],
+  "Save internal note": [
+    "resources/js/components/orders/ReturnTimeline.vue"
+  ],
   "Save language": [
     "resources/js/components/LanguageRegistry.vue",
     "resources/js/pages/Admin/Account.vue"
@@ -9083,6 +9409,7 @@
     "resources/js/pages/Admin/Content/PageForm.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
+    "resources/js/pages/Admin/Returns/Index.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Search SKU": [
@@ -9257,6 +9584,9 @@
     "modules/product-configurator/ui/PrintDirectory.vue",
     "modules/product-configurator/ui/PrintDuplicates.vue"
   ],
+  "Select all available items. For a partial return, request support.": [
+    "resources/js/components/orders/AfterSales.vue"
+  ],
   "Select all on page (": [
     "resources/js/pages/Admin/Catalog/Central.vue"
   ],
@@ -9299,6 +9629,9 @@
   ],
   "Select only the jobs you want to update together in the future. To create a new list select at least two and indicate code and description. If a compatible list appears, you can choose it as a": [
     "modules/product-configurator/ui/Customizations.vue"
+  ],
+  "Select or enter a reason": [
+    "resources/js/components/orders/AfterSales.vue"
   ],
   "Select printing for at least one position.": [
     "modules/product-configurator/ui/ProductConfigurator.vue"
@@ -9352,12 +9685,18 @@
   "Send email [2]": [
     "resources/js/pages/Admin/Shops.vue"
   ],
+  "Send email notifications": [
+    "resources/js/pages/Admin/Settings/Index.vue"
+  ],
   "Send email to": [
     "resources/js/components/admin/RemoteShop.vue"
   ],
   "Send invitation or code": [
     "resources/js/components/admin/LocalShopDetail.vue",
     "resources/js/components/admin/RemoteShopDetail.vue"
+  ],
+  "Send message": [
+    "resources/js/components/orders/ReturnTimeline.vue"
   ],
   "Send password reset link": [
     "resources/js/pages/Shop/Auth/ForgotPassword.vue"
@@ -9533,6 +9872,7 @@
     "resources/js/components/orders/OrderTotals.vue",
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
+    "resources/js/pages/Admin/Returns/Show.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Shop/Cart/Checkout.vue"
   ],
@@ -9562,6 +9902,9 @@
   ],
   "Shipping and payments": [
     "resources/js/components/admin/PurchaseChecks.vue"
+  ],
+  "Shipping available": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Shipping charge": [
     "mails/order_summary.go"
@@ -9838,6 +10181,9 @@
   "Staff alerts": [
     "resources/js/components/admin/PurchaseChecks.vue"
   ],
+  "Staff recipients, one per line": [
+    "resources/js/pages/Admin/Settings/Index.vue"
+  ],
   "Start": [
     "resources/js/components/admin/NodeHistory.vue",
     "resources/js/pages/Admin/Content/Popups.vue"
@@ -9908,6 +10254,7 @@
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Orders/Show.vue",
     "resources/js/pages/Admin/Orders/Statuses.vue",
+    "resources/js/pages/Admin/Returns/Index.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/Directory.vue"
@@ -9939,6 +10286,9 @@
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Catalog/Variants.vue"
   ],
+  "Stock not tracked": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "Stop routing all shops on this node and revoke access. Reservations are retained. Remote services may still be running.": [
     "resources/js/components/admin/VpsInstaller.vue"
   ],
@@ -9946,6 +10296,7 @@
     "resources/js/components/admin/NetworkBackup.vue",
     "resources/js/components/admin/NetworkMediaSpace.vue",
     "resources/js/components/admin/ShopDatabaseHistory.vue",
+    "resources/js/components/orders/ReturnTimeline.vue",
     "resources/js/pages/Admin/SEO.vue"
   ],
   "Store Modules": [
@@ -10040,6 +10391,9 @@
   "Subject · Demonstration data": [
     "resources/js/pages/Admin/Settings/Email.vue"
   ],
+  "Submit request": [
+    "resources/js/components/orders/AfterSales.vue"
+  ],
   "Subscription plan": [
     "resources/js/components/admin/ShopOffer.vue"
   ],
@@ -10057,6 +10411,9 @@
   ],
   "Success": [
     "resources/js/pages/Admin/Components.vue"
+  ],
+  "Suggested": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Suggested redistribution ·": [
     "resources/js/components/admin/NetworkNodes.vue"
@@ -10096,13 +10453,17 @@
     "resources/js/components/admin/ShopOffer.vue",
     "resources/js/composables/shopNetwork.ts",
     "resources/js/composables/subscriptionPlans.ts",
-    "resources/js/pages/Admin/Plans.vue"
+    "resources/js/pages/Admin/Plans.vue",
+    "resources/js/types/returns.ts"
   ],
   "Support email": [
     "resources/js/components/admin/EmailTemplate.vue"
   ],
   "Support mode": [
     "resources/js/layouts/AdminLayout.vue"
+  ],
+  "Support remains available. Staff confirm each return, restock and refund.": [
+    "resources/js/pages/Admin/Settings/Index.vue"
   ],
   "Supporting FTP Images": [
     "resources/js/components/admin/KoalaFTP.vue"
@@ -10923,6 +11284,9 @@
   "To keep current amounts, open the line and rewards": [
     "modules/product-configurator/ui/Customizations.vue"
   ],
+  "To refund": [
+    "resources/js/types/returns.ts"
+  ],
   "To review": [
     "resources/js/components/admin/PurchaseChecks.vue"
   ],
@@ -10940,6 +11304,9 @@
     "resources/js/composables/shopNetwork.ts",
     "resources/js/pages/Admin/Settings/Koala.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue"
+  ],
+  "To the original payment account": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "To update an existing code, choose": [
     "modules/product-configurator/ui/PrintDirectory.vue"
@@ -11037,6 +11404,9 @@
   "Transaction": [
     "resources/js/pages/Admin/Orders/Show.vue"
   ],
+  "Transaction date": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "Transfer cashed before shipment": [
     "resources/js/pages/Admin/Settings/Index.vue"
   ],
@@ -11087,6 +11457,15 @@
   ],
   "Turn off": [
     "resources/js/pages/Admin/Customers/GroupEditor.vue"
+  ],
+  "Type": [
+    "resources/js/components/admin/ShopManagement.vue",
+    "resources/js/components/checkout/MethodFields.vue",
+    "resources/js/pages/Admin/Catalog/OptionForm.vue",
+    "resources/js/pages/Admin/Catalog/Products.vue",
+    "resources/js/pages/Admin/Catalog/References.vue",
+    "resources/js/pages/Admin/Customers/Index.vue",
+    "resources/js/pages/Admin/Returns/Index.vue"
   ],
   "Type of customer": [
     "resources/js/pages/Admin/Orders/Editor.vue"
@@ -11160,6 +11539,9 @@
     "resources/js/components/admin/RemoteShop.vue",
     "resources/js/components/admin/VpsInstaller.vue"
   ],
+  "Under review": [
+    "resources/js/components/orders/AfterSales.vue"
+  ],
   "Under the pieces": [
     "modules/product-configurator/ui/Customizations.vue"
   ],
@@ -11186,6 +11568,9 @@
   ],
   "Unique code": [
     "resources/js/pages/Admin/Plans.vue"
+  ],
+  "Unique reference": [
+    "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Unit excl. VAT": [
     "support/documents/lines.go"
@@ -11252,6 +11637,9 @@
   "Unsuccessful verification. The results of the last completed verification are visible.": [
     "resources/js/components/admin/PurchaseChecks.vue",
     "resources/js/pages/Admin/Diagnostics.vue"
+  ],
+  "Until": [
+    "resources/js/pages/Admin/Returns/Index.vue"
   ],
   "Up to ": [
     "resources/js/components/catalog/ProductBadges.vue"
@@ -11474,6 +11862,9 @@
   "Use of the state": [
     "resources/js/pages/Admin/Orders/StatusEditor.vue"
   ],
+  "Use order notification recipients": [
+    "resources/js/pages/Admin/Settings/Index.vue"
+  ],
   "Use the code generated by admin:setup-code in the terminal.": [
     "resources/js/pages/Admin/Setup.vue"
   ],
@@ -11579,6 +11970,7 @@
     "resources/js/components/admin/CartSimulator.vue",
     "resources/js/components/admin/PurchaseChecks.vue",
     "resources/js/components/cart/MiniCart.vue",
+    "resources/js/pages/Admin/Returns/Show.vue",
     "support/documents/lines.go"
   ],
   "VAT number": [
@@ -11711,6 +12103,9 @@
     "mails/customer_auth.go",
     "resources/js/pages/Shop/Auth/VerifyEmail.vue"
   ],
+  "Verify without resubmitting": [
+    "resources/js/pages/Admin/Returns/Show.vue"
+  ],
   "Verify your email address": [
     "resources/js/pages/Shop/Auth/ActivationNotice.vue",
     "resources/js/pages/Shop/Auth/VerifyEmail.vue"
@@ -11773,6 +12168,10 @@
   "View store": [
     "resources/js/layouts/AdminLayout.vue"
   ],
+  "Visibility": [
+    "resources/js/components/orders/ReturnTimeline.vue",
+    "resources/js/composables/subscriptionPlans.ts"
+  ],
   "Visibility and sections of the home": [
     "resources/js/pages/Admin/Settings/Index.vue"
   ],
@@ -11817,6 +12216,9 @@
   ],
   "Waiting for activation": [
     "resources/js/pages/Admin/Customers/Editor.vue"
+  ],
+  "Waiting for customer": [
+    "resources/js/types/returns.ts"
   ],
   "Waiting for verification": [
     "resources/js/pages/Admin/Updates.vue"
@@ -11923,6 +12325,12 @@
   ],
   "With your logo or artwork": [
     "modules/product-configurator/ui/ProductConfigurator.vue"
+  ],
+  "Withdraw request": [
+    "resources/js/components/orders/ReturnTimeline.vue"
+  ],
+  "Withdrawn": [
+    "resources/js/types/returns.ts"
   ],
   "Without a dedicated logo is used that of the store or, if absent, the name.": [
     "resources/js/components/admin/EmailTemplate.vue"
@@ -12271,6 +12679,7 @@
     "resources/js/pages/Admin/Operations.vue",
     "resources/js/pages/Admin/Orders/Revision.vue",
     "resources/js/pages/Admin/Orders/StatusHistory.vue",
+    "resources/js/pages/Admin/Returns/Show.vue",
     "resources/js/pages/Shop/Orders/Payment.vue",
     "support/checkout/online.go"
   ],
@@ -12299,7 +12708,8 @@
     "resources/js/pages/Admin/Catalog/OptionForm.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/References.vue",
-    "resources/js/pages/Admin/Customers/Index.vue"
+    "resources/js/pages/Admin/Customers/Index.vue",
+    "resources/js/pages/Admin/Returns/Index.vue"
   ],
   "adminContent.active": [
     "modules/product-configurator/ui/PrintDirectory.vue",
@@ -12437,7 +12847,8 @@
     "resources/js/pages/Admin/Catalog/OptionForm.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/References.vue",
-    "resources/js/pages/Admin/Customers/Index.vue"
+    "resources/js/pages/Admin/Customers/Index.vue",
+    "resources/js/pages/Admin/Returns/Index.vue"
   ],
   "adminOrders.cancelled": [
     "resources/js/components/admin/NetworkNodes.vue",
@@ -12447,6 +12858,7 @@
   ],
   "adminOrders.confirmed": [
     "resources/js/pages/Admin/Orders/Index.vue",
+    "resources/js/pages/Admin/Returns/Show.vue",
     "resources/js/types/mockups.ts",
     "resources/js/types/orders.ts"
   ],
@@ -12476,6 +12888,7 @@
     "resources/js/components/orders/OrderTotals.vue",
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
+    "resources/js/pages/Admin/Returns/Show.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Shop/Cart/Checkout.vue"
   ],
@@ -12603,6 +13016,7 @@
     "resources/js/pages/Admin/Operations.vue",
     "resources/js/pages/Admin/Orders/Revision.vue",
     "resources/js/pages/Admin/Orders/StatusHistory.vue",
+    "resources/js/pages/Admin/Returns/Show.vue",
     "resources/js/pages/Shop/Orders/Payment.vue",
     "support/checkout/online.go"
   ],
@@ -12635,6 +13049,7 @@
     "resources/js/components/orders/OrderTotals.vue",
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
+    "resources/js/pages/Admin/Returns/Show.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Shop/Cart/Checkout.vue"
   ],
@@ -12673,7 +13088,8 @@
     "resources/js/pages/Admin/Catalog/OptionForm.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/References.vue",
-    "resources/js/pages/Admin/Customers/Index.vue"
+    "resources/js/pages/Admin/Customers/Index.vue",
+    "resources/js/pages/Admin/Returns/Index.vue"
   ],
   "adminSettings.price_excluding_vat": [
     "resources/js/pages/Admin/Catalog/Variants.vue",
@@ -12707,6 +13123,7 @@
   "available": [
     "handlers/admin/shops/plans.go",
     "handlers/admin/shops/shops.go",
+    "handlers/returns/returns.go",
     "handlers/shop/products/products.go",
     "resources/js/components/LanguageRegistry.vue",
     "resources/js/components/admin/AdminRemo.vue",
@@ -12815,7 +13232,8 @@
   "days": [
     "resources/js/components/cart/MethodChoices.vue",
     "resources/js/composables/subscriptionPlans.ts",
-    "resources/js/pages/Admin/ErrorLogs.vue"
+    "resources/js/pages/Admin/ErrorLogs.vue",
+    "support/checkout/returns.go"
   ],
   "e.g. pro": [
     "resources/js/pages/Admin/Plans.vue"
@@ -12946,6 +13364,12 @@
     "support/catalogimport/external.go",
     "support/catalogimport/intake.go",
     "support/catalogimport/jobs.go",
+    "support/checkout/online.go",
+    "support/checkout/paid_refunds.go",
+    "support/checkout/refunds.go",
+    "support/checkout/return_events.go",
+    "support/checkout/return_provider.go",
+    "support/checkout/return_refunds.go",
     "support/koalaimport/media_jobs.go",
     "support/koalaimport/taxonomy_brands.go",
     "support/koalaimport/taxonomy_jobs.go",
@@ -12981,6 +13405,7 @@
   "from": [
     "handlers/admin/products/promotion.go",
     "handlers/admin/suppliers/store.go",
+    "handlers/returns/returns.go",
     "resources/js/components/catalog/ProductCards.vue",
     "resources/js/components/catalog/SearchSuggestions.vue"
   ],
@@ -13098,6 +13523,7 @@
     "support/checkout/notifications.go",
     "support/checkout/online.go",
     "support/checkout/receipts.go",
+    "support/checkout/returns.go",
     "support/checkout/statuses.go",
     "support/customization/labels.go",
     "support/paymentgateways/gateway.go",
@@ -13145,6 +13571,7 @@
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/catalog/menu.go",
+    "support/checkout/returns.go",
     "support/operations/preview.go"
   ],
   "migration": [
@@ -13164,8 +13591,11 @@
     "resources/js/components/admin/NodeArchives.vue",
     "resources/js/components/admin/RemoteShopDetail.vue",
     "resources/js/components/catalog/CatalogPager.vue",
+    "resources/js/components/orders/AfterSales.vue",
     "resources/js/pages/Admin/Access/Roles.vue",
     "resources/js/pages/Admin/Catalog/Central.vue",
+    "resources/js/pages/Admin/Returns/Index.vue",
+    "resources/js/pages/Admin/Returns/Show.vue",
     "resources/js/pages/Admin/Shops.vue"
   ],
   "of [2]": [
@@ -13952,6 +14382,7 @@
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Shop/Products/Show.vue",
     "support/catalog/promotions.go",
+    "support/checkout/returns.go",
     "support/media/media.go",
     "support/operations/samples.go",
     "support/storefront/products.go"

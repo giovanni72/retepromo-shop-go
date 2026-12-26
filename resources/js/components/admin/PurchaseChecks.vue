@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import returnTexts from '../../../translations/ui/returns.json';
+
 import { computed, ref, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { useAdminPermissions } from '../../composables/adminPermissions';
@@ -11,6 +13,7 @@ import Alert from '../Alert.vue';
 import Button from '../Button.vue';
 import PurchaseStatus from '../dashboard/PurchaseStatus.vue';
 import CartSimulator from './CartSimulator.vue';
+const rt = useInterfaceLanguage(returnTexts);
 const tr = useInterfaceLanguage(messagesIT);
 const can = useAdminPermissions();
 const props = defineProps<{ check: PurchaseCheck; options?: Options }>();
@@ -35,6 +38,7 @@ async function run() {
     }
 }
 const links = {
+    returns: can('returns.settings') && '/admin/settings?section=returns',
     general: can('settings.read') && '/admin/settings?section=general',
     products: can('products.read') && '/admin/catalog/products',
     taxes: can('taxes.read') && '/admin/settings/taxes',
@@ -62,6 +66,12 @@ const labels: Record<string, { group: number; link: keyof typeof links; title: s
         link: 'general',
         title: tr('Public storefront'),
         fix: tr('Maintenance closes the store to customers. Disable it when ready.'),
+    },
+    returns: {
+        group: 4,
+        link: 'returns',
+        title: rt('Return instructions'),
+        fix: 'Completa indirizzo e istruzioni di rientro nelle impostazioni del post-vendita.',
     },
     identity: {
         group: 0,

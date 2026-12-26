@@ -29,6 +29,7 @@ const (
 )
 
 type StockMovement struct {
+	ReturnEventID *int64 `json:"return_event_id,omitempty"`
 	cart.ItemKey
 	ID         int64     `json:"id"`
 	Revision   int64     `json:"revision"`
@@ -168,7 +169,7 @@ func writeStockMovements(ctx context.Context, orderID int64, movements []StockMo
 		rows = append(rows, db.Values{
 			"order_id": orderID, "revision": movement.Revision, "product_id": movement.ProductID, "variant_id": movement.VariantID,
 			"code": movement.Code, "kind": movement.Kind, "source": movement.Source, "quantity": movement.Quantity,
-			"stock_after": movement.StockAfter, "created_at": createdAt,
+			"return_event_id": movement.ReturnEventID, "stock_after": movement.StockAfter, "created_at": createdAt,
 		})
 	}
 	return StockMovements.Insert(ctx, rows...)

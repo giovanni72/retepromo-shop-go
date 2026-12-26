@@ -44,6 +44,7 @@ type checkoutAccess struct {
 }
 
 type settingsForm struct {
+	Returns             *checkout.ReturnPolicy          `json:"returns,omitempty"`
 	OrderRules          *checkout.OrderRules            `json:"order_rules,omitempty"`
 	Checkout            *checkoutAccess                 `json:"checkout,omitempty"`
 	ConfiguratorVersion string                          `json:"configurator_version,omitempty"`
@@ -115,7 +116,7 @@ func Update(r *web.Request) *web.Response {
 }
 
 func (input settingsForm) save(r *web.Request) error {
-	general := input.OrderRules != nil || input.Checkout != nil || input.changesConfigurator() || input.Identity != nil || input.Presentation != nil || input.Regional != nil ||
+	general := input.Returns != nil || input.OrderRules != nil || input.Checkout != nil || input.changesConfigurator() || input.Identity != nil || input.Presentation != nil || input.Regional != nil ||
 		input.Languages != nil || input.Destinations != nil || input.ModuleInstall != nil
 	if !general && input.Taxes == nil {
 		return catalog.Invalid("settings", lang.Get(r, "Choose the settings to save."))
@@ -158,6 +159,14 @@ func (input settingsForm) apply(ctx context.Context, actor *models.User, role ad
 	if input.Destinations != nil {
 		if err := current.CheckRevision(ctx, input.Destinations.FiscalRevision); err != nil {
 			return inSection("destinations", err)
+		}
+	}
+	if input.Returns != nil {
+		if !role.Has(adminaccess.ReturnsSettings) {
+			return auth.Allow(false)
+		}
+		if err := input.Returns.Save(ctx); err != nil {
+			return err
 		}
 	}
 	if input.OrderRules != nil {
@@ -314,6 +323,13 @@ func snapshot(ctx context.Context, role adminaccess.Role, pending settingsForm) 
 			return nil, err
 		}
 		current.OrderRules = &cs.OrderRules.V
+		if role.Has(adminaccess.ReturnsSettings) {
+			policy, err := checkout.LoadReturnPolicy(ctx)
+			if err != nil {
+				return nil, err
+			}
+			current.Returns = &policy
+		}
 		registration, err := customerregistration.LoadSettings(ctx)
 		if err != nil {
 			return nil, err

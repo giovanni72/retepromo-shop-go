@@ -14,6 +14,7 @@ import (
 
 	"app/handlers/home"
 	"app/handlers/promotions"
+	"app/handlers/returns"
 	"app/handlers/shop/brands"
 	"app/handlers/shop/cartitems"
 	"app/handlers/shop/cartmerges"
@@ -114,6 +115,9 @@ func shopCustomerRoutes(route *routing.Router) {
 	route.Post("/checkout/methods", cartitems.SaveMethods).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Post("/checkout/guest-details", cartitems.SaveGuest).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Post("/checkout/guest-orders", cartitems.PlaceGuest).Middleware(web.MiddlewareFunc(privateCustomerPage))
+	route.Post("/checkout/receipt/{order}/returns", returns.Guest.Store).Middleware(web.MiddlewareFunc(privateCustomerPage), middleware.ThrottlePerMinute(10).WithBucket("open-returns"))
+	route.Post("/checkout/receipt/{order}/returns/{return}", returns.Guest.Update).Middleware(web.MiddlewareFunc(privateCustomerPage), middleware.ThrottlePerMinute(20).WithBucket("return-replies"))
+	route.Get("/checkout/receipt/{order}/returns/photos/{event}", returns.Guest.Photo).Middleware(web.MiddlewareFunc(privateCustomerPage))
 	route.Get("/checkout/receipt/{order}/proof/{file}", mockups.Guest.Show).Middleware(web.MiddlewareFunc(privateNoReferrerPage), web.MiddlewareFunc(requireConfigurator))
 	route.Post("/checkout/receipt/{order}/proof", mockups.Guest.Store).Middleware(web.MiddlewareFunc(privateNoReferrerPage), middleware.ThrottlePerMinute(20).WithBucket("mockup-review"), web.MiddlewareFunc(configuratorAvailable))
 	route.Get("/checkout/receipt/{order}/documents/{document}", orderdocuments.Guest.Show).Middleware(web.MiddlewareFunc(privateCustomerPage))
@@ -187,6 +191,9 @@ func shopCustomerRoutes(route *routing.Router) {
 		route.Prefix("/account").Middleware(web.MiddlewareFunc(customerrecords.RequireAccountAccess), web.MiddlewareFunc(privateCustomerPage)).Group(func(route *routing.Router) {
 			route.Get("/", customers.Show).Name("dashboard")
 			route.Get("/orders", orders.Index).Name("customer.orders")
+			route.Post("/orders/{order}/returns", returns.Account.Store).Middleware(web.MiddlewareFunc(privateCustomerPage), middleware.ThrottlePerMinute(10).WithBucket("open-returns"))
+			route.Post("/orders/{order}/returns/{return}", returns.Account.Update).Middleware(web.MiddlewareFunc(privateCustomerPage), middleware.ThrottlePerMinute(20).WithBucket("return-replies"))
+			route.Get("/orders/{order}/returns/photos/{event}", returns.Account.Photo).Middleware(web.MiddlewareFunc(privateCustomerPage))
 			route.Get("/orders/{order}/proof/{file}", mockups.Account.Show).Middleware(web.MiddlewareFunc(privateNoReferrerPage), web.MiddlewareFunc(requireConfigurator))
 			route.Post("/orders/{order}/proof", mockups.Account.Store).Middleware(web.MiddlewareFunc(privateNoReferrerPage), middleware.ThrottlePerMinute(20).WithBucket("mockup-review"), web.MiddlewareFunc(configuratorAvailable))
 			route.Get("/orders/{order}/documents/{document}", orderdocuments.Account.Show).Middleware(web.MiddlewareFunc(privateCustomerPage))

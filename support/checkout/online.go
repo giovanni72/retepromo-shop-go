@@ -162,7 +162,14 @@ func RecheckOnlinePayment(ctx context.Context, orderID int64) error {
 		}
 		now := date.Now(ctx)
 		if item.State == paymentgateways.Paid {
-			query := PaymentRefunds.WhereEq("attempt_id", item.ID)
+			managed, err := PaymentRefunds.WhereEq("attempt_id", item.ID).WhereNotNull("return_refund_id").Where("state", "<>", "failed").Exists(ctx)
+			if err != nil {
+				return err
+			}
+			if managed {
+				return returnError(ctx, "Check the refund in the return case.")
+			}
+			query := PaymentRefunds.WhereEq("attempt_id", item.ID).WhereNull("return_refund_id")
 			refund, err := query.LockForUpdate().First[OnlineRefund](ctx)
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return err
@@ -504,7 +511,10 @@ func settlePayment(ctx context.Context, order Order, adminID *int64) error {
 		}
 		next, fields["fulfillment_status"] = &preparing, StatusPreparing
 	}
-	return writeOrderTransition(ctx, order, fields, next, adminID)
+	if err := writeOrderTransition(ctx, order, fields, next, adminID); err != nil {
+		return err
+	}
+	return reconsiderCancellation(ctx, order)
 }
 
 func settleOnlinePayment(ctx context.Context, order Order) error {
@@ -597,17 +607,36 @@ func RememberPaymentEvent(ctx context.Context, provider, scope string, event pay
 				return nil
 			}
 			if event.Reversal {
+				active, err := PaymentRefunds.WhereEq("attempt_id", item.ID).WhereNotNull("return_refund_id").WhereIn("state", []string{"queued", "pending"}).LockForUpdate().Get[OnlineRefund](ctx)
+				if err != nil {
+					return err
+				}
+				if len(active) > 0 {
+					o, err := Orders.Find[Order](ctx, item.OrderID)
+					if err != nil {
+						return err
+					}
+					for _, claim := range active {
+						if err := applyReturnOutcome(ctx, o, claim, "review"); err != nil {
+							return err
+						}
+					}
+				}
 				if err := observePaidRefund(ctx, Order{}, item, paymentgateways.Refund{}, "capture-reversed"); err != nil {
 					return err
 				}
 				_, err = PaymentRefunds.WhereEq("attempt_id", item.ID).Where("state", "<>", paymentgateways.RefundSucceeded).Update(ctx, db.Values{"state": "review", "issue": "capture-reversed", "lease_token": nil, "lease_until": nil, "next_check_at": nil})
 				return err
 			}
+			handled, err := matchReturnEvent(ctx, item, event)
+			if err != nil || handled {
+				return err
+			}
 			if err := rememberRefundEvent(ctx, item, event.IntentID); err != nil {
 				return err
 			}
 			if event.RefundID != "" {
-				_, err = PaymentRefunds.WhereEq("attempt_id", item.ID).WhereNull("provider_refund_id").WhereEq("state", "queued").Update(ctx, db.Values{"provider_refund_id": event.RefundID})
+				_, err = PaymentRefunds.WhereEq("attempt_id", item.ID).WhereNull("return_refund_id").WhereNull("provider_refund_id").WhereEq("state", "queued").Update(ctx, db.Values{"provider_refund_id": event.RefundID})
 			}
 			return err
 		}

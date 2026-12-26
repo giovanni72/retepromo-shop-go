@@ -3,6 +3,7 @@ package paypal
 import (
 	pg "app/support/paymentgateways"
 	"context"
+	"fmt"
 	"net/url"
 	"strings"
 )
@@ -27,11 +28,11 @@ func (g *Gateway) CreateRefund(ctx context.Context, id string, cents int64, curr
 	if err != nil {
 		return pg.Refund{}, err
 	}
-	if t.Status != "COMPLETED" || !g.Allows(currency, cents) || t.Amount.Currency != currency || t.Amount.cents() != cents || ref == "" {
+	if (t.Status != "COMPLETED" && t.Status != "PARTIALLY_REFUNDED") || cents <= 0 || !g.SupportsCurrency(currency) || t.Amount.Currency != currency || t.Amount.cents() < cents || ref == "" {
 		return pg.Refund{}, invalid
 	}
 	var r transaction
-	if err = g.call(ctx, captures+id+"/refund", ref, object{"amount": t.Amount}, &r); err != nil {
+	if err = g.call(ctx, captures+id+"/refund", ref, object{"amount": money{currency, fmt.Sprintf("%d.%02d", cents/100, cents%100)}}, &r); err != nil {
 		return pg.Refund{}, err
 	}
 	return r.refund(), nil
@@ -68,5 +69,5 @@ func (t transaction) refund() pg.Refund {
 // Captures expose aggregate status, not a complete list of refund IDs.
 func (g *Gateway) ListRefunds(ctx context.Context, id string) (pg.RefundList, error) {
 	t, err := g.transaction(ctx, captures, id)
-	return pg.RefundList{More: t.Status != "COMPLETED"}, err
+	return pg.RefundList{More: t.Status != "COMPLETED", Partial: t.Status == "PARTIALLY_REFUNDED"}, err
 }

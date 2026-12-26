@@ -2,6 +2,7 @@ package orders
 
 import (
 	"app/handlers/orderdocuments"
+	"app/handlers/returns"
 	"database/sql"
 	"encoding/hex"
 	"errors"
@@ -132,13 +133,25 @@ func Show(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
+	returnRefundHold := false
+	if order.Unshipped() && order.PaymentStatus == "paid" && order.Snapshot.V.Payment.Kind == checkout.OnlineCheckout {
+		attempts := checkout.PaymentAttempts.WhereEq("order_id", id).Select("id")
+		returnRefundHold, err = checkout.PaymentRefunds.WhereIn("attempt_id", attempts).WhereNotNull("return_refund_id").WhereIn("state", []string{"queued", "pending", "review"}).Exists(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
 	files, err := orderdocuments.Admin.List(r, order.Order)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Admin/Orders/Show", inertia.Props{"documents": files, "mockup": mockup, "artworks": artworks, "order": order, "events": events.WithQueryString(), "receiptStatus": receiptStatus, "onlinePayment": payment,
+	panel, err := returns.Admin.Panel(r, order.Order)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Admin/Orders/Show", inertia.Props{"afterSales": panel, "documents": files, "mockup": mockup, "artworks": artworks, "order": order, "events": events.WithQueryString(), "receiptStatus": receiptStatus, "onlinePayment": payment,
 		"paymentReference": paymentReference, "paymentIssue": paymentIssue, "paymentAttempt": attempt,
-		"onlineRefund": refund, "refundIssue": refundIssue, "canRefund": canRefund,
+		"onlineRefund": refund, "refundIssue": refundIssue, "canRefund": canRefund && !returnRefundHold, "returnRefundHold": returnRefundHold,
 		"manualPayment":  manualPayment,
 		"receiptEnabled": settings.OrderReceiptEnabled, "revisable": order.Revisable() && !order.DisplayStatus.V.LockEdits, "manualApproval": settings.OrderRules.V.ManualApproval, "orderRules": settings.OrderRules.V, "canOverride": settings.OrderRules.V.AllowOverride && adminaccess.Current(r).Owner(), "history": history.WithQueryString(),
 		"lineIds": lineIDs, "stockMovements": movements.WithQueryString(), "statuses": statuses, "csrfToken": r.Session().Token(),

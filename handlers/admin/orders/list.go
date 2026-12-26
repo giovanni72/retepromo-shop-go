@@ -53,6 +53,8 @@ type orderFilters struct {
 }
 
 type orderRow struct {
+	OpenReturn         bool                          `json:"open_return"`
+	PartRefund         bool                          `json:"part_refund"`
 	CanRefund          bool                          `json:"can_refund"`
 	CanCancelOnline    bool                          `json:"can_cancel_online"`
 	RefundHold         bool                          `json:"refund_hold"`
@@ -314,6 +316,9 @@ func (f orderFilters) pageRows(ctx context.Context, query *db.Query, page pagina
 		SelectRaw(`CASE WHEN customer_id IS NOT NULL THEN 'registered'
             WHEN guest_token IS NOT NULL THEN 'guest'
             ELSE 'unlinked' END AS account_type`)
+	if adminaccess.Current(ctx).Has(adminaccess.ReturnsRead) {
+		query = query.SelectRaw("EXISTS(SELECT 1 FROM shop_returns r WHERE r.order_id=shop_orders.id AND r.stage NOT IN ('closed','rejected','withdrawn')) AS open_return, payment_status='paid' AND EXISTS(SELECT 1 FROM shop_return_refunds f WHERE f.order_id=shop_orders.id AND f.state='succeeded') AS part_refund")
+	}
 	if f.mockupEnabled {
 		query = query.SelectRaw(currentMockupState + " AS mockup_state")
 	}
@@ -346,11 +351,12 @@ func paymentActions(ctx context.Context, rows []orderRow) error {
 	for id := range byID {
 		ids = append(ids, id)
 	}
-	actions, err := db.Table("shop_payment_attempts AS a").LeftJoin("shop_payment_refunds AS f", "f.attempt_id", "=", "a.id").
+	actions, err := db.Table("shop_payment_attempts AS a").
 		WhereIn("a.order_id", ids).Select("a.order_id", "a.provider_id", "a.provider_scope").
 		SelectRaw(`a.cancel_requested_at IS NULL AS cancellable,
- f.id IS NULL OR (f.requested_at IS NULL AND f.state='failed') AS refundable,
- coalesce(f.state IN ('queued','pending','review'),false) AS held`).Get[action](ctx)
+ NOT EXISTS(SELECT 1 FROM shop_payment_refunds f WHERE f.attempt_id=a.id
+   AND (f.state <> 'failed' OR (f.return_refund_id IS NULL AND f.requested_at IS NOT NULL))) AS refundable,
+ EXISTS(SELECT 1 FROM shop_payment_refunds f WHERE f.attempt_id=a.id AND f.state IN ('queued','pending','review')) AS held`).Get[action](ctx)
 	if err != nil {
 		return err
 	}

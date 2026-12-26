@@ -179,4 +179,5 @@ var All = []db.Migration{
 	{Name: "2026_12_26_000169_admin_remo", Run: adminRemo},
 	{Name: "2026_12_26_000170_remo_context", Run: remoContext},
 	{Name: "2026_12_26_000171_purchase_checks", Run: purchaseChecks},
+	{Name: "2026_12_26_000172_after_sales", Run: afterSales},
 }

@@ -71,6 +71,11 @@ const (
 	PagesWrite          Permission = "pages.write"
 	CustomersRead       Permission = "customers.read"
 	CustomersWrite      Permission = "customers.write"
+	ReturnsRead         Permission = "returns.read"
+	ReturnsWrite        Permission = "returns.write"
+	ReturnsApprove      Permission = "returns.approve"
+	ReturnsReceive      Permission = "returns.receive"
+	ReturnsSettings     Permission = "returns.settings"
 	OrdersRead          Permission = "orders.read"
 	OrdersWrite         Permission = "orders.write"
 	EmailRead           Permission = "email.read"
@@ -106,6 +111,7 @@ var Areas = []Area{
 	{"Pages and banners", PagesRead, PagesWrite},
 	{"Customer records", CustomersRead, CustomersWrite},
 	{"Order records", OrdersRead, OrdersWrite},
+	{"Returns and support", ReturnsRead, ReturnsWrite},
 	{"Emails and sending log", EmailRead, EmailWrite},
 }
 
@@ -129,6 +135,9 @@ var Actions = []Action{
 	{"Create products", ProductsCreate, ProductsRead},
 	{"Record payments received", PaymentsCollect, PaymentsRead},
 	{"Issue refunds", PaymentsRefund, PaymentsRead},
+	{"Approve returns", ReturnsApprove, ReturnsRead},
+	{"Record receipts and restocking", ReturnsReceive, ReturnsRead},
+	{"Configure after-sales support", ReturnsSettings, SettingsWrite},
 	{"Manage online payments", PaymentsManage, PaymentsRead},
 	{"View payment details", PaymentsRead, OrdersRead},
 	{"Order status and shipping", OrdersStatus, OrdersRead},

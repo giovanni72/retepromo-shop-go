@@ -116,6 +116,56 @@ form HTML di autenticazione e acquisto. Il modulo integrato Stripe Elements
 usa JavaScript. La [guida Stripe](../README.md#moduli-nativi-installabili)
 descrive anche il pagamento su pagina ospitata.
 
+## Resi, rimborsi e assistenza
+
+In **Impostazioni → Impostazioni negozio → Post-vendita** scegli se
+accettare resi e richieste di annullamento online. All’inizio entrambe le
+opzioni sono disattivate. Il cliente può già chiedere assistenza. Aggiungi
+le motivazioni, l’indirizzo di rientro, le istruzioni e le condizioni per
+le spese di restituzione. Il periodo ordinario decorre dalla consegna.
+Con zero giorni la richiesta non ha scadenza. Se abiliti i resi,
+**Utility → Diagnostica → Verifica acquisti** segnala eventuali istruzioni
+o indirizzi mancanti.
+
+1. Apri **Vendite → Resi e rimborsi** per gestire le richieste. Puoi anche
+   aprire una pratica da **Vendite → Ordini**. Il cliente usa il dettaglio
+   del proprio ordine. L’ospite accede dalla ricevuta nella stessa sessione.
+   Ogni messaggio può includere una foto JPEG o PNG fino a 3 MB e 16 megapixel.
+2. In **Storico e messaggi** scegli fra risposta al cliente, richiesta di
+   informazioni e nota interna. La nota resta visibile al personale.
+   Consulta le notifiche in **Impostazioni → Email**. In assenza di
+   destinatari specifici il negozio utilizza quelli degli ordini.
+3. Controlla le quantità per ciascuna variante. Puoi autorizzare anche
+   solo parte della richiesta, rifiutarla con una motivazione oppure
+   autorizzare un rimborso diretto. Per annullare un ordine da pagare usa
+   l’azione nell’ordine dopo aver valutato la richiesta. L’annullamento
+   prima della spedizione con pagamento acquisito richiede il rimborso totale.
+   Se il pagamento arriva dopo che hai autorizzato l’annullamento, la
+   pratica torna in **Da valutare**. Controlla l’incasso prima di decidere
+   di nuovo. Nessun rimborso parte automaticamente.
+4. Per ogni pacco registra i pezzi arrivati e quelli rivendibili. Soltanto
+   questi ultimi rientrano nella giacenza gestita. Se ricevi due magliette
+   e una è danneggiata, inserisci 2 ricevute e 1 rivendibile. Puoi
+   rimborsare entrambe. In caso di rientro incompleto la pratica resta aperta.
+5. Controlla il calcolo sui prezzi storici con IVA e sconti. Indica
+   l’eventuale quota di spedizione e motiva le variazioni. Per un rimborso
+   online seleziona il pagamento originale, rivedi e conferma l’importo.
+   Per un bonifico o un’altra operazione già effettuata usa **Registra
+   rimborso effettuato** con data, metodo e riferimento univoco. La
+   registrazione manuale non trasferisce denaro.
+6. Se la pratica richiede verifica, consulta il conto originale. Usa
+   l’identificativo del rimborso fornito dal gestore per verificare
+   l’esito senza ripetere l’addebito a carico del negozio. Le somme in
+   attesa restano impegnate. Il totale originario dell’ordine rimane visibile.
+   Puoi allegare la nota di credito ai documenti dell’ordine.
+
+In **Ruoli** assegna i permessi di lettura e gestione delle pratiche,
+autorizzazione, rientro, configurazione e rimborso in base alle mansioni.
+Chi gestisce le pratiche può chiudere le richieste di assistenza. Per
+chiudere manualmente gli altri tipi di pratica serve anche il permesso
+di autorizzare i resi. La verifica dei pagamenti online richiede il
+permesso di gestione dei pagamenti online. Il post-vendita funziona anche senza configuratore.
+
 ## Documenti PDF e allegati
 
 | Dove | Azione | Contenuto |

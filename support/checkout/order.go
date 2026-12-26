@@ -98,6 +98,7 @@ type Order struct {
 	FulfillmentStatus  string            `json:"fulfillment_status"`
 	GrossCents         int64             `json:"gross_cents,string"`
 	Snapshot           db.JSON[Snapshot] `json:"snapshot"`
+	DeliveredAt        *time.Time        `json:"delivered_at,omitempty"`
 	PaidAt             *time.Time        `json:"paid_at,omitempty"`
 	CreatedAt          time.Time         `json:"created_at"`
 }

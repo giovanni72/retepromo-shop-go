@@ -7,6 +7,8 @@ const sidebarHidden = ref(false);
 </script>
 
 <script setup lang="ts">
+import returnTexts from '../../translations/ui/returns.json';
+
 import { adminDirection } from '../composables/adminLanguage';
 import { useInterfaceLanguage } from '../composables/interfaceLanguage';
 import messagesIT from '../../translations/ui/adminPanel.json';
@@ -25,6 +27,7 @@ import { useAdminLanguage } from '../composables/adminLanguage';
 import { useAdminPermissions } from '../composables/adminPermissions';
 import { koalaImportRoutes } from '../types/catalog-import';
 import { activeNavItem, type NavGroup, type NavItem } from '../types/navigation';
+const rt = useInterfaceLanguage(returnTexts);
 
 const FirstStepGuide = defineAsyncComponent(() => import('../components/admin/FirstStepGuide.vue'));
 const ShopWelcome = defineAsyncComponent(() => import('../components/admin/ShopWelcome.vue'));
@@ -220,6 +223,12 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
                 href: '/admin/orders',
                 permission: ['orders.read'],
                 excludes: ['/admin/orders/drafts'],
+            },
+            {
+                label: rt('Returns and refunds') + (page.props.returnCount ? ' · ' + page.props.returnCount : ''),
+                icon: 'returnParcel',
+                href: '/admin/returns',
+                permission: ['returns.read'],
             },
             {
                 label: tr('Order drafts'),

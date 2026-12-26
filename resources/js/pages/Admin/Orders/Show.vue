@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import returnTexts from '../../../../translations/ui/returns.json';
+
 import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminOrders.json';
 
+import AfterSales from '@/components/orders/AfterSales.vue';
+import type { ReturnPanel } from '@/types/returns';
 import OrderDocuments, { type OrderDocument } from '../../../components/orders/OrderDocuments.vue';
 import { type OrderForms, useOrderForms } from '../../../composables/orderForms';
 import ModuleView from '@/components/ModuleView.vue';
@@ -36,6 +40,7 @@ import BankCoordinates from '../../../components/orders/BankCoordinates.vue';
 import OrderTotals from '../../../components/orders/OrderTotals.vue';
 import StatusLabel from '../../../components/orders/StatusLabel.vue';
 import { type Page } from '../../../types/catalog';
+const rt = useInterfaceLanguage(returnTexts);
 import {
     englishOnlinePaymentStatus,
     englishOnlineRefundStatus,
@@ -87,7 +92,9 @@ type StockMovement = {
     created_at: string;
 };
 const modulePage = usePage();
+const salesPanel = ref<InstanceType<typeof AfterSales>>();
 const props = defineProps<{
+    afterSales?: ReturnPanel | null;
     manualApproval: boolean;
     orderRules: OrderRules;
     canOverride: boolean;
@@ -122,6 +129,7 @@ const props = defineProps<{
     onlineRefund?: OnlineRefund | null;
     refundIssue: string;
     canRefund: boolean;
+    returnRefundHold?: boolean;
     csrfToken: string;
     orderForms: OrderForms;
 }>();
@@ -257,7 +265,9 @@ const noteErrors = computed(() => errors('note', note.errors));
 const progressErrors = computed(() => errors('progress', progress.errors));
 const reconcileErrors = computed(() => errors('reconcile', reconciliation.errors));
 const recoveryError = computed(() => errors('recovery', {}).session_id);
-const refundHold = computed(() => ['queued', 'pending', 'review'].includes(props.onlineRefund?.state ?? ''));
+const refundHold = computed(
+    () => props.returnRefundHold || ['queued', 'pending', 'review'].includes(props.onlineRefund?.state ?? ''),
+);
 const actionKind = computed(() => {
     if (props.canRefund) return 'refund';
     const order = props.order;
@@ -450,6 +460,13 @@ const canWrite = () => allowed('orders.write');
             {{ tr('Copy that') }} {{ regionalDate(order.created_at) }} · {{ order.snapshot.name }}
         </template>
         <template #actions>
+            <a
+                v-if="afterSales?.canOpen"
+                href="#after-sales"
+                class="font-semibold text-mare-800 underline"
+                @click="salesPanel?.open()"
+                >{{ rt('Open after-sales case') }}</a
+            >
             <a
                 class="font-medium text-mare-800 underline"
                 :href="`/admin/orders/${order.id}/documents/pdf?version=${order.commercial_revision}`"
@@ -674,6 +691,15 @@ const canWrite = () => allowed('orders.write');
                 </div>
             </template>
         </OrderParties>
+        <AfterSales
+            v-if="afterSales"
+            ref="salesPanel"
+            :key="order.id + '-' + afterSales.revision"
+            admin
+            :panel="afterSales"
+            :snapshot="order.snapshot"
+            :endpoint="'/admin/orders/' + order.id + '/returns'"
+        />
         <OrderDocuments
             admin
             :files="documents"

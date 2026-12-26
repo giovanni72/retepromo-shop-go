@@ -22,7 +22,10 @@ import (
 var PaymentRefunds = db.Table("shop_payment_refunds")
 
 type OnlineRefund struct {
+	ReturnRefundID   *int64     `json:"-"`
+	AmountCents      int64      `json:"-"`
 	AdminID          *int64     `json:"-"`
+	InspectionID     *string    `json:"-"`
 	ProviderRefundID *string    `json:"-"`
 	LeaseToken       *string    `json:"-"`
 	RequestedAt      *time.Time `json:"-"`
@@ -40,7 +43,7 @@ func LoadOnlineRefund(ctx context.Context, attempt *PaymentAttempt) (*OnlineRefu
 	if attempt == nil {
 		return nil, nil
 	}
-	item, err := PaymentRefunds.WhereEq("attempt_id", attempt.ID).First[OnlineRefund](ctx)
+	item, err := PaymentRefunds.WhereEq("attempt_id", attempt.ID).WhereNull("return_refund_id").First[OnlineRefund](ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -58,7 +61,14 @@ func RequestOnlineRefund(ctx context.Context, orderID, revision, adminID int64, 
 		if err != nil {
 			return err
 		}
-		query := PaymentRefunds.WhereEq("attempt_id", attempt.ID)
+		busy, err := PaymentRefunds.WhereEq("attempt_id", attempt.ID).WhereNotNull("return_refund_id").Where("state", "<>", "failed").Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if busy {
+			return returnError(ctx, "Already handled in after-sales support.")
+		}
+		query := PaymentRefunds.WhereEq("attempt_id", attempt.ID).WhereNull("return_refund_id")
 		existing, err := query.LockForUpdate().First[OnlineRefund](ctx)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
@@ -185,11 +195,26 @@ func fetchRefund(ctx context.Context, gateway paymentgateways.Gateway, item Onli
 		result, err := gateway.InspectRefund(ctx, *item.ProviderRefundID)
 		return result, "", err
 	}
-	result, issue, err := findRefundInHistory(ctx, gateway, item.IntentID, attempt)
+	// A staff-entered ID is only a lookup candidate until the provider confirms the payment and amount.
+	if item.InspectionID != nil {
+		result, err := gateway.InspectRefund(ctx, *item.InspectionID)
+		if err != nil || result.ID != *item.InspectionID {
+			return paymentgateways.Refund{}, "refund-lookup-failed", nil
+		}
+		return result, "", nil
+	}
+	var result paymentgateways.Refund
+	var issue string
+	var err error
+	if item.ReturnRefundID != nil {
+		result, issue, err = returnProviderHistory(ctx, gateway, item, attempt)
+	} else {
+		result, issue, err = findRefundInHistory(ctx, gateway, item.IntentID, attempt)
+	}
 	if err != nil || issue != "" {
 		return result, issue, err
 	}
-	if result.ID != "" && (result.State != paymentgateways.RefundFailed || item.RequestedAt == nil) {
+	if result.ID != "" && (item.ReturnRefundID != nil || result.State != paymentgateways.RefundFailed || item.RequestedAt == nil) {
 		return result, "", nil
 	}
 	if item.RequestedAt == nil {
@@ -213,7 +238,7 @@ func fetchRefund(ctx context.Context, gateway paymentgateways.Gateway, item Onli
 	if !date.Now(ctx).Before(item.RequestedAt.Add(window)) {
 		return paymentgateways.Refund{}, "refund-retry-window", nil
 	}
-	result, err = gateway.CreateRefund(ctx, item.IntentID, attempt.AmountCents, attempt.Currency, item.Reference)
+	result, err = gateway.CreateRefund(ctx, item.IntentID, refundCents(item, attempt), attempt.Currency, item.Reference)
 	return result, "", err
 }
 
@@ -250,8 +275,28 @@ func findRefundInHistory(ctx context.Context, gateway paymentgateways.Gateway, i
 func deferRefund(ctx context.Context, item OnlineRefund, issue string, review bool) error {
 	values := db.Values{"lease_token": nil, "lease_until": nil, "issue": issue,
 		"failures": db.Raw("failures + 1"), "next_check_at": date.Now(ctx).Add(time.Duration(1<<min(item.Failures, 5)) * time.Minute)}
+	if item.ReturnRefundID != nil && item.Failures >= 4 {
+		review = true
+	}
 	if review {
 		values["state"], values["next_check_at"] = "review", nil
+	}
+	if review && item.ReturnRefundID != nil {
+		return db.Transaction(ctx, func(ctx context.Context) error {
+			orderID, err := PaymentAttempts.WhereEq("id", item.AttemptID).Value[int64](ctx, "order_id")
+			if err != nil {
+				return err
+			}
+			o, err := Orders.LockForUpdate().Find[Order](ctx, orderID)
+			if err != nil {
+				return err
+			}
+			n, err := PaymentRefunds.WhereEq("id", item.ID).WhereEq("lease_token", *item.LeaseToken).Update(ctx, values)
+			if err != nil || n == 0 {
+				return err
+			}
+			return applyReturnOutcome(ctx, o, item, "review")
+		})
 	}
 	_, err := PaymentRefunds.WhereEq("id", item.ID).WhereEq("lease_token", *item.LeaseToken).Update(ctx, values)
 	return err
@@ -271,6 +316,24 @@ func applyRefundResult(ctx context.Context, claim OnlineRefund, attempt PaymentA
 		if item.LeaseToken == nil || *item.LeaseToken != *claim.LeaseToken {
 			return nil
 		}
+		if item.ReturnRefundID == nil && result.State == "succeeded" {
+			exists, err := ReturnRefunds.WhereEq("order_id", order.ID).Where("state", "<>", "failed").Exists(ctx)
+			if err != nil {
+				return err
+			}
+			if exists {
+				return deferRefund(ctx, item, "unexpected-full-refund", true)
+			}
+		}
+		if item.ReturnRefundID != nil {
+			known, err := PaymentRefunds.WhereEq("attempt_id", attempt.ID).WhereEq("provider_refund_id", result.ID).Where("id", "<>", item.ID).Exists(ctx)
+			if err != nil {
+				return err
+			}
+			if known {
+				return deferRefund(ctx, item, "duplicate-provider-refund", true)
+			}
+		}
 		if issue := refundResultIssue(order, item, attempt, result); issue != "" {
 			return deferRefund(ctx, item, issue, true)
 		}
@@ -281,7 +344,7 @@ func applyRefundResult(ctx context.Context, claim OnlineRefund, attempt PaymentA
 
 func refundResultIssue(order Order, item OnlineRefund, attempt PaymentAttempt, result paymentgateways.Refund) string {
 	if result.ID == "" || (item.ProviderRefundID != nil && *item.ProviderRefundID != result.ID) ||
-		result.IntentID != item.IntentID || result.Cents != attempt.AmountCents || result.Currency != attempt.Currency ||
+		result.IntentID != item.IntentID || result.Cents != refundCents(item, attempt) || (result.Reference != "" && item.ReturnRefundID != nil && result.Reference != item.Reference) || result.Currency != attempt.Currency ||
 		order.PaymentStatus != "paid" || order.GrossCents != attempt.AmountCents || order.Snapshot.V.Payment.ProviderID != attempt.ProviderID ||
 		order.Snapshot.V.Payment.ProviderScope != attempt.ProviderScope {
 		return "refund-data-mismatch"
@@ -295,28 +358,36 @@ func refundResultIssue(order Order, item OnlineRefund, attempt PaymentAttempt, r
 }
 
 func saveRefundResult(ctx context.Context, order Order, item OnlineRefund, result paymentgateways.Refund) error {
-	values := db.Values{"provider_refund_id": result.ID, "state": result.State, "issue": "", "failures": 0,
+	values := db.Values{"provider_refund_id": result.ID, "inspection_id": nil, "state": result.State, "issue": "", "failures": 0,
 		"lease_token": nil, "lease_until": nil, "next_check_at": nil}
 	switch result.State {
 	case paymentgateways.RefundPending:
 		values["next_check_at"] = date.Now(ctx).Add(time.Minute)
 	case paymentgateways.RefundSucceeded:
-		if err := settleOnlineRefund(ctx, order, item); err != nil {
-			return err
+		if item.ReturnRefundID == nil {
+			if err := settleRefund(ctx, order, item.AdminID, item.Reason, false); err != nil {
+				return err
+			}
 		}
 	case paymentgateways.RefundFailed:
 		values["issue"] = "provider-rejected-refund"
 	}
 	_, err := PaymentRefunds.WhereEq("id", item.ID).Update(ctx, values)
+	if err == nil && item.ReturnRefundID != nil {
+		return applyReturnOutcome(ctx, order, item, result.State)
+	}
 	return err
 }
 
-func settleOnlineRefund(ctx context.Context, order Order, item OnlineRefund) error {
+func settleRefund(ctx context.Context, order Order, adminID *int64, reason string, afterSale bool) error {
 	now := date.Now(ctx)
 	fields := db.Values{"payment_status": StatusRefunded, "refunded_at": now}
 	note := "Rimborso integrale confermato dal provider."
-	if item.Reason != "" {
-		note += "\n" + item.Reason
+	if afterSale {
+		note = "Rimborso integrale confermato nel post-vendita."
+	}
+	if reason != "" {
+		note += "\n" + reason
 	}
 	var target *OrderStatus
 	if order.Unshipped() {
@@ -334,18 +405,20 @@ func settleOnlineRefund(ctx context.Context, order Order, item OnlineRefund) err
 			note += "\nGiacenza non ripristinata per articoli rimossi: " + strings.Join(skipped, ", ")
 		}
 	}
-	if err := writeOrderTransition(ctx, order, fields, target, item.AdminID); err != nil {
+	if err := writeOrderTransition(ctx, order, fields, target, adminID); err != nil {
 		return err
 	}
-	if err := queueOutcomeNotice(ctx, order, StatusRefunded); err != nil {
-		return err
+	if !afterSale {
+		if err := queueOutcomeNotice(ctx, order, StatusRefunded); err != nil {
+			return err
+		}
 	}
-	return Events.Insert(ctx, db.Values{"order_id": order.ID, "action": "refund", "note": note, "created_at": now, "admin_id": item.AdminID})
+	return Events.Insert(ctx, db.Values{"order_id": order.ID, "action": "refund", "note": note, "created_at": now, "admin_id": adminID})
 }
 
 func rememberRefundEvent(ctx context.Context, attempt PaymentAttempt, intent string) error {
 	now := date.Now(ctx)
-	query := PaymentRefunds.WhereEq("attempt_id", attempt.ID)
+	query := PaymentRefunds.WhereEq("attempt_id", attempt.ID).WhereNull("return_refund_id")
 	current, err := query.LockForUpdate().First[OnlineRefund](ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		return PaymentRefunds.Insert(ctx, db.Values{"attempt_id": attempt.ID, "intent_id": intent, "reference": "retepromo-refund-" + rand.Text(), "next_check_at": now})

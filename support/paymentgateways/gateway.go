@@ -130,16 +130,18 @@ type Event struct {
 }
 
 type Refund struct {
-	ID       string
-	IntentID string
-	Currency string
-	Cents    int64
-	State    string
+	Reference string `json:",omitempty"`
+	ID        string
+	IntentID  string
+	Currency  string
+	Cents     int64
+	State     string
 }
 
 type RefundList struct {
-	Items []Refund
-	More  bool
+	Partial bool `json:",omitempty"`
+	Items   []Refund
+	More    bool
 }
 
 const (

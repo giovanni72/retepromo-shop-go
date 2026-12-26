@@ -39,6 +39,7 @@ declare module '@inertiajs/core' {
             configuratorState?: 'absent' | 'disabled' | 'ready' | 'incompatible' | 'unreachable';
             errorJournalEnabled?: boolean;
             adminPermissions?: string[];
+            returnCount?: number;
             customer?: boolean;
             assistance?: { name: string; email: string; admin: string; csrf: string };
             popups?: import('./popups').Popup[];

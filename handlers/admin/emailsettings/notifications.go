@@ -35,6 +35,7 @@ var templates = []templateChoice{
 	{"receipt_paid", "Order confirmed and paid"},
 	{mails.StaffOrder, "New order to staff"},
 	{mails.Payment, "Payment received email"},
+	{mails.ReturnNotice, "Returns and after-sales support"},
 	{checkout.StatusCancelled, "Order cancelled email"},
 	{mails.StaffCancel, "Cancellation to staff"},
 	{checkout.StatusRefunded, "Refund confirmed email"},
@@ -219,6 +220,8 @@ func sample(ctx context.Context, kind, locale string, layout mails.Layout) mail.
 	case checkout.StatusCancelled, checkout.StatusRefunded:
 		return (mails.OrderOutcome{Layout: layout, CustomerAreaURL: link, OrderID: 1001, OrderReference: "ORD-2026-1001", Locale: locale, Refunded: kind == checkout.StatusRefunded,
 			GrossCents: summary.GrossCents, Currency: summary.Currency, Summary: &summary}).Build(ctx)
+	case mails.ReturnNotice:
+		return (mails.OrderNotice{Layout: layout, DetailURL: link, OrderID: 1001, OrderReference: "ORD-2026-1001", Kind: kind, Locale: locale, StatusSubject: "Pratica RES-0042 · Ordine ORD-2026-1001", StatusBody: "Reso autorizzato. Segui le istruzioni nella pratica per restituire gli articoli."}).Build(ctx)
 	default:
 		return (mails.OrderNotice{Layout: layout, DetailURL: link, OrderID: 1001, OrderReference: "ORD-2026-1001", Kind: kind, Locale: locale, CustomerName: "Alex Demo",
 			TrackingCode: "DEMO123", TrackingCarrier: "Corriere demo", TrackingURL: "https://example.test/DEMO123",

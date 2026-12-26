@@ -27,11 +27,15 @@ func show(r *web.Request, ownerField string, owner any) *web.Response {
 		Cancellation bool   `json:"cancellation"`
 	}
 	query := checkout.Orders.WhereEq(ownerField, owner)
+	if ownerField == "shop_orders.guest_token" {
+		query = query.WhereNull("shop_orders.customer_id")
+	}
 	status, err := checkout.OrderByReference(query, r.PathValue("order")).
 		Join("shop_payment_attempts AS attempt", "attempt.order_id", "=", "shop_orders.id").
-		LeftJoin("shop_payment_refunds AS refund", "refund.attempt_id", "=", "attempt.id").
-		SelectRaw("shop_orders.status_revision AS revision, attempt.state AS attempt," +
-			" coalesce(refund.state, '') AS refund, attempt.cancel_requested_at IS NOT NULL AS cancellation").
+		SelectRaw(`shop_orders.status_revision AS revision, attempt.state AS attempt,
+			coalesce((SELECT state FROM shop_payment_refunds
+				WHERE attempt_id = attempt.id AND return_refund_id IS NULL), '') AS refund,
+			attempt.cancel_requested_at IS NOT NULL AS cancellation`).
 		First[receiptStatus](r)
 	if err != nil {
 		return web.Fail(err)

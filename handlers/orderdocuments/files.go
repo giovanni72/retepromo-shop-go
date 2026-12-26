@@ -44,7 +44,7 @@ func (a access) List(ctx context.Context, order checkout.Order) ([]File, error) 
 	return a.visible(order).Select(columns...).OrderByDesc("id").Get[File](ctx)
 }
 func (a access) Show(r *web.Request) *web.Response {
-	order, err := a.order(r)
+	order, err := a.Order(r)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -75,6 +75,7 @@ func purchaseFingerprint(ctx context.Context) (string, error) {
 	state, err := db.Table("store_regional_settings").WhereEq("id", 1).
 		SelectRaw(`concat_ws('|',
  (SELECT max(id) FROM operation_events WHERE area='settings'),
+ (SELECT revision FROM shop_return_settings WHERE id=1),
  (SELECT max(id) FROM operation_events WHERE area='catalog'),
  (SELECT concat(shipping_revision,':',payment_revision) FROM shop_checkout_method_revisions WHERE id=1),
  (SELECT string_agg(country,',' ORDER BY country) FROM shop_checkout_countries),
@@ -160,6 +161,13 @@ func (r *PurchaseReport) configuration(ctx context.Context, sim *checkout.Simula
 	}
 	_, emailErr := mail.ParseAddress(identity.ContactEmail)
 	r.check("identity", strings.TrimSpace(identity.Name) != "" && strings.TrimSpace(identity.LegalName) != "" && emailErr == nil, "")
+	policy, err := checkout.LoadReturnPolicy(ctx)
+	if err != nil {
+		return err
+	}
+	if policy.Enabled {
+		r.check("returns", strings.TrimSpace(policy.Address) != "" && strings.TrimSpace(policy.Instructions) != "", "")
+	}
 	r.check("phone", strings.TrimSpace(identity.Phone) != "", "")
 	r.check("origin", storefront.Origin(ctx) != "", "")
 	r.check("language", identity.Primary != "" && identity.Languages.Enabled(identity.Primary), identity.Primary)

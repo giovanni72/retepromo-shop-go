@@ -145,6 +145,13 @@ func renderEditor(r *web.Request, customer models.Customer) *web.Response {
 		props["addresses"], props["addressLimit"] = addresses, customerrecords.AddressLimit
 		props["billing"], props["billingValues"] = billing, values
 		props["billingFields"] = customerfields.FormProps(policy, customerfields.Billing, customer.CustomerType)
+		if adminaccess.Current(r).Has(adminaccess.ReturnsRead) {
+			cases, err := checkout.Returns.WhereIn("order_id", checkout.Orders.WhereEq("customer_id", customer.ID).Select("id")).OrderByDesc("id").Get[checkout.ReturnCase](r)
+			if err != nil {
+				return web.Fail(err)
+			}
+			props["returnCases"] = cases
+		}
 		if adminaccess.Current(r).Has(adminaccess.OrdersRead) {
 			if tab := query.Get("tab"); tab == "orders" || (tab == "" && query.Has("orders_page")) {
 				props["initialTab"] = "orders"

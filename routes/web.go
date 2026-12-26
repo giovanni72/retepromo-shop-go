@@ -72,6 +72,7 @@ import (
 	"app/handlers/admin/updatechecks"
 	"app/handlers/admin/updaterequests"
 	"app/handlers/admin/updates"
+	"app/handlers/returns"
 	"app/handlers/shop/productcustomizations"
 	"app/handlers/shop/products"
 
@@ -302,6 +303,11 @@ func AdminEndpoints(route *routing.Router) {
 			route.Put("/content/pages/{page}", informationpages.Update).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
 			route.Delete("/content/pages/{page}", informationpages.Destroy).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
 			adminCatalog(route)
+			route.Get("/returns", returns.Index).Middleware(adminaccess.RequireAny(adminaccess.ReturnsRead))
+			route.Get("/returns/photos/{event}", returns.Admin.Photo).Middleware(adminaccess.RequireAny(adminaccess.ReturnsRead))
+			route.Get("/returns/{return}", returns.Show).Middleware(adminaccess.RequireAny(adminaccess.ReturnsRead))
+			route.Post("/returns/{return}", returns.Admin.Update).Middleware(adminaccess.RequireAny(adminaccess.ReturnsRead))
+			route.Post("/orders/{order}/returns", returns.Admin.Store).Middleware(adminaccess.RequireAny(adminaccess.ReturnsWrite))
 			route.Get("/orders", orders.Index).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead)).Name("orders")
 			route.Get("/orders/drafts", orderdrafts.Index).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite)).Name("orders.drafts")
 			route.Post("/orders/drafts", orderdrafts.Store).Middleware(adminaccess.RequireAny(adminaccess.OrdersWrite))

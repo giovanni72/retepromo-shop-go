@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import returnTexts from '../../../../translations/ui/returns.json';
+
 import FilterForm from '../../../components/admin/FilterForm.vue';
 import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
@@ -34,6 +36,7 @@ import {
 } from '../../../types/orders';
 
 import { mockupLabels, type Mockup } from '@/types/mockups';
+const rt = useInterfaceLanguage(returnTexts);
 const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
@@ -74,6 +77,8 @@ type Entry = Pick<
 > & {
     payment_kind: string;
     pickup_order: boolean;
+    open_return?: boolean;
+    part_refund?: boolean;
     account_type: 'guest' | 'registered' | 'unlinked';
     customer_name: string;
     customer_email: string;
@@ -346,6 +351,10 @@ const listProps = ['orders', 'filters', 'filterIssues', 'orderRules', 'canOverri
             <Link :href="'/admin/orders/' + order.id" class="font-semibold text-mare-800 hover:underline">
                 {{ order.reference }}
             </Link>
+            <div v-if="order.open_return || order.part_refund" class="mt-1 flex flex-wrap gap-1">
+                <Badge v-if="order.open_return" variant="sabbia">{{ rt('Open case') }}</Badge
+                ><Badge v-if="order.part_refund" variant="cielo">{{ rt('Partial refund') }}</Badge>
+            </div>
         </template>
         <template #cell-created_at="{ row: order }">{{ regionalDate(order.created_at) }}</template>
         <template #cell-customer_name="{ row: order }">
