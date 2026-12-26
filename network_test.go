@@ -1327,11 +1327,13 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_25_000165_supplier_stock_limit",
 		"2026_12_25_000166_equal_categories",
 		"2026_12_25_000167_store_menu",
+		"2026_12_26_000168_assistant_avatar",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
 DROP TRIGGER record_publication ON jobs;
 DROP FUNCTION record_queue_publication();
+ALTER TABLE store_identity DROP COLUMN assistant_avatar, DROP COLUMN assistant_name;
 DROP TABLE catalog_menu;
 ALTER TABLE catalog_products ADD COLUMN category_id bigint REFERENCES catalog_categories(id);
 UPDATE catalog_products SET category_id=(SELECT id FROM catalog_categories WHERE slug='demo-cancelleria') WHERE model='DEMO-MUG';
@@ -1471,6 +1473,11 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	updated := reports[0].Database
 	if updated.Added != len(pendingMigrations) || updated.Applied != len(migrations.All) || updated.Backup == "" || updated.Failure != "" {
 		t.Fatalf("upgrade: %+v", updated)
+	}
+	var defaultAssistant bool
+	check(tenant.QueryRow(ctx, "SELECT assistant_avatar='remo' AND assistant_name='' FROM store_identity WHERE id=1").Scan(&defaultAssistant))
+	if !defaultAssistant {
+		t.Fatal("il negozio aggiornato deve mantenere Remo senza un nome personalizzato")
 	}
 	var preservedCategories int
 	check(tenant.QueryRow(ctx, `SELECT count(*) FROM catalog_product_categories pc JOIN catalog_products p ON p.id=pc.product_id JOIN catalog_categories c ON pc.category_id=c.id WHERE p.model='DEMO-MUG' AND c.slug IN ('demo-accessori','demo-cancelleria')`).Scan(&preservedCategories))

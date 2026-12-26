@@ -56,7 +56,14 @@ declare module '@inertiajs/core' {
             languageFallback?: string;
             phrases?: Record<string, Record<string, string> | null>;
             storeLanguages?: StoreLanguages;
-            storeStyle?: { theme_id: string; palette: string; typography: string; density: string };
+            storeStyle?: {
+                assistant_avatar?: string;
+                assistant_name?: string;
+                theme_id: string;
+                palette: string;
+                typography: string;
+                density: string;
+            };
             storeContact?: {
                 legalName: string;
                 email: string;

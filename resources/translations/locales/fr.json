@@ -1,4 +1,6 @@
 {
+    "Assistant name": "Nom de l’assistant",
+    "Leave blank to use :name.": "Laissez vide pour utiliser :name.",
     "Suggested products": "Produits suggérés",
     "Ask me a question or tell me which item you need.": "Posez-moi une question ou dites-moi quel article vous cherchez.",
     "I can help you choose an item, compare models and prepare a quote. What do you need?": "Je peux vous aider à choisir un article, comparer les modèles et préparer un devis. Que cherchez-vous ?",
@@ -12,7 +14,7 @@
     "Classic configurator": "Configurateur classique",
     "Wait for the quote and check your selections before switching.": "Attendez le calcul et vérifiez vos choix avant de passer à Remo.",
     "Resume quote": "Reprendre le devis",
-    "Assisted by Remo": "Avec Remo",
+    "Assisted by :name": "Avec :name",
     "Other models": "Autres modèles",
     "Exit and use the standard product page": "Quitter et revenir à la fiche classique",
     "Children": "Enfant",

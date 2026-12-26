@@ -132,11 +132,11 @@ func (input settingsForm) save(r *web.Request) error {
 		if (input.Taxes != nil && !role.Has(adminaccess.TaxesWrite)) || (input.ModuleInstall != nil && !role.Owner()) {
 			return auth.Allow(false)
 		}
-		return input.apply(ctx, models.CurrentUser(r))
+		return input.apply(ctx, models.CurrentUser(r), role)
 	})
 }
 
-func (input settingsForm) apply(ctx context.Context, actor *models.User) error {
+func (input settingsForm) apply(ctx context.Context, actor *models.User, role adminaccess.Role) error {
 	var current fiscal.Settings
 	if input.Checkout != nil {
 		if err := adminaccess.Require(ctx, adminaccess.RegistrationWrite); err != nil {
@@ -182,7 +182,7 @@ func (input settingsForm) apply(ctx context.Context, actor *models.User) error {
 		}
 	}
 	if input.Presentation != nil {
-		if err := storepresentation.Save(ctx, *input.Presentation); err != nil {
+		if err := storepresentation.Save(ctx, *input.Presentation, role); err != nil {
 			return inSection("presentation", err)
 		}
 	}
@@ -285,6 +285,7 @@ func render(r *web.Request, pending settingsForm, issues validation.Errors) *web
 		pending.ModuleInstall.Password = ""
 	}
 	props["allowGeneral"], props["allowTaxes"] = role.Has(adminaccess.SettingsWrite), role.Has(adminaccess.TaxesWrite)
+	props["canChooseAssistant"] = storepresentation.CanChooseAssistant(r, role)
 	props["canUseMedia"] = role.Has(adminaccess.MediaRead)
 	props["publicOrigin"], props["csrfToken"] = storefront.Origin(r), r.Session().Token()
 	props["notice"], props["pending"] = r.Session().Get("settings_notice"), pending

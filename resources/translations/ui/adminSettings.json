@@ -1,4 +1,8 @@
 {
+    "Assistant name": "Nome dell’assistente",
+    "Leave blank to use :name.": "Lascia vuoto per usare :name.",
+    "AI assistant": "Assistente AI",
+    "Hi, I’m": "Ciao, sono",
     "1 selected country": "1 paese selezionato",
     "Access to checkout": "Accesso al checkout",
     "Address": "Indirizzo",

@@ -18,6 +18,7 @@ import { computed, nextTick, onMounted, reactive, ref, useTemplateRef } from 'vu
 
 import ButtonLink from '../../../components/ButtonLink.vue';
 import Button from '../../../components/Button.vue';
+import AssistantPicker from '../../../components/admin/AssistantPicker.vue';
 import Card from '../../../components/Card.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
@@ -45,6 +46,8 @@ type Identity = {
     maintenance_enabled: boolean;
 };
 type Presentation = {
+    assistant_avatar: string;
+    assistant_name: string;
     theme_id: string;
     palette: string;
     typography: string;
@@ -98,6 +101,7 @@ type Settings = {
     image_query?: string;
 };
 const props = defineProps<{
+    canChooseAssistant: boolean;
     current: Settings;
     pending: Settings;
     issues?: Record<string, string[]>;
@@ -117,6 +121,10 @@ const props = defineProps<{
 }>();
 const base = '/admin/settings';
 const draft = { ...props.current, ...props.pending };
+const assistantAvatar = ref(
+    draft.presentation?.assistant_avatar || props.current.presentation?.assistant_avatar || 'remo',
+);
+const assistantName = ref(draft.presentation?.assistant_name ?? props.current.presentation?.assistant_name ?? '');
 const sectors = [
     { id: 'general', label: tr('General'), visible: !!props.current.identity, fields: ['identity', 'regional'] },
     { id: 'appearance', label: tr('Appearance'), visible: !!props.current.presentation, fields: [] },
@@ -493,6 +501,14 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                             allowGeneral,
                             stale,
                         }"
+                    />
+                    <AssistantPicker
+                        v-if="canChooseAssistant"
+                        v-model:avatar="assistantAvatar"
+                        v-model:name="assistantName"
+                        :disabled="!allowGeneral || stale"
+                        :avatar-error="error('presentation.assistant_avatar')"
+                        :name-error="error('presentation.assistant_name')"
                     />
                     <Card :title="tr('Visibility and sections of the home')" icon="home">
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">

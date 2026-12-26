@@ -4,6 +4,7 @@ import quoteMessages from '../../../../translations/ui/configurator.json';
 import messagesIT from '../../../../translations/ui/shop.json';
 
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { assistantIdentity } from '../../../types/assistantIdentity';
 import { useRemoDock } from '../../../composables/remoDock';
 import { computed, onMounted, shallowRef, watch, watchEffect, onBeforeUnmount } from 'vue';
 import Button from '../../../components/Button.vue';
@@ -742,7 +743,7 @@ function choosePhoto(event: MouseEvent, url: string) {
                     :disabled="dock.pending"
                     @click="!assisted && startRemo()"
                 >
-                    ✦ {{ tr('Assisted by Remo') }}
+                    ✦ {{ tr('Assisted by :name', { name: assistantIdentity(page.props.storeStyle).name }) }}
                 </button>
                 <button
                     type="button"
@@ -819,6 +820,8 @@ function choosePhoto(event: MouseEvent, url: string) {
     font-weight: 600;
 }
 .quote-toggle button {
+    overflow-wrap: anywhere;
+    min-width: 0;
     border-radius: 24px;
     padding: 11px 18px;
     cursor: pointer;

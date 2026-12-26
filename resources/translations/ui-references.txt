@@ -247,6 +247,7 @@
     "resources/js/layouts/PublicLayout.vue"
   ],
   "AI assistant": [
+    "resources/js/components/admin/AssistantPicker.vue",
     "resources/js/components/admin/ShopAI.vue",
     "resources/js/components/catalog/CommercialAssistant.vue"
   ],
@@ -981,7 +982,10 @@
     "resources/js/pages/Admin/Customers/GroupEditor.vue",
     "resources/js/pages/Admin/Customers/Groups.vue"
   ],
-  "Assisted by Remo": [
+  "Assistant name": [
+    "resources/js/components/admin/AssistantPicker.vue"
+  ],
+  "Assisted by :name": [
     "resources/js/pages/Shop/Products/Show.vue"
   ],
   "Assisted recovery": [
@@ -4233,6 +4237,7 @@
     "resources/js/pages/Admin/Catalog/Colors.vue"
   ],
   "Hi, I’m": [
+    "resources/js/components/admin/AssistantPicker.vue",
     "resources/js/components/catalog/CommercialAssistant.vue"
   ],
   "Hidden": [
@@ -5154,6 +5159,9 @@
   ],
   "Leave blank for the whole store. Enter one path per line, e.g. / for home, /cart for cart or /products/* for product pages.": [
     "resources/js/pages/Admin/Content/Popups.vue"
+  ],
+  "Leave blank to use :name.": [
+    "resources/js/components/admin/AssistantPicker.vue"
   ],
   "Leave empty company name, contacts and data to use the store identity. Enter HTTPS links for social and privacy.": [
     "resources/js/components/admin/EmailTemplate.vue"
@@ -12675,6 +12683,7 @@
     "modules/product-configurator/ui/QuantityTable.vue",
     "resources/js/components/Toaster.vue",
     "resources/js/components/admin/AdminNavItems.vue",
+    "resources/js/components/admin/AssistantPicker.vue",
     "resources/js/components/catalog/CommercialAssistant.vue",
     "resources/js/components/customer/AccountPage.vue",
     "resources/js/layouts/PublicLayout.vue",

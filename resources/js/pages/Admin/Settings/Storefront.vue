@@ -9,6 +9,7 @@ import ButtonLink from '../../../components/ButtonLink.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 
 import Button from '../../../components/Button.vue';
+import AssistantPicker from '../../../components/admin/AssistantPicker.vue';
 import Card from '../../../components/Card.vue';
 import FormSelect from '../../../components/FormSelect.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
@@ -19,6 +20,8 @@ import { computed } from 'vue';
 
 const tr = useInterfaceLanguage(messagesIT);
 type Presentation = {
+    assistant_avatar: string;
+    assistant_name: string;
     theme_id: string;
     palette: string;
     typography: string;
@@ -36,7 +39,7 @@ type Presentation = {
     presentation_revision: number;
 };
 
-const props = defineProps<{ settings: Presentation; languages: StoreLanguages }>();
+const props = defineProps<{ canChooseAssistant: boolean; settings: Presentation; languages: StoreLanguages }>();
 const can = useAdminPermissions();
 const form = useForm({ ...props.settings });
 const locales = useForm({ ...props.languages, order: ordered(props.languages).join(',') });
@@ -87,7 +90,9 @@ const inputs = [
 ] as const;
 
 function save() {
-    form.put('/admin/settings/storefront', {
+    form.transform((data) =>
+        props.canChooseAssistant ? data : { ...data, assistant_avatar: '', assistant_name: '' },
+    ).put('/admin/settings/storefront', {
         preserveScroll: true,
         onSuccess: (page) => {
             form.defaults(page.props.settings as Presentation);
@@ -170,6 +175,14 @@ function saveLanguages() {
         </Card>
     </form>
     <form class="grid grid-cols-1 gap-6" @submit.prevent="save">
+        <AssistantPicker
+            v-if="canChooseAssistant"
+            v-model:avatar="form.assistant_avatar"
+            v-model:name="form.assistant_name"
+            :disabled="!can('settings.write') || form.processing"
+            :avatar-error="form.errors.assistant_avatar"
+            :name-error="form.errors.assistant_name"
+        />
         <Card :title="tr('Appearance of the window')" icon="home">
             <fieldset :disabled="!can('settings.write') || form.processing" class="grid gap-4 md:grid-cols-2">
                 <FormSelect

@@ -11,18 +11,23 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/services"
 	"app/support/adminaccess"
 	"app/support/catalog"
 	"app/support/operationlog"
 	"app/support/storecontent"
 )
 
+func CanChooseAssistant(ctx context.Context, role adminaccess.Role) bool {
+	return role.Owner() && services.From(ctx).AISearch
+}
+
 func Edit(r *web.Request) *web.Response {
 	identity, err := storecontent.LoadIdentity(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Admin/Settings/Storefront", inertia.Props{"settings": identity.Presentation, "languages": identity.Languages})
+	return inertia.Render("Admin/Settings/Storefront", inertia.Props{"canChooseAssistant": CanChooseAssistant(r, adminaccess.Current(r)), "settings": identity.Presentation, "languages": identity.Languages})
 }
 
 func Update(r *web.Request) *web.Response {
@@ -31,10 +36,11 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
-		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.SettingsWrite); err != nil {
+		role, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.SettingsWrite)
+		if err != nil {
 			return err
 		}
-		return Save(ctx, input)
+		return Save(ctx, input, role)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -43,7 +49,10 @@ func Update(r *web.Request) *web.Response {
 	return web.RedirectRoute("settings.storefront")
 }
 
-func Save(ctx context.Context, input storecontent.Presentation) error {
+func Save(ctx context.Context, input storecontent.Presentation, role adminaccess.Role) error {
+	if (input.AssistantAvatar != "" || input.AssistantName != "") && (!CanChooseAssistant(ctx, role) || !slices.Contains([]string{"remo", "mia", "zeta", "lumo"}, input.AssistantAvatar)) {
+		return catalog.Invalid("assistant_avatar", lang.Get(ctx, "Choose one of the available options."))
+	}
 	if err := validate(ctx, &input); err != nil {
 		return err
 	}
@@ -75,6 +84,7 @@ func validate(ctx context.Context, p *storecontent.Presentation) error {
 		text *string
 		max  int
 	}{
+		{"assistant_name", &p.AssistantName, 24},
 		{"heading", &p.Heading, 120}, {"introduction", &p.Introduction, 500},
 		{"seo_title", &p.SEOTitle, 120}, {"seo_description", &p.SEODescription, 320},
 		{"heading_en", &p.HeadingEN, 120}, {"introduction_en", &p.IntroductionEN, 500},

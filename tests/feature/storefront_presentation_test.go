@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"fmt"
+	"net/url"
 	"testing"
 
 	"go.laravel.com/db"
@@ -12,6 +13,7 @@ import (
 	"app/database/factories"
 	"app/internal/buildidentity"
 	"app/models"
+	"app/services"
 	"app/tests"
 )
 
@@ -118,4 +120,51 @@ func TestStorefrontPromotionsPublishOnlySelectedActiveManagedBanners(t *testing.
 	shop.Get("/").AssertProp("banners", []any{})
 	shop.Get("/promotions").AssertProp("promotions.0.image", fmt.Sprintf("/catalog-media/%d/original", picture))
 	shop.Get(fmt.Sprintf("/catalog-media/%d/original", picture)).AssertOK().AssertHeader("Content-Type", "image/png")
+}
+
+func TestAssistantAvatarRequiresModuleAndPersistsInStore(t *testing.T) {
+	shop := tests.New(t)
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	settings := map[string]any{"theme_id": "default", "palette": "forest", "typography": "modern", "density": "compact", "presentation_revision": 0, "assistant_avatar": "mia"}
+	admin.Get(presentationPath).AssertProp("canChooseAssistant", false)
+	admin.PutJSON(presentationPath, settings).AssertUnprocessable()
+	shop.Get("/").AssertProp("storeStyle.assistant_avatar", "remo")
+	services.From(admin.Context()).AISearch = true
+	admin.Get("/admin/settings").AssertProp("canChooseAssistant", true)
+	const roles = "/admin/settings/roles"
+	admin.PostJSON(roles, map[string]any{"name": "Gestore vetrina", "permissions": []string{"settings.read", "settings.write"}}).AssertRedirect(roles)
+	role := catalogID(t, admin, "admin_roles", "name", "Gestore vetrina")
+	editor := admin.Create(factories.User.State(func(_ *factory.Faker, user *models.User) {
+		user.IsAdmin, user.AdminActive, user.AdminRoleID = true, true, &role
+	}))
+	delegate := admin.NewBrowser().ActingAs(&editor)
+	delegate.Get(presentationPath).AssertProp("canChooseAssistant", false)
+	delegate.PutJSON(presentationPath, settings).AssertUnprocessable()
+	settings["assistant_avatar"] = "unknown"
+	admin.PutJSON(presentationPath, settings).AssertUnprocessable()
+	settings["assistant_avatar"] = "mia"
+	for _, invalid := range []string{"1234567890123456789012345", "Nome\nnon valido"} {
+		settings["assistant_name"] = invalid
+		admin.PutJSON(presentationPath, settings).AssertUnprocessable()
+	}
+	settings["assistant_name"] = "  Èlia  "
+	for i, avatar := range []string{"mia", "zeta", "lumo", "remo", "mia"} {
+		settings["presentation_revision"], settings["assistant_avatar"] = i, avatar
+		admin.PutJSON(presentationPath, settings).AssertRedirect(presentationPath)
+		shop.Get("/").AssertProp("storeStyle.assistant_avatar", avatar).AssertProp("storeStyle.assistant_name", "Èlia")
+	}
+	delete(settings, "assistant_avatar")
+	delete(settings, "assistant_name")
+	settings["presentation_revision"] = 5
+	admin.PutJSON(presentationPath, settings).AssertRedirect(presentationPath)
+	admin.Get(presentationPath).AssertProp("settings.assistant_avatar", "mia").AssertProp("settings.assistant_name", "Èlia")
+	settings["assistant_avatar"], settings["assistant_name"], settings["presentation_revision"] = "mia", " ", 6
+	admin.PutJSON(presentationPath, settings).AssertRedirect(presentationPath)
+	shop.Get("/").AssertProp("storeStyle.assistant_name", "")
+	form := url.Values{"_method": {"PUT"}, "presentation[theme_id]": {"default"}, "presentation[palette]": {"forest"}, "presentation[typography]": {"modern"}, "presentation[density]": {"compact"}, "presentation[presentation_revision]": {"7"}, "presentation[assistant_avatar]": {"lumo"}, "presentation[assistant_name]": {"Luce"}}
+	delegate.Post("/admin/settings", form).AssertUnprocessable()
+	admin.Post("/admin/settings", form).AssertRedirect("/admin/settings")
+	shop.Get("/").AssertProp("storeStyle.assistant_avatar", "lumo").AssertProp("storeStyle.assistant_name", "Luce")
+	tests.New(t).Get("/").AssertProp("storeStyle.assistant_avatar", "remo").AssertProp("storeStyle.assistant_name", "")
 }

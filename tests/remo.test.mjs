@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { assistantIdentity } from '../resources/js/types/assistantIdentity.ts';
 import {
     productFeatures,
     requestedSizes,
@@ -14,6 +15,17 @@ import {
     splitWithPrinting,
     quoteTotals,
 } from '../resources/js/types/remo.ts';
+
+test('Assistant names follow the selected portrait unless the store sets a custom name', () => {
+    assert.equal(assistantIdentity().name, 'Remo');
+    assert.equal(assistantIdentity({ assistant_avatar: 'unknown' }).id, 'remo');
+    for (const name of ['Remo', 'Mia', 'Zeta', 'Lumo']) {
+        const style = { assistant_avatar: name.toLowerCase(), assistant_name: '  ' };
+        const original = assistantIdentity(style);
+        assert.equal(original.name, name);
+        assert.deepEqual(assistantIdentity({ ...style, assistant_name: '  Èlia ' }), { ...original, name: 'Èlia' });
+    }
+});
 
 test('Remo pairs sizes with variants and rejects ambiguous or partial matches', () => {
     const sizes = [

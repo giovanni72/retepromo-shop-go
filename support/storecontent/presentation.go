@@ -3,6 +3,9 @@ package storecontent
 import "go.laravel.com/db"
 
 type Presentation struct {
+	AssistantAvatar string `json:"assistant_avatar"`
+	AssistantName   string `json:"assistant_name"`
+
 	Localized            db.JSON[map[string]PageText] `json:"-" db:"localized_text"`
 	ThemeID              string                       `json:"theme_id"`
 	Palette              string                       `json:"palette"`
@@ -29,6 +32,9 @@ type HomeCopy struct {
 }
 
 type StoreStyle struct {
+	AssistantAvatar string `json:"assistant_avatar"`
+	AssistantName   string `json:"assistant_name"`
+
 	ThemeID    string `json:"theme_id"`
 	Palette    string `json:"palette"`
 	Typography string `json:"typography"`
@@ -36,7 +42,7 @@ type StoreStyle struct {
 }
 
 func (p Presentation) Style() StoreStyle {
-	return StoreStyle{ThemeID: p.ThemeID, Palette: p.Palette, Typography: p.Typography, Density: p.Density}
+	return StoreStyle{AssistantAvatar: p.AssistantAvatar, AssistantName: p.AssistantName, ThemeID: p.ThemeID, Palette: p.Palette, Typography: p.Typography, Density: p.Density}
 }
 
 func (p Presentation) Copy(storeName, locale, primary string) HomeCopy {
@@ -58,10 +64,15 @@ func (p Presentation) Copy(storeName, locale, primary string) HomeCopy {
 }
 
 func (p Presentation) Values() db.Values {
-	return db.Values{"theme_id": p.ThemeID, "palette": p.Palette, "typography": p.Typography, "density": p.Density,
+	values := db.Values{"theme_id": p.ThemeID, "palette": p.Palette, "typography": p.Typography, "density": p.Density,
 		"show_hero": p.ShowHero, "show_featured": p.ShowFeatured, "heading": p.Heading, "introduction": p.Introduction,
 		"seo_title": p.SEOTitle, "seo_description": p.SEODescription, "heading_en": p.HeadingEN, "introduction_en": p.IntroductionEN,
 		"seo_title_en": p.SEOTitleEN, "seo_description_en": p.SEODescriptionEN, "presentation_revision": *p.PresentationRevision + 1}
+	if p.AssistantAvatar != "" {
+		values["assistant_avatar"] = p.AssistantAvatar
+		values["assistant_name"] = p.AssistantName
+	}
+	return values
 }
 
 func firstText(preferred, fallback string) string {

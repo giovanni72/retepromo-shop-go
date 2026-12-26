@@ -10,7 +10,8 @@ import { useRegionalFormat } from '../../composables/regionalFormat';
 import PriceAmount from '../PriceAmount.vue';
 import CatalogImage from './CatalogImage.vue';
 import ColorSwatch from './ColorSwatch.vue';
-import RemoRobot from './RemoRobot.vue';
+import AssistantAvatar from './AssistantAvatar.vue';
+import { assistantIdentity } from '../../types/assistantIdentity';
 
 const {
     tr,
@@ -75,6 +76,7 @@ const { money } = useRegionalFormat();
 const { priceParts } = useStoreMoney();
 const dock = useRemoDock();
 const page = usePage();
+const assistant = computed(() => assistantIdentity(page.props.storeStyle));
 const reviewHost = ref<HTMLElement>();
 const addingPrint = ref(false);
 watch(stage, () => {
@@ -312,22 +314,25 @@ function updateComparison(e: Event) {
                 type="button"
                 :class="{ quiet }"
                 aria-haspopup="dialog"
-                :aria-label="'Remo · ' + tr('AI assistant')"
+                :aria-label="assistant.name + ' · ' + tr('AI assistant')"
                 @click="open"
             >
-                <span><b>{{ tr('Need help?') }}</b><small>Remo · {{ tr('AI assistant') }} ↗</small></span
-                ><RemoRobot />
+                <span
+                    ><b>{{ tr('Need help?') }}</b><small>{{ assistant.name }} · {{ tr('AI assistant') }} ↗</small></span
+                ><AssistantAvatar :avatar="assistant" />
             </button>
             <component
                 :is="embedded ? 'section' : 'dialog'"
                 ref="panel"
                 class="remo-panel"
                 :class="{ intro, embedded, happy: stage === 4, thinking: busy }"
-                :aria-label="'Remo · ' + tr('AI assistant')"
+                :aria-label="assistant.name + ' · ' + tr('AI assistant')"
                 @close="welcome"
             >
                 <header v-if="!embedded">
-                    <div class="mark"><i aria-hidden="true">✦</i> Remo <small>{{ tr('AI assistant') }}</small></div>
+                    <div class="mark">
+                        <i aria-hidden="true">✦</i> {{ assistant.name }} <small>{{ tr('AI assistant') }}</small>
+                    </div>
                     <div class="row">
                         <button v-if="!intro" id="reset" :disabled="busy" @click="startOver">
                             {{ tr('Start over') }}</button
@@ -337,8 +342,8 @@ function updateComparison(e: Event) {
                 <div v-if="intro" id="welcome">
                     <span class="spark" aria-hidden="true">✦</span
                     ><span class="spark second" aria-hidden="true">✦</span>
-                    <RemoRobot />
-                    <h1>{{ tr('Hi, I’m') }} <em>Remo.</em></h1>
+                    <AssistantAvatar :avatar="assistant" large />
+                    <h1>{{ tr('Hi, I’m') }} <em>{{ assistant.name }}.</em></h1>
                     <p>{{ tr('Ask me a question or tell me which item you need.') }}</p>
                     <form @submit.prevent="submit">
                         <input
@@ -353,7 +358,8 @@ function updateComparison(e: Event) {
                 <div v-else id="workspace">
                     <aside>
                         <div class="identity">
-                            <RemoRobot /><strong>Remo</strong><small>{{ tr('AI assistant') }}</small>
+                            <AssistantAvatar :avatar="assistant" /><strong>{{ assistant.name }}</strong
+                            ><small>{{ tr('AI assistant') }}</small>
                         </div>
                         <div id="messages" ref="chat" role="log">
                             <p
@@ -1186,7 +1192,19 @@ form button:hover:enabled {
     width: max-content;
     max-width: 60vw;
 }
+#launch span,
+.mark,
+.identity strong,
+#welcome h1 {
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+#launch span {
+    max-width: 60vw;
+}
 #launch .bot {
+    width: 104px;
+    flex-shrink: 0;
     pointer-events: auto;
 }
 #launch span {
@@ -1289,7 +1307,9 @@ dialog header {
     position: relative;
 }
 #welcome .bot {
-    width: clamp(135px, 26vh, 250px);
+    height: clamp(120px, 26vh, 250px);
+    width: auto;
+    mix-blend-mode: multiply;
     margin-bottom: 22px;
 }
 #welcome h1 {
@@ -1782,7 +1802,7 @@ select,
 }
 @media (max-height: 570px) {
     #welcome .bot {
-        width: 85px;
+        height: 85px;
         margin-bottom: 6px;
     }
     #welcome p {
@@ -1796,6 +1816,23 @@ select,
     }
     .identity {
         display: none;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    #launch .bot,
+    #welcome .bot {
+        animation: float-avatar 4s ease-in-out infinite;
+    }
+    .thinking .identity .bot {
+        animation: float-avatar 1.2s ease-in-out infinite;
+    }
+    .happy .identity .bot {
+        animation: float-avatar 0.6s ease-in-out 2;
+    }
+}
+@keyframes float-avatar {
+    50% {
+        translate: 0 -4px;
     }
 }
 @media (prefers-reduced-motion: reduce) {
