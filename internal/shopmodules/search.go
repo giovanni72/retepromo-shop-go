@@ -1,6 +1,7 @@
 package shopmodules
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -40,4 +41,23 @@ func (s SearchInput) Accepts(f SearchFilters) bool {
 	}
 	return (f.Term == "" || slices.Contains(s.Terms, f.Term)) && (f.Category == "" || slices.Contains(s.Categories, f.Category)) && (f.Brand == "" || slices.Contains(s.Brands, f.Brand)) &&
 		(s.Chat != "" || f.Term != "" || f.Category != "" || f.Brand != "" || f.Color != "" || f.Available)
+}
+
+var thousands = regexp.MustCompile(`(^|[^\pL\d.,-])([1-9]\d{0,2})([., \x{00a0}\x{202f}])(\d{3})`)
+var amountEnd = regexp.MustCompile(`(?i)^(?:$|[\s;!?+]|[.,](?:$|[^\d])|(?:[smlx]+|pz)\b)`)
+
+func GroupedAmounts(q, locale string) string {
+	sep := "."
+	if locale == "en" {
+		sep = ","
+	}
+	var out strings.Builder
+	last := 0
+	for _, m := range thousands.FindAllStringSubmatchIndex(q, -1) {
+		if s := q[m[6]:m[7]]; (s == sep || strings.TrimSpace(s) == "") && amountEnd.MatchString(q[m[1]:]) {
+			out.WriteString(q[last:m[6]])
+			last = m[7]
+		}
+	}
+	return out.String() + q[last:]
 }

@@ -25,9 +25,16 @@ export function helpTopic(text: string) {
 
 export type PrintChoice = { id: number; a3: boolean };
 
+function groupedAmounts(text: string, locale: string) {
+    return text.replace(
+        /(?<![\p{L}\d.,-])([1-9]\d{0,2})([., \u00a0\u202f])(\d{3})(?!\d|[.,]\d)(?=$|\s|[.,;!?+]|(?:[smlx]+|pz)\b)/giu,
+        (raw, a, separator, b) => (/\s/.test(separator) || separator === (locale === 'en' ? ',' : '.') ? a + b : raw),
+    );
+}
+
 // Keep every quantity paired with its actual variant. A single model size field cannot represent a split.
-export function sizeSplit(text: string, variants: { id: number; size: string }[]) {
-    const parts = text
+export function sizeSplit(text: string, variants: { id: number; size: string }[], locale = 'it') {
+    const parts = groupedAmounts(text, locale)
         .trim()
         .toUpperCase()
         .replace(/[.!?]$/, '')
@@ -160,7 +167,9 @@ export function productReference(q: string, cards: { model: string; name: string
 }
 
 // Retain only explicit size/count pairs, never the customer's original message.
-export function requestedSizes(text: string) {
+export function requestedSizes(text: string, locale = 'it') {
+    text = groupedAmounts(text, locale);
+    if (/\d[.,]\d/.test(text)) return '';
     const pairs = Array.from(
         text.toUpperCase().matchAll(/\b(\d{1,6})\s*(?:TAGLIA )?(XXXS|XXS|XS|S|M|L|XL|XXL|[2-6]XL)\b/g),
     );
@@ -168,12 +177,12 @@ export function requestedSizes(text: string) {
     return pairs.map((m) => m[1] + ' ' + m[2]).join(', ');
 }
 
-export function splitWithPrinting(text: string, variants: { id: number; size: string }[]) {
-    const direct = sizeSplit(text, variants);
+export function splitWithPrinting(text: string, variants: { id: number; size: string }[], locale = 'it') {
+    const direct = sizeSplit(text, variants, locale);
     if (direct) return direct;
     const match = text.match(/^(.+?)\s+(?:con|senza|with|without)\s+(.+)$/i);
     if (!match || !printIntent(text).mode || /\d+\s*(?:taglia|[smlx]+)\b/i.test(match[2])) return;
-    return sizeSplit(match[1], variants);
+    return sizeSplit(match[1], variants, locale);
 }
 
 export function remainingPrints(options: QuotePrices['options'], primary: PrintChoice | null, extras: PrintChoice[]) {

@@ -194,9 +194,11 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, target s
 
 // Do not rely on the model for numeric precision or order of alternatives.
 var alternativeAmounts = regexp.MustCompile(`(?i)\b([1-9][0-9]{0,5})\s*(?:pezzi|pz|units|pcs)?\s+(?:o|oppure|or|vs|ou|oder)\s+([1-9][0-9]{0,5})\b`)
+var fractionalAmounts = regexp.MustCompile(`\d+(?:[.,]\d+)+`)
 var amountTokens = regexp.MustCompile(`\b[1-9][0-9]{0,5}\b`)
 
 func normalizeAmounts(q string, f *shopmodules.SearchFilters) {
+	q = fractionalAmounts.ReplaceAllString(q, " ")
 	tokens := amountTokens.FindAllString(q, -1)
 	if len(tokens) == 2 && (f.Quantity > 0 || f.Compare > 0) {
 		if parts := alternativeAmounts.FindStringSubmatch(q); parts != nil {

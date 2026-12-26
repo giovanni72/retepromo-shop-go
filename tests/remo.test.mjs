@@ -197,3 +197,20 @@ test('Remo distinguishes help from requests for items with a logo', () => {
     assert.equal(helpTopic('Dove posso caricare il file?'), 'artwork');
     assert.equal(helpTopic('Cerco 50 polo con logo'), undefined);
 });
+
+test('Grouped quantities stay with their sizes and decimal fragments are ignored', () => {
+    const variants = [
+        { id: 1, size: 'M' },
+        { id: 2, size: 'L' },
+    ];
+    for (const [q, locale] of [
+        ['1.000 M e 500 L', 'it'],
+        ['1,000 M and 500 L', 'en'],
+        ['1 000 M et 500 L', 'fr'],
+    ]) {
+        assert.equal(requestedSizes(q, locale), '1000 M, 500 L');
+        assert.deepEqual(sizeSplit(q, variants, locale), { 1: 1000, 2: 500 });
+    }
+    assert.equal(requestedSizes('1.25 M e 500 L'), '');
+    assert.equal(requestedSizes('1.000.000 M'), '');
+});

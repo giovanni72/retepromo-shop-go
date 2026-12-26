@@ -366,6 +366,7 @@ export function useCommercialAssistant() {
             const split = sizeSplit(
                 filter.value.sizes,
                 visible.value.map((v) => ({ id: v.id, size: label(v, false) })),
+                locale.value,
             );
             if (split) amounts.value = split;
             persist();
@@ -616,6 +617,7 @@ export function useCommercialAssistant() {
             const splitAmounts = splitWithPrinting(
                 q,
                 visible.value.map((v) => ({ id: v.id, size: label(v, false) })),
+                locale.value,
             );
             if (plainOnly.value && intent.mode === 'printed' && !splitAmounts) {
                 say(tr('This item is only available without printing.'));
@@ -681,7 +683,7 @@ export function useCommercialAssistant() {
             }
             remember(q);
             hints.value = features;
-            f.sizes = requestedSizes(q);
+            f.sizes = requestedSizes(q, locale.value);
             if (f.sizes) f.quantity = f.sizes.split(', ').reduce((n, s) => n + parseInt(s, 10), 0);
             await browse(f);
             return;

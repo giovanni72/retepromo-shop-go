@@ -54,3 +54,19 @@ func TestAssistantAmounts(t *testing.T) {
 		}
 	}
 }
+
+func TestGroupedAssistantAmounts(t *testing.T) {
+	for _, c := range []struct{ q, locale, want string }{
+		{"1.000 magliette", "it", "1000 magliette"}, {"1.000 o 2.000 pezzi", "it", "1000 o 2000 pezzi"},
+		{"1,000 or 2,000", "en", "1000 or 2000"}, {"1 200 M", "fr", "1200 M"}, {"SKU-1.000", "it", "SKU-1.000"}, {"1.000.000", "it", "1.000.000"},
+	} {
+		if got := shopmodules.GroupedAmounts(c.q, c.locale); got != c.want {
+			t.Error(got)
+		}
+	}
+	f := shopmodules.SearchFilters{Quantity: 25, Compare: 1}
+	normalizeAmounts("1.25 cm", &f)
+	if f.Quantity != 0 || f.Compare != 0 {
+		t.Fatal(f)
+	}
+}

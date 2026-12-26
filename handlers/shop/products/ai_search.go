@@ -76,6 +76,7 @@ func (SearchVocabulary) Store(r *web.Request) *web.Response {
 	}
 	var relevant []int64
 	if f.Chat != "" {
+		in.Query = shopmodules.GroupedAmounts(in.Query, f.Locale)
 		visible := catalog.PublicProducts
 		relevant, err = catalog.ProductCategories.WhereIn("product_id", visible.Select("id")).Distinct().Select("category_id").Get[int64](r)
 		if err != nil {
