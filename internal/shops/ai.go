@@ -118,6 +118,7 @@ type AICommand struct {
 	Product   string
 }
 type AIResult struct {
+	Stats    *shopmodules.InferenceStats `json:"stats,omitempty"`
 	Settings AISettings
 	Output   shopmodules.AIOutput
 }
@@ -158,6 +159,24 @@ func (n *Network) runLocalAI(ctx context.Context, domain, ref string, cmd AIComm
 	}
 	if cmd.Operation == "load" {
 		result.Settings = current
+		return result, nil
+	}
+	if cmd.Operation == "stats" {
+		if n.SearchClient == nil {
+			return result, shopmodules.ErrAI
+		}
+		client := n.SearchClient(ctx)
+		if client == nil {
+			return result, shopmodules.ErrAI
+		}
+		stats, e := client.Stats(ctx, current.Scope)
+		if e != nil {
+			return result, e
+		}
+		if latest, e := read(); e != nil || latest != current {
+			return result, ErrRevision
+		}
+		result.Stats = &stats
 		return result, nil
 	}
 	if current.Version != cmd.Settings.Version || current.Revision != cmd.Settings.Revision {

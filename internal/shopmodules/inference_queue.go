@@ -11,6 +11,7 @@ import (
 // backend for storefronts even during a burst of central previews.
 type inferenceQueue struct {
 	sync.Mutex
+	stats                      map[string]InferenceStats
 	lanes                      map[string]*inferenceLane
 	active                     map[string]int
 	running, previews, waiting int
@@ -30,7 +31,7 @@ type inferenceJob struct {
 }
 
 func newInferenceQueue() *inferenceQueue {
-	return &inferenceQueue{lanes: make(map[string]*inferenceLane), active: make(map[string]int)}
+	return &inferenceQueue{stats: make(map[string]InferenceStats), lanes: make(map[string]*inferenceLane), active: make(map[string]int)}
 }
 
 func (q *inferenceQueue) acquire(ctx context.Context, in AIInput) (func(), bool) {

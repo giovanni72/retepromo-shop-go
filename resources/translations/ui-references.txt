@@ -377,6 +377,9 @@
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
+  "Active / queued": [
+    "resources/js/components/admin/ShopAI.vue"
+  ],
   "Active [3]": [
     "resources/js/pages/Admin/Customers/GroupEditor.vue",
     "resources/js/pages/Admin/Customers/Index.vue"
@@ -1062,6 +1065,9 @@
   ],
   "Average area of local shops": [
     "resources/js/components/admin/NetworkMediaSpace.vue"
+  ],
+  "Average duration": [
+    "resources/js/components/admin/ShopAI.vue"
   ],
   "Average net per item": [
     "resources/js/components/catalog/CommercialAssistant.vue"
@@ -2162,6 +2168,9 @@
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
+  "Completed / total": [
+    "resources/js/components/admin/ShopAI.vue"
+  ],
   "Completed [2]": [
     "resources/js/components/media/MediaMaintenance.vue"
   ],
@@ -2662,6 +2671,9 @@
   ],
   "Current password of the owner": [
     "resources/js/pages/Admin/Settings/Index.vue"
+  ],
+  "Current worker session": [
+    "resources/js/components/admin/ShopAI.vue"
   ],
   "Current ·": [
     "resources/js/components/admin/ShopOffer.vue"
@@ -3669,6 +3681,7 @@
   ],
   "Errors": [
     "resources/js/components/admin/CentralImportProgress.vue",
+    "resources/js/components/admin/ShopAI.vue",
     "resources/js/pages/Admin/Catalog/ImportJob.vue",
     "resources/js/types/catalog-import.ts"
   ],
@@ -4909,6 +4922,9 @@
   "Initial values": [
     "resources/js/pages/Admin/Catalog/Options.vue"
   ],
+  "Input / output tokens": [
+    "resources/js/components/admin/ShopAI.vue"
+  ],
   "Input fields": [
     "resources/js/pages/Admin/Components.vue"
   ],
@@ -5150,6 +5166,9 @@
   ],
   "Last operation completed.": [
     "resources/js/components/media/MediaLibraryForms.vue"
+  ],
+  "Last outcome": [
+    "resources/js/components/admin/ShopAI.vue"
   ],
   "Last reading": [
     "resources/js/components/admin/RemoteShopDetail.vue"
@@ -7915,6 +7934,9 @@
   ],
   "Reference provider": [
     "resources/js/pages/Admin/Orders/Show.vue"
+  ],
+  "Refresh inference statistics": [
+    "resources/js/components/admin/ShopAI.vue"
   ],
   "Refresh payment": [
     "resources/js/pages/Shop/Orders/Show.vue"
@@ -11560,6 +11582,9 @@
   ],
   "Women": [
     "resources/js/composables/commercialAssistant.ts"
+  ],
+  "Worker unavailable": [
+    "resources/js/components/admin/ShopAI.vue"
   ],
   "Working…": [
     "resources/js/components/admin/NetworkBackup.vue",

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"go.laravel.com"
+	"go.laravel.com/ai"
 	"go.laravel.com/aitest"
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
@@ -70,5 +71,13 @@ func TestDedicatedBackendBoundToOwner(t *testing.T) {
 	fake.Respond(aitest.Text("PRONTO"))
 	if _, err := generate(c.Context(), in); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestProviderErrorCategories(t *testing.T) {
+	for status, want := range map[int]error{401: shopmodules.ErrInferenceAuth, 429: shopmodules.ErrInferenceBusy, 504: context.DeadlineExceeded, 422: shopmodules.ErrInferenceInvalid, 500: shopmodules.ErrAI} {
+		if got := providerFailure(t.Context(), &ai.ProviderError{Status: status, Message: "private text"}); got != want {
+			t.Fatal(got)
+		}
 	}
 }

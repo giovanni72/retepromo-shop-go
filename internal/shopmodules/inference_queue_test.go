@@ -163,7 +163,7 @@ func TestWorkerDoesNotBlockOtherStores(t *testing.T) {
 				<-ctx.Done()
 				return AIOutput{}, ctx.Err()
 			}
-			return AIOutput{Filters: &SearchFilters{Available: true}}, nil
+			return AIOutput{Filters: &SearchFilters{Available: true}, InputTokens: 10, OutputTokens: 5}, nil
 		})
 	}()
 	c := AIClient{d, token, unixClient(socket, 4*time.Second)}
@@ -188,6 +188,14 @@ func TestWorkerDoesNotBlockOtherStores(t *testing.T) {
 		if _, e := c.Generate(ctx, b); e != nil {
 			t.Fatal("neighbor failed", e)
 		}
+	}
+	s, err := c.Stats(ctx, b.Scope)
+	if err != nil || s.Input != 20 || s.Output != 10 || s.Completed != 2 || s.Last != "ok" {
+		t.Fatal(s, err)
+	}
+	other, err := c.Stats(ctx, a.Scope)
+	if err != nil || other.Running != 1 || other.Completed != 0 || other.Input != 0 {
+		t.Fatal(other, err)
 	}
 	cancel()
 	<-first

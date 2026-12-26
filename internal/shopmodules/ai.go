@@ -31,9 +31,11 @@ func (in AIInput) Valid() bool {
 }
 
 type AIOutput struct {
-	Filters *SearchFilters `json:"filters,omitempty"`
-	Text    string         `json:"text"`
-	Tokens  uint64         `json:"tokens"`
+	InputTokens  uint64         `json:"input_tokens,omitempty"`
+	OutputTokens uint64         `json:"output_tokens,omitempty"`
+	Filters      *SearchFilters `json:"filters,omitempty"`
+	Text         string         `json:"text"`
+	Tokens       uint64         `json:"tokens"`
 }
 
 type AIClient struct {
@@ -100,6 +102,14 @@ func ServeAI(ctx context.Context, socket, token string, d Descriptor, generate f
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { json.NewEncoder(w).Encode(d) })
 	queue := newInferenceQueue()
+	mux.HandleFunc("GET /stats", func(w http.ResponseWriter, r *http.Request) {
+		scope := r.URL.Query().Get("scope")
+		if !ValidScope(scope) {
+			w.WriteHeader(400)
+			return
+		}
+		json.NewEncoder(w).Encode(queue.snapshot(scope))
+	})
 	mux.HandleFunc("POST /generate", func(w http.ResponseWriter, r *http.Request) {
 		var in AIInput
 		if decodeJSON(r.Body, 16<<10, &in) != nil || !ValidScope(in.Scope) || !in.Valid() {
@@ -108,13 +118,20 @@ func ServeAI(ctx context.Context, socket, token string, d Descriptor, generate f
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 51*time.Second)
 		defer cancel()
+		start := time.Now()
 		release, ok := queue.acquire(ctx, in)
 		if !ok {
+			reason := ErrInferenceBusy
+			if ctx.Err() != nil {
+				reason = ctx.Err()
+			}
+			queue.record(in.Scope, start, AIOutput{}, reason)
 			w.WriteHeader(429)
 			return
 		}
 		defer release()
 		out, err := generate(ctx, in)
+		queue.record(in.Scope, start, out, err)
 		if err != nil {
 			w.WriteHeader(503)
 			return

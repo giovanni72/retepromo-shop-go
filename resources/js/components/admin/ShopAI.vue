@@ -30,6 +30,33 @@ const limits = [
     ['wait', tr('Maximum wait (s)'), 1, 8],
     ['timeout', tr('Search timeout (s)'), 5, 40],
 ] as const;
+type Stats = {
+    requests: number;
+    completed: number;
+    running: number;
+    waiting: number;
+    input: number;
+    output: number;
+    milliseconds: number;
+    failures: Record<string, number>;
+    last: string;
+};
+const stats = ref<Stats>();
+const unavailable = ref(false);
+const refreshing = ref(false);
+async function refreshStats() {
+    if (refreshing.value) return;
+    refreshing.value = true;
+    try {
+        stats.value = await jsonRequest<Stats>('/admin/shops/ai?' + new URLSearchParams({ ...scope, stats: 'true' }));
+        unavailable.value = false;
+    } catch {
+        stats.value = undefined;
+        unavailable.value = true;
+    } finally {
+        refreshing.value = false;
+    }
+}
 const password = ref('');
 const product = ref('');
 const output = ref('');
@@ -70,12 +97,14 @@ async function execute(action: 'load' | 'save' | 'preview') {
                     password: password.value,
                 });
                 saved.value = true;
+                void refreshStats();
             } else {
                 const result = await jsonRequest<{ text: string }>('/admin/shops/ai/preview', 'post', {
                     ...data,
                     product: product.value,
                 });
                 output.value = result.text;
+                void refreshStats();
             }
         }
     } catch (e) {
@@ -201,6 +230,50 @@ onMounted(() => execute('load'));
                         {{ output }}
                     </p>
                 </form>
+                <div v-if="state" class="grid gap-3 border-t border-zinc-200 pt-3">
+                    <Button
+                        size="sm"
+                        type="button"
+                        class="justify-self-start"
+                        variant="secondary"
+                        :disabled="refreshing"
+                        @click="refreshStats"
+                        >{{ tr('Refresh inference statistics') }}</Button
+                    >
+                    <Alert v-if="unavailable" tone="warning">{{ tr('Worker unavailable') }}</Alert>
+                    <div v-if="stats" class="grid gap-2 text-sm">
+                        <strong>{{ tr('Current worker session') }}</strong>
+                        <dl class="grid grid-cols-2 gap-3 rounded-lg bg-zinc-50 p-3 tabular-nums">
+                            <div>
+                                <dt>{{ tr('Completed / total') }}</dt>
+                                <dd>{{ stats.completed }} / {{ stats.requests }}</dd>
+                            </div>
+                            <div>
+                                <dt>{{ tr('Active / queued') }}</dt>
+                                <dd>{{ stats.running }} / {{ stats.waiting }}</dd>
+                            </div>
+                            <div>
+                                <dt>{{ tr('Input / output tokens') }}</dt>
+                                <dd>{{ stats.input }} / {{ stats.output }}</dd>
+                            </div>
+                            <div>
+                                <dt>{{ tr('Average duration') }}</dt>
+                                <dd>{{ stats.requests ? Math.round(stats.milliseconds / stats.requests) : 0 }} ms</dd>
+                            </div>
+                            <div>
+                                <dt>{{ tr('Last outcome') }}</dt>
+                                <dd>{{ stats.last || '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt>{{ tr('Errors') }}</dt>
+                                <dd v-for="(count, reason) in stats.failures" :key="reason">
+                                    {{ reason }} · {{ count }}
+                                </dd>
+                                <dd v-if="!Object.keys(stats.failures).length">0</dd>
+                            </div>
+                        </dl>
+                    </div>
+                </div>
                 <p v-if="busy" role="status">{{ tr('Checking local AI…') }}</p>
                 <Alert v-if="error" tone="error">
                     <span>{{ error }} {{ tr('Check oMLX and reload the settings.') }}</span>

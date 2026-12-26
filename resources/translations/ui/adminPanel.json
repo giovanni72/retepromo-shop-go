@@ -1,4 +1,12 @@
 {
+    "Refresh inference statistics": "Aggiorna statistiche inferenza",
+    "Current worker session": "Sessione corrente del worker",
+    "Active / queued": "In corso / in coda",
+    "Completed / total": "Completate / totali",
+    "Input / output tokens": "Token in ingresso / uscita",
+    "Average duration": "Durata media",
+    "Last outcome": "Ultimo esito",
+    "Worker unavailable": "Worker non disponibile",
     "Dedicated inference": "Inferenza dedicata",
     "Local backend alias": "Alias del server locale",
     "Concurrent requests": "Richieste simultanee",

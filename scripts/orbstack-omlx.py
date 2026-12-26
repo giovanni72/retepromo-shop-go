@@ -32,6 +32,8 @@ def infer(line):
             "Content-Type": "application/json", "Authorization": "Bearer " + key})
         response = client.getresponse()
         data = response.read(LIMIT)
+        if response.status in (401, 403, 429, 504):
+            return b"!" + str(response.status).encode()
         if response.status != 200 or len(data) >= LIMIT:
             raise ValueError()
         return json.dumps(json.loads(data)).encode()
@@ -158,6 +160,8 @@ def vm():
             finally:
                 with lock:
                     pending.pop(uid, None)
+            if data in (b"!401", b"!403", b"!429", b"!504", b"!422"):
+                return self.send_error(int(data[1:]))
             if not data.strip():
                 return self.send_error(503)
             self.send_response(200)
@@ -179,7 +183,12 @@ def vm():
 
 if __name__ == "__main__":
     if sys.platform == "darwin" and sys.argv[1:] == ["--infer"]:
-        sys.stdout.buffer.write(infer(sys.stdin.buffer.read(32769)))
+        try:
+            sys.stdout.buffer.write(infer(sys.stdin.buffer.read(32769)))
+        except (ValueError, KeyError, TypeError):
+            sys.stdout.buffer.write(b"!422")
+        except TimeoutError:
+            sys.stdout.buffer.write(b"!504")
     elif sys.platform == "darwin" and len(sys.argv) == 1:
         mac()
     elif sys.platform == "linux" and sys.argv[1:] == ["--guest"]:

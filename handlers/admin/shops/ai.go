@@ -44,6 +44,12 @@ func (in AITarget) run(r *web.Request, cmd shops.AICommand) *web.Response {
 	case err != nil:
 		return web.Abort(404)
 	}
+	if cmd.Operation == "stats" {
+		if result.Stats == nil {
+			return web.Abort(503)
+		}
+		return web.JSON(result.Stats).WithHeader("Cache-Control", "no-store")
+	}
 	if cmd.Operation == "preview" {
 		return web.JSON(result.Output).WithHeader("Cache-Control", "no-store")
 	}
@@ -51,9 +57,15 @@ func (in AITarget) run(r *web.Request, cmd shops.AICommand) *web.Response {
 }
 
 func (AI) Show(r *web.Request) *web.Response {
-	in, err := r.Query[AITarget]()
+	in, err := r.Query[struct {
+		AITarget
+		Stats bool `json:"stats"`
+	}]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if in.Stats {
+		return in.run(r, shops.AICommand{Operation: "stats"})
 	}
 	return in.run(r, shops.AICommand{Operation: "load"})
 }
