@@ -13,7 +13,7 @@ func testInput(id int) AIInput {
 	p := InferencePolicy{}.Defaults()
 	p.Parallel = 1
 	p.Queue = 2
-	return AIInput{Scope: fmt.Sprintf("shop_%024x", id), Model: Qwen4, Policy: p, Search: &SearchInput{Query: "borse"}}
+	return AIInput{Scope: fmt.Sprintf("shop_%024x", id), Model: modelIDs[0], Policy: p, Search: &SearchInput{Query: "borse"}}
 }
 
 func waitJobs(t *testing.T, q *inferenceQueue, n int) {
@@ -183,7 +183,7 @@ func TestWorkerDoesNotBlockOtherStores(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
 	}
-	for _, model := range []string{Qwen4, Mistral} {
+	for _, model := range AIModels() {
 		b.Model = model
 		if _, e := c.Generate(ctx, b); e != nil {
 			t.Fatal("neighbor failed", e)

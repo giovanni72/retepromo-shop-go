@@ -1,0 +1,59 @@
+// Included only in the temporary worker built by test-shop-network.sh.
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+)
+
+type fixtureTransport struct{}
+
+func init() { inferenceTransport = fixtureTransport{} }
+
+func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Header.Get("Authorization") != "Bearer fixture" || r.URL.String() != endpoint+"/chat/completions" {
+		return nil, fmt.Errorf("unexpected inference destination")
+	}
+	var body struct {
+		Messages []struct {
+			Content string `json:"content"`
+		} `json:"messages"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Messages) == 0 {
+		return nil, fmt.Errorf("invalid request")
+	}
+	prompt := body.Messages[len(body.Messages)-1].Content
+	text := ""
+	switch {
+	case strings.Contains(prompt, "Verifica collegamento"):
+		text = "PRONTO"
+	case strings.Contains(prompt, "Borraccia Alba"):
+		text = "Borraccia da 500 ml"
+	case strings.Contains(prompt, "Solo prodotti blu"):
+		text = `{"color":"blue","available":true}`
+	case strings.Contains(prompt, "50 oppure 100"):
+		text = `{"quantity":50,"compare":100}`
+	case strings.Contains(prompt, "1000 borse"):
+		text = `{"category":"Borse","brand":"Alba","quantity":1000}`
+	case strings.Contains(prompt, "100 borse"):
+		text = `{"category":"Borse","brand":"Alba","quantity":100}`
+	case strings.Contains(prompt, "borse Alba"):
+		text = `{"category":"Borse","brand":"Alba"}`
+	default:
+		return nil, fmt.Errorf("unknown synthetic query")
+	}
+	if strings.HasPrefix(text, "{") {
+		fields := map[string]any{"term": "", "category": "", "brand": "", "quantity": 0, "size": "", "compare": 0, "partial": false, "available": false, "color": ""}
+		if err := json.Unmarshal([]byte(text), &fields); err != nil {
+			return nil, err
+		}
+		data, _ := json.Marshal(fields)
+		text = string(data)
+	}
+	content, _ := json.Marshal(text)
+	response := fmt.Sprintf(`{"id":"fixture","object":"chat.completion","choices":[{"index":0,"message":{"role":"assistant","content":%s},"finish_reason":"stop"}],"usage":{"prompt_tokens":12,"completion_tokens":4,"total_tokens":16}}`, content)
+	return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(response)), Request: r}, nil
+}

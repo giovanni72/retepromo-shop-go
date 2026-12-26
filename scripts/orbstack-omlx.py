@@ -14,14 +14,17 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROUTE = "/v1/chat/completions"
-MODELS = {"qwen4-35b", "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"}
+MODEL_FILE = Path(__file__).resolve().with_name("ai_models.json")
+if not MODEL_FILE.exists():
+    MODEL_FILE = Path(__file__).resolve().parents[1] / "internal/shopmodules/ai_models.json"
 LIMIT = 1024 * 1024
 MAX_ACTIVE = 16
 
 
 def infer(line):
     payload = json.loads(line)
-    if payload["model"] not in MODELS or payload.get("stream"):
+    models = {row["id"] for row in json.loads(MODEL_FILE.read_text())}
+    if payload["model"] not in models or payload.get("stream"):
         raise ValueError()
     if not 0 < (payload.get("max_tokens") or payload.get("max_completion_tokens", 0)) <= 512:
         raise ValueError()

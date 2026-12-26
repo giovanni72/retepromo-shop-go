@@ -1725,9 +1725,6 @@
   "Check not completed. Try again soon.": [
     "resources/js/pages/Admin/Shops.vue"
   ],
-  "Check oMLX and reload the settings.": [
-    "resources/js/components/admin/ShopAI.vue"
-  ],
   "Check out the resources reported in the other cluster logs. No resource has been modified.": [
     "resources/js/components/admin/ShopOverview.vue"
   ],
@@ -4881,6 +4878,9 @@
     "resources/js/pages/Shop/Account.vue",
     "resources/js/pages/Shop/Auth/Register.vue",
     "resources/js/pages/Shop/Customer/Profile.vue"
+  ],
+  "Inference settings changed. Reload before saving.": [
+    "resources/js/components/admin/ShopAI.vue"
   ],
   "Information": [
     "resources/js/layouts/PublicLayout.vue",
@@ -12663,6 +12663,7 @@
     "handlers/shop/discovery/discovery.go",
     "handlers/shop/informationpages/pages.go",
     "handlers/shop/popupviews/views.go",
+    "handlers/shop/products/ai_search.go",
     "handlers/shop/products/products.go",
     "mails/layout.go",
     "mails/shop_invitation.go",

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import modelList from '../../../../internal/shopmodules/ai_models.json';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 import { jsonRequest } from '../../types/requests';
 import Alert from '../Alert.vue';
@@ -17,12 +18,10 @@ defineEmits<{ toggle: [] }>();
 const tr = useInterfaceLanguage(messagesIT);
 type Policy = { backend: string; parallel: number; queue: number; wait: number; timeout: number };
 type Settings = { inference_id: string; policy: Policy; model: string; version: number; revision: number };
-const options: Record<string, string> = {
-    'qwen4-35b': 'Qwen4 · 35B',
-    'NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp': 'Mistral · 95B',
-};
+const options = Object.fromEntries(modelList.map((model) => [model.id, model.label]));
+const conflict = ref(false);
 const state = ref<Settings>();
-const selected = ref('qwen4-35b');
+const selected = ref(modelList[0].id);
 const policy = ref<Policy>();
 const limits = [
     ['parallel', tr('Concurrent requests'), 1, 4],
@@ -75,13 +74,14 @@ async function execute(action: 'load' | 'save' | 'preview') {
     if (busy.value) return;
     busy.value = true;
     error.value = '';
+    conflict.value = false;
     output.value = '';
     saved.value = false;
     try {
         if (action === 'load') {
             state.value = await jsonRequest<Settings>('/admin/shops/ai?' + new URLSearchParams(scope));
             policy.value = { ...state.value.policy };
-            selected.value = state.value.model || 'qwen4-35b';
+            selected.value = state.value.model || modelList[0].id;
         } else if (state.value) {
             const data = {
                 ...scope,
@@ -108,7 +108,12 @@ async function execute(action: 'load' | 'save' | 'preview') {
             }
         }
     } catch (e) {
-        error.value = e instanceof Error ? e.message : tr('The operation failed.');
+        conflict.value = e instanceof Error && e.cause === 409;
+        error.value = conflict.value
+            ? tr('Inference settings changed. Reload before saving.')
+            : e instanceof Error
+              ? e.message
+              : tr('The operation failed.');
     } finally {
         password.value = '';
         busy.value = false;
@@ -276,7 +281,7 @@ onMounted(() => execute('load'));
                 </div>
                 <p v-if="busy" role="status">{{ tr('Checking local AI…') }}</p>
                 <Alert v-if="error" tone="error">
-                    <span>{{ error }} {{ tr('Check oMLX and reload the settings.') }}</span>
+                    <span>{{ error }} {{ conflict ? '' : tr('Check oMLX and reload the settings.') }}</span>
                     <div><Button variant="secondary" @click="execute('load')">{{ tr('Reload') }}</Button></div>
                 </Alert>
             </div>

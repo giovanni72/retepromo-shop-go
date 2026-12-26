@@ -116,6 +116,11 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, target s
 		w.WriteHeader(405)
 		return
 	}
+	if r.Method == "GET" && !t.allowAIStatus(r, n.trustedProxy, time.Now()) {
+		w.Header().Set("Retry-After", "60")
+		w.WriteHeader(429)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 52*time.Second)
 	defer cancel()
 	var vocab struct {

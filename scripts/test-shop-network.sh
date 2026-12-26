@@ -56,8 +56,14 @@ digest=$("$work/tool" pack --id central-catalog --version 1.1.0 --executable "$w
 "$work/tool" enable --root "$NETWORK_TEST_MODULES" --id central-catalog >/dev/null
 "$work/tool" run --root "$NETWORK_TEST_MODULES" --id central-catalog &
 catalog_worker=$!
-if [[ ${NETWORK_TEST_OMLX:-} == 1 ]]; then
-    go build -o "$work/ai" ./modules/ai-assistant
+if [[ ${NETWORK_TEST_OMLX:-} == 1 || ${NETWORK_TEST_OMLX:-} == fixture ]]; then
+    if [[ $NETWORK_TEST_OMLX == fixture ]]; then
+        printf '{"Replace":{"modules/ai-assistant/test_transport.go":"tests/testdata/ai/transport.go"}}' >"$work/ai-overlay.json"
+        go build -overlay "$work/ai-overlay.json" -o "$work/ai" ./modules/ai-assistant
+        (umask 077; printf '{"auth":{"api_key":"fixture"}}' >"$NETWORK_TEST_MODULES/ai-assistant.settings.json")
+    else
+        go build -o "$work/ai" ./modules/ai-assistant
+    fi
     digest=$("$work/tool" pack --id ai-assistant --version 1.3.0 --executable "$work/ai" --output "$work/ai.rpmodule" | python3 -c 'import json,sys; print(json.load(sys.stdin)["manifest_sha256"])')
     "$work/tool" install --root "$NETWORK_TEST_MODULES" --artifact "$work/ai.rpmodule" --expect "$digest" >/dev/null
     "$work/tool" enable --root "$NETWORK_TEST_MODULES" --id ai-assistant >/dev/null

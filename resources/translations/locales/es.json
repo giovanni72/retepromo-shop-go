@@ -1,4 +1,5 @@
 {
+    "Inference settings changed. Reload before saving.": "Configuración modificada. Recarga antes de guardar.",
     "Refresh inference statistics": "Actualizar estadísticas de inferencia",
     "Current worker session": "Sesión actual del worker",
     "Active / queued": "Activas / en cola",

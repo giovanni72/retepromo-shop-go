@@ -49,3 +49,18 @@ func TestAIStoreVocabulary(t *testing.T) {
 		t.Fatal(in)
 	}
 }
+
+func TestAIStoreSearchQuota(t *testing.T) {
+	shop := tests.New(t)
+	services.From(shop.Context()).AISearch = true
+	data := map[string]any{"q": "magliette", "locale": "it"}
+	for _, ip := range []string{"192.0.2.1", "2001:db8:20:1::1"} {
+		for range 12 {
+			shop.WithIP(ip).PostJSON("/ai-search", data).AssertOK()
+		}
+		shop.NewBrowser().WithIP(ip).PostJSON("/ai-search", data).AssertStatus(429)
+	}
+	shop.WithIP("192.0.2.2").PostJSON("/ai-search", data).AssertOK()
+	shop.WithIP("2001:db8:20:1::2").PostJSON("/ai-search", data).AssertStatus(429)
+	shop.WithIP("2001:db8:20:2::1").PostJSON("/ai-search", data).AssertOK()
+}

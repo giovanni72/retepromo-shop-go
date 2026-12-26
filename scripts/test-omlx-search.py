@@ -20,7 +20,7 @@ CASES = [
 
 
 def query(key, text):
-    body = dict(model="qwen4-35b", temperature=0, max_tokens=512, response_format={"type": "json_object"},
+    body = dict(model=json.loads((Path(__file__).resolve().parents[1] / "internal/shopmodules/ai_models.json").read_text())[0]["id"], temperature=0, max_tokens=512, response_format={"type": "json_object"},
                 messages=[dict(role="system", content=PROMPT), dict(role="user", content=text)])
     client = http.client.HTTPConnection("127.0.0.1", 8200, timeout=45)
     try:

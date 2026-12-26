@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import { computed, ref, onUnmounted } from 'vue';
+import modelList from '../../../../internal/shopmodules/ai_models.json';
 import cases from '../../../../docs/modulo-ai/casi.json';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
@@ -23,7 +24,7 @@ type Row = {
     error?: string;
     output?: { description: string; seo_title: string; seo_description: string; warnings: string[] };
 };
-const models = ['qwen4-35b', 'NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp'];
+const models = modelList.map((model) => model.id);
 const selected = ref(cases[0].id);
 const sample = computed(() => cases.find((c) => c.id === selected.value) ?? cases[0]);
 const pass = ref(1);

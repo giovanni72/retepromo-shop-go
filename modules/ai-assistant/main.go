@@ -32,6 +32,8 @@ type backend struct {
 	Key   string `json:"api_key"`
 }
 
+var inferenceTransport http.RoundTripper = &http.Transport{}
+
 type localOnly struct{ transport http.RoundTripper }
 
 func (l localOnly) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -72,7 +74,7 @@ func run() error {
 		return err
 	}
 	defer app.Close()
-	http.DefaultTransport = localOnly{&http.Transport{}}
+	http.DefaultTransport = localOnly{inferenceTransport}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	return shopmodules.ServeAI(ctx, os.Getenv(shopmodules.SocketEnv), os.Getenv(shopmodules.TokenEnv), d, func(ctx context.Context, in shopmodules.AIInput) (shopmodules.AIOutput, error) {

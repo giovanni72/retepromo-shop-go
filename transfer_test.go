@@ -241,6 +241,12 @@ func TestTransferNodes(t *testing.T) {
 	if response.Admin == nil || response.Admin.AI == nil || response.Admin.AI.Settings != binding {
 		t.Fatal("modello AI perso durante il trasferimento")
 	}
+	conflict := aiRead
+	conflict.AI = &shops.AICommand{Operation: "preview", Product: "Test"}
+	reply, err := target.Call(ctx, shops.Command{Action: "admin", Admin: &conflict, Actor: 1}, nil, nil)
+	if err != nil || reply.Admin == nil || reply.Admin.Failure != "ai_revision" {
+		t.Fatal("lost revision conflict", err)
+	}
 	aiRead.Generation--
 	if _, e = target.Call(ctx, shops.Command{Action: "admin", Admin: &aiRead, Actor: 1}, nil, nil); e == nil {
 		t.Fatal("configurazione AI letta con generazione precedente")

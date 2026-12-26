@@ -54,6 +54,22 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+func TestAIShopNetwork(t *testing.T) {
+	if testing.Short() || os.Getenv("NETWORK_TEST_URL") != "" {
+		t.Skip("requires disposable network")
+	}
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), "bash", "scripts/test-shop-network.sh", binary)
+	cmd.Env = append(os.Environ(), "NETWORK_TEST_OMLX=fixture")
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestShopNetwork(t *testing.T) {
 	dsn := os.Getenv("NETWORK_TEST_URL")
 	if dsn == "" {
@@ -432,7 +448,7 @@ func TestShopNetwork(t *testing.T) {
 	n.SendInvitation = capture
 	refs := map[string]string{}
 	data["modules"] = []string{}
-	if os.Getenv("NETWORK_TEST_OMLX") == "1" {
+	if mode := os.Getenv("NETWORK_TEST_OMLX"); mode == "1" || mode == "fixture" {
 		var created shops.ProvisionResult
 		check(json.Unmarshal([]byte(createShop()), &created))
 		store := created.Store
@@ -448,9 +464,10 @@ func TestShopNetwork(t *testing.T) {
 		if current.Model != "" {
 			t.Fatal("unexpected default", current)
 		}
-		form := map[string]any{"domain": store.Domain, "reference": store.Reference, "version": current.Version, "revision": current.Revision, "model": shopmodules.Qwen4, "password": password}
+		policy := shopmodules.InferencePolicy{Backend: "local", Parallel: 3, Queue: 7, Wait: 4, Timeout: 35}
+		form := map[string]any{"domain": store.Domain, "reference": store.Reference, "version": current.Version, "revision": current.Revision, "model": shopmodules.Qwen4, "policy": policy, "password": password}
 		check(json.Unmarshal([]byte(perform("PUT", "central.test", "/admin/shops/ai", form, 200)), &current))
-		if current.Model != shopmodules.Qwen4 || current.Version != 1 {
+		if current.Model != shopmodules.Qwen4 || current.Version != 1 || current.Policy != policy || !strings.HasPrefix(current.Scope, "shop_") {
 			t.Fatal(current)
 		}
 		perform("PUT", "central.test", "/admin/shops/ai", form, 409)
@@ -491,6 +508,17 @@ func TestShopNetwork(t *testing.T) {
 		result = request(store.Domain, "/ai-search", map[string]any{"q": "Cerco 100 borse Alba", "locale": "it", "chat": "browse"}, 200)
 		if !strings.Contains(result, `"quantity":100`) {
 			t.Fatal(result)
+		}
+		if mode == "fixture" {
+			result = request(store.Domain, "/ai-search", map[string]any{"q": "Cerco 1.000 borse Alba", "locale": "it", "chat": "browse"}, 200)
+			if !strings.Contains(result, `"quantity":1000`) {
+				t.Fatal(result)
+			}
+			var stats shopmodules.InferenceStats
+			check(json.Unmarshal([]byte(request("central.test", path+"&stats=true", nil, 200)), &stats))
+			if stats.Completed != 6 || stats.Input != 72 || stats.Output != 24 {
+				t.Fatal("cache or usage", stats)
+			}
 		}
 		if list := request(store.Domain, "/assistant/products?category=borse", nil, 200); !strings.Contains(list, `"total":1`) {
 			t.Fatal(list)

@@ -3,18 +3,43 @@ package shopmodules
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 )
 
 const (
 	Assistant = "ai-assistant"
 	Inference = "ai-inference"
-	Qwen4     = "qwen4-35b"
-	Mistral   = "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
 )
+
+//go:embed ai_models.json
+var modelManifest []byte
+
+var modelIDs = func() []string {
+	var models []struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(modelManifest, &models); err != nil {
+		panic(err)
+	}
+	var ids []string
+	for _, m := range models {
+		if m.ID == "" || slices.Contains(ids, m.ID) {
+			panic("invalid AI model manifest")
+		}
+		ids = append(ids, m.ID)
+	}
+	return ids
+}()
+
+// Stable names retained for the lab and module fixtures.
+var Qwen4, Mistral = modelIDs[0], modelIDs[1]
+
+func AIModels() []string { return slices.Clone(modelIDs) }
 
 var ErrAI = errors.New("verifica oMLX non riuscita")
 
@@ -27,7 +52,7 @@ type AIInput struct {
 }
 
 func (in AIInput) Valid() bool {
-	return in.Policy.Valid() && (in.Scope == "" || ValidScope(in.Scope)) && (in.Model == Qwen4 || in.Model == Mistral) && len(in.Product) <= 1200 && (in.Search == nil || (in.Product == "" && in.Search.Valid()))
+	return in.Policy.Valid() && (in.Scope == "" || ValidScope(in.Scope)) && slices.Contains(modelIDs, in.Model) && len(in.Product) <= 1200 && (in.Search == nil || (in.Product == "" && in.Search.Valid()))
 }
 
 type AIOutput struct {

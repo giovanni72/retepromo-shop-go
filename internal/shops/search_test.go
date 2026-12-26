@@ -2,7 +2,9 @@ package shops
 
 import (
 	"app/internal/shopmodules"
+	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestSearchPreservesMissingProduct(t *testing.T) {
@@ -68,5 +70,34 @@ func TestGroupedAssistantAmounts(t *testing.T) {
 	normalizeAmounts("1.25 cm", &f)
 	if f.Quantity != 0 || f.Compare != 0 {
 		t.Fatal(f)
+	}
+}
+
+func TestAIStatusQuotaByShopAndNetwork(t *testing.T) {
+	r := httptest.NewRequest("GET", "/ai-search", nil)
+	r.RemoteAddr = "127.0.0.1:1234"
+	now := time.Now()
+	a, b := newTraffic(0), newTraffic(0)
+	for i := range 60 {
+		r.Header.Set("X-Forwarded-For", "2001:db8::1")
+		if !a.allowAIStatus(r, true, now) {
+			t.Fatal(i)
+		}
+	}
+	r.Header.Set("X-Forwarded-For", "2001:db8::2")
+	if a.allowAIStatus(r, true, now) || !b.allowAIStatus(r, true, now) {
+		t.Fatal("tenant quota")
+	}
+	r.Header.Set("X-Forwarded-For", "192.0.2.3")
+	if !a.allowAIStatus(r, true, now) {
+		t.Fatal("other ip")
+	}
+	r.RemoteAddr = "192.0.2.8:1234"
+	for range 60 {
+		a.allowAIStatus(r, false, now)
+	}
+	r.Header.Set("X-Forwarded-For", "192.0.2.10")
+	if a.allowAIStatus(r, false, now) || !a.allowAIStatus(r, false, now.Add(time.Minute)) {
+		t.Fatal("spoof or reset")
 	}
 }

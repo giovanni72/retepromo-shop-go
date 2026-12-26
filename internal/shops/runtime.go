@@ -175,6 +175,8 @@ func (u *poolUsage) add(pools Pools) {
 type Pools map[string]*sql.DB
 
 type traffic struct {
+	aiReset                                   time.Time
+	aiHits                                    map[string]uint8
 	window                                    trafficWindow
 	renderer                                  *Renderer
 	samples                                   [2048]int64
