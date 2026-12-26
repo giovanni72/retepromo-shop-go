@@ -6,6 +6,8 @@ import {
     needsAnalysis,
     approvedMatches,
     categoryIntent,
+    printIntent,
+    printTotals,
     categorySelection,
     conversationScope,
     panelPosition,
@@ -125,4 +127,60 @@ test('Remo distinguishes requests for explanations from category assignment and 
     );
     for (const bad of ['', '0', '7&brand_id=1', '3,7,', Array(501).fill(1).join(',')])
         assert.equal(categorySelection(bad), '');
+});
+
+test('Remo distinguishes printing commands and searches, including excluded products', () => {
+    for (const q of [
+        'Assegna il codice stampa corretto',
+        'Abbina codici stampa',
+        'Fammi l’abbinamento automatico dei codici di stampa ai prodotti',
+        'Associa i codici stampa non assegnati',
+        'Match print codes',
+    ])
+        assert.ok(printIntent(q), q);
+    for (const q of [
+        'Quali prodotti sono senza codice stampa?',
+        'Trova i codici stampa',
+        'Non assegnare il codice stampa',
+        'Perché non hai potuto assegnare i codici stampa?',
+        'Abbina categorie',
+    ])
+        assert.equal(printIntent(q), false, q);
+    const previous = conversationScope({ filters: productList + '?selection=4', remaining: 'print:7,9' });
+    assert.deepEqual(Object.fromEntries(new URL(previous, 'http://demo.test').searchParams), {
+        selection: '7,9',
+        print_code_id: '-1',
+    });
+    assert.equal(conversationScope({ filters: '', remaining: 'print:3&brand_id=4' }), undefined);
+});
+
+test('Remo print review keeps AI suggestions opt-in and blocks non-printable products', () => {
+    const review = prepareReview(
+        {
+            token: 'abc',
+            next: 0,
+            codes: [{ id: 7, code: 'XP', name: 'Polo e Felpe' }],
+            rows: [
+                { id: 1, name: 'Polo', model: 'P', code_id: 7, reason: '' },
+                { id: 2, name: 'Capo', model: 'C', reason: '' },
+                { id: 3, name: 'Base', model: 'B', reason: '', blocked: true },
+            ],
+        },
+        true,
+    );
+    assert.deepEqual(review.options, [{ id: 7, path: 'XP · Polo e Felpe' }]);
+    const evidence = { photos: 1, evidence: 'Polo', partial: false };
+    assert.equal(attachAnalysis(review, 2, { ...evidence, category: 7 }), false);
+    assert.equal(attachAnalysis(review, 2, { ...evidence, code_id: 99 }), false);
+    assert.equal(attachAnalysis(review, 3, { ...evidence, code_id: 7 }), false);
+    assert.equal(attachAnalysis(review, 2, { ...evidence, code_id: 7 }), true);
+    assert.deepEqual(approvedMatches(review), [{ product: 1, override: 0 }]);
+    review.rows[1].selected = true;
+    review.rows[2].selected = true;
+    review.rows[2].override = 7;
+    assert.deepEqual(printTotals(review), [{ id: 7, path: 'XP · Polo e Felpe', count: 2 }]);
+    assert.deepEqual(approvedMatches(review), [
+        { product: 1, override: 0 },
+        { product: 2, override: 7 },
+    ]);
 });

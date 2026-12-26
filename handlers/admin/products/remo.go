@@ -149,6 +149,9 @@ func (Remo) Store(r *web.Request) *web.Response {
 		m.Answer = "Posso cercare e contare prodotti per nome, codice, marca, categoria, stato, prezzo e scorte. Posso anche trovare schede incomplete."
 		if adminaccess.Current(r).Has(adminaccess.ProductsBulk) {
 			m.Answer += " Con «Abbina categorie» preparo le proposte per le schede senza categoria. Le applico solo dopo la tua conferma."
+			if adminaccess.Current(r).Has(adminaccess.ProductsWrite) && services.From(r).ConfiguratorReady(r) {
+				m.Answer += " Con «Abbina codici stampa» propongo i codici di questo catalogo per i prodotti che ne sono privi."
+			}
 		}
 	case "search_products", "analyze_products", "explain_categories":
 		f, err := r.Query[filters]()

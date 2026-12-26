@@ -4,21 +4,22 @@ import { computed, ref, onMounted, nextTick, onBeforeUnmount, watch } from 'vue'
 import Alert from '../Alert.vue';
 import Icon from '../Icon.vue';
 import type { IconName } from '../icons';
-import RemoCategoryReview from './RemoCategoryReview.vue';
+import RemoMatchReview from './RemoMatchReview.vue';
 import RemoButton from './RemoButton.vue';
 import AssistantAvatar from '../catalog/AssistantAvatar.vue';
 import { assistantIdentity } from '../../types/assistantIdentity';
 import {
     categoryIntent,
+    printIntent,
     categorySelection,
     conversationScope,
     attachAnalysis,
-    type CategoryAnalysis,
+    type MatchAnalysis,
     needsAnalysis,
     prepareReview,
-    type CategoryReview,
-    type CategoryDecision,
-    type CategoryPreview,
+    type MatchReview,
+    type MatchDecision,
+    type MatchPreview,
     productList,
     productContext,
     productParams,
@@ -227,6 +228,9 @@ async function api<T>(
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',
+            ...(path.startsWith('print-')
+                ? { 'X-Configurator-Version': page.props.configuratorViews?.digest ?? '' }
+                : {}),
             'X-CSRF-TOKEN': page.props.adminCsrfToken ?? '',
         },
         body: body ? JSON.stringify(body) : undefined,
@@ -243,8 +247,15 @@ async function api<T>(
                 ),
             );
     }
-    if (path === 'category-analysis' && response.status === 412)
+    if (path.endsWith('-analysis') && response.status === 412)
         throw new Error(tr('Scegli un modello nelle impostazioni di Remo.', 'Choose a model in Remo settings.'));
+    if (path === 'print-analysis' && response.status === 426)
+        throw new Error(
+            tr(
+                'Aggiorna il modulo AI alla versione 1.7.0 o successiva.',
+                'Update the AI module to version 1.7.0 or later.',
+            ),
+        );
     if (path === 'category-analysis' && response.status === 426)
         throw new Error(
             tr(
@@ -252,7 +263,15 @@ async function api<T>(
                 'Update the AI module to version 1.5.0 or later.',
             ),
         );
-    if (!response.ok && path.startsWith('category-') && [403, 409, 422].includes(response.status)) {
+    if (path.startsWith('print-') && response.status === 422)
+        throw new Error(
+            tr('Verifica i filtri e i codici stampa selezionati.', 'Check the filters and selected print codes.'),
+        );
+    if (
+        !response.ok &&
+        (path.startsWith('category-') || path.startsWith('print-')) &&
+        [403, 409, 422].includes(response.status)
+    ) {
         throw new Error(
             response.status === 403
                 ? tr('Operazione non autorizzata.', 'Action not authorised.')
@@ -321,8 +340,15 @@ async function summarizeOrders(question: string, work: 'shipment' | 'placed') {
     };
 }
 const canMatch = computed(() => can('products.bulk') && state.value?.settings.enabled);
-const review = ref<CategoryReview>();
-const batch = ref<{ filters: string; question: string; label: string; after: number }>();
+const canPrint = computed(
+    () =>
+        canMatch.value &&
+        can('products.write') &&
+        page.props.configuratorState === 'ready' &&
+        !!page.props.configuratorViews?.digest,
+);
+const review = ref<MatchReview>();
+const batch = ref<{ printing: boolean; filters: string; question: string; label: string; after: number }>();
 type Receipt = { message: Message; undo: string; count: number };
 const receipt = ref<Receipt>();
 const nextBatch = ref(0);
@@ -330,13 +356,16 @@ const confirmUndo = ref(false);
 watch(canMatch, (allowed) => {
     if (!allowed) discardReview();
 });
+watch(canPrint, (allowed) => {
+    if (!allowed && batch.value?.printing) discardReview();
+});
 const analysisProgress = ref('');
 const analysisError = ref('');
 let analysisController: AbortController | undefined;
 function pauseAnalysis() {
     analysisController?.abort();
 }
-async function analyseCategories(products: number[]) {
+async function analyseMatches(products: number[]) {
     const target = review.value;
     if (!target?.token || !canMatch.value || busy.value || !products.length) return;
     const stop = new AbortController();
@@ -347,14 +376,14 @@ async function analyseCategories(products: number[]) {
         for (const [index, id] of products.entries()) {
             if (signal.aborted || review.value !== target || !canMatch.value) break;
             const row = target.rows.find((r) => r.id === id);
-            if (!row || !needsAnalysis(row)) continue;
+            if (!row || row.blocked || !needsAnalysis(row)) continue;
             working.value = analysisProgress.value = tr(
                 'AI locale · :current di :total',
                 'Local AI · :current of :total',
                 { current: index + 1, total: products.length },
             );
-            const result = await api<CategoryAnalysis>(
-                'category-analysis',
+            const result = await api<MatchAnalysis>(
+                target.printing ? 'print-analysis' : 'category-analysis',
                 { token: target.token, product: id },
                 'POST',
                 signal,
@@ -385,27 +414,32 @@ function closeReview() {
         .filter((row) => !row.selected)
         .map((row) => row.id)
         .join(',');
-    const query = remaining && categorySelection(remaining);
+    const query = remaining && categorySelection(remaining, review.value?.printing);
     discardReview();
     if (query) {
         recentlyClosed.value = productList + '?' + query;
         scope.value = 'previous';
     }
 }
-async function previewCategories(after: number, analyse = false) {
+async function previewMatches(after: number, analyse = false) {
     if (!canMatch.value || !batch.value || busy.value) return;
     const source = batch.value;
-    working.value = tr('Cerco le categorie…', 'Matching categories…');
+    working.value = source.printing
+        ? tr('Cerco i codici stampa…', 'Matching print codes…')
+        : tr('Cerco le categorie…', 'Matching categories…');
     error.value = '';
     try {
-        const data = await api<CategoryPreview>('category-matches?' + source.filters, {
-            after,
-            question: source.question,
-            thread: thread.value,
-        });
+        const data = await api<MatchPreview>(
+            (source.printing ? 'print-matches?' : 'category-matches?') + source.filters,
+            {
+                after,
+                question: source.question,
+                thread: thread.value,
+            },
+        );
         if (!canMatch.value || batch.value !== source) return;
         source.after = after;
-        review.value = prepareReview(data);
+        review.value = prepareReview(data, source.printing);
         if (analyse) for (const row of review.value.rows) row.selected = false;
         analysisError.value = '';
         receipt.value = undefined;
@@ -423,10 +457,10 @@ async function previewCategories(after: number, analyse = false) {
         scrollChat();
     }
     if (analyse && review.value && batch.value === source && !error.value) {
-        await analyseCategories(review.value.rows.filter(needsAnalysis).map((row) => row.id));
+        await analyseMatches(review.value.rows.filter(needsAnalysis).map((row) => row.id));
     }
 }
-async function commitCategories(selected?: CategoryDecision[]) {
+async function commitMatches(selected?: MatchDecision[]) {
     if (!canMatch.value || busy.value || !state.value) return;
     const token = selected ? review.value?.token : receipt.value?.undo;
     if (!token || (!selected && !confirmUndo.value)) return;
@@ -434,7 +468,7 @@ async function commitCategories(selected?: CategoryDecision[]) {
     error.value = '';
     try {
         const result = await api<Receipt>(
-            'category-matches',
+            batch.value?.printing ? 'print-matches' : 'category-matches',
             { token, confirm: true, selected },
             selected ? 'PUT' : 'DELETE',
         );
@@ -469,18 +503,31 @@ function explainRemaining(message: Message) {
     const label = tr('Perché sono senza categoria?', 'Why are they uncategorised?');
     return send(label, { label, icon: 'folder', params: query, plan: { tool: 'explain_categories' } });
 }
-function beginMatching(question: string, analysisQuery?: string) {
+function beginMatching(question: string, analysisQuery?: string, printing = false) {
+    if (printing && (!canPrint.value || Number(new URLSearchParams(params.value).get('print_code_id')) > 0)) {
+        error.value = !canPrint.value
+            ? tr(
+                  'Servono il configuratore attivo e i permessi di modifica e modifica multipla prodotti.',
+                  'An active configurator and both edit and bulk product permissions are required.',
+              )
+            : tr(
+                  'Rimuovi il filtro sul codice già assegnato o scegli i prodotti senza codice stampa.',
+                  'Clear the assigned code filter or choose products without a print code.',
+              );
+        return;
+    }
     if (!canMatch.value || busy.value) return;
     historyOpen.value = settingsOpen.value = false;
     orderResult.value = undefined;
     nextBatch.value = 0;
     batch.value = {
+        printing,
         filters: analysisQuery ?? params.value,
         question,
         label: analysisQuery ? tr('Da verificare', 'Needs review') : scopeLabel.value,
         after: 0,
     };
-    return previewCategories(0, !!analysisQuery);
+    return previewMatches(0, !!analysisQuery);
 }
 function composerKey(event: KeyboardEvent) {
     if (event.isComposing || event.shiftKey) return;
@@ -505,6 +552,11 @@ async function send(question: string, shortcut?: Suggestion) {
     orderResult.value = undefined;
     historyOpen.value = settingsOpen.value = false;
     if (!conversation.value) change('talk');
+    if (!shortcut && printIntent(question)) {
+        await beginMatching(question, undefined, true);
+        if (review.value) text.value = '';
+        return;
+    }
     if (!shortcut && categoryIntent(question)) {
         if (!canMatch.value) {
             error.value = tr(
@@ -704,7 +756,7 @@ function showResults(url: string) {
                             <RemoButton icon="close" :label="tr('Chiudi', 'Close')" @click="change('closed')" />
                         </div>
                         <div class="min-h-0 overflow-y-auto overscroll-contain">
-                            <RemoCategoryReview
+                            <RemoMatchReview
                                 v-if="review"
                                 :key="review.token"
                                 v-model="review"
@@ -712,12 +764,12 @@ function showResults(url: string) {
                                 :failed="!!error"
                                 :progress="analysisProgress"
                                 :analysis-error="analysisError"
-                                @analyse="analyseCategories"
+                                @analyse="analyseMatches"
                                 @pause="pauseAnalysis"
                                 @cancel="closeReview"
-                                @apply="commitCategories"
-                                @retry="previewCategories(batch?.after ?? 0)"
-                                @next="previewCategories(review.next)"
+                                @apply="commitMatches"
+                                @retry="previewMatches(batch?.after ?? 0)"
+                                @next="previewMatches(review.next)"
                             />
                             <section
                                 v-else-if="page.props.admin?.owner && (settingsOpen || !state.settings.enabled)"
@@ -804,7 +856,7 @@ function showResults(url: string) {
                                         <div
                                             v-if="
                                                 m.ai_products ||
-                                                m.remaining ||
+                                                (m.remaining && !m.remaining.startsWith('print:')) ||
                                                 m.filters.includes('missing_category=true')
                                             "
                                             class="mt-1 flex flex-wrap items-center gap-2 text-xs"
@@ -860,7 +912,7 @@ function showResults(url: string) {
                                                     type="button"
                                                     class="rounded-lg bg-red-700 px-3 py-2 font-semibold text-white"
                                                     :disabled="busy"
-                                                    @click="commitCategories()"
+                                                    @click="commitMatches()"
                                                 >
                                                     {{ tr('Conferma annullamento', 'Confirm undo') }} ·
                                                     {{ receipt.count }}
@@ -880,7 +932,7 @@ function showResults(url: string) {
                                             type="button"
                                             class="font-semibold text-mare-800 underline"
                                             :disabled="busy"
-                                            @click="previewCategories(nextBatch)"
+                                            @click="previewMatches(nextBatch)"
                                         >
                                             {{ tr('Lotto successivo', 'Next batch') }}
                                         </button>
@@ -899,6 +951,23 @@ function showResults(url: string) {
                                         @click="beginMatching(tr('Abbina categorie', 'Match categories'))"
                                     >
                                         <Icon name="layers" size="sm" />{{ tr('Abbina categorie', 'Match categories') }}
+                                    </button>
+                                    <button
+                                        v-if="canPrint && !orders"
+                                        type="button"
+                                        :disabled="busy"
+                                        class="inline-flex items-center gap-1 rounded-full border border-mare-600/30 bg-mare-500/10 px-2 py-1.5 text-xs font-semibold text-mare-800 disabled:opacity-50"
+                                        @click="
+                                            beginMatching(
+                                                tr('Abbina codici stampa', 'Match print codes'),
+                                                undefined,
+                                                true,
+                                            )
+                                        "
+                                    >
+                                        <Icon name="tag" size="sm" />{{
+                                            tr('Abbina codici stampa', 'Match print codes')
+                                        }}
                                     </button>
                                     <button
                                         v-for="tip in suggestions"

@@ -19,8 +19,11 @@ import (
 // The node consumes this response before it reaches the browser. The browser
 // supplies only the review token and an unresolved row, never a prompt or URL.
 type CategoryAnalysis struct{}
+type PrintAnalysis struct{}
 
-func (CategoryAnalysis) Store(r *web.Request) *web.Response {
+func (CategoryAnalysis) Store(r *web.Request) *web.Response { return categoryMatch.analysis(r) }
+func (PrintAnalysis) Store(r *web.Request) *web.Response    { return printMatch.analysis(r) }
+func (kind matchKind) analysis(r *web.Request) *web.Response {
 	settings, err := preferences(r)
 	if err != nil {
 		return web.Fail(err)
@@ -38,26 +41,41 @@ func (CategoryAnalysis) Store(r *web.Request) *web.Response {
 	if len(input.Token) > 64 || input.Token == "" || input.Product < 1 {
 		return web.Abort(422)
 	}
-	batch, found, err := cache.Get[categoryBatch](r, reviewKey(r, input.Token, false))
+	batch, found, err := cache.Get[matchBatch](r, kind.reviewKey(r, input.Token, false))
 	if err != nil {
 		return web.Fail(err)
 	}
 	if !found {
 		return web.Abort(409)
 	}
-	index := slices.IndexFunc(batch.Products, func(p categoryProposal) bool { return p.ID == input.Product })
-	if index < 0 || len(batch.Products[index].Categories) > 0 {
+	index := slices.IndexFunc(batch.Products, func(p matchProposal) bool { return p.ID == input.Product })
+	if index < 0 || batch.Products[index].Blocked || batch.Products[index].CodeID != 0 || len(batch.Products[index].Categories) > 0 {
 		return web.Abort(422)
 	}
-	leaves, err := catalog.ActiveCategoryLeaves(r)
-	if err != nil {
-		return web.Fail(err)
+	query := db.Table("catalog_products AS p").WhereEq("p.id", input.Product).WhereEq("p.revision", batch.Products[index].Revision)
+	var leaves []catalog.CategoryLeaf
+	if kind == printMatch {
+		codes, err := printCodes(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if batch.Digest == "" || batch.Digest != r.Header.Get("X-Configurator-Version") || !slices.Equal(codes, batch.Codes) {
+			return web.Abort(409)
+		}
+		for _, code := range codes {
+			leaves = append(leaves, catalog.CategoryLeaf{ID: code.ID, Path: code.Code + " · " + code.Name})
+		}
+		query = query.WhereRaw(printable).WhereNotIn("p.id", db.Table("product_print_codes").Select("product_id")).SelectRaw(productCategoryNames + " AS categories")
+	} else {
+		leaves, err = catalog.ActiveCategoryLeaves(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if !slices.Equal(leaves, batch.Leaves) {
+			return web.Abort(409)
+		}
+		query = query.WhereNotIn("p.id", catalog.ProductCategories.Select("product_id"))
 	}
-	if !slices.Equal(leaves, batch.Leaves) {
-		return web.Abort(409)
-	}
-	query := db.Table("catalog_products AS p").WhereEq("p.id", input.Product).WhereEq("p.revision", batch.Products[index].Revision).
-		WhereNotIn("p.id", catalog.ProductCategories.Select("product_id"))
 	rows, err := categorySources(r, query)
 	if err != nil {
 		return web.Fail(err)
@@ -70,6 +88,10 @@ func (CategoryAnalysis) Store(r *web.Request) *web.Response {
 		source.Description = descriptionText(source.Description)
 	}
 	prompt := shopmodules.CategoryPrompt{Model: settings.Model, Input: shopmodules.CategoryInput{Name: source.Name, Description: source.Description, Attributes: source.Specs}}
+	if kind == printMatch {
+		prompt.Input.Printing = true
+		prompt.Input.Categories = source.Categories
+	}
 	if err := categoryOptions(r, &prompt, leaves); err != nil {
 		return web.Fail(err)
 	}
@@ -93,7 +115,7 @@ func categoryOptions(ctx context.Context, p *shopmodules.CategoryPrompt, leaves 
 	}
 	if total > shopmodules.MaxCategoryText || len(leaves) > shopmodules.MaxCategoryOptions {
 		p.Partial = true
-		text := strings.ToLower(p.Input.Name + " " + p.Input.Description + " " + p.Input.Attributes)
+		text := strings.ToLower(p.Input.Name + " " + p.Input.Description + " " + p.Input.Attributes + " " + p.Input.Categories)
 		scores := map[int64]int{}
 		for _, leaf := range leaves {
 			for _, w := range strings.FieldsFunc(strings.ToLower(leaf.Path), func(r rune) bool { return !unicode.IsLetter(r) }) {
@@ -123,10 +145,17 @@ func categoryOptions(ctx context.Context, p *shopmodules.CategoryPrompt, leaves 
 		Category int64
 		Name     string
 	}
-	examples, err := db.Select[example](ctx, `SELECT c.id AS category, left(p.name,60) AS name FROM unnest(?::bigint[]) AS c(id)
+	statement := `SELECT c.id AS category, left(p.name,60) AS name FROM unnest(?::bigint[]) AS c(id)
  CROSS JOIN LATERAL (SELECT product_id FROM catalog_product_categories WHERE category_id=c.id ORDER BY product_id DESC LIMIT 2) ex
  JOIN catalog_products p ON p.id=ex.product_id
- WHERE NOT EXISTS (SELECT 1 FROM catalog_product_categories other WHERE other.product_id=p.id AND other.category_id<>c.id)`, p.IDs)
+ WHERE NOT EXISTS (SELECT 1 FROM catalog_product_categories other WHERE other.product_id=p.id AND other.category_id<>c.id)`
+	if p.Input.Printing {
+		statement = `SELECT e.code_id AS category,left(p.name,60) AS name FROM (
+ SELECT product_id,code_id,row_number() OVER (PARTITION BY code_id ORDER BY product_id DESC) AS n
+ FROM product_print_codes WHERE code_id=ANY(?::bigint[])) e JOIN catalog_products p ON p.id=e.product_id WHERE e.n<=2
+ AND NOT EXISTS (SELECT FROM product_print_exclusions x WHERE x.product_id=e.product_id) ORDER BY e.code_id,e.n`
+	}
+	examples, err := db.Select[example](ctx, statement, p.IDs)
 	if err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import (
 )
 
 const CategoryWorkerVersion = "1.5.0"
+const PrintWorkerVersion = "1.7.0"
 
 // CategoryPrompt is returned by an authenticated catalogue to its coordinator.
 // Database identifiers stay on the node. Only the ordered options go to oMLX.
@@ -20,6 +21,8 @@ type CategoryPrompt struct {
 }
 
 type CategoryInput struct {
+	Printing    bool             `json:"printing,omitempty"`
+	Categories  string           `json:"categories,omitempty"`
 	Name        string           `json:"name"`
 	Description string           `json:"description"`
 	Attributes  string           `json:"attributes"`
@@ -39,7 +42,7 @@ const (
 )
 
 func (in CategoryInput) Valid() bool {
-	if strings.TrimSpace(in.Name) == "" || len(in.Name) > 600 || len(in.Description) > 16384 || len(in.Attributes) > 8192 || len(in.Options) == 0 || len(in.Options) > MaxCategoryOptions || len(in.Photos) > 2 {
+	if len(in.Categories) > 4096 || (!in.Printing && in.Categories != "") || strings.TrimSpace(in.Name) == "" || len(in.Name) > 600 || len(in.Description) > 16384 || len(in.Attributes) > 8192 || len(in.Options) == 0 || len(in.Options) > MaxCategoryOptions || len(in.Photos) > 2 {
 		return false
 	}
 	total := 0

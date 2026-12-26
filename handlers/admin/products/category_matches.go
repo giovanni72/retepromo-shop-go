@@ -26,34 +26,46 @@ import (
 )
 
 type CategoryMatches struct{}
+type PrintMatches struct{}
 
-type categoryChoice struct {
+type matchKind string
+
+const (
+	categoryMatch matchKind = "categories"
+	printMatch    matchKind = "printing"
+)
+
+type matchChoice struct {
 	Product  int64 `json:"product"`
 	Override int64 `json:"override"`
 }
 
-type categoryApproval struct {
-	Token    string           `json:"token"`
-	Confirm  bool             `json:"confirm"`
-	Selected []categoryChoice `json:"selected"`
+type matchApproval struct {
+	Token    string        `json:"token"`
+	Confirm  bool          `json:"confirm"`
+	Selected []matchChoice `json:"selected"`
 }
 
-type categoryProposal struct {
+type matchProposal struct {
 	ID         int64   `json:"id"`
 	Revision   int64   `json:"revision"`
 	Categories []int64 `json:"categories"`
+	CodeID     int64   `json:"code_id,omitempty"`
+	Blocked    bool    `json:"blocked,omitempty"`
 }
 
-type categoryReview struct {
-	categoryProposal
+type matchReview struct {
+	matchProposal
 	Name   string `json:"name"`
 	Model  string `json:"model"`
 	Reason string `json:"reason"`
 }
 
-type categoryBatch struct {
+type matchBatch struct {
+	Codes     []printCode
+	Digest    string
 	Remaining string
-	Products  []categoryProposal
+	Products  []matchProposal
 	Leaves    []catalog.CategoryLeaf
 	Thread    string
 	Question  string
@@ -61,13 +73,16 @@ type categoryBatch struct {
 
 const reviewLifetime = 30 * time.Minute
 
-var errReviewChanged = errors.New("category review expired or changed")
+var errReviewChanged = errors.New("review expired or changed")
 
-func reviewKey(r *web.Request, token string, undo bool) string {
-	return "remo:categories:" + adminaccess.SessionBinding(r, models.CurrentUser(r)) + ":" + strconv.FormatBool(undo) + ":" + token
+func (kind matchKind) reviewKey(r *web.Request, token string, undo bool) string {
+	return "remo:" + string(kind) + ":" + adminaccess.SessionBinding(r, models.CurrentUser(r)) + ":" + strconv.FormatBool(undo) + ":" + token
 }
 
-func (CategoryMatches) Store(r *web.Request) *web.Response {
+func (CategoryMatches) Store(r *web.Request) *web.Response { return categoryMatch.preview(r) }
+func (PrintMatches) Store(r *web.Request) *web.Response    { return printMatch.preview(r) }
+
+func (kind matchKind) preview(r *web.Request) *web.Response {
 	s, err := preferences(r)
 	if err != nil {
 		return web.Fail(err)
@@ -101,37 +116,56 @@ func (CategoryMatches) Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err = f.applyPlan(r, shopmodules.ProductPlan{}); err != nil || !f.parseComparisons() || f.PrintCodeID != 0 && !services.From(r).ConfiguratorReady(r) {
+	if err = f.applyPlan(r, shopmodules.ProductPlan{}); err != nil || !f.parseComparisons() || kind == categoryMatch && f.PrintCodeID != 0 && !services.From(r).ConfiguratorReady(r) {
 		return web.Abort(422)
 	}
-	f.MissingCategory = true
+	if kind == printMatch {
+		if views := services.From(r).ConfiguratorViews(); views == nil || views.Digest == "" || r.Header.Get("X-Configurator-Version") != views.Digest {
+			return web.Abort(409)
+		}
+		if f.PrintCodeID > 0 || f.PrintCodeID < -1 || f.ID < 0 || f.CategoryID < 0 || f.BrandID < 0 {
+			return web.Abort(422)
+		}
+		f.PrintCodeID = -1
+	} else {
+		f.MissingCategory = true
+	}
 	query, err := filteredProducts(r, f)
 	if err != nil {
 		return web.Fail(err)
 	}
-	leaves, err := catalog.ActiveCategoryLeaves(r)
+	batch := matchBatch{Thread: input.Thread, Question: input.Question}
+	var review []matchReview
+	var next int64
+	if kind == printMatch {
+		batch.Digest = r.Header.Get("X-Configurator-Version")
+		batch.Codes, err = printCodes(r)
+		if err == nil {
+			review, next, err = printReviewRows(r, query, input.After, batch.Codes)
+		}
+	} else {
+		batch.Leaves, err = catalog.ActiveCategoryLeaves(r)
+		if err == nil {
+			review, next, err = categoryReviewRows(r, query, input.After, batch.Leaves)
+		}
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	review, next, err := categoryReviewRows(r, query, input.After, leaves)
-	if err != nil {
-		return web.Fail(err)
-	}
-	batch := categoryBatch{Leaves: leaves, Thread: input.Thread, Question: input.Question}
 	for _, row := range review {
-		batch.Products = append(batch.Products, row.categoryProposal)
+		batch.Products = append(batch.Products, row.matchProposal)
 	}
 	token := ""
-	if len(review) > 0 && len(leaves) > 0 {
+	if len(review) > 0 && (len(batch.Leaves) > 0 || len(batch.Codes) > 0) {
 		token = rand.Text()
-		if err := cache.Put(r, reviewKey(r, token, false), batch, reviewLifetime); err != nil {
+		if err := cache.Put(r, kind.reviewKey(r, token, false), batch, reviewLifetime); err != nil {
 			return web.Fail(err)
 		}
 	}
-	return web.JSON(map[string]any{"token": token, "rows": review, "leaves": leaves, "next": next})
+	return web.JSON(map[string]any{"token": token, "rows": review, "leaves": batch.Leaves, "codes": batch.Codes, "next": next})
 }
 
-func categoryReviewRows(ctx context.Context, query *db.Query, after int64, leaves []catalog.CategoryLeaf) ([]categoryReview, int64, error) {
+func categoryReviewRows(ctx context.Context, query *db.Query, after int64, leaves []catalog.CategoryLeaf) ([]matchReview, int64, error) {
 	rows, err := categorySources(ctx, query.WhereGt("p.id", after).OrderBy("p.id").Limit(catalog.ProductBatchLimit+1))
 	if err != nil {
 		return nil, 0, err
@@ -145,25 +179,31 @@ func categoryReviewRows(ctx context.Context, query *db.Query, after int64, leave
 	if err := loadLocalExamples(ctx, matcher, leaves, rows); err != nil {
 		return nil, 0, err
 	}
-	review := make([]categoryReview, 0, len(rows))
+	review := make([]matchReview, 0, len(rows))
 	for _, row := range rows {
 		ids, reason := matcher.Match(row.Name, row.details())
-		review = append(review, categoryReview{categoryProposal{ID: row.ID, Revision: row.Revision, Categories: ids}, row.Name, row.Model, reason})
+		review = append(review, matchReview{matchProposal{ID: row.ID, Revision: row.Revision, Categories: ids}, row.Name, row.Model, reason})
 	}
 	return review, next, nil
 }
 
 type categorySource struct {
+	Categories                      string
+	Printable                       bool
 	ID, Revision                    int64
 	Name, Model, Description, Specs string
 	DescriptionRich                 bool `db:"description_rich"`
 }
 
 func categorySources(ctx context.Context, query *db.Query) ([]categorySource, error) {
+	return sourceQuery(query).Get[categorySource](ctx)
+}
+
+func sourceQuery(query *db.Query) *db.Query {
 	return query.Select("p.id", "p.revision", "p.name", "p.model", "p.description_rich").
 		SelectRaw("left(p.description,4096) AS description").
 		SelectRaw(`coalesce((SELECT left(string_agg(a.name || ' ' || v.value,' ' ORDER BY a.id),2048)
- FROM catalog_product_attributes v JOIN catalog_attributes a ON a.id=v.attribute_id WHERE v.product_id=p.id),'') AS specs`).Get[categorySource](ctx)
+ FROM catalog_product_attributes v JOIN catalog_attributes a ON a.id=v.attribute_id WHERE v.product_id=p.id),'') AS specs`)
 }
 
 func (row categorySource) details() string {
@@ -224,18 +264,21 @@ func loadLocalExamples(ctx context.Context, matcher catalog.CategoryMatcher, lea
 	return nil
 }
 
-func (CategoryMatches) Update(r *web.Request) *web.Response  { return commitReview(r, false) }
-func (CategoryMatches) Destroy(r *web.Request) *web.Response { return commitReview(r, true) }
+func (CategoryMatches) Update(r *web.Request) *web.Response  { return categoryMatch.commit(r, false) }
+func (CategoryMatches) Destroy(r *web.Request) *web.Response { return categoryMatch.commit(r, true) }
 
-func commitReview(r *web.Request, undo bool) *web.Response {
-	input, err := r.Bind[categoryApproval]()
+func (PrintMatches) Update(r *web.Request) *web.Response  { return printMatch.commit(r, false) }
+func (PrintMatches) Destroy(r *web.Request) *web.Response { return printMatch.commit(r, true) }
+
+func (kind matchKind) commit(r *web.Request, undo bool) *web.Response {
+	input, err := r.Bind[matchApproval]()
 	if err != nil {
 		return web.Fail(err)
 	}
 	if !input.Confirm || input.Token == "" || len(input.Token) > 64 || len(input.Selected) > catalog.ProductBatchLimit || undo != (len(input.Selected) == 0) {
 		return web.Abort(422)
 	}
-	batch, found, err := cache.Pull[categoryBatch](r, reviewKey(r, input.Token, undo))
+	batch, found, err := cache.Pull[matchBatch](r, kind.reviewKey(r, input.Token, undo))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -244,6 +287,14 @@ func commitReview(r *web.Request, undo bool) *web.Response {
 	}
 	if !undo && !batch.selectRows(input.Selected) {
 		return web.Abort(422)
+	}
+	if kind == printMatch {
+		if batch.Digest == "" || batch.Digest != r.Header.Get("X-Configurator-Version") {
+			return web.Abort(409)
+		}
+		if failure := batch.validatePrinting(r, undo); failure != nil {
+			return failure
+		}
 	}
 	var reply message
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
@@ -255,24 +306,30 @@ func commitReview(r *web.Request, undo bool) *web.Response {
 		if err != nil {
 			return err
 		}
-		if !enabled || !role.Has(adminaccess.ProductsRead) {
+		if !enabled || !role.Has(adminaccess.ProductsRead) || kind == printMatch && !role.Has(adminaccess.ProductsWrite) {
 			return auth.Allow(false)
 		}
 		if _, err := fiscal.Lock(ctx); err != nil {
 			return err
 		}
-		if err := catalog.LockCategoryTree(ctx); err != nil {
-			return err
-		}
-		leaves, err := catalog.ActiveCategoryLeaves(ctx)
-		if err != nil {
-			return err
-		}
-		if !slices.Equal(leaves, batch.Leaves) {
-			return errReviewChanged
-		}
-		if err := batch.write(ctx, undo); err != nil {
-			return err
+		if kind == printMatch {
+			if err := batch.writePrinting(ctx, undo); err != nil {
+				return err
+			}
+		} else {
+			if err := catalog.LockCategoryTree(ctx); err != nil {
+				return err
+			}
+			leaves, err := catalog.ActiveCategoryLeaves(ctx)
+			if err != nil {
+				return err
+			}
+			if !slices.Equal(leaves, batch.Leaves) {
+				return errReviewChanged
+			}
+			if err := batch.write(ctx, undo); err != nil {
+				return err
+			}
 		}
 		reply = batch.result(undo)
 		return reply.save(ctx, models.CurrentUser(r).ID)
@@ -287,14 +344,14 @@ func commitReview(r *web.Request, undo bool) *web.Response {
 	if !undo {
 		code := rand.Text()
 		// The write is committed. A cache outage must never report it as failed.
-		if err := cache.Put(r, reviewKey(r, code, true), batch, reviewLifetime); err == nil {
+		if err := cache.Put(r, kind.reviewKey(r, code, true), batch, reviewLifetime); err == nil {
 			undoToken = code
 		}
 	}
 	return web.JSON(map[string]any{"message": reply, "undo": undoToken, "count": len(batch.Products)})
 }
 
-func (b *categoryBatch) selectRows(requested []categoryChoice) bool {
+func (b *matchBatch) selectRows(requested []matchChoice) bool {
 	choices := make(map[int64]int64, len(requested))
 	for _, choice := range requested {
 		if _, exists := choices[choice.Product]; exists {
@@ -303,11 +360,24 @@ func (b *categoryBatch) selectRows(requested []categoryChoice) bool {
 		choices[choice.Product] = choice.Override
 	}
 	var remaining []string
-	selected := make([]categoryProposal, 0, len(requested))
+	selected := make([]matchProposal, 0, len(requested))
 	for _, proposal := range b.Products {
 		override, ok := choices[proposal.ID]
 		if !ok {
 			remaining = append(remaining, strconv.FormatInt(proposal.ID, 10))
+			continue
+		}
+		if proposal.Blocked {
+			return false
+		}
+		if len(b.Codes) > 0 {
+			if override != 0 {
+				proposal.CodeID = override
+			}
+			if !slices.ContainsFunc(b.Codes, func(code printCode) bool { return code.ID == proposal.CodeID }) {
+				return false
+			}
+			selected = append(selected, proposal)
 			continue
 		}
 		if override != 0 {
@@ -326,7 +396,7 @@ func (b *categoryBatch) selectRows(requested []categoryChoice) bool {
 	return len(selected) == len(requested)
 }
 
-func (b *categoryBatch) write(ctx context.Context, undo bool) error {
+func (b *matchBatch) write(ctx context.Context, undo bool) error {
 	ids := make([]int64, len(b.Products))
 	for i, p := range b.Products {
 		ids[i] = p.ID
@@ -370,18 +440,24 @@ func (b *categoryBatch) write(ctx context.Context, undo bool) error {
 	return nil
 }
 
-func (b categoryBatch) result(undo bool) message {
+func (b matchBatch) result(undo bool) message {
 	ids := make([]string, len(b.Products))
 	for i, p := range b.Products {
 		ids[i] = strconv.FormatInt(p.ID, 10)
 	}
 	m := message{Thread: b.Thread, Question: b.Question, Answer: fmt.Sprintf("Prodotti abbinati alle categorie · %d", len(ids))}
+	if len(b.Codes) > 0 {
+		m.Answer = fmt.Sprintf("Prodotti abbinati ai codici stampa · %d", len(ids))
+	}
 	if undo {
 		m.Question = "Annulla abbinamento"
 		m.Answer = fmt.Sprintf("Abbinamento annullato per %d prodotti.", len(ids))
 	}
 	if !undo && b.Remaining != "" {
 		m.Remaining = b.Remaining
+		if len(b.Codes) > 0 {
+			m.Remaining = "print:" + m.Remaining
+		}
 		m.Answer += fmt.Sprintf("\nNon selezionati nel lotto · %d", strings.Count(b.Remaining, ",")+1)
 	}
 	m.Filters = filters{Selection: strings.Join(ids, ",")}.link()

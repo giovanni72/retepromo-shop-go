@@ -720,7 +720,7 @@
     "resources/js/components/media/MediaBrowser.vue"
   ],
   "All items": [
-    "resources/js/components/admin/RemoCategoryReview.vue",
+    "resources/js/components/admin/RemoMatchReview.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/Taxonomy.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
@@ -1174,7 +1174,7 @@
     "modules/product-configurator/ui/ProductConfigurator.vue",
     "resources/js/components/PageHeader.vue",
     "resources/js/components/admin/AdminRemo.vue",
-    "resources/js/components/admin/RemoCategoryReview.vue"
+    "resources/js/components/admin/RemoMatchReview.vue"
   ],
   "Back to": [
     "modules/product-configurator/ui/ProductCustomizations.vue"
@@ -2125,7 +2125,7 @@
     "modules/product-configurator/ui/PrintDirectory.vue",
     "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/admin/PaymentConnections.vue",
-    "resources/js/components/admin/RemoCategoryReview.vue",
+    "resources/js/components/admin/RemoMatchReview.vue",
     "resources/js/components/admin/RemoteShop.vue",
     "resources/js/components/admin/RichEditor.vue",
     "resources/js/components/admin/ShopDatabaseHistory.vue",
@@ -5768,7 +5768,7 @@
     "resources/js/components/admin/RemoteShopDetail.vue"
   ],
   "Manual": [
-    "resources/js/components/admin/RemoCategoryReview.vue",
+    "resources/js/components/admin/RemoMatchReview.vue",
     "resources/js/pages/Admin/Customers/GroupEditor.vue",
     "resources/js/pages/Admin/Customers/Groups.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue"
@@ -6092,7 +6092,7 @@
     "resources/js/components/admin/SMTPTransport.vue"
   ],
   "Name or code": [
-    "resources/js/components/admin/RemoCategoryReview.vue",
+    "resources/js/components/admin/RemoMatchReview.vue",
     "resources/js/pages/Admin/Plans.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
@@ -12362,7 +12362,7 @@
     "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/admin/NetworkBackup.vue",
     "resources/js/components/admin/NodeArchives.vue",
-    "resources/js/components/admin/RemoCategoryReview.vue",
+    "resources/js/components/admin/RemoMatchReview.vue",
     "resources/js/components/admin/ShopManagement.vue",
     "resources/js/components/media/MediaBrowser.vue"
   ],
@@ -13343,7 +13343,7 @@
     "resources/js/components/admin/FirstStepGuide.vue",
     "resources/js/components/admin/PaymentConnections.vue",
     "resources/js/components/admin/PurchaseChecks.vue",
-    "resources/js/components/admin/RemoCategoryReview.vue",
+    "resources/js/components/admin/RemoMatchReview.vue",
     "resources/js/components/admin/RemoteShopDetail.vue",
     "resources/js/components/admin/ShopDatabaseHistory.vue",
     "resources/js/components/admin/ShopInvitations.vue",

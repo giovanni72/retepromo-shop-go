@@ -253,6 +253,9 @@ func TestShopNetwork(t *testing.T) {
 		if path == "/ai-search" {
 			r.Header.Set("Origin", "http://"+host)
 		}
+		if strings.HasPrefix(path, "/admin/remo/print-") {
+			r.Header.Set("X-Configurator-Version", services.From(admin.Context(ctx)).ConfiguratorViews().Digest)
+		}
 		r.Header.Set("Sec-Fetch-Site", "same-origin")
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("Accept", "application/json")
@@ -638,6 +641,58 @@ func TestShopNetwork(t *testing.T) {
 			check(json.Unmarshal([]byte(perform("PUT", host, matchPath, map[string]any{"token": review.Token, "confirm": true, "selected": []map[string]any{{"product": review.Rows[0].ID, "override": result.Category}}}, 200)), &receipt))
 			request(host, analysisPath, ask, 409)
 			perform("DELETE", host, matchPath, map[string]any{"token": receipt.Undo, "confirm": true}, 200)
+			const printing = "/admin/remo/print-matches"
+			prefix, desired := "CENTRAL", "Campioni rossi"
+			if host == store.Domain {
+				prefix, desired = "SHOP", "Campioni blu"
+			}
+			_, err = conn.Exec(ctx, `UPDATE print_codes SET code=$1 || code,name=CASE code WHEN 'A1' THEN 'Campioni rossi' ELSE 'Campioni blu' END WHERE code IN ('A1','A2')`, prefix)
+			check(err)
+			_, err = conn.Exec(ctx, `WITH o AS (INSERT INTO catalog_options(name) VALUES ('Taglia test Remo') RETURNING id),
+ v AS (INSERT INTO catalog_option_values(option_id,name) SELECT id,'M' FROM o RETURNING id,option_id),
+ l AS (INSERT INTO catalog_product_options(product_id,option_id,position) SELECT p.id,v.option_id,1 FROM catalog_products p,v WHERE p.model='TEST-VISION' RETURNING product_id)
+ INSERT INTO catalog_variants(product_id,sku,value_ids,price_cents,active,stock)
+ SELECT l.product_id,'PRINT-M',jsonb_build_array(v.id),100,true,3 FROM l,v`)
+			check(err)
+			var printID int64
+			check(conn.QueryRow(ctx, `SELECT id FROM print_codes WHERE name=$1`, desired).Scan(&printID))
+			var printReview struct {
+				Token string
+				Rows  []struct {
+					ID   int64
+					Code int64 `json:"code_id"`
+				}
+			}
+			printRaw := request(host, printing+"?model=TEST-VISION", map[string]any{"question": "Abbina codici stampa"}, 200)
+			check(json.Unmarshal([]byte(printRaw), &printReview))
+			if len(printReview.Rows) != 1 || printReview.Rows[0].Code != 0 || printReview.Token == "" || !strings.Contains(printRaw, prefix+"A1") {
+				t.Fatalf("print preview on %s: %.300s", host, printRaw)
+			}
+			printAsk := map[string]any{"token": printReview.Token, "product": printReview.Rows[0].ID}
+			const printAnalysis = "/admin/remo/print-analysis"
+			if host == store.Domain {
+				request("central.test", printAnalysis, printAsk, 409)
+			}
+			var prediction struct {
+				Code   int64 `json:"code_id"`
+				Photos int
+			}
+			raw = request(host, printAnalysis, printAsk, 200)
+			check(json.Unmarshal([]byte(raw), &prediction))
+			if prediction.Code != printID || prediction.Photos != 1 || strings.Contains(raw, "options") {
+				t.Fatalf("unexpected print analysis on %s: %.220s", host, raw)
+			}
+			applyPrint := map[string]any{"token": printReview.Token, "confirm": true, "selected": []map[string]any{{"product": printReview.Rows[0].ID, "override": prediction.Code}}}
+			if host == store.Domain {
+				perform("PUT", "central.test", printing, applyPrint, 409)
+			}
+			check(json.Unmarshal([]byte(perform("PUT", host, printing, applyPrint, 200)), &receipt))
+			check(conn.QueryRow(ctx, "SELECT count(*) FROM product_print_codes WHERE product_id=$1 AND code_id=$2", printReview.Rows[0].ID, printID).Scan(&assigned))
+			if assigned != 1 {
+				t.Fatal("missing print assignment", host)
+			}
+			perform("DELETE", host, printing, map[string]any{"token": receipt.Undo, "confirm": true}, 200)
+			t.Log("Remo codice stampa, foto e annullamento", host, prefix, desired)
 
 		}
 		result = request(store.Domain, "/ai-search", map[string]any{"q": "Cerco borse Alba disponibili subito", "locale": "it"}, 200)

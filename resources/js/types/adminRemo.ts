@@ -33,16 +33,36 @@ export function panelPosition(area: Size, panel: Size, anchor?: Point) {
     };
 }
 
-export function categorySelection(ids: string) {
+export function categorySelection(ids: string, printing = false) {
     if (!/^[1-9]\d*(?:,[1-9]\d*){0,499}$/.test(ids)) return '';
-    return new URLSearchParams({ selection: ids, missing_category: 'true' }).toString();
+    return new URLSearchParams({
+        selection: ids,
+        ...(printing ? { print_code_id: '-1' } : { missing_category: 'true' }),
+    }).toString();
 }
 
 export function conversationScope(message?: { filters: string; remaining?: string }) {
     const ids = message?.remaining;
     if (!ids) return message?.filters;
-    const query = categorySelection(ids);
+    const printing = ids.startsWith('print:');
+    const query = categorySelection(printing ? ids.slice(6) : ids, printing);
     return query ? productList + '?' + query : undefined;
+}
+
+export function printIntent(question: string) {
+    const text = question
+        .toLowerCase()
+        .replace(/[^\p{L}\d]+/gu, ' ')
+        .trim();
+    return (
+        !/(?:perch[éeè]|come mai|per quale motivo|spieg[a-z]*|motivi?|ragion[ei]|why|annulla|rimuovi|non)\s/u.test(
+            text.replace(/non (?:ancora )?(?:assegnat[io]|abbinat[io])/g, ''),
+        ) &&
+        /\b(codic[ei] (?:di |per la )?stampa|print codes?)\b/.test(text) &&
+        /\b(abbin(?:a|ami|are|amento|amenti)|assegn(?:a|ami|are|azione)|associa(?:mi|re|zione)?|attribuisci|collega|suggerisci|proponi|assign|match|suggest)\b/.test(
+            text,
+        )
+    );
 }
 
 export function categoryIntent(question: string) {
@@ -60,45 +80,76 @@ export function categoryIntent(question: string) {
     );
 }
 
-export type CategoryProposal = { id: number; name: string; model: string; categories: number[] | null; reason: string };
-export type CategoryPreview = {
+export type MatchProposal = {
+    blocked?: boolean;
+    code_id?: number;
+    id: number;
+    name: string;
+    model: string;
+    categories?: number[] | null;
+    reason: string;
+};
+export type MatchPreview = {
+    codes?: { id: number; code: string; name: string }[] | null;
     token: string;
     next: number;
-    rows: CategoryProposal[];
-    leaves: { id: number; path: string }[] | null;
+    rows: MatchProposal[];
+    leaves?: { id: number; path: string }[] | null;
 };
-export type CategoryAnalysis = { category: number; evidence: string; photos: number; partial: boolean };
-export type CategoryDecision = { product: number; override: number };
-export function prepareReview(preview: CategoryPreview) {
+export type MatchAnalysis = { category?: number; code_id?: number; evidence: string; photos: number; partial: boolean };
+export type MatchDecision = { product: number; override: number };
+export function prepareReview(preview: MatchPreview, printing = false) {
     return {
-        ...preview,
-        rows: preview.rows.map((row) => ({
-            ...row,
-            selected: !!row.categories?.length,
-            override: 0,
-            analysis: undefined as CategoryAnalysis | undefined,
-        })),
+        token: preview.token,
+        next: preview.next,
+        printing,
+        options: printing ? preview.codes?.map((c) => ({ id: c.id, path: c.code + ' · ' + c.name })) : preview.leaves,
+        rows: preview.rows.map((row) => {
+            const targets = printing ? (row.code_id ? [row.code_id] : []) : (row.categories ?? []);
+            return {
+                ...row,
+                targets,
+                selected: !row.blocked && targets.length > 0,
+                override: 0,
+                analysis: undefined as (MatchAnalysis & { choice: number }) | undefined,
+            };
+        }),
     };
 }
-export type CategoryReview = ReturnType<typeof prepareReview>;
-export type ReviewRow = CategoryReview['rows'][number];
+export type MatchReview = ReturnType<typeof prepareReview>;
+export type ReviewRow = MatchReview['rows'][number];
 export function needsAnalysis(row: ReviewRow) {
-    return !row.override && !row.categories?.length && !row.analysis?.category;
+    return !row.override && !row.targets.length && !row.analysis?.choice;
 }
-export function attachAnalysis(review: CategoryReview, id: number, analysis: CategoryAnalysis) {
+export function attachAnalysis(review: MatchReview, id: number, analysis: MatchAnalysis) {
     const row = review.rows.find((item) => item.id === id);
+    const choice = review.printing ? analysis.code_id : analysis.category;
     if (
         !row ||
+        row.blocked ||
+        choice === undefined ||
         !needsAnalysis(row) ||
-        (analysis.category !== 0 && !review.leaves?.some((leaf) => leaf.id === analysis.category))
+        (choice !== 0 && !review.options?.some((leaf) => leaf.id === choice))
     )
         return false;
-    row.analysis = analysis;
+    row.analysis = { ...analysis, choice };
     row.selected = false;
     return true;
 }
-export function approvedMatches(review: CategoryReview) {
+export function approvedMatches(review: MatchReview) {
     return review.rows
-        .filter((row) => row.selected && (row.override || row.categories?.length || row.analysis?.category))
-        .map((row) => ({ product: row.id, override: row.override || row.analysis?.category || 0 }));
+        .filter((row) => !row.blocked && row.selected && (row.override || row.targets.length || row.analysis?.choice))
+        .map((row) => ({ product: row.id, override: row.override || row.analysis?.choice || 0 }));
+}
+
+export function printTotals(review: MatchReview) {
+    if (!review.printing) return [];
+    const counts = new Map<number, number>();
+    for (const row of review.rows) {
+        const code = row.override || row.analysis?.choice || row.targets[0];
+        if (row.selected && !row.blocked && code) counts.set(code, (counts.get(code) ?? 0) + 1);
+    }
+    return (review.options ?? [])
+        .filter((opt) => counts.has(opt.id))
+        .map((opt) => ({ ...opt, count: counts.get(opt.id) }));
 }

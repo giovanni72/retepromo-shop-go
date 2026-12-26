@@ -2,7 +2,7 @@
 
 ## Configurazione multi-negozio
 
-Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.6.0) include il worker su socket Unix per oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
+Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.7.0) include il worker su socket Unix per oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
 
 ### Configurazione dal centrale
 
@@ -13,7 +13,7 @@ Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.6.0) includ
 
 ### Remo in amministrazione · fase 1
 
-Aggiornare la base con le migrazioni fino alla 170 e il worker **1.6.0** su ogni nodo interessato. Se il modulo è attivo, aprire **Remo** nella barra superiore dell’amministrazione. Servono il permesso di lettura prodotti e una sessione personale. Le sessioni di assistenza aperte dal centrale non accedono alla cronologia del proprietario.
+Aggiornare la base con le migrazioni fino alla 170 e il worker **1.7.0** su ogni nodo interessato. Se il modulo è attivo, aprire **Remo** nella barra superiore dell’amministrazione. Servono il permesso di lettura prodotti e una sessione personale. Le sessioni di assistenza aperte dal centrale non accedono alla cronologia del proprietario.
 
 - Dal centrale e dai negozi, **Remo** apre una barra in basso al centro dell’area di lavoro. Un clic sul campo di testo apre la conversazione. Il campo parte da due righe e si allarga in altezza fino a cinque. **Invio** invia la richiesta e **Maiusc + Invio** va a capo. Si può anche usare **⌘ K** o **Ctrl K** da fuori dei campi di modifica. L’avatar riporta alla barra. **Esc** riduce la conversazione e poi chiude la barra.
 - Trascinare la maniglia in alto per spostare la finestra. Un doppio clic sulla maniglia o **Ricentra** ripristina la posizione iniziale. **Espandi** mostra più messaggi. **Minimizza** lascia visibile lo stato del lavoro. Fare clic su **Risultati pronti** per leggere la risposta. La pagina resta utilizzabile anche durante l’elaborazione.
@@ -28,7 +28,7 @@ Aggiornare la base con le migrazioni fino alla 170 e il worker **1.6.0** su ogni
 
 ### Remo in amministrazione · fase 2 · Abbinamento categorie
 
-Il centrale lavora sul proprio catalogo. Ogni negozio usa i propri prodotti e il proprio albero delle categorie. L’operatore deve accedere con una sessione personale e avere i permessi di lettura e modifica multipla prodotti (`products.read` e `products.bulk`). Per analizzare anche le schede incerte aggiornare la base, il worker **1.6.0** e il ponte oMLX su OrbStack. La migrazione 170 conserva nella conversazione i riferimenti agli articoli esclusi e a quelli da analizzare.
+Il centrale lavora sul proprio catalogo. Ogni negozio usa i propri prodotti e il proprio albero delle categorie. L’operatore deve accedere con una sessione personale e avere i permessi di lettura e modifica multipla prodotti (`products.read` e `products.bulk`). Per analizzare anche le schede incerte aggiornare la base, il worker **1.7.0** e il ponte oMLX su OrbStack. La migrazione 170 conserva nella conversazione i riferimenti agli articoli esclusi e a quelli da analizzare.
 
 1. Per limitare l’intervento, filtrare l’elenco, selezionare le righe o eseguire prima una ricerca con Remo. Controllare **Cerca in**. È questo campo a stabilire su quali prodotti lavorare. I filtri aggiunti nel testo del comando di abbinamento non restringono il lotto.
 2. Scegliere **Abbina categorie** oppure scrivere “Abbina i prodotti senza categoria alle categorie corrette”. L’anteprima considera fino a 500 schede alla volta, comprese le bozze. Esclude ogni prodotto che abbia già almeno una categoria.
@@ -68,6 +68,17 @@ Con nomi di fantasia come **Linea Aurora**, assegnare alla categoria alcuni prod
 
 Il riordino fra categorie sorelle e le modifiche al menu della vetrina non richiedono un ricalcolo. Spostamenti e rinomine conservano le associazioni esistenti tramite l’ID della categoria. Se cambia un percorso disponibile mentre si esamina un lotto, Remo blocca la conferma e richiede una nuova anteprima. Le categorie disattivate e quelle che acquisiscono sottocategorie escono dalle destinazioni proposte.
 
+### Remo in amministrazione · fase 3 · Codici stampa
+
+Il centrale e ciascun negozio hanno un catalogo di stampa indipendente. Per usare **Abbina codici stampa** servono Remo, il configuratore operativo e i permessi di lettura, modifica e modifica multipla prodotti. La verifica con l’AI locale richiede il worker **1.7.0** o successivo.
+
+1. Scegliere prima il gruppo di prodotti con i filtri della pagina, la selezione o una ricerca di Remo. Controllare **Cerca in**. Come per le categorie, il comando di abbinamento apre l’anteprima sul gruppo scelto. Eventuali nomi, marche o codici scritti nel comando non aggiungono filtri.
+2. Premere **Abbina codici stampa** o scrivere “Assegna il codice stampa corretto”. Il lotto contiene fino a 500 prodotti senza codice, comprese le bozze. Per abbinare una scheda servono opzioni e almeno una variante attiva. I codici disponibili hanno almeno una combinazione con tecnica e posizione attive e prezzi per tutti gli scaglioni attivi.
+3. Controllare le proposte filtrando per codice, nome o modello. Per applicare soltanto la selezione visibile usare **Deseleziona i prodotti nascosti**. La conferma riepiloga il totale per ciascun codice. Remo confronta la descrizione locale di ciascun codice con titolo, descrizione, attributi e categorie del prodotto. Per esempio, un negozio può usare un codice per “Polo e Felpe” e un altro può separarli. Le sigle e gli ID non determinano il significato. Con nomi di fantasia possono aiutare almeno due esempi concordi dello stesso catalogo. Remo considera fino a 64 assegnazioni recenti per codice in ordine di ID prodotto decrescente, fino a 2.048 in tutto, escludendo le schede con esclusioni di stampa.
+4. In **Da verificare** usare la matita per scegliere un codice oppure **Analizza con AI locale** per confrontare la scheda e fino a due foto con i codici disponibili e gli eventuali esempi locali. Le proposte AI richiedono selezione esplicita. In assenza di un codice adatto lasciare la scheda deselezionata.
+5. Con **Applica abbinamenti** controllare il numero di righe, comprese quelle selezionate fuori dal filtro visibile. **Conferma abbinamenti** assegna i codici con minimo di stampa 1 e senza esclusioni. Per minimi o esclusioni specifici usare la scheda prodotto. I prodotti già abbinati restano invariati. In caso di modifica alle schede selezionate, ai codici o ai prezzi disponibili, ricalcolare l’anteprima.
+6. La conversazione conserva il riepilogo. **Esclusi dal lotto** permette di riprendere i prodotti lasciati senza codice. L’anteprima e, dopo la conferma, il comando **Annulla ultimo abbinamento** sono validi ciascuno per 30 minuti nella sessione corrente. L’annullamento si ferma se nel frattempo sono cambiate le schede, le assegnazioni, il minimo o le esclusioni.
+
 ### Ricerca AI nella vetrina
 
 Dalla preview 373 la disponibilità dipende dal modulo e dal modello del singolo negozio. Le vecchie liste `SHOPS_AI_SEARCH_DOMAINS` e `SHOPS_AI_ASSISTANT_DOMAINS` sono ignorate. Prima di aggiornare controllare quali negozi hanno già un modello e il modulo assegnato. I nuovi negozi partono senza modello.
@@ -90,7 +101,7 @@ La ricerca seleziona fino a otto parole della richiesta, cerca i titoli pubblici
 
 ### Worker e verifica
 
-Aggiornare insieme base, worker 1.6.0 e, per OrbStack, entrambe le estremità del ponte. Le richieste al worker includono l’identità dell’inferenza ricavata dal registro del nodo. Il catalogo ha l’identità riservata `@catalog`. In **Configura LLM** il centrale sceglie modello, alias locale, concorrenza, posti in coda, attesa e timeout. L’identità segue il negozio anche dopo un trasferimento. Le credenziali rimangono sul nodo.
+Aggiornare insieme base, worker 1.7.0 e, per OrbStack, entrambe le estremità del ponte. Le richieste al worker includono l’identità dell’inferenza ricavata dal registro del nodo. Il catalogo ha l’identità riservata `@catalog`. In **Configura LLM** il centrale sceglie modello, alias locale, concorrenza, posti in coda, attesa e timeout. L’identità segue il negozio anche dopo un trasferimento. Le credenziali rimangono sul nodo.
 
 Ogni negozio ha una coda separata. Il worker dà precedenza alle richieste della vetrina e alterna i negozi in attesa. I valori iniziali sono 2 richieste simultanee, 10 posti in coda, 5 secondi di attesa e 30 secondi di timeout. All’avvio il nodo prova in background i modelli assegnati e ripete il controllo dopo un riavvio del worker. Una prima ricerca può ancora arrivare durante il caricamento.
 
@@ -114,7 +125,7 @@ Dalla radice del progetto, per il test HTTP con un negozio temporaneo e oMLX gi�
 NETWORK_TEST_OMLX=1 bash scripts/test-shop-network.sh
 ```
 
-Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.6.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
+Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.7.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
 
 Il resto del documento descrive il progetto esteso. API dedicate, provider cloud, crediti, lavorazioni in coda e integrazione nell'editor prodotto sono ancora da implementare. Il selettore locale non richiede al negoziante di configurare nulla.
 

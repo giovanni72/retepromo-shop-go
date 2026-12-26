@@ -44,6 +44,7 @@ func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 				Path   string
 			}
 			Description string
+			Printing    bool
 		}
 		var img string
 		for _, part := range parts {
@@ -70,7 +71,7 @@ func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 			expected = "Campioni rossi"
 		}
 		for _, opt := range input.Options {
-			if opt.Path == expected && strings.Contains(input.Description, "monocromatico") {
+			if (opt.Path == expected || input.Printing && strings.HasSuffix(opt.Path, " · "+expected)) && strings.Contains(input.Description, "monocromatico") {
 				prompt = fmt.Sprintf("vision-%d", opt.Number)
 			}
 		}

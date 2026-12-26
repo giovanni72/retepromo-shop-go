@@ -21,7 +21,7 @@ import (
 	"app/internal/shopmodules"
 )
 
-var version = "1.6.0"
+var version = "1.7.0"
 
 const endpoint = "http://127.0.0.1:8200/v1"
 

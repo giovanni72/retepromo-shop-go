@@ -1,14 +1,20 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
-import { needsAnalysis, approvedMatches, type CategoryReview, type CategoryDecision } from '../../types/adminRemo';
+import {
+    needsAnalysis,
+    approvedMatches,
+    printTotals,
+    type MatchReview,
+    type MatchDecision,
+} from '../../types/adminRemo';
 import Alert from '../Alert.vue';
 import Icon from '../Icon.vue';
 
-const review = defineModel<CategoryReview>({ required: true });
+const review = defineModel<MatchReview>({ required: true });
 defineProps<{ busy: boolean; failed: boolean; progress: string; analysisError: string }>();
 const emit = defineEmits<{
-    apply: [rows: CategoryDecision[]];
+    apply: [rows: MatchDecision[]];
     cancel: [];
     next: [];
     retry: [];
@@ -17,10 +23,16 @@ const emit = defineEmits<{
 }>();
 const tr = useInterfaceLanguage({});
 const filter = ref<'all' | 'review' | 'selected' | 'ai'>('all');
+const codeFilter = ref(0);
+const editLabel = computed(() =>
+    review.value.printing
+        ? tr('Modifica codice stampa', 'Change print code')
+        : tr('Modifica categoria', 'Change category'),
+);
 const editing = ref(0);
 const term = ref('');
 const confirming = ref(false);
-const paths = computed(() => new Map(review.value.leaves?.map((c) => [c.id, c.path])));
+const paths = computed(() => new Map(review.value.options?.map((c) => [c.id, c.path])));
 const unresolved = computed(() => review.value.rows.filter(needsAnalysis));
 const analysed = computed(() => review.value.rows.filter((row) => row.analysis && !row.override));
 const approved = computed(() => approvedMatches(review.value));
@@ -31,43 +43,91 @@ const visible = computed(() => {
     return source.filter(
         (row) =>
             (filter.value !== 'selected' || row.selected) &&
+            (!codeFilter.value || codeFilter.value === (row.override || row.analysis?.choice || row.targets[0])) &&
             (row.name + ' ' + row.model).toLowerCase().includes(search),
     );
 });
+const totals = computed(() => printTotals(review.value));
+function deselectHidden() {
+    const shown = new Set(visible.value.map((row) => row.id));
+    for (const row of review.value.rows) if (!shown.has(row.id)) row.selected = false;
+}
 const hiddenSelected = computed(() => approved.value.length - visible.value.filter((row) => row.selected).length);
-const pending = computed(() => visible.value.filter((row) => needsAnalysis(row) && !row.analysis).map((row) => row.id));
+const pending = computed(() =>
+    visible.value.filter((row) => !row.blocked && needsAnalysis(row) && !row.analysis).map((row) => row.id),
+);
 const suggestions = computed(() =>
-    visible.value.filter((row) => !row.override && (row.categories?.length || row.analysis?.category)),
+    visible.value.filter((row) => !row.override && (row.targets.length || row.analysis?.choice)),
 );
 function toggleSuggested() {
     const select = !suggestions.value.every((row) => row.selected);
     for (const row of suggestions.value) row.selected = select;
 }
-function choose(row: CategoryReview['rows'][number], value: number) {
+function choose(row: MatchReview['rows'][number], value: number) {
     row.override = value;
-    row.selected = Boolean(value || row.categories?.length);
+    row.selected = Boolean(value || row.targets.length);
     editing.value = 0;
 }
 </script>
 <template>
     <div class="space-y-2 px-1 pb-1">
-        <h3 class="font-semibold text-zinc-900">{{ tr('Abbinamento categorie', 'Category matching') }}</h3>
+        <h3 class="font-semibold text-zinc-900">
+            {{
+                review.printing
+                    ? tr('Abbinamento codici stampa', 'Print code matching')
+                    : tr('Abbinamento categorie', 'Category matching')
+            }}
+        </h3>
         <p v-if="!review.rows.length" class="py-2">
-            {{ tr('Nessun prodotto senza categoria in questo insieme.', 'No uncategorised products in this scope.') }}
+            {{
+                review.printing
+                    ? tr(
+                          'Nessun prodotto senza codice stampa in questo insieme.',
+                          'No products without a print code in this scope.',
+                      )
+                    : tr(
+                          'Nessun prodotto senza categoria in questo insieme.',
+                          'No uncategorised products in this scope.',
+                      )
+            }}
         </p>
-        <p v-else-if="!review.leaves?.length" class="py-2">
-            {{ tr('Crea o attiva prima le categorie del catalogo.', 'Create or activate catalogue categories first.') }}
+        <p v-else-if="!review.options?.length" class="py-2">
+            {{
+                review.printing
+                    ? tr(
+                          'Serve un codice attivo con almeno una combinazione attiva e prezzi completi.',
+                          'Activate a code with at least one active combination and complete prices.',
+                      )
+                    : tr(
+                          'Crea o attiva prima le categorie del catalogo.',
+                          'Create or activate catalogue categories first.',
+                      )
+            }}
         </p>
         <template v-else-if="confirming && !failed">
             <p class="rounded-xl bg-mare-500/10 p-3 leading-relaxed">
                 {{
-                    tr(
-                        'Prodotti da abbinare · :count. Le categorie già assegnate restano invariate.',
-                        'Products to match · :count. Existing assignments stay unchanged.',
-                        { count: approved.length },
-                    )
+                    review.printing
+                        ? tr(
+                              'Prodotti da abbinare · :count. Minimo di stampa 1, senza esclusioni. I codici esistenti restano invariati.',
+                              'Products to match · :count. Print minimum 1, no exclusions. Existing codes stay unchanged.',
+                              { count: approved.length },
+                          )
+                        : tr(
+                              'Prodotti da abbinare · :count. Le categorie già assegnate restano invariate.',
+                              'Products to match · :count. Existing assignments stay unchanged.',
+                              { count: approved.length },
+                          )
                 }}
             </p>
+            <ul
+                v-if="review.printing"
+                class="max-h-48 divide-y divide-zinc-100 overflow-y-auto rounded-xl border border-zinc-200 px-3 text-xs"
+            >
+                <li v-for="total in totals" :key="total.id" class="flex justify-between gap-3 py-1.5">
+                    <span>{{ total.path }}</span><strong class="tabular-nums">{{ total.count }}</strong>
+                </li>
+            </ul>
             <p v-if="hiddenSelected > 0" class="text-xs font-semibold text-amber-900">
                 {{
                     tr('Selezionati fuori dal filtro corrente · :n', 'Selected outside the current filter · :n', {
@@ -94,10 +154,15 @@ function choose(row: CategoryReview['rows'][number], value: number) {
         <template v-else-if="!failed">
             <p class="text-xs text-zinc-600">
                 {{
-                    tr(
-                        'Solo prodotti senza categoria. Le proposte selezionate attendono la tua conferma.',
-                        'Only uncategorised products. Selected suggestions await your confirmation.',
-                    )
+                    review.printing
+                        ? tr(
+                              'Solo prodotti senza codice stampa. Controlla le proposte prima di confermare.',
+                              'Only products without a print code. Check suggestions before confirming.',
+                          )
+                        : tr(
+                              'Solo prodotti senza categoria. Le proposte selezionate attendono la tua conferma.',
+                              'Only uncategorised products. Selected suggestions await your confirmation.',
+                          )
                 }}
             </p>
             <div
@@ -131,6 +196,7 @@ function choose(row: CategoryReview['rows'][number], value: number) {
                         @click="
                             filter = 'ai';
                             term = '';
+                            codeFilter = 0;
                         "
                     >
                         {{ tr('Esiti AI', 'AI results') }} · {{ analysed.length }}
@@ -162,6 +228,17 @@ function choose(row: CategoryReview['rows'][number], value: number) {
                         {{ tr('Selezionati · :n', 'Selected · :n', { n: approved.length }) }}
                     </option>
                 </select>
+                <select
+                    v-if="review.printing"
+                    v-model="codeFilter"
+                    class="max-w-44 rounded-lg border border-zinc-200 p-1.5"
+                    :aria-label="tr('Filtra per codice stampa', 'Filter by print code')"
+                >
+                    <option :value="0">{{ tr('Tutti i codici', 'All codes') }}</option>
+                    <option v-for="option in review.options" :key="option.id" :value="option.id">
+                        {{ option.path }}
+                    </option>
+                </select>
                 <input
                     v-model="term"
                     class="min-w-24 flex-1 rounded-lg border border-zinc-200 p-1.5"
@@ -183,6 +260,19 @@ function choose(row: CategoryReview['rows'][number], value: number) {
                 </button>
             </div>
             <div
+                v-if="review.printing && hiddenSelected > 0"
+                class="flex flex-wrap items-center justify-between gap-1 rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-900"
+            >
+                <span>{{
+                    tr('Selezionati fuori dal filtro corrente · :n', 'Selected outside the current filter · :n', {
+                        n: hiddenSelected,
+                    })
+                }}</span>
+                <button type="button" class="font-semibold underline" :disabled="busy" @click="deselectHidden">
+                    {{ tr('Deseleziona i prodotti nascosti', 'Deselect hidden products') }}
+                </button>
+            </div>
+            <div
                 class="max-h-[min(42dvh,345px)] divide-y divide-zinc-100 overflow-y-auto overscroll-contain rounded-xl border border-zinc-200"
             >
                 <p v-if="!visible.length" class="p-3 text-xs">{{ tr('Nessun risultato', 'No results') }}</p>
@@ -196,7 +286,7 @@ function choose(row: CategoryReview['rows'][number], value: number) {
                         type="checkbox"
                         class="mt-1 size-4 shrink-0 accent-mare-800"
                         v-model="row.selected"
-                        :disabled="needsAnalysis(row)"
+                        :disabled="row.blocked || needsAnalysis(row)"
                         :aria-label="row.model + ' ' + row.name"
                     />
                     <div class="min-w-0 flex-1 space-y-1 wrap-anywhere">
@@ -206,18 +296,18 @@ function choose(row: CategoryReview['rows'][number], value: number) {
                         <template v-if="editing === row.id">
                             <select
                                 class="w-full rounded-lg border border-zinc-300 bg-white p-2"
-                                :aria-label="tr('Modifica categoria', 'Change category')"
+                                :aria-label="editLabel"
                                 :value="row.override"
                                 @change="choose(row, Number(($event.target as HTMLSelectElement).value))"
                             >
                                 <option :value="0">
                                     {{
-                                        row.categories?.length || row.analysis?.category
+                                        row.targets.length || row.analysis?.choice
                                             ? tr('Proposta di Remo', 'Remo suggestion')
                                             : tr('Da verificare', 'Needs review')
                                     }}
                                 </option>
-                                <option v-for="leaf in review.leaves" :key="leaf.id" :value="leaf.id">
+                                <option v-for="leaf in review.options" :key="leaf.id" :value="leaf.id">
                                     {{ leaf.path }}
                                 </option>
                             </select>
@@ -226,14 +316,14 @@ function choose(row: CategoryReview['rows'][number], value: number) {
                             <p v-if="row.override" class="font-medium text-mare-800">
                                 {{ tr('Manuale', 'Manual') }} · {{ paths.get(row.override) }}
                             </p>
-                            <p v-else-if="row.analysis?.category" class="font-semibold text-mare-800">
-                                {{ tr('AI locale', 'Local AI') }} · {{ paths.get(row.analysis.category) }}
+                            <p v-else-if="row.analysis?.choice" class="font-semibold text-mare-800">
+                                {{ tr('AI locale', 'Local AI') }} · {{ paths.get(row.analysis.choice) }}
                             </p>
-                            <p v-else-if="!row.categories?.length" class="font-medium text-amber-800">
+                            <p v-else-if="!row.targets.length" class="font-medium text-amber-800">
                                 {{ tr('Da verificare', 'Needs review') }}
                             </p>
                             <p
-                                v-for="id in row.override ? [] : row.categories"
+                                v-for="id in row.override ? [] : row.targets"
                                 :key="id"
                                 class="font-medium text-mare-800"
                             >
@@ -250,14 +340,19 @@ function choose(row: CategoryReview['rows'][number], value: number) {
                                             : tr('Solo testo', 'Text only')
                                     }}
                                     <span v-if="row.analysis.partial">
-                                        · {{ tr('Categorie preselezionate', 'Shortlisted categories') }}</span
+                                        ·
+                                        {{
+                                            review.printing
+                                                ? tr('Codici preselezionati', 'Shortlisted codes')
+                                                : tr('Categorie preselezionate', 'Shortlisted categories')
+                                        }}</span
                                     >
                                 </p>
                             </template>
                             <p v-else-if="!row.override" class="text-zinc-500">{{ row.reason }}</p>
                             <button
                                 type="button"
-                                v-if="needsAnalysis(row)"
+                                v-if="!row.blocked && needsAnalysis(row)"
                                 :disabled="busy"
                                 class="py-1 font-semibold text-mare-800 hover:underline disabled:opacity-50"
                                 :aria-label="tr('Analizza con AI locale', 'Analyse with local AI') + ' · ' + row.model"
@@ -273,8 +368,9 @@ function choose(row: CategoryReview['rows'][number], value: number) {
                     </div>
                     <button
                         type="button"
+                        v-if="!row.blocked"
                         class="rounded-lg p-2 text-zinc-600 hover:bg-zinc-100"
-                        :aria-label="tr('Modifica categoria', 'Change category') + ' · ' + row.model"
+                        :aria-label="editLabel + ' · ' + row.model"
                         @click="editing = editing === row.id ? 0 : row.id"
                     >
                         <Icon :name="editing === row.id ? 'close' : 'pencil'" size="md" />

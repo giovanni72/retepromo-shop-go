@@ -32,8 +32,9 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 		w.WriteHeader(503)
 		return
 	}
-	category := r.URL.Path == "/admin/remo/category-analysis"
-	if (!category && r.URL.Path != "/admin/remo/interpret") || r.Method != "POST" {
+	printing := r.URL.Path == "/admin/remo/print-analysis"
+	analysis := printing || r.URL.Path == "/admin/remo/category-analysis"
+	if (!analysis && r.URL.Path != "/admin/remo/interpret") || r.Method != "POST" {
 		t.serve(w, r, next)
 		return
 	}
@@ -55,12 +56,16 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 	input := shopmodules.AIInput{Model: current.Model, Scope: current.Scope, Policy: current.Policy}
 	var prompt shopmodules.AdminPrompt
 	var review shopmodules.CategoryPrompt
-	if category {
-		if releasefeed.CompareVersion(client.Version(), shopmodules.CategoryWorkerVersion) < 0 {
+	if analysis {
+		minimum := shopmodules.CategoryWorkerVersion
+		if printing {
+			minimum = shopmodules.PrintWorkerVersion
+		}
+		if releasefeed.CompareVersion(client.Version(), minimum) < 0 {
 			w.WriteHeader(http.StatusUpgradeRequired)
 			return
 		}
-		if json.Unmarshal(rec.Body.Bytes(), &review) != nil || !review.Input.Valid() || len(review.IDs) != len(review.Input.Options) {
+		if json.Unmarshal(rec.Body.Bytes(), &review) != nil || review.Input.Printing != printing || !review.Input.Valid() || len(review.IDs) != len(review.Input.Options) {
 			w.WriteHeader(422)
 			return
 		}
@@ -77,7 +82,7 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 		input.Model = prompt.Model
 	}
 	if input.Model == "" {
-		if category {
+		if analysis {
 			w.WriteHeader(http.StatusPreconditionFailed)
 			return
 		}
@@ -95,12 +100,16 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	if category {
+	if analysis {
 		var id int64
 		if out.Prediction.Certain && out.Prediction.Choice > 0 {
 			id = review.IDs[out.Prediction.Choice-1]
 		}
-		json.NewEncoder(w).Encode(map[string]any{"category": id, "evidence": out.Prediction.Evidence, "photos": len(review.Input.Photos), "partial": review.Partial})
+		key := "category"
+		if printing {
+			key = "code_id"
+		}
+		json.NewEncoder(w).Encode(map[string]any{key: id, "evidence": out.Prediction.Evidence, "photos": len(review.Input.Photos), "partial": review.Partial})
 		return
 	}
 	json.NewEncoder(w).Encode(out.Plan.Grounded(prompt.Question))
