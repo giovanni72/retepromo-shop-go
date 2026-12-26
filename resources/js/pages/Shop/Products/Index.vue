@@ -9,6 +9,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import Button from '../../../components/Button.vue';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import CategoryBrowser from '../../../components/catalog/CategoryBrowser.vue';
+import CategoryDescription from '../../../components/catalog/CategoryDescription.vue';
 import EmptyState from '../../../components/EmptyState.vue';
 import FilterList from '../../../components/catalog/FilterList.vue';
 import FilterSection from '../../../components/catalog/FilterSection.vue';
@@ -179,11 +180,19 @@ const views = [
             alt=""
             class="surface-frame h-16 w-24 object-scale-down p-2"
         />
-        <div class="min-w-0">
+        <div class="min-w-0" :class="{ 'w-full': scope === 'category' }">
             <h1 class="store-display text-3xl font-semibold tracking-tight text-zinc-900 [overflow-wrap:anywhere]">
                 {{ title }}
             </h1>
-            <p v-if="heading?.description" class="mt-1 max-w-prose whitespace-pre-line text-sm text-zinc-700">
+            <CategoryDescription
+                v-if="scope === 'category' && selectedCategory?.description.trim()"
+                :key="selectedCategory.slug"
+                :description="selectedCategory.description"
+            />
+            <p
+                v-else-if="scope !== 'category' && heading?.description"
+                class="mt-1 max-w-prose whitespace-pre-line text-sm text-zinc-700"
+            >
                 {{ heading.description }}
             </p>
         </div>

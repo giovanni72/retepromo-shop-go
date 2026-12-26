@@ -7836,6 +7836,7 @@
     "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Read more": [
+    "resources/js/components/catalog/CategoryDescription.vue",
     "resources/js/components/catalog/ProductDescriptionPreview.vue",
     "resources/js/pages/Shop/Products/Show.vue"
   ],
@@ -9359,6 +9360,7 @@
   "Show less": [
     "resources/js/components/admin/ShopOverview.vue",
     "resources/js/components/catalog/CategoryBrowser.vue",
+    "resources/js/components/catalog/CategoryDescription.vue",
     "resources/js/components/catalog/ProductDescriptionPreview.vue"
   ],
   "Show photo :value0 of :value1": [
