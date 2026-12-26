@@ -342,7 +342,7 @@ function updateComparison(e: Event) {
                 <div v-if="intro" id="welcome">
                     <span class="spark" aria-hidden="true">✦</span
                     ><span class="spark second" aria-hidden="true">✦</span>
-                    <AssistantAvatar :avatar="assistant" large />
+                    <AssistantAvatar :avatar="assistant" />
                     <h1>{{ tr('Hi, I’m') }} <em>{{ assistant.name }}.</em></h1>
                     <p>{{ tr('Ask me a question or tell me which item you need.') }}</p>
                     <form @submit.prevent="submit">
@@ -1203,7 +1203,9 @@ form button:hover:enabled {
     max-width: 60vw;
 }
 #launch .bot {
-    width: 104px;
+    width: clamp(94px, 13vh, 118px);
+    height: clamp(128px, 18vh, 164px);
+    filter: drop-shadow(0 7px 8px #132f4829);
     flex-shrink: 0;
     pointer-events: auto;
 }
@@ -1309,7 +1311,6 @@ dialog header {
 #welcome .bot {
     height: clamp(120px, 26vh, 250px);
     width: auto;
-    mix-blend-mode: multiply;
     margin-bottom: 22px;
 }
 #welcome h1 {
@@ -1437,6 +1438,7 @@ aside {
 }
 aside .bot {
     width: 88px;
+    aspect-ratio: 4 / 5;
     margin: auto;
 }
 .identity {
@@ -1762,9 +1764,6 @@ select,
     .card small {
         font-size: 10px;
     }
-    #launch .bot {
-        width: 97px;
-    }
     #launch {
         bottom: 12px;
     }
@@ -1798,6 +1797,12 @@ select,
     }
     .row {
         gap: 7px;
+    }
+}
+@media (max-width: 720px), (max-height: 570px) {
+    #launch .bot {
+        width: 76px;
+        height: 100px;
     }
 }
 @media (max-height: 570px) {

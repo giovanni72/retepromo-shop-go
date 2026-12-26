@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assistantIdentity } from '../resources/js/types/assistantIdentity.ts';
+import { assistantIdentity, assistants } from '../resources/js/types/assistantIdentity.ts';
 import {
     productFeatures,
     requestedSizes,
@@ -24,6 +24,18 @@ test('Assistant names follow the selected portrait unless the store sets a custo
         const original = assistantIdentity(style);
         assert.equal(original.name, name);
         assert.deepEqual(assistantIdentity({ ...style, assistant_name: '  Èlia ' }), { ...original, name: 'Èlia' });
+    }
+});
+
+test('Each assistant uses its full portrait above the sprite labels, including with a custom name', () => {
+    for (const [index, { id, portrait }] of assistants.entries()) {
+        const identity = assistantIdentity({ assistant_avatar: id, assistant_name: 'Èlia' });
+        const [x, y, width, height] = identity.portrait.split(' ').map(Number);
+        assert.equal(identity.portrait, portrait);
+        assert.ok(x >= 0 && width > 0 && x + width <= 1536, id);
+        assert.equal(Math.floor((x + width / 2) / 384), index, id);
+        assert.ok(y >= 0 && height > 0 && y + height <= 600, id);
+        assert.ok(!('badge' in identity), id);
     }
 });
 

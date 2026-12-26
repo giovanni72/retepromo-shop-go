@@ -1,24 +1,29 @@
 <script setup lang="ts">
+import { useId } from 'vue';
+import type { assistants } from '../../types/assistantIdentity';
 import artwork from './assistants.webp';
-defineProps<{ avatar: { portrait: string; badge: string }; large?: boolean }>();
+
+defineProps<{ avatar: Pick<(typeof assistants)[number], 'id' | 'portrait'> }>();
+const clip = useId();
+// Keep the character silhouettes independent of the sprite background, even in square controls.
+const outlines = {
+    remo: 'M202 137Q209 101 246 88A25 25 0 1 1 251 102Q226 110 218 137Q315 133 347 208C381 204 395 302 355 306Q349 332 328 350L339 346C355 320 381 332 367 354C383 341 388 362 371 378Q356 397 345 399Q325 431 287 425Q294 454 279 470Q302 511 292 547Q289 563 236 556Q206 557 223 494L209 495Q212 523 200 550Q189 568 136 557Q116 549 148 480C114 499 71 476 110 424Q139 386 173 380Q94 385 67 345C21 360 6 236 52 248Q65 151 202 137ZM254 373Q285 369 307 359L309 373L290 388Z',
+    mia: 'M450 174Q469 128 524 89C562 63 609 55 622 88C643 77 682 116 700 145Q743 170 729 211Q777 251 729 296Q732 330 766 324Q756 338 736 335L763 334L748 345Q749 373 715 384L690 393Q704 405 750 421Q779 432 751 553Q585 589 417 546Q408 531 417 493Q409 413 449 397C409 389 403 353 422 336L407 321C426 328 445 314 439 306Q409 278 438 250L409 288Q407 255 446 227Q423 202 450 174Z',
+    zeta: 'M774 262L818 239Q823 163 846 108Q905 148 936 187L951 188Q1000 139 1043 109Q1069 177 1047 271L1079 303L975 363L974 372Q990 356 1015 364Q1004 384 983 385Q998 393 1002 414Q971 416 964 392Q967 433 990 464Q1011 346 1107 337C1085 370 1109 421 1101 468Q1086 550 974 557L972 560L833 559L833 552Q772 498 831 456L858 350Q820 326 774 262Z',
+    lumo: 'M1156 364C1113 159 1402 94 1463 279C1551 279 1534 333 1460 370C1420 475 1298 510 1207 440C1114 449 1096 410 1156 364ZM1158 368Q1124 403 1176 404ZM1466 290L1468 326Q1511 288 1466 290ZM1190 126Q1198 155 1223 158Q1196 164 1194 194Q1187 170 1161 165Q1189 155 1190 126ZM1456 168Q1460 186 1477 190Q1460 195 1457 213Q1452 196 1436 192Q1453 187 1456 168ZM1444 435Q1449 454 1466 457Q1449 464 1446 484Q1440 465 1422 461Q1441 453 1444 435Z',
+};
 </script>
 <template>
-    <svg aria-hidden="true" class="bot" :class="{ portrait: large }" :viewBox="large ? avatar.portrait : avatar.badge">
-        <image :href="artwork" width="1536" height="1024" />
+    <svg aria-hidden="true" class="bot" :viewBox="avatar.portrait">
+        <defs>
+            <clipPath :id="clip"><path :d="outlines[avatar.id]" clip-rule="evenodd" /></clipPath>
+        </defs>
+        <image :href="artwork" width="1536" height="1024" :clip-path="`url(#${clip})`" />
     </svg>
 </template>
 <style scoped>
 .bot {
     display: block;
-    overflow: hidden;
-    border-radius: 50%;
-    box-shadow: 0 6px 16px #132f481a;
-}
-.portrait {
-    border-radius: 24px;
-    box-shadow: none;
-    height: 100%;
-    width: auto;
-    margin: auto;
+    filter: drop-shadow(0 2px 3px #132f481c);
 }
 </style>

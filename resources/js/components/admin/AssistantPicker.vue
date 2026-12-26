@@ -35,7 +35,7 @@ const selected = computed(() => assistantIdentity({ assistant_avatar: avatar.val
                         :value="item.id"
                         class="absolute top-3 right-3 accent-mare-700"
                     />
-                    <AssistantAvatar :avatar="item" class="mt-4 size-20" />
+                    <AssistantAvatar :avatar="item" class="mt-4 h-28 w-full" />
                     {{ item.name }}
                 </label>
             </div>
@@ -52,7 +52,7 @@ const selected = computed(() => assistantIdentity({ assistant_avatar: avatar.val
                     :error="nameError"
                 />
                 <div class="flex items-center gap-4 rounded-xl bg-[#fcf9f4] p-3">
-                    <div class="h-28 w-20 shrink-0"><AssistantAvatar :avatar="selected" large /></div>
+                    <AssistantAvatar :avatar="selected" class="h-28 w-20 shrink-0" />
                     <div class="min-w-0 text-sm wrap-anywhere">
                         {{ tr('Hi, I’m') }} <strong>{{ name.trim() || selected.name }}.</strong>
                         <p class="text-zinc-600">{{ tr('AI assistant') }}</p>
