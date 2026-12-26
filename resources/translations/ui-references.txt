@@ -142,6 +142,7 @@
     "resources/js/pages/Admin/Settings/Index.vue"
   ],
   "1 selected product": [
+    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/pages/Admin/Catalog/ProductBatch.vue"
   ],
   "1. Create code": [

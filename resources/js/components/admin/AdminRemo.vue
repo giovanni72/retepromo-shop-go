@@ -63,10 +63,15 @@ const status = computed(
                 : tr('Risultati pronti', 'Results ready')
             : 'Remo'),
 );
+const selectionLabel = computed(() =>
+    props.selection.length === 1
+        ? tr('1 prodotto selezionato', '1 selected product')
+        : tr('Selezionati · :n', 'Selected · :n', { n: props.selection.length }),
+);
 const scopeLabel = computed(() => {
     switch (scope.value) {
         case 'selected':
-            return tr('Selezionati · :n', 'Selected · :n', { n: props.selection.length });
+            return selectionLabel.value;
         case 'page':
             return tr('Elenco prodotti', 'Product list');
         case 'product':
@@ -394,7 +399,7 @@ function showResults(url: string) {
                                         {{ tr('Elenco con i filtri attuali', 'Current filtered list') }}
                                     </option>
                                     <option v-if="context.list && selection.length" value="selected">
-                                        {{ selection.length }} {{ tr('prodotti selezionati', 'selected products') }}
+                                        {{ selectionLabel }}
                                     </option>
                                     <option v-if="context.product" value="product">
                                         {{ tr('Prodotto #', 'Product #') }}{{ context.product }}
