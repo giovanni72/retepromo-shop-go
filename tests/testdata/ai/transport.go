@@ -28,6 +28,8 @@ func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	prompt := body.Messages[len(body.Messages)-1].Content
 	text := ""
 	switch {
+	case strings.Contains(prompt, "senza immagine"):
+		text = `{"tool":"search_products","missing_image":true,"q":"","model":"","brand":"","category":"","status":"","type":"","missing_category":false,"missing_print":false,"price":"","price_op":"","stock":"","stock_op":""}`
 	case strings.Contains(prompt, "Verifica collegamento"):
 		text = "PRONTO"
 	case strings.Contains(prompt, "Borraccia Alba"):
@@ -45,7 +47,7 @@ func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	default:
 		return nil, fmt.Errorf("unknown synthetic query")
 	}
-	if strings.HasPrefix(text, "{") {
+	if strings.HasPrefix(text, "{") && !strings.Contains(text, "search_products") {
 		fields := map[string]any{"term": "", "category": "", "brand": "", "quantity": 0, "size": "", "compare": 0, "partial": false, "available": false, "color": ""}
 		if err := json.Unmarshal([]byte(text), &fields); err != nil {
 			return nil, err

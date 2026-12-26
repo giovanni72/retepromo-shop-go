@@ -44,6 +44,7 @@ func AIModels() []string { return slices.Clone(modelIDs) }
 var ErrAI = errors.New("verifica oMLX non riuscita")
 
 type AIInput struct {
+	Admin   *AdminPrompt    `json:"admin,omitempty"`
 	Scope   string          `json:"scope,omitempty"`
 	Policy  InferencePolicy `json:"policy"`
 	Model   string          `json:"model"`
@@ -52,10 +53,14 @@ type AIInput struct {
 }
 
 func (in AIInput) Valid() bool {
+	if in.Admin != nil && (!in.Admin.Valid() || in.Search != nil || in.Product != "") {
+		return false
+	}
 	return in.Policy.Valid() && (in.Scope == "" || ValidScope(in.Scope)) && slices.Contains(modelIDs, in.Model) && len(in.Product) <= 1200 && (in.Search == nil || (in.Product == "" && in.Search.Valid()))
 }
 
 type AIOutput struct {
+	Plan         *ProductPlan   `json:"plan,omitempty"`
 	InputTokens  uint64         `json:"input_tokens,omitempty"`
 	OutputTokens uint64         `json:"output_tokens,omitempty"`
 	Filters      *SearchFilters `json:"filters,omitempty"`
@@ -114,7 +119,7 @@ func (c *AIClient) Version() string { return c.descriptor.Version }
 
 func (c *AIClient) Generate(ctx context.Context, in AIInput) (AIOutput, error) {
 	var out AIOutput
-	if !ValidScope(in.Scope) || !in.Valid() || c.call(ctx, "POST", "/generate", in, &out) != nil || (in.Search == nil && out.Text == "") || (in.Search != nil && (out.Filters == nil || !in.Search.Accepts(*out.Filters))) {
+	if !ValidScope(in.Scope) || !in.Valid() || c.call(ctx, "POST", "/generate", in, &out) != nil || (in.Admin != nil && out.Plan == nil) || (in.Admin == nil && in.Search == nil && out.Text == "") || (in.Search != nil && (out.Filters == nil || !in.Search.Accepts(*out.Filters))) {
 		return AIOutput{}, ErrAI
 	}
 	return out, nil

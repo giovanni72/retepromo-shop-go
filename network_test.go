@@ -500,6 +500,31 @@ func TestShopNetwork(t *testing.T) {
  INSERT INTO catalog_products(name,model,slug,brand_id,tax_class_id,price_cents,stock,status,created_at,updated_at)
  SELECT 'Borsa sportiva','AI-1','borsa-ai',b.id,t.id,900,5,'published',now(),now() FROM catalog_categories c,catalog_brands b,catalog_tax_classes t WHERE c.slug='borse' AND b.slug='alba' LIMIT 1; INSERT INTO catalog_product_categories(product_id,category_id) SELECT p.id,c.id FROM catalog_products p,catalog_categories c WHERE p.slug='borsa-ai' AND c.slug='borse'`)
 		check(err)
+		checkRemo := func(host string) {
+			t.Helper()
+			const messages = "/admin/remo/messages"
+			if strings.Contains(request(host, messages, nil, 200), "senza immagine") {
+				t.Fatal("history crossed domains")
+			}
+			question := map[string]any{"question": "Mostrami i prodotti senza immagine"}
+			var plan shopmodules.ProductPlan
+			check(json.Unmarshal([]byte(request(host, "/admin/remo/interpret", question, 200)), &plan))
+			if plan.Tool != "search_products" || !plan.MissingImage {
+				t.Fatalf("invalid admin plan: %+v", plan)
+			}
+			t.Logf("Piano %s %+v", host, plan)
+			question["plan"] = plan
+			var answer struct{ Filters, Answer string }
+			check(json.Unmarshal([]byte(request(host, messages, question, 200)), &answer))
+			if !strings.Contains(answer.Filters, "missing_image=true") || (host == store.Domain && !strings.Contains(answer.Answer, "AI-1")) {
+				t.Fatal(answer)
+			}
+			request(host, answer.Filters, nil, 200)
+			if !strings.Contains(request(host, messages, nil, 200), "senza immagine") {
+				t.Fatal("history missing")
+			}
+			t.Log("Remo amministrativo", host, answer)
+		}
 		result = request(store.Domain, "/ai-search", map[string]any{"q": "Cerco borse Alba disponibili subito", "locale": "it"}, 200)
 		if !strings.Contains(result, `"category":"borse"`) || !strings.Contains(result, `"brand":"alba"`) {
 			t.Fatal(result)
@@ -530,19 +555,34 @@ func TestShopNetwork(t *testing.T) {
 		}
 
 		request(store.Domain, "/ai-search", map[string]any{"q": strings.Repeat("x", 121), "locale": "it"}, 422)
+		code := created.Code
+		if code == "" {
+			select {
+			case invite := <-invitations:
+				code = strings.TrimPrefix(invite, "http://"+store.Domain+"/admin/setup#invite=")
+			default:
+				t.Fatal("missing invitation")
+			}
+		}
+		setup(store.Domain, code, "owner@uno.test")
+		checkRemo(store.Domain)
 		delete(payload, "modules")
 		payload["revision"] = current.Revision
 		payload["remove"] = []string{shopmodules.Assistant}
 		request("central.test", "/admin/shops/modules", payload, 200)
 		request("central.test", path, nil, 404)
 		request("central.test", "/admin/shops/ai/preview", preview, 404)
+		request(store.Domain, "/admin/remo/messages", nil, 404)
 		request(store.Domain, "/ai-search", query, 404)
 		request(store.Domain, "/assistant/products", nil, 404)
 		// A separate model binding survives tenant revocation. Exercise the
 		// real central kernel and worker behind a simulated operator session.
+		perform("PUT", "central.test", "/admin/remo/settings", map[string]any{"enabled": true, "model": shopmodules.Qwen4}, 200)
+		checkRemo("central.test")
 		centralForm := map[string]any{"domain": shops.CatalogAI, "reference": "", "version": 0, "revision": 0, "model": shopmodules.Qwen4, "password": password}
 		perform("PUT", "central.test", "/admin/shops/ai", centralForm, 200)
 		perform("PUT", "central.test", "/admin/shops/ai", centralForm, 409)
+
 		request("central.test", "/admin/shops/ai?domain=%40catalog", nil, 200)
 		n.CatalogConfigurator = func(ctx context.Context) bool {
 			return services.From(app.Context(ctx)).ConfiguratorReady(app.Context(ctx))
@@ -1356,11 +1396,13 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_25_000166_equal_categories",
 		"2026_12_25_000167_store_menu",
 		"2026_12_26_000168_assistant_avatar",
+		"2026_12_26_000169_admin_remo",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
 DROP TRIGGER record_publication ON jobs;
 DROP FUNCTION record_queue_publication();
+DROP TABLE admin_remo_messages,admin_remo_settings;
 ALTER TABLE store_identity DROP COLUMN assistant_avatar, DROP COLUMN assistant_name;
 DROP TABLE catalog_menu;
 ALTER TABLE catalog_products ADD COLUMN category_id bigint REFERENCES catalog_categories(id);

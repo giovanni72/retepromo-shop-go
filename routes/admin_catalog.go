@@ -30,6 +30,12 @@ import (
 )
 
 func adminCatalog(route *routing.Router) {
+	route.Prefix("/remo").Middleware(adminaccess.RequireAny(adminaccess.ProductsRead), web.MiddlewareFunc(products.RequireRemo)).Group(func(route *routing.Router) {
+		route.Get("/messages", products.Remo{}.Index)
+		route.Post("/interpret", products.Interpretation{}.Store).Middleware(middleware.ThrottlePerMinute(15).WithBucket("remo-interpret")).Limits(web.Limits{Body: 2048})
+		route.Post("/messages", products.Remo{}.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("remo-messages")).Limits(web.Limits{Body: 8192})
+		route.Put("/settings", products.RemoSettings{}.Update).Middleware(web.MiddlewareFunc(adminaccess.RequireOwner)).Limits(web.Limits{Body: 512})
+	})
 	checkoutRead := adminaccess.RequireAny(adminaccess.SettingsRead)
 	checkoutWrite := adminaccess.RequireAny(adminaccess.SettingsWrite)
 	route.Get("/settings/coupons", coupons.Index).Middleware(adminaccess.RequireAny(adminaccess.PromotionsRead))

@@ -9,7 +9,7 @@ import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import Alert from '../../../components/Alert.vue';
 import PageHeader from '../../../components/PageHeader.vue';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, inject, onUnmounted, reactive, ref, watch } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
 import Button from '../../../components/Button.vue';
@@ -56,6 +56,9 @@ type Row = {
 };
 
 type Filters = {
+    selection: string;
+    missing_category: boolean;
+    missing_image: boolean;
     id: number | null;
     q: string;
     model: string;
@@ -108,10 +111,11 @@ const columns: (DataTableColumn<Row> & { sortKey?: string })[] = [
     { key: 'updated_at', label: tr('Modified'), sortKey: 'updated_at' },
 ];
 const allowed = useAdminPermissions();
+const remoAvailable = inject('remoAvailable', ref(false));
 const canWrite = () => allowed('products.bulk');
 const availableColumns = computed(() =>
     columns.filter(({ key }) => {
-        if (key === 'selection') return canWrite();
+        if (key === 'selection') return canWrite() || remoAvailable.value;
         if (key === 'print_code') return !!props.references.printCodes;
         return true;
     }),
@@ -176,6 +180,8 @@ const directions = [
 ];
 const sizes = props.pageSizes.map((value) => ({ value: String(value), label: String(value) }));
 const comparisons = [
+    { value: 'gte', label: '≥' },
+    { value: 'lte', label: '≤' },
     { value: '', label: tr('Equal') },
     { value: 'gt', label: tr('Major') },
     { value: 'lt', label: tr('Minor') },
@@ -187,7 +193,10 @@ const types = [
 ];
 const regionalDate = useRegionalDate();
 
-const selected = ref<number[]>([]);
+const selected = inject('remoSelection', ref<number[]>([]));
+onUnmounted(() => {
+    selected.value = [];
+});
 const batch = useForm({
     products: [] as { id: number; revision: number }[],
     return_to: '',
@@ -259,6 +268,41 @@ const advancedOpen = ref(advancedCount.value > 0);
     </PageHeader>
     <Alert v-if="batch.errors.products" tone="error">{{ batch.errors.products }}</Alert>
     <form :aria-label="tr('Filters catalogue')" class="admin-filters" @submit.prevent="search">
+        <div v-if="filters.selection || filters.missing_category || filters.missing_image" class="flex flex-wrap gap-2">
+            <button
+                v-if="filters.selection"
+                type="button"
+                class="rounded-full bg-mare-50 px-3 py-1 text-sm"
+                @click="
+                    filters.selection = '';
+                    search();
+                "
+            >
+                Selezione · {{ filters.selection.split(',').length }} ×
+            </button>
+            <button
+                v-if="filters.missing_category"
+                type="button"
+                class="rounded-full bg-mare-50 px-3 py-1 text-sm"
+                @click="
+                    filters.missing_category = false;
+                    search();
+                "
+            >
+                Senza categoria ×
+            </button>
+            <button
+                v-if="filters.missing_image"
+                type="button"
+                class="rounded-full bg-mare-50 px-3 py-1 text-sm"
+                @click="
+                    filters.missing_image = false;
+                    search();
+                "
+            >
+                Senza immagine ×
+            </button>
+        </div>
         <div class="grid grid-cols-2 gap-3 @min-[54rem]:grid-cols-[3fr_6rem_1.2fr_1.5fr_2.7fr] [&>*]:min-w-0">
             <div class="col-span-2 @min-[54rem]:col-span-1">
                 <ModelInput

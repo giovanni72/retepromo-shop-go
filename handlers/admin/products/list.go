@@ -30,22 +30,26 @@ const productPageSizeCookie = "retepromo_admin_product_page_size"
 var productPageSizes = []int{10, 20, 25, 50, 100, catalog.ProductBatchLimit}
 
 type filters struct {
-	ID          int64  `json:"id"`
-	Search      string `json:"q"`
-	Model       string `json:"model"`
-	Status      string `json:"status"`
-	Type        string `json:"type"`
-	CategoryID  int64  `json:"category_id"`
-	BrandID     int64  `json:"brand_id"`
-	PrintCodeID int64  `json:"print_code_id"`
-	Price       string `json:"price"`
-	PriceOp     string `json:"price_op"`
-	Stock       string `json:"stock"`
-	StockOp     string `json:"stock_op"`
-	Modified    string `json:"modified_date"`
-	Sort        string `json:"sort"`
-	Direction   string `json:"direction"`
-	PerPage     int    `json:"per_page"`
+	Selection       string `json:"selection"`
+	MissingCategory bool   `json:"missing_category"`
+	MissingImage    bool   `json:"missing_image"`
+	selected        []int64
+	ID              int64  `json:"id"`
+	Search          string `json:"q"`
+	Model           string `json:"model"`
+	Status          string `json:"status"`
+	Type            string `json:"type"`
+	CategoryID      int64  `json:"category_id"`
+	BrandID         int64  `json:"brand_id"`
+	PrintCodeID     int64  `json:"print_code_id"`
+	Price           string `json:"price"`
+	PriceOp         string `json:"price_op"`
+	Stock           string `json:"stock"`
+	StockOp         string `json:"stock_op"`
+	Modified        string `json:"modified_date"`
+	Sort            string `json:"sort"`
+	Direction       string `json:"direction"`
+	PerPage         int    `json:"per_page"`
 
 	includePrintCode bool
 	priceCents       int64
@@ -92,7 +96,7 @@ var sortColumns = map[string]string{
 	"variants": "variant_count", "updated_at": "updated_at", "image": "(p.media_id IS NOT NULL OR NULLIF(p.image_key, '') IS NOT NULL)",
 }
 
-var comparisons = map[string]string{"": "=", "eq": "=", "gt": ">", "lt": "<"}
+var comparisons = map[string]string{"": "=", "eq": "=", "gt": ">", "lt": "<", "gte": ">=", "lte": "<="}
 
 func Index(r *web.Request) *web.Response {
 	f, err := r.Query[filters]()
@@ -152,6 +156,20 @@ func Index(r *web.Request) *web.Response {
 }
 
 func (f *filters) parseComparisons() bool {
+	if f.Selection != "" {
+		ids := strings.Split(f.Selection, ",")
+		if len(ids) > catalog.ProductBatchLimit {
+			return false
+		}
+		f.selected = nil
+		for _, raw := range ids {
+			id, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil || id <= 0 {
+				return false
+			}
+			f.selected = append(f.selected, id)
+		}
+	}
 	if comparisons[f.PriceOp] == "" || comparisons[f.StockOp] == "" ||
 		strings.ContainsRune(f.Search, 0) || strings.ContainsRune(f.Model, 0) {
 		return false
@@ -242,7 +260,7 @@ func descriptionText(body string) string {
 }
 
 func (f filters) filtered() bool {
-	return f.ID > 0 || f.Search != "" || f.Model != "" || f.CategoryID > 0 || f.BrandID > 0 || f.PrintCodeID != 0 ||
+	return f.MissingCategory || f.MissingImage || f.Selection != "" || f.ID > 0 || f.Search != "" || f.Model != "" || f.CategoryID > 0 || f.BrandID > 0 || f.PrintCodeID != 0 ||
 		f.Status != "" || f.Type != "" || f.Price != "" || f.Stock != "" || f.Modified != ""
 }
 
@@ -264,6 +282,15 @@ func productScope(f filters, zone string) *db.Query {
 		WhereContainsIf(model != "", "p.model", model).
 		WhereEqIf(f.BrandID > 0, "p.brand_id", f.BrandID).
 		WhereEqIf(f.Status != "", "p.status", f.Status)
+	if len(f.selected) > 0 {
+		query = query.WhereIn("p.id", f.selected)
+	}
+	if f.MissingCategory {
+		query = query.WhereNotIn("p.id", catalog.ProductCategories.Select("product_id"))
+	}
+	if f.MissingImage {
+		query = query.WhereRaw("p.media_id IS NULL AND coalesce(p.image_key,'')=''")
+	}
 	if f.PrintCodeID != 0 {
 		assignments := db.Table("product_print_codes").Select("product_id")
 		if f.PrintCodeID == -1 {

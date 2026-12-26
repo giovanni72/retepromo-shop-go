@@ -546,6 +546,10 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 		// Domain selection and both Laravel surfaces must use the same authority.
 		r.Header.Del("X-Forwarded-Host")
 		host := strings.ToLower(r.Host)
+		if backofficePath(r) && ((n.surfaces != nil && host == "admin."+n.surfaces.base) || (n.surfaces == nil && strings.EqualFold(host, n.central.Host))) {
+			n.backoffice(w, r, n.centralTraffic, central, n.CatalogAISettings)
+			return
+		}
 		if n.surfaces != nil && n.surfaces.dispatch(w, r, central, n.centralTraffic) {
 			return
 		}
@@ -587,6 +591,14 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 				http.NotFound(w, r)
 				return
 			}
+		}
+		if backofficePath(r) {
+			if !n.searchEnabled(store) || store.hold != "" || store.Removal != "" {
+				http.NotFound(w, r)
+				return
+			}
+			n.backoffice(w, r, site.traffic, site, func(ctx context.Context) (AISettings, error) { return n.searchSettings(ctx, store) })
+			return
 		}
 		if r.URL.Path == "/ai-search" {
 			if !n.searchEnabled(store) || store.hold != "" || store.Removal != "" {

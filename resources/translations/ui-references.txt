@@ -1582,6 +1582,7 @@
     "resources/js/pages/Admin/Operations.vue"
   ],
   "Central catalogue": [
+    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/admin/CentralImportProgress.vue",
     "resources/js/components/admin/ShopAI.vue",
     "resources/js/components/catalog/CatalogOperatorBar.vue",
@@ -1979,6 +1980,7 @@
     "modules/product-configurator/pilot.ts",
     "modules/product-configurator/ui/Customizations.vue",
     "modules/product-configurator/ui/PrintDirectory.vue",
+    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/admin/PaymentConnections.vue",
     "resources/js/components/admin/RemoteShop.vue",
     "resources/js/components/admin/RichEditor.vue",
@@ -9041,6 +9043,7 @@
     "resources/js/pages/Admin/Catalog/Central.vue"
   ],
   "Send": [
+    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/catalog/CommercialAssistant.vue"
   ],
   "Send a new link": [
@@ -9173,6 +9176,7 @@
     "resources/js/pages/Admin/Setup.vue"
   ],
   "Settings": [
+    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/admin/NetworkNodes.vue",
     "resources/js/components/admin/PlanTree.vue",
     "resources/js/layouts/AdminLayout.vue",
@@ -11587,6 +11591,7 @@
     "resources/js/components/admin/ShopAI.vue"
   ],
   "Working…": [
+    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/admin/NetworkBackup.vue",
     "resources/js/components/admin/NodeArchives.vue",
     "resources/js/components/admin/ShopManagement.vue",
@@ -12325,6 +12330,7 @@
     "handlers/admin/shops/shops.go",
     "handlers/shop/products/products.go",
     "resources/js/components/LanguageRegistry.vue",
+    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/admin/LocalShopDetail.vue",
     "resources/js/components/admin/RemoteShopDetail.vue",
     "resources/js/components/admin/ShopContract.vue",
@@ -12877,6 +12883,7 @@
     "handlers/shop/products/seo.go",
     "modules/product-configurator/pilot.ts",
     "resources/js/components/ModuleMount.vue",
+    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/admin/FirstStepGuide.vue",
     "resources/js/components/admin/ShopAI.vue",
     "resources/js/components/catalog/CatalogOperatorBar.vue",

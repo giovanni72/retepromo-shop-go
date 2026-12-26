@@ -12,7 +12,7 @@ import { useInterfaceLanguage } from '../composables/interfaceLanguage';
 import messagesIT from '../../translations/ui/adminPanel.json';
 
 import { Link, usePage } from '@inertiajs/vue3';
-import { defineAsyncComponent, computed, nextTick, onMounted, useTemplateRef, watch, watchEffect } from 'vue';
+import { provide, defineAsyncComponent, computed, nextTick, onMounted, useTemplateRef, watch, watchEffect } from 'vue';
 
 import AppLogo from '../components/AppLogo.vue';
 import AuthForm from '../components/AuthForm.vue';
@@ -35,6 +35,12 @@ type AdminNavGroup = Omit<NavGroup, 'children'> & { needsKoala?: boolean; childr
 const props = defineProps<{ title?: string }>();
 
 const can = useAdminPermissions();
+const AdminRemo = defineAsyncComponent(() => import('../components/admin/AdminRemo.vue'));
+const remoAvailable = ref(false);
+provide('remoAvailable', remoAvailable);
+const remoSelection = ref<number[]>([]);
+provide('remoSelection', remoSelection);
+
 const page = usePage();
 const { locale } = useAdminLanguage();
 
@@ -532,6 +538,11 @@ watch(
                         {{ title }}
                     </h1>
                 </div>
+                <AdminRemo
+                    v-if="can('products.read') && !page.props.supportShop"
+                    :selection="remoSelection"
+                    @available="remoAvailable = $event"
+                />
                 <a
                     v-if="page.props.centralSite && can('products.read')"
                     href="/admin/open-catalog"
