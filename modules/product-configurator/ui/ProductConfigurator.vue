@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
 import { translator } from '@/composables/translator';
+import quoteMessages from '../../../resources/translations/ui/quote.json';
 import messages from '../../../resources/translations/ui/configurator.json';
 import { useConfiguratorSteps } from './useConfiguratorSteps';
 import { useImagePreview } from '@/components/useImagePreview';
@@ -54,7 +55,7 @@ const uid = useId();
 const page = usePage();
 const t = translator(
     () => props.locale,
-    messages,
+    { ...messages, ...quoteMessages },
     () => page.props.phrases?.configurator,
     () => page.props.languageFallback,
 ).text;

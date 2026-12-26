@@ -16,9 +16,13 @@ import {
     quoteTotals,
     type PrintChoice,
 } from '../types/remo';
-import { transferPrint, type QuoteTransfer, type TransferPrint } from '../types/quoteTransfer';
+import {
+    transferPrint,
+    type QuotePrices as Quote,
+    type QuoteTransfer,
+    type TransferPrint,
+} from '../types/quoteTransfer';
 import { useRemoDock, type AssistantProduct } from './remoDock';
-import type { QuotePrices as Quote } from '../../../modules/product-configurator/ui/productQuote';
 import { usePage } from '@inertiajs/vue3';
 import { jsonRequest } from '../types/requests';
 import type { CatalogCard, Swatch } from '../types/catalog';

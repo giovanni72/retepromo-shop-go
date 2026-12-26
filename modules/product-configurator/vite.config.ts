@@ -8,7 +8,7 @@ import * as inertia from '@inertiajs/vue3';
 
 // Only bundle the dictionaries used by the configurator and its shared shop controls.
 const moduleKeys = new Set<string>();
-for (const filename of ['common', 'ui/shop', 'ui/configurator', 'locales/pairs']) {
+for (const filename of ['common', 'ui/shop', 'ui/configurator', 'ui/quote', 'locales/pairs']) {
     const source = new URL('../../resources/translations/' + filename + '.json', import.meta.url);
     const entries = JSON.parse(readFileSync(source, 'utf8'));
     for (const [key, entry] of Object.entries(entries)) {

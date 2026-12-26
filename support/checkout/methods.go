@@ -29,6 +29,7 @@ const (
 	BankTransfer   = "bank_transfer"
 	CashOnDelivery = "cash_on_delivery"
 	OnlineCheckout = "online_checkout"
+	FreeOrder      = "free"
 	Fixed          = "fixed"
 	Percent        = "percent"
 )

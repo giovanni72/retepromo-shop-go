@@ -2033,6 +2033,8 @@
   "Collected": [
     "resources/js/components/orders/OrderList.vue",
     "resources/js/components/orders/customerStatus.ts",
+    "resources/js/components/orders/statusOptions.ts",
+    "resources/js/pages/Admin/Orders/Show.vue",
     "resources/js/pages/Shop/Orders/Show.vue",
     "support/checkout/customer_history.go"
   ],
@@ -6312,6 +6314,13 @@
   "Notes archived": [
     "resources/js/pages/Admin/Components.vue"
   ],
+  "Nothing to pay": [
+    "resources/js/components/orders/customerStatus.ts",
+    "resources/js/pages/Admin/Orders/Index.vue",
+    "resources/js/pages/Shop/Cart/Checkout.vue",
+    "resources/js/types/orders.ts",
+    "support/checkout/quote.go"
+  ],
   "Notice": [
     "resources/js/components/PopupMessage.vue",
     "resources/js/components/StorePopups.vue",
@@ -6592,10 +6601,16 @@
     "mails/order_notice.go",
     "mails/order_outcome.go"
   ],
+  "Order %s collected": [
+    "mails/order_notice.go"
+  ],
   "Order %s confirmed and paid": [
     "mails/order_receipt.go"
   ],
   "Order %s delivered": [
+    "mails/order_notice.go"
+  ],
+  "Order %s ready for collection": [
     "mails/order_notice.go"
   ],
   "Order %s shipped": [
@@ -11608,10 +11623,16 @@
   "Your order %s was updated.": [
     "mails/order_receipt.go"
   ],
+  "Your order has been collected.": [
+    "mails/order_notice.go"
+  ],
   "Your order has been delivered.": [
     "mails/order_notice.go"
   ],
   "Your order has shipped.": [
+    "mails/order_notice.go"
+  ],
+  "Your order is ready for collection.": [
     "mails/order_notice.go"
   ],
   "Your orders and details, all in one place.": [
@@ -11728,7 +11749,6 @@
     "support/catalog/categories.go",
     "support/catalog/category_template.go",
     "support/catalog/product_fields.go",
-    "support/catalog/promotions.go",
     "support/catalog/public.go",
     "support/catalog/variants.go",
     "support/catalogimport/central.go",

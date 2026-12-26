@@ -77,14 +77,14 @@ func (operation OrderOperation) Fulfillment() bool {
 	}
 }
 
-func Operate(ctx context.Context, id int64, administrator *models.User, operation OrderOperation) error {
-	action, tracking, reason := operation.Action, operation.TrackingDetails, operation.Reason
-	fulfillment := operation.Fulfillment()
+func Operate(ctx context.Context, id int64, administrator *models.User, input OrderOperation) error {
+	action := input.Action
+	fulfillment := input.Fulfillment()
 	if !fulfillment && action != CancelOrder {
 		return catalog.Invalid("action", lang.Get(ctx, "Select a valid operation."))
 	}
 	if !fulfillment {
-		operation.RequestKey = ""
+		input.RequestKey = ""
 	}
 	return retryOrderWrite(ctx, func(ctx context.Context) error {
 		required := adminaccess.OrdersWrite
@@ -99,6 +99,12 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 		if err != nil {
 			return err
 		}
+		operation := input
+		pickup := order.Snapshot.V.Shipping.Kind == Pickup
+		if pickup && action == RecordShipment {
+			operation.TrackingDetails = TrackingDetails{Revision: operation.Revision}
+		}
+		tracking, reason := operation.TrackingDetails, operation.Reason
 		if fulfillment {
 			previous, err := Events.WhereEq("order_id", id).WhereEq("request_key", operation.RequestKey).First[Event](ctx)
 			if err == nil {
@@ -109,6 +115,12 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 			}
 			if !errors.Is(err, sql.ErrNoRows) {
 				return err
+			}
+			if action == UpdateTracking && pickup {
+				return catalog.Invalid("action", lang.Get(ctx, "Select a valid operation."))
+			}
+			if !pickup && (action == RecordShipment || action == UpdateTracking) && strings.TrimSpace(tracking.Carrier) == "" {
+				return catalog.Invalid("tracking_carrier", lang.Get(ctx, "Fill in this field."))
 			}
 			if tracking.Revision == nil || *tracking.Revision != order.TrackingRevision {
 				return catalog.Invalid("tracking_revision", lang.Get(ctx, "Tracking details changed. Reload the page and try again."))
@@ -172,7 +184,7 @@ func Operate(ctx context.Context, id int64, administrator *models.User, operatio
 			if err != nil {
 				return err
 			}
-			if settings.OrderRules.V.TrackingRequired && strings.TrimSpace(tracking.Code) == "" {
+			if !pickup && settings.OrderRules.V.TrackingRequired && strings.TrimSpace(tracking.Code) == "" {
 				return catalog.Invalid("tracking", lang.Get(ctx, "Enter the tracking number."))
 			}
 			nextRole = StatusShipped

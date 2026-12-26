@@ -16,6 +16,7 @@ export type StatusOrder = Pick<
     | 'status_revision'
 > & {
     payment_kind: string;
+    pickup_order: boolean;
     mockup_state?: Mockup['state'];
     refund_hold?: boolean;
     can_refund?: boolean;
@@ -32,6 +33,12 @@ export type OrderRules = Record<
     | 'tracking_required',
     boolean
 >;
+
+export function statusName(status: Pick<OrderStatus, 'role' | 'name_it'>, pickup: boolean) {
+    if (pickup && status.role === 'shipped') return t('Pronto per il ritiro', 'Ready for collection');
+    if (pickup && status.role === 'delivered') return t('Ritirato', 'Collected');
+    return status.name_it;
+}
 
 export function statusOptions(
     order: StatusOrder,
@@ -73,7 +80,9 @@ export function statusOptions(
         if (s.role === 'delivered')
             return order.fulfillment_status === 'shipped'
                 ? ''
-                : t('Prima registra la spedizione', 'Record the shipment first');
+                : order.pickup_order
+                  ? t('Prima indica che è pronto per il ritiro', 'Mark as ready for collection first')
+                  : t('Prima registra la spedizione', 'Record the shipment first');
         if (!early) return t('Già spedito', 'Already shipped');
         if (s.role === 'awaiting' && !pending) return t('Incasso registrato', 'Payment recorded');
         if (s.role === 'shipped') {

@@ -21,6 +21,7 @@ import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import ModelInput from '../../../components/catalog/ModelInput.vue';
 import CustomerFields from '../../../components/customer/CustomerFields.vue';
 import StatusLabel from '../../../components/orders/StatusLabel.vue';
+import { statusName } from '../../../components/orders/statusOptions';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
 import { useRegionalDate } from '../../../composables/regionalDate';
 import { type Page } from '../../../types/catalog';
@@ -57,7 +58,9 @@ const props = defineProps<{
     billingValues?: Record<string, string>;
     billingFields?: CustomerFieldSettings;
     orders?: Page<
-        Pick<Order, 'id' | 'reference' | 'status' | 'currency' | 'gross_cents' | 'created_at' | 'display_status'>
+        Pick<Order, 'id' | 'reference' | 'status' | 'currency' | 'gross_cents' | 'created_at' | 'display_status'> & {
+            pickup_order: boolean;
+        }
     >;
     initialTab?: string;
 }>();
@@ -346,8 +349,9 @@ function deleteBilling() {
                         <div class="flex flex-wrap items-center gap-2">
                             <StatusLabel
                                 :name="
-                                    order.display_status?.name_it ??
-                                    tr(orderStatus[order.status], englishOrderStatus[order.status])
+                                    order.display_status
+                                        ? statusName(order.display_status, order.pickup_order)
+                                        : tr(orderStatus[order.status], englishOrderStatus[order.status])
                                 "
                                 :color="order.display_status?.color"
                             />

@@ -230,7 +230,7 @@ func StoreEvent(r *web.Request) *web.Response {
 	}
 	if input.Action == checkout.RecordShipment || input.Action == checkout.UpdateTracking {
 		catalog.CheckText(r, &invalid, "tracking", input.Code, 120, false, false)
-		catalog.CheckText(r, &invalid, "tracking_carrier", input.Carrier, 100, true, false)
+		catalog.CheckText(r, &invalid, "tracking_carrier", input.Carrier, 100, false, false)
 		catalog.CheckText(r, &invalid, "tracking_url", input.URL, 2048, false, false)
 		if input.URL != "" {
 			link, err := url.Parse(input.URL)

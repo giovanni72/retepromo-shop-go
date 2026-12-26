@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { statusOptions } from '../resources/js/components/orders/statusOptions.ts';
+import { statusName, statusOptions } from '../resources/js/components/orders/statusOptions.ts';
 
 const statuses = ['awaiting', 'preparing', 'custom', 'shipped', 'delivered', 'completed', 'cancelled', 'refunded'].map(
     (role, id) => ({ role, id, name_it: role, name_en: role, production: role === 'custom' }),
@@ -32,6 +32,13 @@ test('An open COD order shows all eight states and explains disabled actions', (
     });
     assert.ok(reasons({}, () => false).preparing);
     assert.equal(reasons({ fulfillment_status: 'preparing' }).shipped, '');
+});
+test('Pickup keeps the fulfillment sequence with collection labels', () => {
+    assert.equal(statusName(statuses[3], true), 'Pronto per il ritiro');
+    assert.equal(statusName(statuses[4], true), 'Ritirato');
+    assert.equal(statusName(statuses[3], false), 'shipped');
+    assert.equal(reasons({ pickup_order: true }).delivered, 'Prima indica che è pronto per il ritiro');
+    assert.equal(reasons({ pickup_order: true, fulfillment_status: 'shipped' }).delivered, '');
 });
 test('Production and shipment respect mockup checks and payment holds', () => {
     const waiting = { fulfillment_status: 'preparing', mockup_state: 'revision' };

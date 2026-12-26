@@ -201,6 +201,18 @@ func priceMethods(ctx context.Context, quote *Quote, settings fiscal.Settings, p
 		if option == nil || math.MaxInt64-paymentBase < option.Fee.Gross {
 			continue
 		}
+		if !pricing.offlineOnly && paymentBase == 0 && option.Fee.Gross == 0 {
+			if currencies, ok := gateway.(paymentgateways.CurrencySupport); ok && !currencies.SupportsCurrency(quote.Currency) {
+				continue
+			}
+			// An offline method can still be revised. An online one must not start a zero-value payment.
+			if gateway != nil {
+				option = &Option{ID: method.ID, Kind: FreeOrder, Name: texts.Get(ctx, "Nothing to pay"), NameEN: "Nothing to pay", baseName: "Nothing to pay"}
+			}
+			quote.Payment = []Option{*option}
+			payment = &quote.Payment[0]
+			break
+		}
 		if gateway != nil {
 			if !gateway.Allows(quote.Currency, paymentBase+option.Fee.Gross) {
 				continue

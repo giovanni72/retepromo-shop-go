@@ -103,6 +103,7 @@ type recentOrder struct {
 	CustomerName  string                        `json:"customer_name"`
 	Status        string                        `json:"status"`
 	DisplayStatus db.JSON[checkout.OrderStatus] `json:"display_status"`
+	PickupOrder   bool                          `json:"pickup_order"`
 	Currency      string                        `json:"currency"`
 	GrossCents    int64                         `json:"gross_cents,string"`
 	CreatedAt     time.Time                     `json:"created_at"`

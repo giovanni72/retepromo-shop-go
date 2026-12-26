@@ -41,14 +41,22 @@ func ActivePromotions(ctx context.Context, ids []int64) (map[int64]Promotion, er
 		result[p.ID] = p
 	}
 	if len(targeted) > 0 {
-		type special struct{ ID, ProductID, SpecialCents, PriceCents int64 }
-		prices, err := db.Table("catalog_variants").WhereIn("product_id", targeted).WhereEq("active", true).WhereNotNull("special_cents").WhereRaw("special_cents < price_cents").Select("id", "product_id", "special_cents", "price_cents").Get[special](ctx)
+		type special struct {
+			ID, ProductID, SpecialCents, PriceCents int64
+			Available                               bool
+		}
+		prices, err := db.Table("catalog_variants AS v").Join("catalog_products", "v.product_id", "=", "catalog_products.id").
+			WhereIn("v.product_id", targeted).WhereEq("v.active", true).WhereNotNull("v.special_cents").WhereRaw("v.special_cents < v.price_cents").
+			Select("v.id", "v.product_id", "v.special_cents", "v.price_cents").SelectRaw(VariantAvailable + " AS available").Get[special](ctx)
 		if err != nil {
 			return nil, err
 		}
 		for _, v := range prices {
 			p := result[v.ProductID]
 			p.Specials[v.ID] = v.SpecialCents
+			if !v.Available {
+				continue
+			}
 			p.MaxBadge = max(p.MaxBadge, p.Badge(v.PriceCents, v.SpecialCents))
 			if p.Cheapest == 0 || v.SpecialCents < p.Cheapest {
 				p.Cheapest = v.SpecialCents

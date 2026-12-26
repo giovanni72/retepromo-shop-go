@@ -959,8 +959,14 @@ function errors(scope: 'contact' | 'shipping' | 'billing') {
         </OrderParties>
         <Card :title="tr('Payment')" icon="card">
             <p class="text-sm font-semibold text-zinc-900">{{ review.snapshot.payment.name }}</p>
-            <BankCoordinates v-if="review.snapshot.payment.bank" :bank="review.snapshot.payment.bank" />
-            <p v-if="review.snapshot.payment.instructions" class="text-sm whitespace-pre-line">
+            <BankCoordinates
+                v-if="review.snapshot.totals.gross !== '0' && review.snapshot.payment.bank"
+                :bank="review.snapshot.payment.bank"
+            />
+            <p
+                v-if="review.snapshot.totals.gross !== '0' && review.snapshot.payment.instructions"
+                class="text-sm whitespace-pre-line"
+            >
                 {{ review.snapshot.payment.instructions }}
             </p>
         </Card>

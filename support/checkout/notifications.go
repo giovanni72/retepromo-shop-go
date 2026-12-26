@@ -143,14 +143,35 @@ func (settings NotificationSettings) queues(kind string) bool {
 var fulfillmentNoticeKinds = []string{mails.Shipment, mails.Tracking, mails.Delivery}
 
 func queueFulfillmentNotice(ctx context.Context, order Order, kind string) error {
-	if err := supersedeNotices(ctx, Receipts.WhereEq("order_id", order.ID).WhereIn("kind", fulfillmentNoticeKinds)); err != nil {
+	settings, err := LoadNotificationSettings(ctx)
+	if err != nil {
 		return err
 	}
-	return queueOrderNotices(ctx, order, kind)
+	prior := Receipts.WhereEq("order_id", order.ID).WhereIn("kind", fulfillmentNoticeKinds)
+	if kind == mails.Tracking && !settings.Tracking {
+		// Refresh only a pending notice. A correction must not repeat a sent one.
+		kind = mails.Shipment
+		if order.FulfillmentStatus == StatusDelivered {
+			kind = mails.Delivery
+		}
+		changed, err := discardPending(ctx, prior.WhereEq("kind", kind))
+		if err != nil || changed == 0 {
+			return err
+		}
+		return settings.queueNotices(ctx, order, kind)
+	}
+	if err := supersedeNotices(ctx, prior); err != nil {
+		return err
+	}
+	return settings.queueNotices(ctx, order, kind)
+}
+
+func discardPending(ctx context.Context, query *db.Query) (int64, error) {
+	return query.WhereNull("sent_at").WhereNull("discarded_at").Update(ctx, db.Values{"discarded_at": date.Now(ctx)})
 }
 
 func supersedeNotices(ctx context.Context, query *db.Query) error {
-	_, err := query.WhereNull("sent_at").WhereNull("discarded_at").Update(ctx, db.Values{"discarded_at": date.Now(ctx)})
+	_, err := discardPending(ctx, query)
 	return err
 }
 
@@ -159,6 +180,10 @@ func queueOrderNotices(ctx context.Context, order Order, kinds ...string) error 
 	if err != nil {
 		return err
 	}
+	return settings.queueNotices(ctx, order, kinds...)
+}
+
+func (settings NotificationSettings) queueNotices(ctx context.Context, order Order, kinds ...string) error {
 	for _, kind := range kinds {
 		if !settings.queues(kind) {
 			continue
@@ -176,8 +201,11 @@ func queueOrderNotices(ctx context.Context, order Order, kinds ...string) error 
 			continue
 		}
 		var sequence int64
-		if kind == mails.Tracking {
+		switch kind {
+		case mails.Tracking, mails.Shipment, mails.Delivery:
 			sequence = order.TrackingRevision
+		case ReceiptKind:
+			sequence = order.ReceiptSequence()
 		}
 		snapshot := order.Snapshot.V
 		payload, err := buildNotification(ctx, order, kind, snapshot.CustomerLocale(settings.Locale), mail.Addr(snapshot.Email, snapshot.Name))
@@ -225,7 +253,7 @@ func buildNotification(ctx context.Context, order Order, kind, locale string, re
 				message.Greeting = "Hi " + snapshot.Name + ","
 			}
 		}
-		if !message.Paid {
+		if !message.Paid && snapshot.Totals.Gross > 0 {
 			_, message.PaymentInstructions = snapshot.Payment.localized(locale)
 			if bank := snapshot.Payment.Bank; bank != nil {
 				message.BankBeneficiary, message.BankIBAN, message.BankBIC = bank.Beneficiary, bank.IBAN, bank.BIC
@@ -246,11 +274,14 @@ func buildNotification(ctx context.Context, order Order, kind, locale string, re
 
 func (payload *notificationPayload) addOrderSummary(order Order) {
 	snapshot := order.Snapshot.V
+	if payload.Notice != nil {
+		payload.Notice.Pickup = snapshot.Shipping.Kind == Pickup
+	}
 	if notice := payload.Notice; notice != nil && notice.Summary == nil {
 		summary := orderMailSummary(snapshot, payload.Locale)
 		notice.Summary = &summary
 		notice.Delivered = order.FulfillmentStatus == StatusDelivered
-		if notice.Kind == mails.StaffOrder {
+		if notice.Kind == mails.StaffOrder && snapshot.Totals.Gross > 0 {
 			_, notice.PaymentInstructions = snapshot.Payment.localized(payload.Locale)
 		}
 	}

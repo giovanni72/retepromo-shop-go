@@ -94,11 +94,20 @@ func RecordManualPayment(ctx context.Context, id int64, administrator *models.Us
 		if err := settlePayment(ctx, order, &administrator.ID); err != nil {
 			return err
 		}
-		if err := supersedeNotices(ctx, Receipts.WhereEq("order_id", id).WhereEq("kind", ReceiptKind)); err != nil {
+		settings, err := LoadNotificationSettings(ctx)
+		if err != nil {
+			return err
+		}
+		pending, err := discardPending(ctx, Receipts.WhereEq("order_id", id).WhereEq("kind", ReceiptKind).WhereEq("revision", order.CommercialRevision))
+		if err != nil {
 			return err
 		}
 		order.PaymentStatus = "paid"
-		if err := queueOrderNotices(ctx, order, mails.Payment); err != nil {
+		kind := mails.Payment
+		if pending > 0 && !settings.Payment {
+			kind = ReceiptKind
+		}
+		if err := settings.queueNotices(ctx, order, kind); err != nil {
 			return err
 		}
 		confirm(manualPayments.WhereEq("order_id", id).WhereEq("administrator_id", actor.ID).WhereEq("reference", reference).WhereEq("amount_cents", order.GrossCents))

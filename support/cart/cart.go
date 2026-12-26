@@ -241,8 +241,8 @@ type VariantValue struct {
 
 type Line struct {
 	BaseName            string `json:"-"`
-	excludeCoupon       bool
-	ConfigurationLocked bool `json:"configuration_locked,omitempty"`
+	CouponExcluded      *bool  `json:"coupon_excluded,omitempty"`
+	ConfigurationLocked bool   `json:"configuration_locked,omitempty"`
 	groupName           string
 	Personalized        bool           `json:"personalized,omitempty"`
 	ProductCode         string         `json:"product_code,omitempty"`
@@ -357,19 +357,21 @@ func (c Cart) quote(ctx context.Context, country string, plan *PrintPlan) (Quote
 type LinePrice struct {
 	UnitCents, OriginalUnitCents, BasisPoints int64
 	GroupName                                 string
+	ExcludeCoupon                             bool
 }
 
 type QuoteTerms struct {
-	PrintPlan          PrintPlan
-	lockConfigurations bool
-	MissingArtwork     map[string]bool
-	PreviousPrintRuns  map[string][]Line
-	CustomerID         *int64
-	CouponID           *int64
-	CouponCode         *string
-	RetainedCoupon     *coupons.Coupon
-	Prices             map[ConfiguredKey]LinePrice
-	StockCredits       map[ItemKey]int
+	PrintPlan           PrintPlan
+	lockConfigurations  bool
+	MissingArtwork      map[string]bool
+	PreviousPrintRuns   map[string][]Line
+	CustomerID          *int64
+	CouponID            *int64
+	CouponCode          *string
+	RetainedCoupon      *coupons.Coupon
+	PreviousCouponLines map[ConfiguredKey]Line
+	Prices              map[ConfiguredKey]LinePrice
+	StockCredits        map[ItemKey]int
 }
 
 func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTerms) (Quote, error) {
@@ -479,14 +481,16 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 			if !ok || unit < ordinary {
 				base = promo.Price(base, item.VariantID)
 				if !promo.PromotionStack {
-					line.excludeCoupon = true
+					price.ExcludeCoupon = true
 					if tier.BasisPoints > 0 {
 						tier.BasisPoints = 0
 					}
 				}
 			}
-			price = LinePrice{unit, base, tier.BasisPoints, group.NameIT}
+			price.UnitCents, price.OriginalUnitCents = unit, base
+			price.BasisPoints, price.GroupName = tier.BasisPoints, group.NameIT
 		}
+		line.CouponExcluded = new(price.ExcludeCoupon)
 		amount, valid := tariff.CheckedLine(price.UnitCents, item.Quantity)
 		if !unitValid || !valid {
 			if line.Issue == "" {
@@ -511,7 +515,7 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 	}
 	quote.validateGroups(ctx, rates)
 	if terms.RetainedCoupon != nil {
-		applyCoupon(ctx, &quote, *terms.RetainedCoupon, rates, true)
+		applyCoupon(ctx, &quote, *terms.RetainedCoupon, rates, terms.PreviousCouponLines)
 	} else if terms.CouponID != nil || terms.CouponCode != nil {
 		quote.CouponCode = terms.CouponCode
 		var coupon coupons.Coupon
@@ -529,7 +533,7 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		} else if err != nil {
 			return quote, err
 		} else {
-			applyCoupon(ctx, &quote, coupon, rates, false)
+			applyCoupon(ctx, &quote, coupon, rates, nil)
 		}
 	}
 	quote.Totals = Totals{}

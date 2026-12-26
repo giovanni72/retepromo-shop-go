@@ -30,7 +30,7 @@ import Icon from '../../../components/Icon.vue';
 import OrderItems from '../../../components/orders/OrderItems.vue';
 import OrderParties from '../../../components/orders/OrderParties.vue';
 import OrderStatusDialog from '@/components/orders/OrderStatusDialog.vue';
-import { statusOptions, type OrderRules } from '@/components/orders/statusOptions';
+import { statusName, statusOptions, type OrderRules } from '@/components/orders/statusOptions';
 import { mockupLabels } from '@/types/mockups';
 import BankCoordinates from '../../../components/orders/BankCoordinates.vue';
 import OrderTotals from '../../../components/orders/OrderTotals.vue';
@@ -168,11 +168,14 @@ onMounted(() => {
 
 const { oldInput, errors, blocked, scopeFor } = useOrderForms(props);
 const restoredAction = props.orderForms?.operation ?? '';
+const pickup = computed(() => props.order.snapshot.shipping.kind === 'pickup');
 const labels = {
     preparation: tr('Preparazione avviata', 'Processing started'),
     payment: tr('Pagamento registrato', 'Payment registered'),
-    shipment: tr('Spedizione registrata', 'Shipment recorded'),
-    delivery: tr('Consegna registrata', 'Delivery recorded'),
+    shipment: pickup.value
+        ? tr('Pronto per il ritiro', 'Ready for collection')
+        : tr('Spedizione registrata', 'Shipment recorded'),
+    delivery: pickup.value ? tr('Ritirato', 'Collected') : tr('Consegna registrata', 'Delivery recorded'),
     cancel: tr('Ordine annullato', 'Order cancelled'),
     refund: tr('Rimborso confermato', 'Refund confirmed'),
     tracking: tr('Tracciamento aggiornato', 'Tracking updated'),
@@ -317,10 +320,14 @@ const actions = computed(() => {
                 order.gross_cents === '0')) ||
             order.payment_status === 'paid')
     ) {
-        result.push({ value: 'shipment', label: tr('Register Shipping') });
+        result.push({
+            value: 'shipment',
+            label: pickup.value ? tr('Pronto per il ritiro', 'Ready for collection') : tr('Register Shipping'),
+        });
     }
-    if (order.fulfillment_status === 'shipped') result.push({ value: 'delivery', label: tr('Sign up [2]') });
-    if (order.fulfillment_status === 'shipped' || order.fulfillment_status === 'delivered')
+    if (order.fulfillment_status === 'shipped')
+        result.push({ value: 'delivery', label: pickup.value ? tr('Ritirato', 'Collected') : tr('Sign up [2]') });
+    if (!pickup.value && (order.fulfillment_status === 'shipped' || order.fulfillment_status === 'delivered'))
         result.push({ value: 'tracking', label: tr('Update tracking') });
     if (!online && order.payment_status === 'pending' && unshipped)
         result.push({ value: 'cancel', label: tr('Cancel order') });
@@ -406,6 +413,7 @@ const statusDialog = ref<InstanceType<typeof OrderStatusDialog>>();
 const statusOrder = computed(() => ({
     ...props.order,
     payment_kind: props.order.snapshot.payment.kind,
+    pickup_order: pickup.value,
     mockup_state: props.mockup?.state,
     can_refund: props.canRefund,
     can_cancel_online: actionKind.value === 'cancel',
@@ -510,7 +518,7 @@ const canWrite = () => allowed('orders.write');
                 <span class="flex justify-between text-sm font-medium text-zinc-600"
                     >{{ tr('Order status') }} <span class="group-disabled:hidden">{{ tr('Edit  ▾') }}</span></span
                 >
-                <StatusLabel :name="order.display_status.name_it" :color="order.display_status.color" />
+                <StatusLabel :name="statusName(order.display_status, pickup)" :color="order.display_status.color" />
             </button>
             <Link :href="path + '/status/history'" class="w-fit text-xs font-semibold text-mare-800 hover:underline">{{
                 tr('Chronology of states')
@@ -650,7 +658,7 @@ const canWrite = () => allowed('orders.write');
             <template v-if="receiptStatus" #customer>
                 <p class="border-t border-zinc-100 pt-3 text-sm">{{ tr('Summary by email ·') }} {{ receiptStatus }}</p>
             </template>
-            <template v-if="order.tracking_carrier || order.tracking_code || order.tracking_url" #delivery>
+            <template v-if="!pickup && (order.tracking_carrier || order.tracking_code || order.tracking_url)" #delivery>
                 <div class="grid gap-1 border-t border-zinc-100 pt-3 text-sm">
                     <h3 class="font-semibold text-zinc-900">{{ tr('Tracking') }}</h3>
                     <p class="wrap-anywhere">
@@ -695,11 +703,14 @@ const canWrite = () => allowed('orders.write');
                 </div>
             </dl>
             <BankCoordinates
-                v-if="order.snapshot.payment.bank"
+                v-if="order.gross_cents !== '0' && order.snapshot.payment.bank"
                 :bank="order.snapshot.payment.bank"
                 :order-reference="order.reference"
             />
-            <p v-if="order.snapshot.payment.instructions" class="text-sm whitespace-pre-line">
+            <p
+                v-if="order.gross_cents !== '0' && order.snapshot.payment.instructions"
+                class="text-sm whitespace-pre-line"
+            >
                 {{ order.snapshot.payment.instructions }}
             </p>
             <section v-if="manualPayment" class="grid gap-3 border-t border-zinc-200 pt-4">
@@ -1134,7 +1145,7 @@ const canWrite = () => allowed('orders.write');
                             required
                         />
                     </template>
-                    <template v-if="form.action === 'shipment' || form.action === 'tracking'">
+                    <template v-if="!pickup && (form.action === 'shipment' || form.action === 'tracking')">
                         <ModelInput
                             id="tracking-carrier"
                             name="tracking_carrier"

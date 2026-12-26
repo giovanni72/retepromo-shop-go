@@ -5,7 +5,7 @@ import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminOrders.json';
 
 import OrderStatusDialog from '@/components/orders/OrderStatusDialog.vue';
-import type { OrderRules } from '@/components/orders/statusOptions';
+import { statusName, type OrderRules } from '@/components/orders/statusOptions';
 import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import Alert from '../../../components/Alert.vue';
@@ -73,6 +73,7 @@ type Entry = Pick<
     | 'currency'
 > & {
     payment_kind: string;
+    pickup_order: boolean;
     account_type: 'guest' | 'registered' | 'unlinked';
     customer_name: string;
     customer_email: string;
@@ -366,7 +367,9 @@ const listProps = ['orders', 'filters', 'filterIssues', 'orderRules', 'canOverri
             >
                 <StatusLabel
                     :name="
-                        order.display_status?.name_it ?? tr(orderStatus[order.status], englishOrderStatus[order.status])
+                        order.display_status
+                            ? statusName(order.display_status, order.pickup_order)
+                            : tr(orderStatus[order.status], englishOrderStatus[order.status])
                     "
                     :color="order.display_status?.color"
                 /><span v-if="canChange">▾</span>

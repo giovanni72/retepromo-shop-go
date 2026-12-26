@@ -227,18 +227,25 @@ func show(r *web.Request, native bool) *web.Response {
 		v.OriginalNet = tariff.Line(v.PriceCents, 1).Net
 		v.Original = tariff.Line(v.PriceCents, 1).Gross
 		v.SaleBP = promo.Badge(v.PriceCents, special)
-		if i > 0 && v.SaleBP != variants[0].SaleBP {
+		v.Totals = tariff.Line(special, 1)
+		v.Available = item.available(v.Stock)
+		item.Available = item.Available || v.Available
+	}
+	first := true
+	for _, v := range variants {
+		if item.Available && !v.Available {
+			continue
+		}
+		if !first && v.SaleBP != item.SaleBP {
 			item.SaleRange = true
 		}
 		item.SaleBP = max(item.SaleBP, v.SaleBP)
-		variants[i].Totals = tariff.Line(special, 1)
-		variants[i].Available = item.available(variants[i].Stock)
-		if i == 0 || variants[i].Totals.Gross < item.Totals.Gross {
+		if first || v.Totals.Gross < item.Totals.Gross {
 			item.OriginalNet = v.OriginalNet
 			item.Original = v.Original
-			item.Totals = variants[i].Totals
+			item.Totals = v.Totals
 		}
-		item.Available = item.Available || variants[i].Available
+		first = false
 	}
 	if err := axisValues(r, item.ID, english, axes, variants); err != nil {
 		return web.Fail(err)

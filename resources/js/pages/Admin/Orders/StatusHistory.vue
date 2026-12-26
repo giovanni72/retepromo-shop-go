@@ -9,19 +9,19 @@ import PageHeader from '../../../components/PageHeader.vue';
 import Card from '../../../components/Card.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import StatusLabel from '../../../components/orders/StatusLabel.vue';
+import { statusName } from '../../../components/orders/statusOptions';
+import type { OrderStatus } from '../../../types/orders';
 import type { Page } from '../../../types/catalog';
 
 const tr = useInterfaceLanguage(messagesIT);
-type Entry = {
+type Entry = Pick<OrderStatus, 'role' | 'name_it' | 'color'> & {
     comment: string;
     notified: boolean;
     revision: number;
-    name_it: string;
-    color: string;
     admin_id: number | null;
     created_at: string;
 };
-const props = defineProps<{ orderID: number; history: Page<Entry> }>();
+const props = defineProps<{ orderID: number; history: Page<Entry>; pickup: boolean }>();
 const title = tr('Cronologia stati · Ordine', 'Status history · Order') + ' #' + props.orderID;
 const regionalDate = useRegionalDate();
 </script>
@@ -41,7 +41,7 @@ const regionalDate = useRegionalDate();
                 :key="entry.revision"
                 class="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
             >
-                <StatusLabel :name="entry.name_it" :color="entry.color" />
+                <StatusLabel :name="statusName(entry, pickup)" :color="entry.color" />
                 <p>
                     {{ regionalDate(entry.created_at) }}
                     <span v-if="entry.admin_id">{{ tr('- Operator #') }}{{ entry.admin_id }}</span>

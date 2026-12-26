@@ -6,7 +6,7 @@ import { computed, ref } from 'vue';
 import { useOrderStatusForm } from '@/composables/orderStatusForm';
 import { router } from '@inertiajs/vue3';
 import { adminPaymentLabel, type OrderStatus } from '@/types/orders';
-import { statusOptions, type StatusOrder, type OrderRules } from './statusOptions';
+import { statusName, statusOptions, type StatusOrder, type OrderRules } from './statusOptions';
 import { useAdminPermissions } from '@/composables/adminPermissions';
 import FormCheckbox from '../FormCheckbox.vue';
 import FormTextarea from '../FormTextarea.vue';
@@ -93,7 +93,7 @@ defineExpose({ open });
     >
         <form v-if="selected" class="grid gap-4 text-sm" @submit.prevent="submitQuick">
             <h2 id="status-title" class="text-lg font-semibold">{{ tr('Order status') }} {{ selected.reference }}</h2>
-            <p>{{ selected.display_status.name_it }} · {{ adminPaymentLabel(selected) }}</p>
+            <p>{{ statusName(selected.display_status, selected.pickup_order) }} · {{ adminPaymentLabel(selected) }}</p>
             <fieldset class="grid gap-1" :disabled="quick.processing">
                 <legend class="mb-1 font-semibold">{{ tr('New state') }}</legend>
                 <label
@@ -118,12 +118,12 @@ defineExpose({ open });
                         @change="choose(status.id)"
                     />
                     <span class="size-2 rounded-full" :style="{ backgroundColor: status.color }"></span>
-                    <span class="font-medium">{{ status.name_it }}</span>
+                    <span class="font-medium">{{ statusName(status, selected.pickup_order) }}</span>
                     <span v-if="reason" class="ml-auto text-xs">{{ reason }}</span>
                 </label>
             </fieldset>
             <template v-if="target && !providerAction">
-                <template v-if="operation === 'shipment'">
+                <template v-if="operation === 'shipment' && !selected.pickup_order">
                     <ModelInput
                         id="quick-carrier"
                         v-model="quick.tracking_carrier"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
-import quoteMessages from '../../../../translations/ui/configurator.json';
+import quoteMessages from '../../../../translations/ui/quote.json';
 import messagesIT from '../../../../translations/ui/shop.json';
 
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';

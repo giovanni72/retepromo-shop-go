@@ -1,4 +1,8 @@
 {
+    "Order %s collected": "Ordine %s ritirato",
+    "Order %s ready for collection": "Ordine %s pronto per il ritiro",
+    "Your order has been collected.": "Il tuo ordine è stato ritirato.",
+    "Your order is ready for collection.": "Il tuo ordine è pronto per il ritiro.",
     "\n\nOrder summary\n": "\n\nRiepilogo ordine\n",
     "\nBeneficiary: %s\nIBAN: %s\n": "\nBeneficiario: %s\nIBAN: %s\n",
     " · %s per piece": " · %s al pezzo",

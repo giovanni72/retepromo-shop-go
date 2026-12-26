@@ -18,6 +18,7 @@ import type { Space } from '../../components/dashboard/mediaSpace';
 import SalesHistory, { type SalesHistory as SalesData } from '../../components/dashboard/SalesHistory.vue';
 import type { IconName } from '../../components/icons';
 import StatusLabel from '../../components/orders/StatusLabel.vue';
+import { statusName } from '../../components/orders/statusOptions';
 import { englishOrderStatus, orderStatus, type Order } from '../../types/orders';
 const formats = useRegionalFormat();
 
@@ -39,6 +40,7 @@ const props = defineProps<{
         'id' | 'reference' | 'status' | 'display_status' | 'currency' | 'gross_cents' | 'created_at'
     > & {
         customer_name: string;
+        pickup_order: boolean;
     })[];
 }>();
 type Group = {
@@ -286,8 +288,9 @@ const regionalDate = useRegionalDate();
                         <div class="flex flex-wrap items-center gap-3">
                             <StatusLabel
                                 :name="
-                                    order.display_status?.name_it ??
-                                    tr(orderStatus[order.status], englishOrderStatus[order.status])
+                                    order.display_status
+                                        ? statusName(order.display_status, order.pickup_order)
+                                        : tr(orderStatus[order.status], englishOrderStatus[order.status])
                                 "
                                 :color="order.display_status?.color"
                             />

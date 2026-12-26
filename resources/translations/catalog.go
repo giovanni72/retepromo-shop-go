@@ -39,7 +39,7 @@ var Standard = sync.OnceValue(func() Catalog {
 	}
 	for area, paths := range map[string][]string{
 		"shop":         {"ui/shop.json", "login.json"},
-		"configurator": {"ui/configurator.json"},
+		"configurator": {"ui/configurator.json", "ui/quote.json"},
 		"admin":        {"login.json", "ui/adminPanel.json", "ui/adminCatalog.json", "ui/adminOrders.json", "ui/adminCustomers.json", "ui/adminContent.json", "ui/adminSettings.json"},
 		"emails":       {"emails.json"},
 		"storefront":   {"storefront.json"},

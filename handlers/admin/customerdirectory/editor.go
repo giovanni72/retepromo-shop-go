@@ -182,6 +182,7 @@ type customerOrder struct {
 	GrossCents    int64                         `json:"gross_cents,string"`
 	Currency      string                        `json:"currency"`
 	DisplayStatus db.JSON[checkout.OrderStatus] `json:"display_status"`
+	PickupOrder   bool                          `json:"pickup_order"`
 	CreatedAt     time.Time                     `json:"created_at"`
 }
 

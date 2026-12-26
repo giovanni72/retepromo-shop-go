@@ -255,7 +255,9 @@ function changeCountry(value: string | undefined) {
                         />
                     </Card>
                     <Card v-if="quote.payment.length" :title="tr('Payment')" icon="card">
+                        <p v-if="quote.totals?.gross === '0'">{{ tr('Nessun importo dovuto', 'Nothing to pay') }}</p>
                         <MethodChoices
+                            v-else
                             name="payment"
                             :label="tr('Payment')"
                             :options="quote.payment"
@@ -438,7 +440,9 @@ function changeCountry(value: string | undefined) {
                     />
                     <div v-if="quote.payment.length" class="grid gap-2">
                         <h3 class="font-medium text-zinc-900">{{ tr('Payment') }}</h3>
+                        <p v-if="quote.totals?.gross === '0'">{{ tr('Nessun importo dovuto', 'Nothing to pay') }}</p>
                         <MethodChoices
+                            v-else
                             name="payment"
                             :label="tr('Payment')"
                             :options="quote.payment"

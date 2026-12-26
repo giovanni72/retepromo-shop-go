@@ -221,5 +221,9 @@ func TestManualPaymentReplacesUnpaidSummaryAndPublishesPaidReceipt(t *testing.T)
 	if err := checkout.SendReceipts(ctx); err != nil {
 		t.Fatal(err)
 	}
-	emails.AssertSentTimes[mails.OrderReceipt](2)
+	emails.AssertSentTimes[mails.OrderReceipt](3)
+	emails.AssertSent(func(m mails.OrderReceipt, email *mail.Email) bool {
+		return m.OrderID == guestID && m.Paid && !m.ManualPayment && m.CustomerAreaURL == "" &&
+			!strings.Contains(email.Text, iban) && !strings.Contains(email.Text, "Send the bank transfer")
+	})
 }

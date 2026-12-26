@@ -60,6 +60,7 @@ type orderRow struct {
 	CommercialRevision int64                         `json:"commercial_revision"`
 	TrackingRevision   int64                         `json:"tracking_revision"`
 	PaymentKind        string                        `json:"payment_kind"`
+	PickupOrder        bool                          `json:"pickup_order"`
 	MockupState        string                        `json:"mockup_state,omitempty"`
 	ID                 int64                         `json:"id"`
 	Reference          string                        `json:"reference"`

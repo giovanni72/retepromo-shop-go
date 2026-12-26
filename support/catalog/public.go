@@ -138,10 +138,12 @@ func taxonomyDescription(table, locale, primary string) string {
 	return base
 }
 
+const VariantAvailable = `(NOT catalog_products.manage_stock OR v.stock >= ((catalog_products.minimum_quantity + catalog_products.packs - 1) / catalog_products.packs) * catalog_products.packs)`
+
 const AvailabilityExpression = `(
  CASE WHEN EXISTS (SELECT 1 FROM catalog_product_options o WHERE o.product_id=catalog_products.id)
  THEN EXISTS (SELECT 1 FROM catalog_variants v WHERE v.product_id=catalog_products.id AND v.active
-   AND (NOT catalog_products.manage_stock OR v.stock >= ((catalog_products.minimum_quantity + catalog_products.packs - 1) / catalog_products.packs) * catalog_products.packs))
+   AND ` + VariantAvailable + `)
  ELSE NOT manage_stock OR stock >= ((minimum_quantity + packs - 1) / packs) * packs END
 )`
 

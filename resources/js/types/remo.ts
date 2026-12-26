@@ -1,4 +1,4 @@
-import type { QuotePrices } from '../../../modules/product-configurator/ui/productQuote';
+import type { QuotePrices } from './quoteTransfer';
 
 export function helpTopic(text: string) {
     const q = text

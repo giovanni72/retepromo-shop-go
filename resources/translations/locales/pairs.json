@@ -1,6 +1,8 @@
 {
     "Excluded from batch": "Esclusi dal lotto",
+    "Mark as ready for collection first": "Prima indica che è pronto per il ritiro",
     "No unique brand found. Check the name or select the brand in the product filters.": "Non trovo un marchio univoco. Controlla il nome o seleziona il marchio nei filtri prodotti.",
+    "Ready for collection": "Pronto per il ritiro",
     "Why are they uncategorised?": "Perché sono senza categoria?",
     "Selected outside the current filter · :n": "Selezionati fuori dal filtro corrente · :n",
     "Choose a model in Remo settings.": "Scegli un modello nelle impostazioni di Remo.",

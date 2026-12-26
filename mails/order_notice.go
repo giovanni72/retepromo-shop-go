@@ -39,6 +39,7 @@ type OrderNotice struct {
 	Summary             *OrderMailSummary `json:",omitempty"`
 	PaymentInstructions string            `json:",omitempty"`
 	Delivered           bool              `json:",omitempty"`
+	Pickup              bool              `json:",omitempty"`
 }
 
 func (m OrderNotice) Build(ctx context.Context) mail.Message {
@@ -59,8 +60,14 @@ func (m OrderNotice) Build(ctx context.Context) mail.Message {
 		subject, body = mailText(ctx, "Payment received for order %s"), mailText(ctx, "We have received your payment of %s.")
 	case Shipment:
 		subject, body = mailText(ctx, "Order %s shipped"), mailText(ctx, "Your order has shipped.")
+		if m.Pickup {
+			subject, body = mailText(ctx, "Order %s ready for collection"), mailText(ctx, "Your order is ready for collection.")
+		}
 	case Delivery:
 		subject, body = mailText(ctx, "Order %s delivered"), mailText(ctx, "Your order has been delivered.")
+		if m.Pickup {
+			subject, body = mailText(ctx, "Order %s collected"), mailText(ctx, "Your order has been collected.")
+		}
 	case Tracking:
 		subject, body = mailText(ctx, "Tracking updated for order %s"), mailText(ctx, "The shipping information for your order has changed.")
 
@@ -74,6 +81,9 @@ func (m OrderNotice) Build(ctx context.Context) mail.Message {
 	case Payment:
 		body = fmt.Sprintf(body, localMoney(m.GrossCents, m.Currency, m.Locale))
 	case Shipment, Tracking, Delivery:
+		if m.Pickup {
+			break
+		}
 		if m.Kind == Tracking && m.Delivered {
 			body = mailText(ctx, "The tracking details for your order were updated after delivery.")
 		}
@@ -86,7 +96,7 @@ func (m OrderNotice) Build(ctx context.Context) mail.Message {
 		}
 	}
 	extra := ""
-	if m.Kind == StaffOrder && m.PaymentInstructions != "" {
+	if m.Kind == StaffOrder && m.GrossCents > 0 && m.PaymentInstructions != "" {
 		extra = m.PaymentInstructions
 	}
 	ref := orderNumber(m.OrderID, m.OrderReference)

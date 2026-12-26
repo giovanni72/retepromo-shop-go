@@ -14,15 +14,17 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := checkout.Orders.WhereEq("id", id).Value[int64](r, "id"); err != nil {
+	pickup, err := checkout.Orders.WhereEq("id", id).SelectRaw(checkout.PickupOrder).First[bool](r)
+	if err != nil {
 		return web.Fail(err)
 	}
-	history, err := checkout.OrderStatusHistory.WhereEq("order_id", id).OrderByDesc("revision").
+	history, err := checkout.OrderStatusHistory.Join("shop_order_statuses AS s", "s.id", "=", "shop_order_status_history.status_id").
+		Select("shop_order_status_history.*", "s.role").WhereEq("order_id", id).OrderByDesc("shop_order_status_history.revision").
 		Paginate[checkout.StatusHistoryEntry](r, r.Page(20))
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Admin/Orders/StatusHistory", inertia.Props{"orderID": id, "history": history})
+	return inertia.Render("Admin/Orders/StatusHistory", inertia.Props{"orderID": id, "history": history, "pickup": pickup})
 }
 
 func Update(r *web.Request) *web.Response {

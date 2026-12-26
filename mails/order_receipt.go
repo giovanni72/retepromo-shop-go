@@ -46,13 +46,13 @@ func (m OrderReceipt) Build(ctx context.Context) mail.Message {
 		}
 	}
 	intro = fmt.Sprintf(intro, orderNumber(m.OrderID, m.OrderReference))
-	if !m.Paid && m.PaymentInstructions != "" {
+	if !m.Paid && m.GrossCents > 0 && m.PaymentInstructions != "" {
 		fmt.Fprintf(&body, "\n%s\n", m.PaymentInstructions)
 	}
 	if m.Paid {
 		fmt.Fprintf(&body, mailText(ctx, "Amount paid: %s\n"), localMoney(m.GrossCents, m.Currency, m.Locale))
 	}
-	if !m.Paid && m.BankIBAN != "" {
+	if !m.Paid && m.GrossCents > 0 && m.BankIBAN != "" {
 		fmt.Fprintf(&body, mailText(ctx, "\nBeneficiary: %s\nIBAN: %s\n"), m.BankBeneficiary, m.BankIBAN)
 		if m.BankBIC != "" {
 			fmt.Fprintf(&body, "BIC/SWIFT: %s\n", m.BankBIC)

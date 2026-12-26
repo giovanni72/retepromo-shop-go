@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
-import quoteMessages from '../../../translations/ui/configurator.json';
+import quoteMessages from '../../../translations/ui/quote.json';
 import { router, usePage } from '@inertiajs/vue3';
 import { useRemoDock } from '../../composables/remoDock';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';

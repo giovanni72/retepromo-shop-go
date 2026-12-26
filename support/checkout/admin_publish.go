@@ -244,6 +244,7 @@ func draftSnapshot(ctx context.Context, draftID int64, draft DraftDetails, order
 			return Snapshot{}, err
 		}
 		terms.RetainedCoupon = &coupon
+		terms.PreviousCouponLines = prior
 	} else if draft.CouponCode != "" {
 		terms.CouponCode = &draft.CouponCode
 	}
@@ -267,6 +268,12 @@ func draftSnapshot(ctx context.Context, draftID int64, draft DraftDetails, order
 		if found && unit == convertPrice(old.UnitCents, old.BasisPoints, snapshot.PriceMode, settings.PriceMode) {
 			price.OriginalUnitCents = convertPrice(old.OriginalUnitCents, old.BasisPoints, snapshot.PriceMode, settings.PriceMode)
 			price.BasisPoints, price.GroupName = old.GroupBasisPoints, snapshot.GroupName
+			if old.CouponExcluded != nil {
+				price.ExcludeCoupon = *old.CouponExcluded
+			} else if snapshot.Coupon != nil && snapshot.Coupon.Discount > 0 {
+				// Older snapshots only recorded the distributed discount, not eligibility.
+				price.ExcludeCoupon = old.Discount == 0
+			}
 		}
 		terms.Prices[key] = price
 	}

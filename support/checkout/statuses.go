@@ -59,6 +59,7 @@ type OrderStatus struct {
 }
 
 type StatusHistoryEntry struct {
+	Role      string    `json:"role"`
 	Comment   string    `json:"comment"`
 	Notified  bool      `json:"notified"`
 	AdminID   *int64    `json:"admin_id"`
@@ -79,6 +80,9 @@ type OrderView struct {
 }
 
 func (view OrderView) CustomerReceipt() OrderView {
+	if view.PickupOrder {
+		view.TrackingCarrier, view.TrackingCode, view.TrackingURL = "", "", ""
+	}
 	if view.Status != "placed" || view.PaymentStatus != "pending" || view.GrossCents == 0 {
 		view.Snapshot.V.Payment.Bank = nil
 		view.Snapshot.V.Payment.Instructions = ""
@@ -109,9 +113,10 @@ func CustomerOrders(ctx context.Context, customerID int64, configurator bool) *d
 }
 
 const OrderCurrency = "coalesce(nullif(snapshot->>'currency', ''), 'EUR')"
+const PickupOrder = "coalesce(snapshot->'shipping'->>'kind'='pickup',false) AS pickup_order"
 
 func CustomerStatus(ctx context.Context, query *db.Query, configurator bool) *db.Query {
-	query = query.SelectRaw("coalesce(snapshot->'shipping'->>'kind'='pickup',false) AS pickup_order")
+	query = query.SelectRaw(PickupOrder)
 	if !configurator {
 		query = query.SelectRaw("'' AS customer_proof")
 	} else {
@@ -138,7 +143,8 @@ FROM shop_order_statuses s WHERE (s.id=shop_orders.display_status_id AND NOT s.h
 }
 
 func WithStatus(query *db.Query) *db.Query {
-	return query.SelectRaw(`(SELECT to_jsonb(s) FROM shop_order_statuses AS s WHERE s.id=shop_orders.display_status_id) AS display_status`).
+	return query.SelectRaw(PickupOrder).
+		SelectRaw(`(SELECT to_jsonb(s) FROM shop_order_statuses AS s WHERE s.id=shop_orders.display_status_id) AS display_status`).
 		SelectRaw(OrderCurrency + " AS currency")
 }
 
@@ -266,7 +272,9 @@ func statusForRole(ctx context.Context, role string) (OrderStatus, error) {
 func insertOrder(ctx context.Context, values db.Values, payment Option, adminID *int64) (int64, error) {
 	var target OrderStatus
 	var err error
-	if payment.InitialStatusID == nil {
+	if values["gross_cents"] == int64(0) {
+		target, err = statusForRole(ctx, StatusPreparing)
+	} else if payment.InitialStatusID == nil {
 		target, err = OrderStatuses.WhereEq("is_default", true).SharedLock().First[OrderStatus](ctx)
 		if errors.Is(err, sql.ErrNoRows) {
 			role := StatusAwaiting

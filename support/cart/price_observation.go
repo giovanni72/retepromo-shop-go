@@ -12,6 +12,8 @@ import (
 
 type priceObservation struct {
 	Tiers       []customergroups.Tier `json:"tiers"`
+	BaseCents   *int64                `json:"base_cents,omitempty"`
+	Stack       bool                  `json:"stack"`
 	UnitCents   int64                 `json:"unit_cents"`
 	BasisPoints int64                 `json:"basis_points"`
 	PriceMode   string                `json:"price_mode"`
@@ -40,7 +42,8 @@ func (m Merchandise) itemValues(quantity int, tariff fiscal.Tariff, group custom
 }
 
 func (m Merchandise) observePrice(t fiscal.Tariff, group customergroups.Group) priceObservation {
-	return priceObservation{Tiers: group.Tiers, UnitCents: m.Promotion.Price(m.UnitCents, m.VariantID), BasisPoints: t.BasisPoints, PriceMode: t.PriceMode, Currency: t.Currency}
+	return priceObservation{Tiers: group.Tiers, BaseCents: new(m.UnitCents), Stack: m.Promotion.PromotionStack,
+		UnitCents: m.Promotion.Price(m.UnitCents, m.VariantID), BasisPoints: t.BasisPoints, PriceMode: t.PriceMode, Currency: t.Currency}
 }
 
 // Compare both schedules at today's combined quantity. Adding another colour
@@ -50,6 +53,11 @@ func (old priceObservation) changed(m Merchandise, t fiscal.Tariff, quantity, un
 		return true
 	}
 	previous := customergroups.Group{Tiers: old.Tiers}
-	then, ok := m.Promotion.Unit(m.UnitCents, m.VariantID, previous.TierFor(quantity))
+	base, promo := m.UnitCents, m.Promotion
+	if old.BaseCents != nil {
+		base = *old.BaseCents
+		promo = catalog.Promotion{PromotionMode: "fixed", PromotionValue: old.UnitCents, PromotionStack: old.Stack}
+	}
+	then, ok := promo.Unit(base, m.VariantID, previous.TierFor(quantity))
 	return !ok || then != unit
 }
