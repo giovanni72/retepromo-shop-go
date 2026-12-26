@@ -129,6 +129,9 @@ func (n *Network) RunAI(ctx context.Context, a Administration, actor int64) (AIR
 	if a.Node != "" && a.Node != "local" {
 		a.Action = "ai"
 		reply, err := n.Administer(ctx, a, actor)
+		if err == ErrRevision {
+			return AIResult{}, ErrRevision
+		}
 		if err != nil || reply.AI == nil {
 			return AIResult{}, ErrNode
 		}
@@ -142,13 +145,6 @@ func (n *Network) RunAI(ctx context.Context, a Administration, actor int64) (AIR
 
 func (n *Network) runLocalAI(ctx context.Context, domain, ref string, cmd AICommand, actor int64) (AIResult, error) {
 	var result AIResult
-	if n.SearchClient == nil {
-		return result, ErrDomain
-	}
-	client := n.SearchClient(ctx)
-	if client == nil {
-		return result, shopmodules.ErrAI
-	}
 	catalog := domain == CatalogAI && ref == ""
 	read := func() (AISettings, error) {
 		if catalog {
@@ -166,6 +162,13 @@ func (n *Network) runLocalAI(ctx context.Context, domain, ref string, cmd AIComm
 	}
 	if current.Version != cmd.Settings.Version || current.Revision != cmd.Settings.Revision {
 		return result, ErrRevision
+	}
+	if n.SearchClient == nil {
+		return result, ErrDomain
+	}
+	client := n.SearchClient(ctx)
+	if client == nil {
+		return result, shopmodules.ErrAI
 	}
 	in := shopmodules.AIInput{Scope: current.Scope, Policy: current.Policy}
 	switch cmd.Operation {

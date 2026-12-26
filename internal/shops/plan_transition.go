@@ -84,10 +84,8 @@ func (n *Network) checkPackages(ctx context.Context, s Store) error {
 		}
 		switch id {
 		case shopmodules.Assistant:
-			client, err := shopmodules.NewAIClient(n.moduleRoot, e)
-			if err != nil || client.Ready(ctx) != nil {
-				return ErrPlanRuntime
-			}
+			// Plans require the verified package. Worker outages only affect inference.
+			continue
 		case shopmodules.CentralCatalog:
 			client, err := shopmodules.NewCentralClient(n.moduleRoot, e)
 			if err != nil || client.Ready(ctx) != nil {

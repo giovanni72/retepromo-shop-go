@@ -123,6 +123,13 @@ func TestPlanRegistry(t *testing.T) {
 				if got, e := network.CatalogAISettings(ctx); e != nil || got != central {
 					t.Fatal("catalog isolation", got, e)
 				}
+				offline, err := network.runLocalAI(ctx, a.Domain, a.Reference, AICommand{Operation: "load"}, 1)
+				if err != nil || offline.Settings != saved {
+					t.Fatal("offline settings", err)
+				}
+				if _, err := network.runLocalAI(ctx, a.Domain, a.Reference, AICommand{Operation: "preview"}, 1); err != ErrRevision {
+					t.Fatal(err)
+				}
 				if got, e := network.AISettings(ctx, a.Domain, a.Reference); e != nil || got != saved {
 					t.Fatal(got, e)
 				}

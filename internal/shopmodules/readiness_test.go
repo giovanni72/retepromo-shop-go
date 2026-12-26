@@ -79,3 +79,32 @@ func TestReadinessPolicyFollowsAnInstallationAcrossUpgrades(t *testing.T) {
 		t.Fatalf("invalid policy relaxed readiness: %v", err)
 	}
 }
+
+func TestAIReadinessIsOptionalUnlessExplicitlyRequired(t *testing.T) {
+	root, err := os.MkdirTemp("/tmp", "ai-policy-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(root)
+	lease, err := Init(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lease.Close()
+	entry := Entry{ID: Assistant, Version: "1.3.0", Digest: strings.Repeat("a", 64), Enabled: true}
+	if err = Save(root, []Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	if Readiness(nil).Required(entry) {
+		t.Fatal("AI blocked central readiness")
+	}
+	for _, required := range []bool{true, false} {
+		if err = SetRequired(root, releaseagent.ModuleReadinessChange{ID: Assistant, Digest: entry.Digest, Installation: entry.InstallationID(), Required: &required}); err != nil {
+			t.Fatal(err)
+		}
+		p, err := LoadReadiness(root)
+		if err != nil || p.Required(entry) != required {
+			t.Fatal(p, err)
+		}
+	}
+}

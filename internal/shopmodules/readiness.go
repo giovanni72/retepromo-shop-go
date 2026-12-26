@@ -12,6 +12,7 @@ import (
 	"app/internal/releasefeed"
 )
 
+const requiredAI = "required." + Assistant
 const readinessFile = "readiness.json"
 
 var ErrReadinessConflict = errors.New("l’installazione del modulo è cambiata")
@@ -20,6 +21,10 @@ var ErrReadinessConflict = errors.New("l’installazione del modulo è cambiata"
 type Readiness map[string]string
 
 func (p Readiness) Required(entry Entry) bool {
+	if entry.ID == Assistant {
+		id, required := p[requiredAI]
+		return required && id == entry.InstallationID()
+	}
 	installation, optional := p[entry.ID]
 	return !optional || installation != entry.InstallationID()
 }
@@ -37,7 +42,7 @@ func LoadReadiness(root string) (Readiness, error) {
 		return nil, errors.New("configurazione di disponibilità dei moduli non valida")
 	}
 	for id, installation := range policy {
-		if Capability(id) == "" || !releasefeed.ValidDigest(installation) {
+		if (id != requiredAI && Capability(id) == "") || !releasefeed.ValidDigest(installation) {
 			return nil, errors.New("configurazione di disponibilità dei moduli non valida")
 		}
 	}
@@ -74,6 +79,18 @@ func SetRequired(root string, change releaseagent.ModuleReadinessChange) error {
 	}
 	if policy.Required(entries[index]) == *change.Required {
 		return nil
+	}
+	if change.ID == Assistant {
+		if policy == nil {
+			policy = make(Readiness)
+		}
+		delete(policy, Assistant)
+		if *change.Required {
+			policy[requiredAI] = change.Installation
+		} else {
+			delete(policy, requiredAI)
+		}
+		return writeModuleState(root, readinessFile, policy)
 	}
 	if *change.Required {
 		delete(policy, change.ID)

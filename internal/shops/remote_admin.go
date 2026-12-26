@@ -101,6 +101,9 @@ func (n *Network) Administer(ctx context.Context, a Administration, actor int64)
 		return empty, ErrNode
 	}
 	result := *reply.Admin
+	if a.Action == "ai" && result.Failure == "ai_revision" {
+		return empty, ErrRevision
+	}
 	if a.Action == "ai" && readOnly {
 		return result, nil
 	}
@@ -143,6 +146,9 @@ func (n *Network) applyAdmin(ctx context.Context, a *Administration, actor int64
 			return nil, ErrDomain
 		}
 		result, e := n.runLocalAI(ctx, d, ref, *a.AI, actor)
+		if e == ErrRevision {
+			return &AdminResult{Failure: "ai_revision"}, nil
+		}
 		if e != nil {
 			return nil, e
 		}

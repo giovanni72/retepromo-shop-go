@@ -279,7 +279,7 @@ function dateTime(value?: string) {
                 </template>
             </PropertyRow>
             <ShopAI
-                v-if="!store.removal && store.modules.includes('ai-assistant') && available.includes('ai-assistant')"
+                v-if="!store.removal && store.modules.includes('ai-assistant')"
                 :key="store.reference + ':' + store.revision"
                 :store="store"
                 :open="section === 'ai'"

@@ -59,3 +59,10 @@ func TestUnavailableSharedModuleIsNotOfferedOrAssignable(t *testing.T) {
 		t.Fatal("connettore assente")
 	}
 }
+
+func TestOfflineAIOnlyDisablesInference(t *testing.T) {
+	s := Services{moduleEntries: []shopmodules.Entry{{ID: shopmodules.Assistant, Enabled: true}}}
+	if !s.ModulesReady(t.Context()) || s.AIReady(t.Context()) || s.CanShare(t.Context(), shopmodules.Assistant) {
+		t.Fatal("unavailable AI must not disable the central app or be offered")
+	}
+}
