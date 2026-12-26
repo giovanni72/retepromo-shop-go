@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FilterForm from '../../../components/admin/FilterForm.vue';
+import FilterActions from '../../../components/admin/FilterActions.vue';
 import CategoryPicker from '../../../components/catalog/CategoryPicker.vue';
 import Connections, { type SupplierCard } from '../../../components/admin/SupplierConnections.vue';
 import BatchControls from '../../../components/admin/SupplierBatchControls.vue';
@@ -288,10 +290,10 @@ const tax = ref(lastTax ?? 0),
     profileName = ref('');
 const file = ref<File | null>(null);
 const options = computed<Options>(() => ({
-    brand: brand.value,
+    brand: tab.value === 'catalog' ? props.filters.brand : brand.value,
     tax_id: tax.value,
-    query: query.value,
-    filter: tab.value === 'catalog' || operation.value === 'import' ? filter.value : '',
+    query: tab.value === 'catalog' ? props.filters.q : query.value,
+    filter: tab.value === 'catalog' ? props.filters.filter : operation.value === 'import' ? filter.value : '',
     fields: selectedFields.value,
     ids: selected.value,
     limit: operation.value === 'import' ? limit.value : 0,
@@ -346,25 +348,16 @@ function start(op: string, opts = options.value, upload: File | null = null) {
             : {}),
     });
 }
-function search() {
-    router.get(path, {
-        supplier: props.filters.supplier,
-        tab: 'catalog',
-        q: query.value,
-        brand: brand.value,
-        filter: filter.value,
-    });
-}
 function href(name: string, page = 1) {
     const q = new URLSearchParams({ supplier: props.filters.supplier, tab: name, page: String(page) });
     if (name === 'catalog') {
-        q.set('q', query.value);
-        q.set('filter', filter.value);
-        q.set('brand', brand.value);
+        q.set('q', props.filters.q);
+        q.set('filter', props.filters.filter);
+        q.set('brand', props.filters.brand);
     }
     if (name === 'history' && props.run) {
         q.set('run', String(props.run.id));
-        q.set('filter', filter.value);
+        q.set('filter', props.filters.filter);
     }
     return path + '?' + q;
 }
@@ -484,6 +477,8 @@ onMounted(() => {
     }, 4000);
 });
 onUnmounted(() => clearInterval(timer));
+
+const listProps = ['items', 'total', 'filters'];
 </script>
 <template>
     <Head :title="csvSupplier ? supplierName : tr('supplier.Suppliers · Camac')" />
@@ -1017,20 +1012,29 @@ onUnmounted(() => clearInterval(timer));
                     :title="tr('supplier.Supplier catalogue')"
                     :description="(total ?? 0) + ' ' + tr('supplier.results')"
                 >
-                    <form class="flex flex-wrap items-end gap-3" @submit.prevent="search">
+                    <FilterForm
+                        class="flex flex-wrap items-end gap-3"
+                        :action="path"
+                        :only="listProps"
+                        :reset-href="section + 'catalog'"
+                        v-slot="actions"
+                    >
+                        <input type="hidden" name="supplier" :value="filters.supplier" />
+                        <input type="hidden" name="tab" value="catalog" />
                         <label class="grow"
-                            >{{ tr('Search') }}<input v-model="query" :placeholder="tr('supplier.Model, name or SKU')"
+                            >{{ tr('Search')
+                            }}<input name="q" v-model="query" :placeholder="tr('supplier.Model, name or SKU')"
                         /></label>
                         <label
                             >{{ tr('Brand')
-                            }}<select v-model="brand">
+                            }}<select name="brand" v-model="brand">
                                 <option value="">{{ tr('All items') }}</option>
                                 <option v-for="b in brands" :key="b.code" :value="b.code">{{ b.name }}</option>
                             </select></label
                         >
                         <label
                             >{{ tr('Status')
-                            }}<select v-model="filter">
+                            }}<select name="filter" v-model="filter">
                                 <option value="">{{ tr('All items') }}</option>
                                 <option value="new">{{ tr('supplier.New') }}</option>
                                 <option value="linked">{{ tr('supplier.Linked') }}</option>
@@ -1040,8 +1044,8 @@ onUnmounted(() => clearInterval(timer));
                                 <option value="missing">{{ tr('supplier.Discontinued') }}</option>
                             </select></label
                         >
-                        <Button type="submit">{{ tr('Filter') }}</Button>
-                    </form>
+                        <FilterActions v-bind="actions" />
+                    </FilterForm>
                     <div class="overflow-x-auto">
                         <table>
                             <thead>
@@ -1353,12 +1357,18 @@ onUnmounted(() => clearInterval(timer));
                 </div>
             </Card>
             <div v-if="total && !item" class="flex items-center justify-between">
-                <Link v-if="filters.page > 1" :href="href(tab, filters.page - 1)" class="secondary">{{
-                    tr('Previous')
-                }}</Link
+                <Link
+                    v-if="filters.page > 1"
+                    preserve-scroll
+                    :only="tab === 'catalog' ? listProps : []"
+                    :href="href(tab, filters.page - 1)"
+                    class="secondary"
+                    >{{ tr('Previous') }}</Link
                 ><span>{{ tr('Page') }} {{ filters.page }} · {{ total }} {{ tr('supplier.results') }}</span
                 ><Link
                     v-if="filters.page * (run ? 20 : 25) < total"
+                    preserve-scroll
+                    :only="tab === 'catalog' ? listProps : []"
                     :href="href(tab, filters.page + 1)"
                     class="secondary"
                     >{{ tr('Next') }}</Link

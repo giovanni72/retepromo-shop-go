@@ -133,16 +133,14 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	choices, err := catalog.Choices(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if configurator {
-		choices["printCodes"], err = db.Select[catalog.Choice](r, `SELECT id, code || ' · ' || name AS name, active FROM print_codes ORDER BY code, id`)
-		if err != nil {
-			return web.Fail(err)
+	choices := inertia.Lazy(func(ctx context.Context) (map[string][]catalog.Choice, error) {
+		choices, err := catalog.Choices(ctx)
+		if err != nil || !configurator {
+			return choices, err
 		}
-	}
+		choices["printCodes"], err = db.Select[catalog.Choice](ctx, `SELECT id, code || ' · ' || name AS name, active FROM print_codes ORDER BY code, id`)
+		return choices, err
+	})
 	response := inertia.Render("Admin/Catalog/Products", inertia.Props{
 		"products": page.WithQueryString().Appends(url.Values{"per_page": {strconv.Itoa(f.PerPage)}}),
 		"filters":  f, "references": choices, "hiddenColumns": columns, "pageSizes": productPageSizes,

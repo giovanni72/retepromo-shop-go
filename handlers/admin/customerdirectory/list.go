@@ -94,14 +94,12 @@ func readDirectory(r *web.Request, filters directoryFilters, valid bool) (inerti
 				return nil, err
 			}
 		}
-		groups, err := customergroups.Groups.Select("id").SelectRaw(groupName + " AS name").
-			OrderByRaw("lower(" + groupName + ")").OrderBy("id").Get[groupChoice](ctx)
-		if err != nil {
-			return nil, err
-		}
+		groups := customergroups.Groups.Select("id").SelectRaw(groupName + " AS name").
+			OrderByRaw("lower(" + groupName + ")").OrderBy("id")
 		rows, total := []directoryEntry{}, 0
 		if valid {
 			query := filters.customers()
+			var err error
 			total, err = query.Count(ctx)
 			if err != nil {
 				return nil, err
@@ -114,7 +112,7 @@ func readDirectory(r *web.Request, filters directoryFilters, valid bool) (inerti
 		}
 		return inertia.Props{
 			"customers": pagination.New(rows, total, page).Appends(filters.query()),
-			"groups":    groups,
+			"groups":    inertia.Lazy(groups.Get[groupChoice]),
 		}, nil
 	})
 }

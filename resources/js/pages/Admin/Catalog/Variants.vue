@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import FilterForm from '../../../components/admin/FilterForm.vue';
+import FilterActions from '../../../components/admin/FilterActions.vue';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCatalog.json';
 
 import Alert from '../../../components/Alert.vue';
 import FormSwitch from '../../../components/FormSwitch.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -138,9 +140,6 @@ function withFilters(url: string) {
     if (currentPage > 1) query.set('page', String(currentPage));
     return query.size ? url + '?' + query : url;
 }
-function applyFilters() {
-    router.get(path, { ...filters, page: undefined }, { preserveScroll: true });
-}
 
 function label(variant: Variant) {
     return props.axes
@@ -177,6 +176,8 @@ function remove() {
 }
 
 const canWrite = () => allowed('products.write');
+
+const listProps = ['variants', 'filters', 'product', 'axes', 'currency', 'priceMode', 'csrfToken'];
 </script>
 
 <template>
@@ -360,17 +361,16 @@ const canWrite = () => allowed('products.write');
         </form>
     </Card>
     <template v-if="variants && !editor">
-        <form
+        <FilterForm
             v-if="axes.length"
             :action="path"
-            method="get"
-            role="search"
             :aria-label="tr('Filter variants')"
             class="flex flex-wrap items-end gap-3"
-            @submit.prevent="applyFilters"
+            :only="listProps"
+            v-slot="actions"
         >
             <ModelInput
-                v-if="filters.q"
+                v-if="props.filters.q"
                 v-model="filters.q"
                 id="q"
                 name="q"
@@ -409,14 +409,8 @@ const canWrite = () => allowed('products.write');
                 :options="pageSizes.map((size) => ({ value: String(size), label: String(size) }))"
                 @update:model-value="filters.per_page = Number($event)"
             />
-            <Button type="submit">{{ tr('Filter') }}</Button>
-            <Link
-                v-if="filters.sku || filters.combination || filters.status || filters.q"
-                :href="path"
-                class="text-sm font-semibold text-mare-800 hover:underline"
-                >{{ tr('Clear filters') }}</Link
-            >
-        </form>
+            <FilterActions v-bind="actions" />
+        </FilterForm>
         <DataTable
             :columns="columns"
             :rows="variants.data"
@@ -461,6 +455,6 @@ const canWrite = () => allowed('products.write');
                 </Link>
             </template>
         </DataTable>
-        <CatalogPager :page="variants" :label="tr('Page variants')" />
+        <CatalogPager :only="listProps" :page="variants" :label="tr('Page variants')" />
     </template>
 </template>

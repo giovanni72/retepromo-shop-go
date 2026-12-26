@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterForm from '../../../components/admin/FilterForm.vue';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCustomers.json';
 
@@ -79,6 +80,8 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
     { key: 'kind', label: tr('Type'), sort: sortLink('kind') },
     { key: 'active', label: tr('Status'), sort: sortLink('state') },
 ]);
+
+const listProps = ['customers', 'filters', 'filterIssues'];
 </script>
 
 <template>
@@ -93,7 +96,14 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
             </ButtonLink>
         </template>
     </PageHeader>
-    <form method="get" :action="path" role="search" :aria-label="tr('Filter customers')" class="admin-filters">
+    <FilterForm
+        :action="path"
+        :aria-label="tr('Filter customers')"
+        class="admin-filters"
+        :only="listProps"
+        :reset-href="resetPath"
+        v-slot="actions"
+    >
         <input type="hidden" name="sort" :value="filters.sort" />
         <input type="hidden" name="dir" :value="filters.dir" />
         <div
@@ -136,10 +146,10 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
                 :error="error('per_page')"
             />
             <FilterActions
+                v-bind="actions"
                 class="@md:@max-[54rem]:col-span-full"
                 v-model="advancedOpen"
                 :count="advancedCount"
-                :reset-href="resetPath"
             />
         </div>
         <div
@@ -175,9 +185,9 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
                 :error="error('kind')"
             />
         </div>
-    </form>
+    </FilterForm>
     <Alert v-if="error('sort') || error('dir')" tone="error">{{ error('sort') || error('dir') }}</Alert>
-    <DataTable :columns="columns" :rows="customers.data" row-key="id" :caption="tr('Customers')">
+    <DataTable :sort-only="listProps" :columns="columns" :rows="customers.data" row-key="id" :caption="tr('Customers')">
         <template #cell-name="{ row }">
             <Link :href="path + '/' + row.id" class="font-semibold whitespace-nowrap text-mare-800 hover:underline">
                 {{ row.name }}
@@ -202,5 +212,5 @@ const columns = computed<DataTableColumn<Customer>[]>(() => [
             }}
         </template>
     </DataTable>
-    <CatalogPager :page="customers" :label="tr('Customer pages')" :locale="locale" />
+    <CatalogPager :only="listProps" :page="customers" :label="tr('Customer pages')" :locale="locale" />
 </template>

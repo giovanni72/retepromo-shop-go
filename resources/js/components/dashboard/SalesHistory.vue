@@ -1,12 +1,12 @@
 <script setup lang="ts">
+import FilterForm from '../admin/FilterForm.vue';
+import FilterActions from '../admin/FilterActions.vue';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
 import FormCheckbox from '../FormCheckbox.vue';
-import { Link, router } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 
-import Button from '../Button.vue';
 import Card from '../Card.vue';
 import FormSelect from '../FormSelect.vue';
 import SalesChart from './SalesChart.vue';
@@ -26,7 +26,6 @@ const props = defineProps<{ sales: SalesHistory }>();
 const metric = ref<string>(props.sales.metric);
 const period = ref<string>(props.sales.period);
 const selected = ref([...props.sales.selected]);
-const processing = ref(false);
 const periods = [
     { value: '7d', label: tr('Last 7 days') },
     { value: '30d', label: tr('Last 30 days') },
@@ -46,32 +45,17 @@ watch(
         selected.value = [...sales.selected];
     },
 );
-
-function apply(event: SubmitEvent) {
-    const form = event.currentTarget as HTMLFormElement;
-    const query = new URLSearchParams();
-    for (const [name, value] of new FormData(form)) query.append(name, String(value));
-    router.get(
-        `/admin?${query}`,
-        {},
-        {
-            only: ['sales', 'storeRegional'],
-            preserveScroll: true,
-            preserveState: true,
-            onStart: () => (processing.value = true),
-            onFinish: () => (processing.value = false),
-        },
-    );
-}
 </script>
 
 <template>
     <Card :title="tr('Sales trend')" icon="trend-up">
-        <form
+        <FilterForm
             action="/admin"
-            method="get"
             class="grid items-end gap-3 md:grid-cols-[1fr_1fr_1.2fr_auto]"
-            @submit.prevent="apply"
+            :only="['sales', 'storeRegional']"
+            :results="sales"
+            preserve-state
+            v-slot="actions"
         >
             <input type="hidden" name="filtered" value="1" />
             <FormSelect id="sales-metric" v-model="metric" name="metric" :label="tr('Size [2]')" :options="metrics" />
@@ -99,20 +83,10 @@ function apply(event: SubmitEvent) {
                     </div>
                 </details>
             </fieldset>
-            <div class="flex flex-wrap items-center gap-3">
-                <Button type="submit" :disabled="processing">{{ processing ? tr('Update…') : tr('Apply') }}</Button>
-                <Link
-                    href="/admin"
-                    :only="['sales', 'storeRegional']"
-                    preserve-scroll
-                    preserve-state
-                    class="text-sm font-semibold text-brand-800 hover:underline"
-                    >{{ tr('Clear filters') }}</Link
-                >
-            </div>
-        </form>
+            <FilterActions v-bind="actions" />
+        </FilterForm>
 
-        <div class="mt-2 grid gap-4" :aria-busy="processing">
+        <div class="mt-2 grid gap-4">
             <p
                 v-if="!sales.series.length"
                 role="status"

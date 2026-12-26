@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"go.laravel.com/db"
@@ -110,17 +111,25 @@ func (d Directory) Index(r *web.Request) *web.Response {
 		filters.Page = rows.LastPage()
 		return web.Redirect(d.path() + filters.suffix())
 	}
-	var template []catalog.TemplateCategory
-	unavailable := false
-	if d == Categories && services.From(r).Managed && adminaccess.Current(r).Has(adminaccess.CategoriesWrite) {
+	template := sync.OnceValues(func() ([]catalog.TemplateCategory, error) {
+		if d != Categories || !services.From(r).Managed || !adminaccess.Current(r).Has(adminaccess.CategoriesWrite) {
+			return nil, nil
+		}
 		ctx, cancel := context.WithTimeout(r, 3*time.Second)
 		defer cancel()
-		template, err = services.From(r).Central.Categories(ctx)
-		unavailable = err != nil
-	}
+		return services.From(r).Central.Categories(ctx)
+	})
 	return inertia.Render("Admin/Catalog/Taxonomy", inertia.Props{
-		"centralUnavailable": unavailable, "categoryTemplate": template, "copyResult": r.Session().Get("category_copy"),
-		"kind": d, "directoryPath": d.path(), "filters": filters, "querySuffix": filters.suffix(),
+		"centralUnavailable": inertia.Lazy(func(context.Context) (bool, error) {
+			_, err := template()
+			return err != nil, nil
+		}),
+		"categoryTemplate": inertia.Lazy(func(context.Context) ([]catalog.TemplateCategory, error) {
+			rows, _ := template()
+			return rows, nil
+		}),
+		"copyResult": r.Session().Get("category_copy"),
+		"kind":       d, "directoryPath": d.path(), "filters": filters, "querySuffix": filters.suffix(),
 		"rows": rows.Appends(filters.params()), "notice": r.Session().Get("taxonomy_notice"),
 	})
 }

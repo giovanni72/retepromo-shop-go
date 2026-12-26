@@ -3,8 +3,9 @@ import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
-import { ref, watch, onUnmounted } from 'vue';
+import { ref, watch } from 'vue';
 import { jsonRequest } from '../../types/requests';
+import FilterActions from './FilterActions.vue';
 import Alert from '../Alert.vue';
 const formats = useRegionalFormat();
 
@@ -16,6 +17,8 @@ const metrics: Metric[] = ['cpu', 'ram', 'disk'];
 const colors = { cpu: 'bg-sky-600', ram: 'bg-violet-600', disk: 'bg-emerald-600' };
 const opened = ref(false),
     hours = ref(24),
+    periodDraft = ref(24),
+    loading = ref(false),
     samples = ref<Sample[]>([]),
     error = ref('');
 const date = (s: string) =>
@@ -29,6 +32,8 @@ const percent = (value: number | null) =>
 watch([opened, hours, () => props.node], ([show, period, node], _, cleanup) => {
     samples.value = [];
     error.value = '';
+    loading.value = show;
+    periodDraft.value = hours.value;
     if (!show) return;
     const controller = new AbortController();
     let busy = false;
@@ -50,6 +55,7 @@ watch([opened, hours, () => props.node], ([show, period, node], _, cleanup) => {
             if (!controller.signal.aborted) error.value = tr('Historic not updated.');
         } finally {
             busy = false;
+            if (!controller.signal.aborted) loading.value = false;
         }
     }
     void load();
@@ -66,13 +72,25 @@ watch([opened, hours, () => props.node], ([show, period, node], _, cleanup) => {
     <details class="mt-2" @toggle="opened = ($event.target as HTMLDetailsElement).open">
         <summary class="cursor-pointer">{{ tr('Historical resources') }}</summary>
         <div v-if="opened" class="mt-2 grid gap-3 rounded-lg border p-3 text-xs">
-            <label
-                >{{ tr('Period') }}
-                <select v-model.number="hours" class="rounded border p-1">
-                    <option :value="24">{{ tr('24 hours') }}</option>
-                    <option :value="168">{{ tr('7 days') }}</option>
-                </select></label
-            >
+            <form role="search" class="flex flex-wrap items-center gap-3" @submit.prevent="hours = periodDraft">
+                <label
+                    >{{ tr('Period') }}
+                    <select v-model.number="periodDraft" class="rounded border p-1">
+                        <option :value="24">{{ tr('24 hours') }}</option>
+                        <option :value="168">{{ tr('7 days') }}</option>
+                    </select></label
+                >
+                <FilterActions :dirty="periodDraft !== hours" :processing="loading">
+                    <button
+                        type="button"
+                        class="text-sm font-semibold text-mare-800 hover:underline"
+                        :disabled="loading"
+                        @click="hours = periodDraft = 24"
+                    >
+                        {{ tr('Reset') }}
+                    </button>
+                </FilterActions>
+            </form>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
             <p v-if="!samples.length && !error" role="status">{{ tr('Loading…') }}</p>
             <template v-if="samples.length">

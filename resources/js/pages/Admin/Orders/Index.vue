@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterForm from '../../../components/admin/FilterForm.vue';
 import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminOrders.json';
@@ -6,7 +7,7 @@ import messagesIT from '../../../../translations/ui/adminOrders.json';
 import OrderStatusDialog from '@/components/orders/OrderStatusDialog.vue';
 import type { OrderRules } from '@/components/orders/statusOptions';
 import DataTable, { type DataTableColumn } from '../../../components/DataTable.vue';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import Alert from '../../../components/Alert.vue';
 import Badge from '../../../components/Badge.vue';
 import PageHeader from '../../../components/PageHeader.vue';
@@ -91,11 +92,10 @@ const props = defineProps<{
 }>();
 
 const commercialStatus = ref(props.filters.status);
+const fulfillment = ref(props.filters.fulfillment);
 const mockupStatus = ref(props.filters.mockup);
 const total = ref(props.filters.total);
-const advancedCount = computed(
-    () => [commercialStatus.value, total.value, props.filters.fulfillment].filter(Boolean).length,
-);
+const advancedCount = computed(() => [commercialStatus.value, total.value, fulfillment.value].filter(Boolean).length);
 const advancedOpen = ref(
     advancedCount.value > 0 || !!(props.filterIssues.status || props.filterIssues.total || props.filterIssues.total_op),
 );
@@ -154,15 +154,6 @@ const tableColumns = computed<DataTableColumn<Entry>[]>(() => [
     sortableColumn('gross_cents', tr('Totale', 'Total'), 'total'),
 ]);
 
-function applyFilters(event: SubmitEvent) {
-    const form = event.currentTarget as HTMLFormElement;
-    const params = new URLSearchParams();
-    for (const [key, value] of new FormData(form)) {
-        if (typeof value === 'string' && value !== '') params.set(key, value);
-    }
-    router.get('/admin/orders?' + params, {}, { preserveScroll: true });
-}
-
 function sortHref(sort: Sort) {
     const dir = props.filters.sort === sort && props.filters.dir === 'asc' ? 'desc' : 'asc';
     const params = new URLSearchParams({ ...props.filters, sort, dir });
@@ -186,6 +177,8 @@ const mockupTones: Record<Mockup['state'], string> = {
 };
 const dialog = ref<InstanceType<typeof OrderStatusDialog>>();
 const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'payments.refund');
+
+const listProps = ['orders', 'filters', 'filterIssues', 'orderRules', 'canOverride', 'mockupEnabled', 'csrfToken'];
 </script>
 
 <template>
@@ -207,13 +200,12 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
         </template>
     </PageHeader>
 
-    <form
+    <FilterForm
         action="/admin/orders"
-        method="get"
-        role="search"
         :aria-label="tr('Search orders')"
         class="admin-filters"
-        @submit.prevent="applyFilters"
+        :only="listProps"
+        v-slot="actions"
     >
         <input type="hidden" name="sort" :value="filters.sort" />
         <input type="hidden" name="dir" :value="filters.dir" />
@@ -294,7 +286,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
                 :model-value="filters.per_page"
                 :error="filterIssues.per_page?.[0]"
             />
-            <FilterActions v-model="advancedOpen" :count="advancedCount" reset-href="/admin/orders" />
+            <FilterActions v-bind="actions" v-model="advancedOpen" :count="advancedCount" />
         </div>
         <div
             :class="{ '[@media(scripting:enabled)]:hidden': !advancedOpen }"
@@ -307,7 +299,7 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
                 name="fulfillment"
                 :label="tr('Fulfilment')"
                 :options="fulfillmentStates"
-                :model-value="filters.fulfillment"
+                v-model="fulfillment"
                 :error="filterIssues.fulfillment?.[0]"
             />
             <FormSelect
@@ -336,12 +328,13 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
                 :error="filterIssues.total?.[0]"
             />
         </div>
-    </form>
+    </FilterForm>
 
     <p v-if="!orders.data.length && !Object.keys(filterIssues).length" class="text-sm text-zinc-600">
         {{ tr('No order found.') }}
     </p>
     <DataTable
+        :sort-only="listProps"
         v-if="orders.data.length"
         :rows="orders.data"
         row-key="id"
@@ -392,5 +385,5 @@ const canChange = allowed('orders.status', 'orders.write', 'payments.manage', 'p
         </template>
     </DataTable>
     <OrderStatusDialog ref="dialog" :statuses="statuses" :rules="orderRules" :can-override="canOverride" />
-    <CatalogPager :page="orders" :label="tr('Order pages')" />
+    <CatalogPager :only="listProps" :page="orders" :label="tr('Order pages')" />
 </template>

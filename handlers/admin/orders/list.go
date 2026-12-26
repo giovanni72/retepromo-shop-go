@@ -114,10 +114,9 @@ func Index(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	statuses, err := checkout.StatusChoices(r, false)
-	if err != nil {
-		return web.Fail(err)
-	}
+	statuses := inertia.Lazy(func(ctx context.Context) ([]checkout.OrderStatus, error) {
+		return checkout.StatusChoices(ctx, false)
+	})
 	response := inertia.Render("Admin/Orders/Index", inertia.Props{
 		"orderRules": settings.OrderRules.V, "canOverride": settings.OrderRules.V.AllowOverride && adminaccess.Current(r).Owner(), "mockupEnabled": filters.mockupEnabled, "orders": page.Appends(filters.query()), "filters": filters, "filterIssues": issues,
 		"pageSizes": orderPageSizes, "statuses": statuses, "csrfToken": r.Session().Token(),

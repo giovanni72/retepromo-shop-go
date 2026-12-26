@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FilterForm from '../../../components/admin/FilterForm.vue';
+import FilterActions from '../../../components/admin/FilterActions.vue';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminPanel.json';
 
@@ -10,7 +12,6 @@ import PageHeader from '../../../components/PageHeader.vue';
 import { ref } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
-import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import FormInput from '../../../components/FormInput.vue';
 import FormSelect from '../../../components/FormSelect.vue';
@@ -44,6 +45,8 @@ const title = titles[props.directory];
 const can = useAdminPermissions();
 const status = ref(props.filters.status);
 const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
+
+const listProps = ['rows', 'filters', 'querySuffix', 'notice'];
 </script>
 
 <template>
@@ -61,11 +64,11 @@ const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
     </PageHeader>
     <PageNotices :notice="notice" />
     <Card>
-        <form
-            method="get"
+        <FilterForm
             :action="path"
-            role="search"
             class="grid items-end gap-3 sm:grid-cols-[minmax(12rem,2fr)_minmax(9rem,1fr)_auto]"
+            :only="listProps"
+            v-slot="actions"
         >
             <FormInput
                 id="fiscal-q"
@@ -86,11 +89,8 @@ const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
                     { value: 'inactive', label: tr('Disattivate', 'Inactive items') },
                 ]"
             />
-            <div class="flex min-h-11 items-center gap-3">
-                <Button type="submit">{{ tr('Filter') }}</Button>
-                <Link :href="path" class="text-sm font-semibold text-mare-800 hover:underline">{{ tr('Reset') }}</Link>
-            </div>
-        </form>
+            <FilterActions v-bind="actions" />
+        </FilterForm>
     </Card>
     <Card :title="title.plural" icon="tag">
         <template #actions
@@ -124,6 +124,7 @@ const percent = new Intl.NumberFormat('it', { maximumFractionDigits: 2 });
             </li>
         </ul>
         <CatalogPager
+            :only="listProps"
             v-if="rows.last_page > 1"
             :page="rows"
             :label="tr('Pagine', 'Pages') + ' ' + title.plural.toLowerCase()"

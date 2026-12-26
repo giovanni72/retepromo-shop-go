@@ -7,6 +7,7 @@ import messagesIT from '../../../../translations/ui/adminCatalog.json';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref } from 'vue';
+import FilterActions from '../../../components/admin/FilterActions.vue';
 import CentralImportProgress, { type CatalogBatch } from '../../../components/admin/CentralImportProgress.vue';
 import ProductThumbnail from '../../../components/ProductThumbnail.vue';
 import Card from '../../../components/Card.vue';
@@ -48,6 +49,26 @@ const page = usePage();
 const size = ref(props.perPage);
 const query = ref(props.search);
 const brand = ref(props.brand);
+const guide = computed(
+    () => page.props.firstSteps && new URL(page.url, 'http://localhost').searchParams.get('guide') === 'product',
+);
+const changed = computed(
+    () => query.value.trim() !== props.search || brand.value !== props.brand || size.value !== props.perPage,
+);
+const listProps = [
+    'items',
+    'more',
+    'currency',
+    'localCurrency',
+    'centralMode',
+    'localMode',
+    'brand',
+    'search',
+    'importStatus',
+    'perPage',
+    'after',
+];
+const resetHref = computed(() => path + '?status=' + props.importStatus + (guide.value ? '&guide=product' : ''));
 const tabs = [
     { status: 'pending', label: tr('New import') },
     { status: 'imported', label: tr('Synchronization') },
@@ -101,34 +122,39 @@ const disabled = computed(
             !stock.value &&
             !prices.value),
 );
-function visit(after = 0, status = props.importStatus) {
-    busy.value = true;
+function visit(after = 0, status = props.importStatus, apply = false) {
+    if (busy.value) return;
+    const syncDraft = apply || status !== props.importStatus;
     router.get(
         path,
         {
-            ...(page.props.firstSteps && new URL(page.url, 'http://localhost').searchParams.get('guide') === 'product'
-                ? { guide: 'product' }
-                : {}),
-            q: query.value.trim(),
-            brand: brand.value,
+            ...(guide.value ? { guide: 'product' } : {}),
+            q: apply ? query.value.trim() : props.search,
+            brand: apply ? brand.value : props.brand,
             status,
             per_page: size.value,
-            after:
-                query.value.trim() === props.search && brand.value === props.brand && status === props.importStatus
-                    ? after
-                    : 0,
+            after,
         },
         {
+            only: listProps,
             preserveState: true,
-            onSuccess: () => {
-                selected.value = [];
-                batch.value = null;
-                restore.value = false;
-                restoreTexts.value = false;
-            },
+            preserveScroll: true,
+            onStart: () => (busy.value = true),
+            onSuccess: () => resultsChanged(syncDraft),
             onFinish: () => (busy.value = false),
         },
     );
+}
+function resultsChanged(syncDraft = true) {
+    if (syncDraft) {
+        query.value = props.search;
+        brand.value = props.brand;
+    }
+    size.value = props.perPage;
+    selected.value = [];
+    batch.value = null;
+    restore.value = false;
+    restoreTexts.value = false;
 }
 async function submit() {
     if (disabled.value) return;
@@ -236,16 +262,22 @@ async function submit() {
                 </button>
             </nav>
             <form
+                method="get"
+                role="search"
+                :action="path"
+                :aria-busy="busy"
                 class="grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
-                @submit.prevent="visit()"
+                @submit.prevent="changed && visit(0, importStatus, true)"
             >
+                <input type="hidden" name="status" :value="importStatus" />
+                <input v-if="guide" type="hidden" name="guide" value="product" />
                 <label class="grid min-w-0 gap-1 text-sm font-medium"
                     >{{ tr('Brand') }}
                     <select
                         v-model="brand"
+                        name="brand"
                         class="h-10 w-full rounded-lg border border-zinc-300 bg-white px-3 font-normal"
                         :disabled="busy"
-                        @change="visit()"
                     >
                         <option :value="0">{{ tr('All brands') }}</option>
                         <option :value="-1">{{ tr('Without trademark') }}</option>
@@ -256,6 +288,7 @@ async function submit() {
                     >{{ tr('Name or model') }}
                     <input
                         v-model="query"
+                        name="q"
                         type="search"
                         :aria-label="tr('Search by name or model')"
                         :placeholder="tr('Search by name or model')"
@@ -268,6 +301,7 @@ async function submit() {
                     >{{ tr('Products per page') }}
                     <select
                         v-model="size"
+                        name="per_page"
                         class="h-10 rounded-lg border border-zinc-300 bg-white px-3 font-normal"
                         :disabled="busy"
                         @change="visit()"
@@ -275,20 +309,20 @@ async function submit() {
                         <option v-for="n in pageSizes" :key="n" :value="n">{{ n }}</option>
                     </select>
                 </label>
-                <div class="flex gap-2">
-                    <Button type="submit" :disabled="busy">{{ tr('Search') }}</Button>
-                    <Button
-                        v-if="brand || query || search || props.brand"
-                        variant="text"
-                        :disabled="busy"
-                        @click="
-                            query = '';
-                            brand = 0;
-                            visit();
-                        "
-                        >{{ tr('Reset') }}</Button
+                <FilterActions :dirty="changed" :processing="busy">
+                    <Link
+                        :href="resetHref"
+                        :only="listProps"
+                        preserve-state
+                        preserve-scroll
+                        class="text-sm font-semibold text-mare-800 hover:underline"
+                        @before="() => !busy"
+                        @start="busy = true"
+                        @success="resultsChanged()"
+                        @finish="busy = false"
+                        >{{ tr('Reset') }}</Link
                     >
-                </div>
+                </FilterActions>
             </form>
             <fieldset :disabled="busy" class="grid min-w-0 gap-3 border-t border-zinc-100 pt-4 text-sm">
                 <p v-if="action === 'import'" class="text-zinc-600">

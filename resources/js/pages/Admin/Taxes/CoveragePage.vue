@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FilterForm from '../../../components/admin/FilterForm.vue';
+import FilterActions from '../../../components/admin/FilterActions.vue';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminPanel.json';
 
@@ -9,7 +11,6 @@ import PageHeader from '../../../components/PageHeader.vue';
 import { ref } from 'vue';
 
 import Badge from '../../../components/Badge.vue';
-import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import DataTable from '../../../components/DataTable.vue';
 import FormInput from '../../../components/FormInput.vue';
@@ -34,6 +35,8 @@ const columns = [
     { key: 'zone_rules', label: tr('Per zone'), align: 'right' },
     { key: 'fallback', label: tr('Base tax rate'), align: 'right' },
 ] as const;
+
+const listProps = ['rows', 'filters', 'zones'];
 </script>
 
 <template>
@@ -48,7 +51,7 @@ const columns = [
         <p class="text-sm text-zinc-600">
             {{ tr('Number of tax classes that use a rule per country, an area rule or the basic rate.') }}
         </p>
-        <form method="get" :action="path" role="search" class="flex flex-wrap items-end gap-3">
+        <FilterForm :action="path" class="flex flex-wrap items-end gap-3" :only="listProps" v-slot="actions">
             <FormInput
                 id="fiscal-coverage-q"
                 name="q"
@@ -60,11 +63,8 @@ const columns = [
             <label class="flex min-h-11 items-center gap-2 text-sm"
                 ><FormCheckbox v-model="all" name="all" value="true" /> {{ tr('Show all countries') }}</label
             >
-            <Button type="submit">{{ tr('Filter') }}</Button>
-            <Link :href="path" class="self-center text-sm font-semibold text-mare-800 hover:underline">{{
-                tr('Reset')
-            }}</Link>
-        </form>
+            <FilterActions v-bind="actions" />
+        </FilterForm>
         <DataTable
             :columns="[...columns]"
             :rows="rows.data"
@@ -99,6 +99,7 @@ const columns = [
             </template>
         </DataTable>
         <CatalogPager
+            :only="listProps"
             v-if="rows.last_page > 1"
             :page="rows"
             :label="tr('Pages fiscal coverage')"

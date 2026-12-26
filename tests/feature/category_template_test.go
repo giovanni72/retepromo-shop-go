@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"go.laravel.com/db"
@@ -52,7 +53,11 @@ func TestCentralCategoryTemplate(t *testing.T) {
 	if denied.Code != http.StatusBadRequest {
 		t.Fatal("product catalog must remain gated")
 	}
-	services.From(shop.Context()).Central = serve(handler)
+	var calls atomic.Int32
+	services.From(shop.Context()).Central = serve(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		handler.ServeHTTP(w, r)
+	}))
 	add := func(name string, parent any, active bool) int64 {
 		t.Helper()
 		id, err := db.Table("catalog_categories").InsertGetID(central.Context(), db.Values{"name": name, "slug": strings.ToLower(strings.ReplaceAll(name, " ", "-")), "parent_id": parent, "active": active})
@@ -68,7 +73,11 @@ func TestCentralCategoryTemplate(t *testing.T) {
 	shop.Post(path, url.Values{}).AssertRedirect("/admin/login")
 	owner := shop.Create(factories.User.State(factories.Admin))
 	admin := shop.ActingAs(&owner)
-	admin.Get(directory).AssertProp("categoryTemplate.0.name", "Abbigliamento")
+	page := admin.Get(directory).AssertProp("categoryTemplate.0.name", "Abbigliamento")
+	page.ReloadOnly("rows", "filters", "querySuffix").AssertPropMissing("centralUnavailable").AssertPropMissing("categoryTemplate").AssertProp("rows.total", 0)
+	if calls.Load() != 1 {
+		t.Fatalf("category feed called %d times across full and partial visits", calls.Load())
+	}
 	admin.AssertDatabaseCount("catalog_categories", 0)
 	admin.Post(path, url.Values{}).AssertRedirect(directory).AssertSessionHas("category_copy", map[string]any{"added": 3, "existing": 0, "skipped": 0})
 	shop.NewBrowser().ActingAs(&owner).WithSession(map[string]any{"category_copy": map[string]any{"added": 3}}).Get(directory).AssertProp("copyResult.added", 3)

@@ -15,6 +15,7 @@ const props = withDefaults(
         preserveScroll?: boolean;
         pageKey?: string;
         compact?: boolean;
+        only?: string[];
     }>(),
     { preserveScroll: true, pageKey: 'page' },
 );
@@ -54,6 +55,7 @@ const controls = computed(() => [
                     :is="control.url ? Link : 'span'"
                     :href="control.url || undefined"
                     :preserve-scroll="preserveScroll"
+                    :only="only"
                     :preserve-state="preserveState"
                     :aria-disabled="!control.url"
                     class="pager-step text-brand-800 hover:text-brand-600 aria-disabled:pointer-events-none aria-disabled:opacity-35"
@@ -81,6 +83,7 @@ const controls = computed(() => [
                         <Link
                             v-else
                             :href="href(n)"
+                            :only="only"
                             :preserve-state="preserveState"
                             :preserve-scroll="preserveScroll"
                             :aria-label="t('Pagina', 'Page') + ' ' + n"

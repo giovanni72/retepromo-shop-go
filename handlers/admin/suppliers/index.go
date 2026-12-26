@@ -68,38 +68,26 @@ func Index(r *web.Request) *web.Response {
 	if f.Tab == "" {
 		f.Tab = "overview"
 	}
-	sources, err := db.Select[source](r, "SELECT name,active,settings,catalog_secret<>'' AS catalog,stock_secret<>'' AS stock FROM suppliers WHERE id=?", f.Supplier)
-	if err != nil {
-		return web.Fail(err)
-	}
-	refs, err := catalog.Choices(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	brands, err := s.BrandsWithCategories.WhereEq("supplier", f.Supplier).OrderBy("name").Get[s.Brand](r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	runs, err := s.Runs.WhereEq("supplier", f.Supplier).OrderByDesc("id").Limit(50).Get[s.Run](r)
-	if err != nil {
-		return web.Fail(err)
-	}
+	sources := inertia.Lazy(func(ctx context.Context) ([]source, error) {
+		return db.Select[source](ctx, "SELECT name,active,settings,catalog_secret<>'' AS catalog,stock_secret<>'' AS stock FROM suppliers WHERE id=?", f.Supplier)
+	})
+	brands := s.BrandsWithCategories.WhereEq("supplier", f.Supplier).OrderBy("name")
+	runs := s.Runs.WhereEq("supplier", f.Supplier).OrderByDesc("id").Limit(50)
 	type profileStatus struct {
 		s.Profile
 		LastSuccess *time.Time `json:"last_success" db:"last_success"`
 		LastAttempt *time.Time `json:"last_attempt" db:"last_attempt"`
 	}
-	profiles, err := s.Profiles.WhereEq("supplier", f.Supplier).SelectRaw(`supplier_profiles.*,
+	profiles := s.Profiles.WhereEq("supplier", f.Supplier).SelectRaw(`supplier_profiles.*,
  (SELECT max(updated_at) FROM supplier_runs WHERE profile_id=supplier_profiles.id AND operation=supplier_profiles.operation AND state='completed') AS last_success,
- (SELECT max(created_at) FROM supplier_runs WHERE profile_id=supplier_profiles.id AND operation=supplier_profiles.operation) AS last_attempt`).OrderBy("name").Get[profileStatus](r)
-	if err != nil {
-		return web.Fail(err)
-	}
+ (SELECT max(created_at) FROM supplier_runs WHERE profile_id=supplier_profiles.id AND operation=supplier_profiles.operation) AS last_attempt`).OrderBy("name")
 	type countsData struct{ Products, Variants, Linked, Issues, Missing int64 }
 	counts := inertia.Lazy(func(ctx context.Context) (countsData, error) {
 		return db.SelectOne[countsData](ctx, `SELECT count(*) products,coalesce(sum(jsonb_array_length(nullif(data->'Variants','null'::jsonb))),0) variants,count(l.item_id) linked,count(*) FILTER (WHERE problem<>'') issues,count(*) FILTER (WHERE missing) missing FROM supplier_products p LEFT JOIN supplier_links l ON l.item_id=p.id WHERE p.supplier=?`, f.Supplier)
 	})
-	props := inertia.Props{"basicBrands": koala.BasicBrands, "onlineCatalogs": koala.OnlineCatalogs, "remoteSources": koala.Remotes, "fileSources": koala.Sources, "catalogFiles": koala.CatalogFiles(), "sources": sources, "references": refs, "brands": brands, "runs": runs, "profiles": profiles, "counts": counts, "filters": f}
+	props := inertia.Props{"basicBrands": koala.BasicBrands, "onlineCatalogs": koala.OnlineCatalogs, "remoteSources": koala.Remotes, "fileSources": koala.Sources, "catalogFiles": koala.CatalogFiles(), "sources": sources,
+		"references": inertia.Lazy(catalog.Choices), "brands": inertia.Lazy(brands.Get[s.Brand]),
+		"runs": inertia.Lazy(runs.Get[s.Run]), "profiles": inertia.Lazy(profiles.Get[profileStatus]), "counts": counts, "filters": f}
 	if f.Tab == "settings" {
 		cards, e := connectionCards(r)
 		if e != nil {

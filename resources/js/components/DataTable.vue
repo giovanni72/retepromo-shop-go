@@ -17,6 +17,7 @@ defineProps<{
     rowKey: keyof Row & string;
     caption?: string;
     empty?: string;
+    sortOnly?: string[];
 }>();
 const t = useInterfaceLanguage({});
 
@@ -56,6 +57,7 @@ const alignments = { left: 'text-left', center: 'text-center', right: 'text-righ
                             <Link
                                 v-if="column.sort"
                                 :href="column.sort.href"
+                                :only="sortOnly"
                                 preserve-scroll
                                 class="inline-flex items-center gap-1 rounded-sm hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2"
                             >

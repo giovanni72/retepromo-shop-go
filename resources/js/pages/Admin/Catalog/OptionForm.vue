@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import FilterForm from '../../../components/admin/FilterForm.vue';
+import FilterActions from '../../../components/admin/FilterActions.vue';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCatalog.json';
 
 import Alert from '../../../components/Alert.vue';
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import PageHeader from '../../../components/PageHeader.vue';
 import { computed, nextTick, ref, watch } from 'vue';
 
@@ -58,11 +60,6 @@ function contextQuery() {
     return query.size ? '?' + query.toString() : '';
 }
 
-function findValues() {
-    const query = search.value.trim();
-    router.get(path.value, query ? { q: query } : {}, { preserveScroll: true });
-}
-
 function saveOption() {
     form.put(path.value + contextQuery(), {
         preserveScroll: true,
@@ -110,6 +107,8 @@ function remove(value?: Value) {
         },
     });
 }
+
+const listProps = ['values', 'search', 'nextOrder', 'inUse'];
 </script>
 
 <template>
@@ -178,24 +177,17 @@ function remove(value?: Value) {
     </Card>
     <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]">
         <Card :title="tr('Values of the option')" icon="layers">
-            <form role="search" class="flex flex-wrap items-end gap-3" @submit.prevent="findValues">
+            <FilterForm class="flex flex-wrap items-end gap-3" :action="path" :only="listProps" v-slot="actions">
                 <ModelInput
                     v-model="search"
                     id="value-search"
+                    name="q"
                     :label="tr('Search in English or Italian')"
                     type="search"
                     maxlength="80"
                 />
-                <Button type="submit" variant="secondary">{{ tr('Search') }}</Button>
-                <Link
-                    v-if="props.search"
-                    :href="path"
-                    preserve-scroll
-                    class="py-2 text-sm font-semibold text-mare-800 hover:underline"
-                >
-                    {{ tr('Azzera research') }}
-                </Link>
-            </form>
+                <FilterActions v-bind="actions" />
+            </FilterForm>
             <p v-if="!values.data.length" class="text-sm text-zinc-600">
                 {{ props.search ? tr('No value corresponds to the search.') : tr('No value yet entered.') }}
             </p>
@@ -244,7 +236,7 @@ function remove(value?: Value) {
                     </div>
                 </li>
             </ul>
-            <CatalogPager :page="values" :label="tr('Pages of values')" />
+            <CatalogPager :only="listProps" :page="values" :label="tr('Pages of values')" />
         </Card>
         <Card v-if="can('products.write')" :title="editing ? tr('Change value') : tr('New value')" icon="layers">
             <form class="grid gap-3" @submit.prevent="saveValue">

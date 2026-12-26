@@ -4,6 +4,16 @@ Il pannello di ogni negozio gestisce il proprio catalogo, prezzi, clienti e
 ordini. Il proprietario del centrale assegna i moduli dal pannello **Negozi**.
 Per creare o consegnare un negozio, consulta la [guida SaaS](negozi.md).
 
+## Filtri del pannello
+
+Nel centrale e nei negozi puoi impostare più criteri e poi premere **Applica**
+o **Invio** per aggiornare l’elenco. Con JavaScript, **Applica** si attiva
+quando i criteri cambiano. Durante la ricerca mostra **Aggiornamento…**.
+**Azzera** ripristina i filtri predefiniti. Le intestazioni ordinabili, la
+paginazione e il numero di righe per pagina agiscono subito sui risultati
+confermati. I filtri sugli elenchi già caricati, come quello dei negozi,
+aggiornano la vista mentre scrivi.
+
 ## Catalogo e scheda prodotto
 
 - In **Catalogo → Prodotti**, usa le schede **Opzioni** e **Varianti** per

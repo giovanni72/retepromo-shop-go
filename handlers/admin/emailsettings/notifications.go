@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	_ "embed"
 	"slices"
+	"sync"
 	"time"
 
 	"go.laravel.com/date"
@@ -92,14 +93,6 @@ func Index(r *web.Request) *web.Response {
 	if err := r.QueryInto(&filter); err != nil {
 		return web.Fail(err)
 	}
-	settings, err := checkout.LoadNotificationSettings(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	transport, err := services.From(r).SMTP.View(r)
-	if err != nil {
-		return web.Fail(err)
-	}
 	now := date.Now(r)
 	state := `CASE WHEN n.sent_at IS NOT NULL THEN 'accepted'
 		WHEN n.lease_until > ? THEN 'sending'
@@ -135,18 +128,18 @@ func Index(r *web.Request) *web.Response {
 	if validLanguage(r, filter.Locale) {
 		locale = filter.Locale
 	}
-	design, err := mails.LoadSettings(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	preview, err := renderPreview(r, design, kind, locale)
-	if err != nil {
-		return web.Fail(err)
-	}
-	return inertia.Render("Admin/Settings/Email", inertia.Props{"settings": settings, "log": log.WithQueryString(),
+	design := sync.OnceValues(func() (mails.TemplateSettings, error) { return mails.LoadSettings(r) })
+	preview := inertia.Lazy(func(ctx context.Context) (map[string]string, error) {
+		settings, err := design()
+		if err != nil {
+			return nil, err
+		}
+		return renderPreview(ctx, settings, kind, locale)
+	})
+	return inertia.Render("Admin/Settings/Email", inertia.Props{"settings": inertia.Lazy(checkout.LoadNotificationSettings), "log": log.WithQueryString(),
 		"attempts": attempts, "selected": filter.Selected, "order": filter.OrderID, "view": filter.View, "templates": templateChoices(r),
-		"transport": transport, "testKey": rand.Text(), "csrfToken": r.Session().Token(),
-		"preview": preview, "emailTemplate": design, "defaultDesign": mails.DefaultDesign(),
+		"transport": inertia.Lazy(services.From(r).SMTP.View), "testKey": rand.Text(), "csrfToken": r.Session().Token(),
+		"preview": preview, "emailTemplate": inertia.Lazy(func(context.Context) (mails.TemplateSettings, error) { return design() }), "defaultDesign": mails.DefaultDesign(),
 	}).WithHeader("Cache-Control", "no-store")
 }
 

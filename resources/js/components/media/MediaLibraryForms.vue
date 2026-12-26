@@ -115,7 +115,12 @@ function libraryURL(endpoint: string, trash = props.filter.trash, folder = props
             :model-value="String(filter.folder ?? 0)"
             :options="[{ value: '0', label: tr('All folders') }, ...folderOptions]"
         />
-        <Button type="submit" variant="secondary">{{ tr('Search') }}</Button>
+        <Button type="submit">{{ tr('Apply') }}</Button>
+        <Link
+            :href="filter.trash ? path + '?trash=true' : path"
+            class="text-sm font-semibold text-mare-800 hover:underline"
+            >{{ tr('Reset') }}</Link
+        >
     </form>
 
     <div v-if="canWrite && !filter.trash" class="grid gap-3 rounded-xl border border-sabbia-400/60 bg-white p-4">

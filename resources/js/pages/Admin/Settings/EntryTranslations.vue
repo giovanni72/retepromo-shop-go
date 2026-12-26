@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FilterForm from '../../../components/admin/FilterForm.vue';
+import FilterActions from '../../../components/admin/FilterActions.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Alert from '../../../components/Alert.vue';
@@ -65,6 +67,7 @@ const form = useForm({
     seoTitle: '',
     seoDescription: '',
 });
+const search = ref(props.filters.search);
 const current = ref<Row>();
 function edit(row: Row) {
     current.value = row;
@@ -85,6 +88,8 @@ function url(kind: string, page = 0, search = '') {
 function save() {
     form.put(path, { preserveState: 'errors', preserveScroll: true });
 }
+
+const listProps = ['rows', 'filters', 'more'];
 </script>
 <template>
     <Head :title="title" />
@@ -106,7 +111,13 @@ function save() {
         >
     </nav>
     <Card :title="labels[filters.kind]">
-        <form :action="path" method="get" class="flex gap-2">
+        <FilterForm
+            :action="path"
+            class="flex flex-wrap gap-2"
+            :only="listProps"
+            :reset-href="url(filters.kind)"
+            v-slot="actions"
+        >
             <input type="hidden" name="locale" :value="filters.locale" /><input
                 type="hidden"
                 name="kind"
@@ -114,12 +125,14 @@ function save() {
             />
             <input
                 name="search"
-                :value="filters.search"
-                class="w-full rounded-lg border p-2"
+                type="search"
+                maxlength="200"
+                v-model="search"
+                class="min-w-0 grow rounded-lg border p-2"
                 :placeholder="t('Nome originale o ID', 'Original name or ID')"
             />
-            <Button type="submit">{{ t('Cerca', 'Search') }}</Button>
-        </form>
+            <FilterActions v-bind="actions" />
+        </FilterForm>
         <p v-if="!rows?.length" class="p-3 text-sm">{{ t('Nessun risultato', 'No results') }}</p>
         <div
             v-for="row in rows"
@@ -200,12 +213,19 @@ function save() {
             </div>
         </div>
         <nav class="flex justify-between py-3">
-            <Link v-if="filters.page" :href="url(filters.kind, filters.page - 1, filters.search)">{{
-                t('Precedente', 'Previous')
-            }}</Link
-            ><Link v-if="more" :href="url(filters.kind, filters.page + 1, filters.search)">{{
-                t('Successiva', 'Next')
-            }}</Link>
+            <Link
+                v-if="filters.page"
+                preserve-scroll
+                :only="listProps"
+                :href="url(filters.kind, filters.page - 1, filters.search)"
+                >{{ t('Precedente', 'Previous') }}</Link
+            ><Link
+                v-if="more"
+                preserve-scroll
+                :only="listProps"
+                :href="url(filters.kind, filters.page + 1, filters.search)"
+                >{{ t('Successiva', 'Next') }}</Link
+            >
         </nav>
     </Card>
 </template>

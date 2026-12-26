@@ -1,12 +1,13 @@
 <script setup lang="ts">
+import FilterForm from '../../components/admin/FilterForm.vue';
+import FilterActions from '../../components/admin/FilterActions.vue';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
-import { Form, Head } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import PageHeader from '../../components/PageHeader.vue';
 import { ref, watch } from 'vue';
 
-import Button from '../../components/Button.vue';
 import Card from '../../components/Card.vue';
 import FormSelect from '../../components/FormSelect.vue';
 import CatalogPager from '../../components/catalog/CatalogPager.vue';
@@ -111,16 +112,23 @@ const resources: Record<string, string> = {
     catalog_tax_zone_countries: tr('Destinazioni della zona fiscale', 'Tax zone destinations'),
     catalog_tax_zone_rules: tr('Regole della zona fiscale', 'Tax zone rules'),
 };
+
+const listProps = ['events', 'area'];
 </script>
 
 <template>
     <Head :title="title" />
     <PageHeader :title="title" :description="tr('Changes made by administrators, filterable by area.')" />
     <Card>
-        <Form action="/admin/operations" method="get" class="flex flex-wrap items-end gap-3" v-slot="{ processing }">
+        <FilterForm
+            action="/admin/operations"
+            class="flex flex-wrap items-end gap-3"
+            :only="listProps"
+            v-slot="actions"
+        >
             <FormSelect id="operations-area" v-model="area" name="area" label="Area" :options="areas" />
-            <Button type="submit" :disabled="processing">{{ tr('Filter') }}</Button>
-        </Form>
+            <FilterActions v-bind="actions" />
+        </FilterForm>
     </Card>
     <Card :title="tr('Recorded operations')" icon="list">
         <p v-if="!events.data.length" class="text-sm text-zinc-600">{{ tr('No operation for this selection.') }}</p>
@@ -187,6 +195,6 @@ const resources: Record<string, string> = {
                 </p>
             </li>
         </ol>
-        <CatalogPager :page="events" :label="tr('Operations log pages')" />
+        <CatalogPager :only="listProps" :page="events" :label="tr('Operations log pages')" />
     </Card>
 </template>

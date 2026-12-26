@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import FilterForm from '../../../components/admin/FilterForm.vue';
+import FilterActions from '../../../components/admin/FilterActions.vue';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCatalog.json';
 
 import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import PageHeader from '../../../components/PageHeader.vue';
 import { computed, nextTick, ref, watch } from 'vue';
 
@@ -55,11 +57,6 @@ function query(changes: Partial<Filter & { page: number }> = {}) {
     return params.size ? '?' + params.toString() : '';
 }
 
-function visit(changes: Partial<Filter>) {
-    editing.value = undefined;
-    router.get(base + query({ ...changes, page: 1 }), {}, { preserveScroll: true });
-}
-
 function edit(value: Value) {
     editing.value = value;
     form.clearErrors();
@@ -98,6 +95,8 @@ function remove(value: Value) {
         },
     });
 }
+
+const listProps = ['values', 'filter'];
 </script>
 
 <template>
@@ -109,30 +108,28 @@ function remove(value: Value) {
         :description="tr('Pallini color shown in showcase, general or specific for brand.')"
     />
     <Card :title="tr('Palette')" icon="image">
-        <form role="search" class="flex flex-wrap items-end gap-3" @submit.prevent="visit({ q: search.trim() })">
+        <FilterForm class="flex flex-wrap items-end gap-3" :action="base" :only="listProps" v-slot="actions">
             <FormSelect
                 id="color-palette"
+                name="brand"
                 :label="tr('Colors of')"
                 :options="palettes"
                 :model-value="String(filter.brand)"
-                @update:model-value="visit({ brand: Number($event) })"
             />
             <ModelInput
                 v-model="search"
                 id="color-search"
+                name="q"
                 :label="tr('Search for colour')"
                 type="search"
                 maxlength="80"
             />
-            <Button type="submit">{{ tr('Search') }}</Button>
             <label class="flex items-center gap-2 py-2 text-sm">
-                <FormCheckbox
-                    :checked="filter.missing"
-                    @change="visit({ missing: ($event.target as HTMLInputElement).checked })"
-                />
+                <FormCheckbox :checked="filter.missing" name="missing" value="1" />
                 {{ tr('Only used colors without ball') }}
             </label>
-        </form>
+            <FilterActions v-bind="actions" />
+        </FilterForm>
         <p class="text-sm text-zinc-600">
             {{ tr('A product shows the color of its brand and, if it fails, the general color.') }}
             <template v-if="filter.brand">{{
@@ -206,7 +203,7 @@ function remove(value: Value) {
                     </div>
                 </li>
             </ul>
-            <CatalogPager :page="values" :label="tr('Color pages')" />
+            <CatalogPager :only="listProps" :page="values" :label="tr('Color pages')" />
         </Card>
         <Card v-if="can('products.write') && editing" :title="editing.name" icon="pencil">
             <form class="grid gap-3" @submit.prevent="save">

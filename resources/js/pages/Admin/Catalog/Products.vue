@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterForm from '../../../components/admin/FilterForm.vue';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCatalog.json';
 
@@ -6,7 +7,7 @@ import FilterActions from '../../../components/admin/FilterActions.vue';
 import ButtonLink from '../../../components/ButtonLink.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
 import { useAdminPermissions } from '../../../composables/adminPermissions';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import Alert from '../../../components/Alert.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 import { computed, inject, onUnmounted, reactive, ref, watch } from 'vue';
@@ -91,7 +92,10 @@ const path = '/admin/catalog/products';
 const filters = reactive({ ...props.filters, id: props.filters.id || null });
 watch(
     () => props.filters,
-    (next) => Object.assign(filters, next, { id: next.id || null }),
+    (next, previous) => {
+        if (next.per_page !== previous.per_page) filters.per_page = next.per_page;
+        else Object.assign(filters, next, { id: next.id || null });
+    },
 );
 
 const columns: (DataTableColumn<Row> & { sortKey?: string })[] = [
@@ -229,15 +233,14 @@ function filterParams(values: Filters) {
             .map(([key, value]) => [key, String(value)]),
     );
 }
-function search() {
-    router.get(path + '?' + filterParams(filters), {}, { preserveScroll: true, preserveState: true });
-}
 const advancedCount = computed(
     () =>
         [filters.model, filters.print_code_id, filters.modified_date, filters.price, filters.stock].filter(Boolean)
             .length,
 );
 const advancedOpen = ref(advancedCount.value > 0);
+
+const listProps = ['products', 'filters', 'hiddenColumns'];
 </script>
 
 <template>
@@ -267,63 +270,74 @@ const advancedOpen = ref(advancedCount.value > 0);
         </template>
     </PageHeader>
     <Alert v-if="batch.errors.products" tone="error">{{ batch.errors.products }}</Alert>
-    <form :aria-label="tr('Filters catalogue')" class="admin-filters" @submit.prevent="search">
+    <FilterForm
+        :aria-label="tr('Filters catalogue')"
+        class="admin-filters"
+        :action="path"
+        :only="listProps"
+        v-slot="actions"
+    >
+        <input v-if="filters.missing_image" type="hidden" name="missing_image" :value="filters.missing_image" />
+        <input
+            v-if="filters.missing_category"
+            type="hidden"
+            name="missing_category"
+            :value="filters.missing_category"
+        />
+        <input v-if="filters.selection" type="hidden" name="selection" :value="filters.selection" />
         <div v-if="filters.selection || filters.missing_category || filters.missing_image" class="flex flex-wrap gap-2">
-            <button
+            <Link
                 v-if="filters.selection"
-                type="button"
+                :href="path + '?' + filterParams({ ...props.filters, selection: '' })"
+                :only="listProps"
+                preserve-scroll
                 class="rounded-full bg-mare-50 px-3 py-1 text-sm"
-                @click="
-                    filters.selection = '';
-                    search();
-                "
             >
                 Selezione · {{ filters.selection.split(',').length }} ×
-            </button>
-            <button
+            </Link>
+            <Link
                 v-if="filters.missing_category"
-                type="button"
+                :href="path + '?' + filterParams({ ...props.filters, missing_category: false })"
+                :only="listProps"
+                preserve-scroll
                 class="rounded-full bg-mare-50 px-3 py-1 text-sm"
-                @click="
-                    filters.missing_category = false;
-                    search();
-                "
             >
                 Senza categoria ×
-            </button>
-            <button
+            </Link>
+            <Link
                 v-if="filters.missing_image"
-                type="button"
+                :href="path + '?' + filterParams({ ...props.filters, missing_image: false })"
+                :only="listProps"
+                preserve-scroll
                 class="rounded-full bg-mare-50 px-3 py-1 text-sm"
-                @click="
-                    filters.missing_image = false;
-                    search();
-                "
             >
                 Senza immagine ×
-            </button>
+            </Link>
         </div>
         <div class="grid grid-cols-2 gap-3 @min-[54rem]:grid-cols-[3fr_6rem_1.2fr_1.5fr_2.7fr] [&>*]:min-w-0">
             <div class="col-span-2 @min-[54rem]:col-span-1">
                 <ModelInput
                     v-model="filters.q"
                     id="q"
+                    name="q"
                     type="search"
                     :label="tr('Search')"
                     :placeholder="tr('Name, model, SKU or slug')"
                     maxlength="120"
                 />
             </div>
-            <ModelInput v-model="filters.id" id="id" type="number" :label="tr('Product ID')" min="1" />
+            <ModelInput v-model="filters.id" id="id" name="id" type="number" :label="tr('Product ID')" min="1" />
             <FormSelect
                 id="status"
+                name="status"
                 v-model="filters.status"
                 :label="tr('Status')"
                 :options="[{ value: '', label: tr('Tutti', 'All items') }, ...statuses]"
             />
-            <FormSelect id="type" v-model="filters.type" :label="tr('Type')" :options="types" />
+            <FormSelect id="type" name="type" v-model="filters.type" :label="tr('Type')" :options="types" />
             <FormSelect
                 id="category"
+                name="category_id"
                 :label="tr('Category')"
                 :model-value="String(filters.category_id || '')"
                 :options="choiceOptions(references.categories, tr('Tutte', 'All'))"
@@ -335,26 +349,34 @@ const advancedOpen = ref(advancedCount.value > 0);
         >
             <FormSelect
                 id="brand"
+                name="brand_id"
                 :label="tr('Brand')"
                 :model-value="String(filters.brand_id || '')"
                 :options="choiceOptions(references.brands, tr('Tutti', 'All items'))"
                 @update:model-value="filters.brand_id = Number($event ?? 0)"
             />
-            <FormSelect id="sort" v-model="filters.sort" :label="tr('Sort by')" :options="sorts" />
-            <FormSelect id="direction" v-model="filters.direction" :label="tr('Direction')" :options="directions" />
+            <FormSelect id="sort" name="sort" v-model="filters.sort" :label="tr('Sort by')" :options="sorts" />
+            <FormSelect
+                id="direction"
+                name="direction"
+                v-model="filters.direction"
+                :label="tr('Direction')"
+                :options="directions"
+            />
             <FormSelect
                 id="size"
+                name="per_page"
                 :label="tr('Per page')"
                 :model-value="String(filters.per_page)"
                 :options="sizes"
                 @update:model-value="filters.per_page = Number($event ?? 20)"
             />
-            <FilterActions v-model="advancedOpen" :count="advancedCount" :reset-href="path" />
+            <FilterActions v-bind="actions" v-model="advancedOpen" :count="advancedCount" />
         </div>
         <div
             v-show="advancedOpen"
             id="advanced-filters"
-            class="grid gap-3 border-t border-zinc-200 pt-2.5 @md:grid-cols-2 [&>*]:min-w-0"
+            class="grid gap-3 border-t border-zinc-200 pt-2.5 @md:grid-cols-2 [@media(scripting:none)]:grid! [&>*]:min-w-0"
             :class="
                 references.printCodes
                     ? '@min-[60rem]:grid-cols-[1fr_1.2fr_1fr_1.5fr_1.5fr]'
@@ -365,6 +387,7 @@ const advancedOpen = ref(advancedCount.value > 0);
             <ModelInput
                 v-model="filters.model"
                 id="model-filter"
+                name="model"
                 type="search"
                 :label="tr('Only model')"
                 maxlength="120"
@@ -372,6 +395,7 @@ const advancedOpen = ref(advancedCount.value > 0);
             <FormSelect
                 v-if="references.printCodes"
                 id="print-code-filter"
+                name="print_code_id"
                 :label="tr('Print code')"
                 :model-value="String(filters.print_code_id || '')"
                 :options="[
@@ -383,6 +407,7 @@ const advancedOpen = ref(advancedCount.value > 0);
             <ModelInput
                 v-model="filters.modified_date"
                 id="modified-date"
+                name="modified_date"
                 type="date"
                 :label="tr('Modified the')"
                 min="0001-01-01"
@@ -391,6 +416,7 @@ const advancedOpen = ref(advancedCount.value > 0);
             <div class="grid grid-cols-2 gap-2">
                 <FormSelect
                     id="price-op"
+                    name="price_op"
                     v-model="filters.price_op"
                     :label="tr('Price comparison')"
                     :options="comparisons"
@@ -398,6 +424,7 @@ const advancedOpen = ref(advancedCount.value > 0);
                 <ModelInput
                     v-model="filters.price"
                     id="price-filter"
+                    name="price"
                     :label="tr('Price')"
                     inputmode="decimal"
                     maxlength="13"
@@ -408,6 +435,7 @@ const advancedOpen = ref(advancedCount.value > 0);
             <div class="grid grid-cols-2 gap-2">
                 <FormSelect
                     id="stock-op"
+                    name="stock_op"
                     v-model="filters.stock_op"
                     :label="tr('Comparison of lies')"
                     :options="comparisons"
@@ -415,6 +443,7 @@ const advancedOpen = ref(advancedCount.value > 0);
                 <ModelInput
                     v-model="filters.stock"
                     id="stock-filter"
+                    name="stock"
                     :label="tr('Stock')"
                     inputmode="numeric"
                     maxlength="19"
@@ -422,7 +451,7 @@ const advancedOpen = ref(advancedCount.value > 0);
                 />
             </div>
         </div>
-    </form>
+    </FilterForm>
     <dialog
         ref="columnsDialog"
         aria-labelledby="columns-title"
@@ -456,8 +485,9 @@ const advancedOpen = ref(advancedCount.value > 0);
             </div>
         </form>
     </dialog>
-    <CatalogPager compact :page="products" :label="tr('Page produced above table')" />
+    <CatalogPager :only="listProps" compact :page="products" :label="tr('Page produced above table')" />
     <DataTable
+        :sort-only="listProps"
         :columns="tableColumns"
         :rows="products.data"
         row-key="id"
@@ -543,5 +573,5 @@ const advancedOpen = ref(advancedCount.value > 0);
             </Link>
         </template>
     </DataTable>
-    <CatalogPager compact :page="products" :label="tr('Product page')" />
+    <CatalogPager :only="listProps" compact :page="products" :label="tr('Product page')" />
 </template>

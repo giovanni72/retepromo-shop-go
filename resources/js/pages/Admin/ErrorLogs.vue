@@ -1,12 +1,13 @@
 <script setup lang="ts">
+import FilterForm from '../../components/admin/FilterForm.vue';
+import FilterActions from '../../components/admin/FilterActions.vue';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
-import { Form, Head, Link } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import PageHeader from '../../components/PageHeader.vue';
 import { computed, ref, watch } from 'vue';
 
-import Button from '../../components/Button.vue';
 import Card from '../../components/Card.vue';
 import FormSelect from '../../components/FormSelect.vue';
 import { useRegionalDate } from '../../composables/regionalDate';
@@ -30,13 +31,15 @@ watch(
     () => props.journal.date,
     (day) => (selectedDay.value = day),
 );
+
+const listProps = ['journal'];
 </script>
 
 <template>
     <Head :title="title" />
     <PageHeader :title="title" :description="tr('Errors of the application recorded on the server, day by day.')" />
     <Card v-if="journal.dates.length">
-        <Form :action="path" method="get" class="flex flex-wrap items-end gap-3" v-slot="{ processing }">
+        <FilterForm :action="path" class="flex flex-wrap items-end gap-3" :only="listProps" v-slot="actions">
             <FormSelect
                 id="error-log-date"
                 v-model="selectedDay"
@@ -44,11 +47,8 @@ watch(
                 :label="tr('Date (UTC)')"
                 :options="days"
             />
-            <Button type="submit" :disabled="processing">{{ tr('Show') }}</Button>
-            <Link :href="path" class="mb-2 text-sm font-semibold text-mare-800 hover:underline">{{
-                tr('Latest Errors')
-            }}</Link>
-        </Form>
+            <FilterActions v-bind="actions" />
+        </FilterForm>
     </Card>
     <Card :title="tr('Registered Errors')" icon="list">
         <p v-if="journal.skipped" role="status" class="text-sm text-zinc-600">
@@ -74,6 +74,8 @@ watch(
             :href="path"
             :data="{ date: journal.date, before: journal.before }"
             rel="next"
+            :only="listProps"
+            preserve-scroll
             class="w-fit text-sm font-semibold text-mare-800 hover:underline"
             >{{ tr('Previous errors') }}</Link
         >

@@ -859,7 +859,7 @@
   ],
   "Apply": [
     "resources/js/components/admin/FilterActions.vue",
-    "resources/js/components/dashboard/SalesHistory.vue",
+    "resources/js/components/media/MediaLibraryForms.vue",
     "resources/js/layouts/AdminAuthLayout.vue",
     "resources/js/pages/Shop/Cart/Index.vue",
     "resources/js/pages/Shop/Products/Index.vue"
@@ -869,9 +869,6 @@
   ],
   "Apply actions": [
     "resources/js/pages/Admin/Catalog/ProductBatch.vue"
-  ],
-  "Apply filters": [
-    "resources/js/components/media/MediaBrowser.vue"
   ],
   "Apply link": [
     "resources/js/components/admin/RichEditor.vue"
@@ -1097,7 +1094,6 @@
     "resources/js/types/orders.ts"
   ],
   "Azzera research": [
-    "resources/js/pages/Admin/Catalog/OptionForm.vue",
     "resources/js/pages/Admin/ShopGuide.vue"
   ],
   "Back": [
@@ -1962,9 +1958,6 @@
     "resources/js/components/media/MediaMaintenance.vue"
   ],
   "Clear filters": [
-    "resources/js/components/dashboard/SalesHistory.vue",
-    "resources/js/pages/Admin/Catalog/Variants.vue",
-    "resources/js/pages/Admin/Coupons/Index.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "Clear formatting": [
@@ -3847,14 +3840,6 @@
     "resources/js/pages/Admin/Customers/GroupEditor.vue"
   ],
   "Filter": [
-    "resources/js/pages/Admin/Catalog/Taxonomy.vue",
-    "resources/js/pages/Admin/Catalog/Variants.vue",
-    "resources/js/pages/Admin/Coupons/Index.vue",
-    "resources/js/pages/Admin/Operations.vue",
-    "resources/js/pages/Admin/Settings/Email.vue",
-    "resources/js/pages/Admin/Suppliers/Index.vue",
-    "resources/js/pages/Admin/Taxes/CoveragePage.vue",
-    "resources/js/pages/Admin/Taxes/Directory.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "Filter actions": [
@@ -4294,9 +4279,6 @@
   ],
   "Historical Hide": [
     "resources/js/components/admin/ShopManagement.vue"
-  ],
-  "Historical Update": [
-    "resources/js/components/admin/NetworkActivity.vue"
   ],
   "Historical contract": [
     "resources/js/components/admin/ShopContract.vue"
@@ -5182,9 +5164,6 @@
   ],
   "Last successful verification": [
     "resources/js/pages/Admin/Updates.vue"
-  ],
-  "Latest Errors": [
-    "resources/js/pages/Admin/ErrorLogs.vue"
   ],
   "Latest orders": [
     "resources/js/pages/Admin/Dashboard.vue"
@@ -8284,19 +8263,17 @@
   ],
   "Reset": [
     "resources/js/components/admin/FilterActions.vue",
-    "resources/js/pages/Admin/Catalog/Central.vue",
-    "resources/js/pages/Admin/Catalog/Taxonomy.vue",
-    "resources/js/pages/Admin/Taxes/CoveragePage.vue",
-    "resources/js/pages/Admin/Taxes/Directory.vue"
+    "resources/js/components/admin/NetworkActivity.vue",
+    "resources/js/components/admin/NodeHistory.vue",
+    "resources/js/components/media/MediaBrowser.vue",
+    "resources/js/components/media/MediaLibraryForms.vue",
+    "resources/js/pages/Admin/Catalog/Central.vue"
   ],
   "Reset Modules": [
     "resources/js/components/admin/ShopOffer.vue"
   ],
   "Reset all": [
     "resources/js/pages/Admin/Settings/Translations.vue"
-  ],
-  "Reset filters": [
-    "resources/js/components/media/MediaBrowser.vue"
   ],
   "Reset password": [
     "resources/js/pages/Admin/ResetPassword.vue",
@@ -8798,17 +8775,12 @@
     "modules/product-configurator/ui/PrintDirectory.vue",
     "resources/js/components/catalog/RelatedFields.vue",
     "resources/js/components/errors/ErrorShop.vue",
-    "resources/js/components/media/MediaLibraryForms.vue",
     "resources/js/layouts/PublicLayout.vue",
-    "resources/js/pages/Admin/Catalog/Central.vue",
-    "resources/js/pages/Admin/Catalog/Colors.vue",
-    "resources/js/pages/Admin/Catalog/OptionForm.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Content/BannerEditor.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
-    "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Search SKU": [
@@ -9322,7 +9294,6 @@
   ],
   "Show": [
     "resources/js/components/admin/PaymentConnections.vue",
-    "resources/js/pages/Admin/ErrorLogs.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "Show ": [
@@ -11011,8 +10982,8 @@
   ],
   "Update…": [
     "resources/js/components/admin/EmailTemplate.vue",
-    "resources/js/components/dashboard/MediaSpace.vue",
-    "resources/js/components/dashboard/SalesHistory.vue"
+    "resources/js/components/admin/FilterActions.vue",
+    "resources/js/components/dashboard/MediaSpace.vue"
   ],
   "Updating quote…": [
     "modules/product-configurator/ui/ProductConfigurator.vue"
@@ -12772,6 +12743,7 @@
     "resources/js/pages/Admin/Catalog/Central.vue",
     "resources/js/pages/Admin/Catalog/ImportJob.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
+    "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/catalog/menu.go"
   ],
   "migration": [
@@ -12909,6 +12881,7 @@
     "resources/js/composables/translator.ts",
     "resources/js/pages/Admin/Catalog/AttributeForm.vue",
     "resources/js/pages/Admin/Catalog/Central.vue",
+    "resources/js/pages/Admin/Catalog/Variants.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
     "resources/js/pages/Shop/Products/Show.vue",
     "resources/js/types/adminRemo.ts"

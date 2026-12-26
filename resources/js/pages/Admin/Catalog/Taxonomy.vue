@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import FilterForm from '../../../components/admin/FilterForm.vue';
+import FilterActions from '../../../components/admin/FilterActions.vue';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminCatalog.json';
 
 import ButtonLink from '../../../components/ButtonLink.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import PageNotices from '../../../components/PageNotices.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 import { computed, ref } from 'vue';
@@ -58,6 +60,8 @@ const children = computed(() => {
     }
     return groups;
 });
+
+const listProps = ['rows', 'filters', 'querySuffix', 'notice', 'copyResult'];
 </script>
 
 <template>
@@ -139,11 +143,11 @@ const children = computed(() => {
         </Card>
     </template>
     <Card>
-        <form
-            method="get"
+        <FilterForm
             :action="directoryPath"
-            role="search"
             class="grid items-end gap-3 sm:grid-cols-[minmax(12rem,2fr)_minmax(9rem,1fr)_auto]"
+            :only="listProps"
+            v-slot="actions"
         >
             <FormInput
                 id="taxonomy-q"
@@ -164,13 +168,8 @@ const children = computed(() => {
                     { value: 'inactive', label: tr('Disattivati', 'Inactive entries') },
                 ]"
             />
-            <div class="flex min-h-11 items-center gap-3">
-                <Button type="submit">{{ tr('Filter') }}</Button>
-                <Link :href="directoryPath" class="text-sm font-semibold text-mare-800 hover:underline">{{
-                    tr('Reset')
-                }}</Link>
-            </div>
-        </form>
+            <FilterActions v-bind="actions" />
+        </FilterForm>
     </Card>
     <Card :title="category ? tr('Categories of catalogue') : tr('Brands of catalogue')" icon="cart">
         <template #actions>
@@ -191,6 +190,7 @@ const children = computed(() => {
             />
         </template>
         <CatalogPager
+            :only="listProps"
             v-if="rows.last_page > 1"
             :page="rows"
             :label="tr('Pagine', 'Pages') + ' ' + title.toLowerCase()"

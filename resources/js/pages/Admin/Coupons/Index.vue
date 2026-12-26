@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FilterForm from '../../../components/admin/FilterForm.vue';
+import FilterActions from '../../../components/admin/FilterActions.vue';
 import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/adminPanel.json';
@@ -8,7 +10,6 @@ import ButtonLink from '../../../components/ButtonLink.vue';
 import PageHeader from '../../../components/PageHeader.vue';
 import { ref } from 'vue';
 
-import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import CatalogPager from '../../../components/catalog/CatalogPager.vue';
 import FormInput from '../../../components/FormInput.vue';
@@ -46,6 +47,8 @@ const percent = new Intl.NumberFormat(formats.locale.value, { maximumFractionDig
 const valueLabel = (coupon: Coupon) =>
     coupon.kind === 'percent' ? percent.format(coupon.value / 100) + '%' : formats.money(coupon.value, props.currency);
 const dateLabel = (date: string) => date.split('-').reverse().join('/');
+
+const listProps = ['coupons', 'filters', 'suffix', 'currency', 'canWrite'];
 </script>
 
 <template>
@@ -56,14 +59,11 @@ const dateLabel = (date: string) => date.split('-').reverse().join('/');
         </template>
     </PageHeader>
     <Card>
-        <form method="get" :action="path" class="flex flex-wrap items-end gap-3">
+        <FilterForm :action="path" class="flex flex-wrap items-end gap-3" :only="listProps" v-slot="actions">
             <FormInput id="coupon-search" name="q" :label="tr('Search by code')" maxlength="40" :value="filters.q" />
             <FormSelect id="coupon-status" v-model="status" name="status" :label="tr('Status')" :options="statuses" />
-            <Button type="submit">{{ tr('Filter') }}</Button>
-            <Link v-if="suffix" :href="path" class="self-end pb-3 text-sm font-medium text-mare-800 hover:underline">
-                {{ tr('Clear filters') }}
-            </Link>
-        </form>
+            <FilterActions v-bind="actions" />
+        </FilterForm>
         <p v-if="!coupons.data.length" class="text-sm text-zinc-600">{{ tr('No coupons found.') }}</p>
         <ul v-else class="divide-y divide-zinc-100">
             <li v-for="item in coupons.data" :key="item.id" class="grid gap-1 py-3 text-sm">
@@ -78,6 +78,6 @@ const dateLabel = (date: string) => date.split('-').reverse().join('/');
                 </p>
             </li>
         </ul>
-        <CatalogPager :page="coupons" :label="tr('Pages coupon')" />
+        <CatalogPager :only="listProps" :page="coupons" :label="tr('Pages coupon')" />
     </Card>
 </template>

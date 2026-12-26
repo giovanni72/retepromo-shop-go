@@ -49,7 +49,9 @@ func TestSupplierAdministration(t *testing.T) {
 	admin.PostJSON(path, map[string]any{"action": "start", "operation": "brands"}).AssertRedirectContains("run=")
 	admin.Get(path+"?tab=brands").AssertOK().AssertProp("brands.0.name", "Atlantis")
 	admin.PostJSON(path, map[string]any{"action": "start", "operation": "catalog", "options": map[string]any{"brand": "123"}}).AssertRedirectContains("run=")
-	admin.Get(path+"?tab=catalog&q=ABC-A").AssertOK().AssertProp("items.0.model", "CMC-ABC").AssertProp("counts.Variants", 1)
+	catalog := admin.Get(path+"?tab=catalog&q=ABC-A").AssertOK().AssertProp("items.0.model", "CMC-ABC").AssertProp("counts.Variants", 1)
+	catalog.ReloadOnly("items", "total", "filters").AssertProp("items.0.model", "CMC-ABC").AssertProp("filters.q", "ABC-A").
+		AssertPropMissing("references").AssertPropMissing("brands").AssertPropMissing("profiles").AssertPropMissing("counts")
 	id := catalogID(t, admin, "supplier_products", "model", "CMC-ABC")
 	admin.Get(fmt.Sprintf("%s?tab=catalog&item=%d", path, id)).AssertOK().AssertProp("item.data.Variants.0.Net", 35500)
 	admin.Upload(path, url.Values{"action": {"start"}, "operation": {"prices"}, "options[brand]": {"123"}, "options[fields][0]": {"prices"}, "options[ids][0]": {fmt.Sprint(id)}, "options[force]": {"0"}, "options[limit]": {"0"}}, webtest.File{Field: "file", Name: "netto.csv", Content: []byte("sku,prezzo unita\n" + strings.Repeat("X,1.00\n", 160000) + "ABC-A-S,1.30\n")}).AssertRedirectContains("run=")

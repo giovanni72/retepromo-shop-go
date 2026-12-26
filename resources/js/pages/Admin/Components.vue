@@ -172,6 +172,7 @@ const color = ref('1');
 const filtersOpen = ref(false);
 const completedOnly = ref(false);
 const filteredOrders = ref(orders);
+const appliedCompleted = ref(false);
 const iconSearch = ref('');
 const icons = (Object.keys(iconPaths) as IconName[]).sort();
 const visibleIcons = computed(() =>
@@ -192,7 +193,7 @@ const pageSchemas = [
         blocks: [
             'PageHeader · azione «Nuovo…» con ButtonLink primario',
             'PageNotices',
-            'Filtri in admin-filters con FilterActions',
+            'FilterForm e FilterActions per gli elenchi con ricerca sul server',
             'DataTable con testo empty, senza Card intorno (ha già la sua cornice)',
             'CatalogPager',
         ],
@@ -749,10 +750,16 @@ const euro = new Intl.NumberFormat(formats.locale.value, { style: 'currency', cu
         <form
             class="grid gap-4"
             @submit.prevent="
-                filteredOrders = completedOnly ? orders.filter((order) => order.status === 'Completato') : orders
+                appliedCompleted = completedOnly;
+                filteredOrders = completedOnly ? orders.filter((order) => order.status === 'Completato') : orders;
             "
         >
-            <FilterActions v-model="filtersOpen" :count="Number(completedOnly)" reset-href="/admin/components#filtri" />
+            <FilterActions
+                :dirty="completedOnly !== appliedCompleted"
+                v-model="filtersOpen"
+                :count="Number(completedOnly)"
+                reset-href="/admin/components#filtri"
+            />
             <label v-show="filtersOpen" id="advanced-filters" class="flex items-center gap-2 text-sm"
                 ><FormCheckbox v-model="completedOnly" /> {{ tr('Only completed orders') }}</label
             >

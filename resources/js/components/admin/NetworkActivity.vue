@@ -3,8 +3,9 @@ import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { jsonRequest } from '../../types/requests';
+import FilterActions from './FilterActions.vue';
 import Button from '../Button.vue';
 import Card from '../Card.vue';
 const formats = useRegionalFormat();
@@ -18,6 +19,7 @@ const busy = ref(false);
 const more = ref(false);
 const error = ref('');
 const loaded = ref(false);
+const changed = computed(() => domain.value.trim().toLowerCase() !== filter.value);
 async function load(append = false) {
     if (busy.value) return;
     if (!append) {
@@ -51,14 +53,26 @@ onMounted(() => load());
         icon="list"
         class="text-sm"
     >
-        <form class="flex flex-wrap gap-2" @submit.prevent="load()">
+        <form class="flex flex-wrap items-center gap-2" role="search" @submit.prevent="(changed || !loaded) && load()">
             <input
                 v-model="domain"
                 class="form-field sm:max-w-sm"
                 :aria-label="tr('Exact domain')"
                 :placeholder="tr('All domains')"
             />
-            <Button type="submit" :disabled="busy">{{ tr('Historical Update') }}</Button>
+            <FilterActions :dirty="changed || !loaded" :processing="busy">
+                <button
+                    type="button"
+                    class="text-sm font-semibold text-mare-800 hover:underline"
+                    :disabled="busy"
+                    @click="
+                        domain = '';
+                        load();
+                    "
+                >
+                    {{ tr('Reset') }}
+                </button>
+            </FilterActions>
         </form>
         <p v-if="error" role="alert">{{ error }}</p>
         <p v-else-if="loaded && !rows.length">{{ tr('No registered operation.') }}</p>

@@ -91,13 +91,10 @@ func Index(r *web.Request) *web.Response {
 		return web.Abort(400)
 	}
 	// Koala's "Generico" manufacturer is the general palette, so it is not offered as a brand.
-	brands, err := db.Table("catalog_brands").WhereRaw("lower(name) <> 'generico'").Select("id", "name").OrderByRaw("lower(name)").OrderBy("id").Get[struct {
+	brands := db.Table("catalog_brands").WhereRaw("lower(name) <> 'generico'").Select("id", "name").OrderByRaw("lower(name)").OrderBy("id").Get[struct {
 		ID   int64  `json:"id"`
 		Name string `json:"name"`
-	}](r)
-	if err != nil {
-		return web.Fail(err)
-	}
+	}]
 	values, err := listing(f).Paginate[row](r, r.Page(perPage))
 	if err != nil {
 		return web.Fail(err)
@@ -110,7 +107,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return inertia.Render("Admin/Catalog/Colors", inertia.Props{
-		"values": values.WithQueryString(), "brands": brands,
+		"values": values.WithQueryString(), "brands": inertia.Lazy(brands),
 		"filter": map[string]any{"brand": f.Brand, "q": f.Search, "missing": f.Missing},
 	})
 }

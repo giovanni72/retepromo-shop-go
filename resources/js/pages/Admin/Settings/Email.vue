@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import FilterForm from '../../../components/admin/FilterForm.vue';
+import FilterActions from '../../../components/admin/FilterActions.vue';
 import { useRegistry } from '../../../composables/storeLanguage';
 const { codes, languageNames } = useRegistry();
 const languages = codes.map((value) => ({ value, label: languageNames[value] }));
@@ -111,8 +113,8 @@ watch(
     },
 );
 watch(
-    () => props.order,
-    (value) => (order.value = value || null),
+    () => props.log,
+    () => (order.value = props.order || null),
 );
 
 function formValues(settings: Settings) {
@@ -148,6 +150,8 @@ function templateName(value: string) {
     if (value === 'confirmation') return tr('Customer account activation');
     return props.templates.find(({ kind }) => kind === value)?.label ?? value;
 }
+
+const listProps = ['log', 'attempts', 'selected', 'order', 'view', 'csrfToken'];
 </script>
 
 <template>
@@ -284,19 +288,26 @@ function templateName(value: string) {
         </template>
         <template #panel-log>
             <Card :title="tr('Register sends')" icon="envelope">
-                <form
+                <FilterForm
                     class="mb-4 flex flex-wrap items-end gap-3"
-                    @submit.prevent="navigate('log', order ? { order } : {})"
+                    :action="path"
+                    :only="listProps"
+                    :reset-href="path + '?view=log'"
+                    :results="log"
+                    preserve-state
+                    v-slot="actions"
                 >
+                    <input type="hidden" name="view" value="log" />
                     <ModelInput
                         id="notice-order-id"
+                        name="order"
                         v-model="order"
                         :label="tr('Order number')"
                         type="number"
                         min="1"
                     />
-                    <Button type="submit">{{ tr('Filter') }}</Button>
-                </form>
+                    <FilterActions v-bind="actions" />
+                </FilterForm>
                 <p v-if="!log.data.length" class="text-sm text-zinc-600">{{ tr('No sending for this search.') }}</p>
                 <DataTable
                     v-else
@@ -371,7 +382,7 @@ function templateName(value: string) {
                 <Alert v-if="retry.errors.notification" class="mt-3" tone="error">
                     {{ retry.errors.notification }}
                 </Alert>
-                <CatalogPager :page="log" :label="tr('Register pages send')" />
+                <CatalogPager :only="listProps" :page="log" :label="tr('Register pages send')" />
             </Card>
             <Card v-if="selected" :title="tr('Sending Tents')" icon="envelope">
                 <p v-if="!attempts?.length" class="text-sm text-zinc-600">{{ tr('No details available.') }}</p>
