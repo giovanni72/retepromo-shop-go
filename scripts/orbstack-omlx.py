@@ -5,14 +5,18 @@ import json
 import os
 from pathlib import Path
 import secrets
-import selectors
+import select
+import queue
+import threading
+import time
 import subprocess
 import sys
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROUTE = "/v1/chat/completions"
 MODELS = {"qwen4-35b", "NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"}
 LIMIT = 1024 * 1024
+MAX_ACTIVE = 16
 
 
 def infer(line):
@@ -35,17 +39,60 @@ def infer(line):
         client.close()
 
 
+def relay(source, target, command):
+    # A separate process owns each HTTP socket. Killing it also interrupts blocked reads.
+    active = {}
+    lock = threading.Lock()
+    output = threading.Lock()
+
+    def reply(uid, data):
+        with output:
+            target.write(uid + b" " + data + b"\n")
+            target.flush()
+
+    def run(uid, payload, seconds, proc):
+        data = b""
+        try:
+            data, _ = proc.communicate(payload, timeout=seconds)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+        finally:
+            with lock:
+                active.pop(uid, None)
+        reply(uid, data if not proc.returncode and len(data) < LIMIT else b"")
+
+    try:
+        for line in source:
+            uid, _, body = line.rstrip(b"\n").partition(b" ")
+            if len(uid) != 32 or not uid.isalnum():
+                continue
+            with lock:
+                if body == b"cancel":
+                    if uid in active:
+                        active[uid].kill()
+                    continue
+                duration, _, payload = body.partition(b" ")
+                if (len(active) < MAX_ACTIVE and uid not in active and len(payload) <= 32768
+                        and 1 <= len(duration) <= 2 and duration.isdigit() and 0 < int(duration) <= 46):
+                    proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                            stderr=subprocess.DEVNULL)
+                    active[uid] = proc
+                    threading.Thread(target=run, args=(uid, payload, int(duration), proc)).start()
+                    continue
+            reply(uid, b"")
+    finally:
+        with lock:
+            for proc in active.values():
+                proc.kill()
+
+
 def mac():
+    script = str(Path(__file__).resolve())
     with subprocess.Popen(["/opt/homebrew/bin/orb", "-m", "vps-node-1-centrale",
-                           "python3", "-I", str(Path(__file__).resolve()), "--guest"],
+                           "python3", "-I", script, "--guest"],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE) as guest:
-        for line in guest.stdout:
-            try:
-                reply = infer(line) if len(line) <= 32768 else b""
-            except (ValueError, KeyError, TypeError, OSError, http.client.HTTPException):
-                reply = b""
-            guest.stdin.write(reply + b"\n")
-            guest.stdin.flush()
+        relay(guest.stdout, guest.stdin, [sys.executable, "-I", script, "--infer"])
 
 
 def vm():
@@ -58,6 +105,13 @@ def vm():
     if len(key) != 64 or settings.stat().st_mode & 0o077:
         raise ValueError("Invalid relay settings")
 
+    pending = {}
+    lock = threading.Lock()
+
+    def send(message):
+        with lock:
+            print(message, flush=True)
+
     class Handler(BaseHTTPRequestHandler):
         timeout = 5
 
@@ -69,14 +123,41 @@ def vm():
                     self.headers.get("Authorization", "").encode(), ("Bearer " + key).encode()):
                 return self.send_error(403)
             try:
+                seconds = min(46, max(1, int(self.headers.get("X-Inference-Timeout", "46"))))
                 size = int(self.headers.get("Content-Length", "0"))
                 if not 0 < size <= 16384:
                     return self.send_error(413)
-                line = json.dumps(json.loads(self.rfile.read(size)), ensure_ascii=False)
+                payload = json.loads(self.rfile.read(size))
+                if not isinstance(payload, dict):
+                    raise ValueError()
+                line = json.dumps(payload, ensure_ascii=False)
             except ValueError:
                 return self.send_error(400)
-            print(line, flush=True)
-            data = sys.stdin.buffer.readline()
+            uid = secrets.token_hex(16)
+            inbox = queue.Queue(1)
+            with lock:
+                busy = len(pending) >= MAX_ACTIVE
+                if not busy:
+                    pending[uid] = inbox
+            if busy:
+                return self.send_error(429)
+            deadline = time.monotonic() + seconds
+            try:
+                send(f"{uid} {seconds} {line}")
+                while True:
+                    try:
+                        data = inbox.get(timeout=0.05)
+                        break
+                    except queue.Empty:
+                        if select.select([self.connection], [], [], 0)[0]:
+                            send(f"{uid} cancel")
+                            return
+                        if time.monotonic() >= deadline:
+                            send(f"{uid} cancel")
+                            return self.send_error(504)
+            finally:
+                with lock:
+                    pending.pop(uid, None)
             if not data.strip():
                 return self.send_error(503)
             self.send_response(200)
@@ -85,18 +166,21 @@ def vm():
             self.end_headers()
             self.wfile.write(data)
 
-    with HTTPServer(("127.0.0.1", 8200), Handler) as server, selectors.DefaultSelector() as sel:
-        sel.register(server, selectors.EVENT_READ)
-        sel.register(sys.stdin, selectors.EVENT_READ)
-        while True:
-            for event, _ in sel.select():
-                if event.fileobj is sys.stdin:
-                    return
-                server.handle_request()
+    with ThreadingHTTPServer(("127.0.0.1", 8200), Handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        for line in sys.stdin.buffer:
+            uid, _, data = line.strip().partition(b" ")
+            with lock:
+                inbox = pending.get(uid.decode("ascii"))
+                if inbox and inbox.empty():
+                    inbox.put_nowait(data)
+        server.shutdown()
 
 
 if __name__ == "__main__":
-    if sys.platform == "darwin" and len(sys.argv) == 1:
+    if sys.platform == "darwin" and sys.argv[1:] == ["--infer"]:
+        sys.stdout.buffer.write(infer(sys.stdin.buffer.read(32769)))
+    elif sys.platform == "darwin" and len(sys.argv) == 1:
         mac()
     elif sys.platform == "linux" and sys.argv[1:] == ["--guest"]:
         vm()

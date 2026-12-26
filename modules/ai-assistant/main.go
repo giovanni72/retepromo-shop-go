@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -28,6 +29,10 @@ type localOnly struct{ transport http.RoundTripper }
 func (l localOnly) RoundTrip(r *http.Request) (*http.Response, error) {
 	if r.Method != "POST" || r.URL.String() != endpoint+"/chat/completions" {
 		return nil, shopmodules.ErrAI
+	}
+	if deadline, ok := r.Context().Deadline(); ok {
+		r = r.Clone(r.Context())
+		r.Header.Set("X-Inference-Timeout", strconv.Itoa(max(1, int(time.Until(deadline)/time.Second)+1)))
 	}
 	return l.transport.RoundTrip(r)
 }
