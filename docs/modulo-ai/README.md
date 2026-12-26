@@ -38,6 +38,14 @@ Il centrale lavora sul proprio catalogo. Ogni negozio usa i propri prodotti e il
 
 La classificazione usa regole locali su nome, descrizione e attributi. Cerca categorie attive senza sottocategorie, con tutti i livelli superiori attivi. Per esempio, una maglietta unisex a manica corta può ricevere entrambe le categorie uomo e donna se sono disponibili. Un’indicazione incompleta o ambigua richiede una verifica. Il motore non analizza fotografie e non invia schede al modello. L’abbinamento lascia invariati i codici stampa e la configurazione dei menu della vetrina.
 
+#### Se il negozio personalizza le categorie
+
+L’albero iniziale è un punto di partenza. Ogni anteprima usa i nomi, i percorsi e gli esempi nel database corrente. Il negozio può cambiare ordine, livelli e denominazioni in autonomia. Per esempio, Remo può riconoscere una maglietta da donna a manica corta anche nel percorso **Per lei → Magliette → Maniche corte**. Se esistono due categorie **Diari**, la parola “viaggio” nel titolo aiuta a distinguere **Viaggio → Diari** da **Scuola → Diari**.
+
+Con nomi di fantasia come **Linea Aurora**, assegnare alla categoria alcuni prodotti rappresentativi. Si può usare la matita nell’anteprima e confermare solo queste righe. Alla ricerca successiva Remo usa anche le schede già classificate in una sola categoria. Per contenere i tempi considera fino a 64 prodotti per categoria, partendo dagli ID prodotto più alti. Una variante dello stesso articolo può bastare. Per estendere il suggerimento a modelli diversi di una tipologia riconosciuta con caratteristiche specifiche servono almeno due esempi concordi. Le proposte basate su esempi sono indicate in elenco. In caso di conflitto o indizi insufficienti controllare le righe **Da verificare**. Le assegnazioni annullate smettono di fornire esempi.
+
+Il riordino fra categorie sorelle e le modifiche al menu della vetrina non richiedono un ricalcolo. Spostamenti e rinomine conservano le associazioni esistenti tramite l’ID della categoria. Se cambia un percorso disponibile mentre si esamina un lotto, Remo blocca la conferma e richiede una nuova anteprima. Le categorie disattivate e quelle che acquisiscono sottocategorie escono dalle destinazioni proposte.
+
 ### Ricerca AI nella vetrina
 
 Dalla preview 373 la disponibilità dipende dal modulo e dal modello del singolo negozio. Le vecchie liste `SHOPS_AI_SEARCH_DOMAINS` e `SHOPS_AI_ASSISTANT_DOMAINS` sono ignorate. Prima di aggiornare controllare quali negozi hanno già un modello e il modulo assegnato. I nuovi negozi partono senza modello.

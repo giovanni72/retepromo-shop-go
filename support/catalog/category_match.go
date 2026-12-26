@@ -25,39 +25,24 @@ func ActiveCategoryLeaves(ctx context.Context) ([]CategoryLeaf, error) {
  ORDER BY lower(path),id`)
 }
 
-type CategoryMatcher struct {
-	leaves map[string][]int64
-}
-
-func NewCategoryMatcher(leaves []CategoryLeaf) CategoryMatcher {
-	m := CategoryMatcher{leaves: make(map[string][]int64)}
-	for _, leaf := range leaves {
-		key := categoryWords(leaf.Name)
-		// Custom trees may put the audience only in the parent, e.g. Donna / Polo.
-		if audience := audiences(categoryWords(leaf.Path)); len(audience) == 1 && len(audiences(key)) == 0 {
-			key += " " + audience[0]
-		}
-		m.leaves[key] = append(m.leaves[key], leaf.ID)
-	}
-	return m
-}
-
 func categoryWords(s string) string {
 	fields := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 	text := " " + strings.Join(fields, " ") + " "
-	// Use whole words so a model code or a substring cannot imply a product attribute.
+	// M and L next to each other are common in size lists, not evidence of long sleeves.
 	for _, pair := range [][2]string{
+		{"per lei", "donna"}, {"per lui", "uomo"}, {"femminile", "donna"}, {"maschile", "uomo"}, {"bimbi", "bambino"}, {"bimbo", "bambino"},
 		{"t shirts", "tshirt"}, {"t shirt", "tshirt"}, {"tshirts", "tshirt"}, {"tee shirt", "tshirt"}, {"tee", "tshirt"},
 		{"magliette", "tshirt"}, {"maglietta", "tshirt"}, {"short sleeve", "manica corta"}, {"long sleeve", "manica lunga"},
-		{"longsleeve", "manica lunga"}, {"m c", "manica corta"}, {"m l", "manica lunga"}, {"maniche", "manica"},
+		{"longsleeve", "manica lunga"}, {"shortsleeve", "manica corta"}, {"m c", "manica corta"}, {"maniche", "manica"},
 		{"corte", "corta"}, {"lunghe", "lunga"}, {"full zip", "zip lunga"}, {"mezza zip", "zip corta"},
 		{"half zip", "zip corta"}, {"zip intera", "zip lunga"}, {"zip integrale", "zip lunga"},
-		{"mens", "uomo"}, {"men", "uomo"}, {"uomini", "uomo"}, {"ladies", "donna"}, {"lady", "donna"}, {"women", "donna"}, {"womens", "donna"}, {"donne", "donna"},
+		{"mens", "uomo"}, {"men", "uomo"}, {"man", "uomo"}, {"uomini", "uomo"}, {"ladies", "donna"}, {"ladie s", "donna"}, {"lady", "donna"}, {"women", "donna"}, {"woman", "donna"}, {"womens", "donna"}, {"donne", "donna"},
 		{"kids", "bambino"}, {"kid", "bambino"}, {"children", "bambino"}, {"junior", "bambino"}, {"bambini", "bambino"}, {"bambina", "bambino"}, {"bambine", "bambino"},
 		{"hooded", "cappuccio"}, {"hoodie", "felpe cappuccio"}, {"sweatshirt", "felpe"}, {"sweat", "felpe"}, {"felpa", "felpe"},
 		{"camicia", "camicie"}, {"shirt", "camicie"}, {"shorts", "pantaloncini"}, {"trousers", "pantaloni"},
 		{"giubbotto", "giubbotti"}, {"jacket", "giubbotti"}, {"giacca", "giubbotti"}, {"fleece", "pile"}, {"micropile", "pile"},
-		{"smanicato", "gilet"}, {"smanicata", "gilet"}, {"vest", "gilet"}, {"canotta", "canotte"},
+		{"smanicato", "gilet"}, {"smanicata", "gilet"}, {"vest", "gilet"}, {"bodywarmer", "gilet"}, {"canotta", "canotte"},
+		{"cardigan", "maglieria"}, {"pullover", "maglieria"}, {"maglione", "maglieria"}, {"maglioni", "maglieria"},
 		{"penna", "penne"}, {"matita", "matite"}, {"borraccia", "borracce"}, {"zaino", "zaini"}, {"tazza", "tazze"},
 		{"mug", "tazze"}, {"ombrello", "ombrelli"}, {"sacca", "sacche"}, {"borsa", "borse"}, {"termica", "termiche"},
 		{"quaderno", "quaderni"}, {"agenda", "agende"}, {"chiavetta", "chiavette"}, {"calendario", "calendari"},
@@ -86,10 +71,7 @@ func audiences(text string) []string {
 	return found
 }
 
-// Match returns only an unambiguous set of local leaves. Empty results require manual review.
-func (m CategoryMatcher) Match(name, details string) ([]int64, string) {
-	title := categoryWords(name)
-	body := categoryWords(details)
+func productCategoryKeys(title, body string) ([]string, string) {
 	text := title + " " + body
 	has := func(words ...string) bool { return containsTerm(text, words...) }
 	if title == "" || has("senza cappuccio", "senza zip", "senza scomparto", "non adatto", "custodia per", "ricambio per") ||
@@ -145,7 +127,8 @@ func (m CategoryMatcher) Match(name, details string) ([]int64, string) {
 		default:
 			keys = []string{"penne"}
 		}
-	case containsTerm(title, "neonato", "neonata", "baby", "bavaglino", "bavaglio", "bib"):
+	case containsTerm(title, "neonato", "neonata", "bavaglino", "bavaglio", "bib") ||
+		containsTerm(title, "baby") && !containsTerm(title, "baby blue", "baby pink"):
 		keys = []string{"prima infanzia"}
 	default:
 		garment, reason := garmentKeys(title, body)
@@ -154,51 +137,17 @@ func (m CategoryMatcher) Match(name, details string) ([]int64, string) {
 		}
 		keys = garment
 	}
-	if len(keys) == 0 {
-		// A local, custom taxonomy may use product names absent from the domain rules.
-		for key := range m.leaves {
-			if len(key) >= 3 && containsTerm(title, key) {
-				keys = append(keys, key)
-			}
-		}
-		if len(keys) != 1 {
-			return nil, "Nessuna categoria univoca nel catalogo"
-		}
-	}
-	// Some shops have a single category for a family instead of specialised leaves.
-	if len(keys) == 1 && len(m.leaves[keys[0]]) == 0 {
-		family, _, _ := strings.Cut(keys[0], " ")
-		switch family {
-		case "penne", "tshirt", "felpe", "polo", "camicie", "shopper":
-			if containsTerm(title, family) && len(m.leaves[family]) == 1 {
-				keys[0] = family
-			}
-		}
-	}
-	var ids []int64
-	for _, key := range keys {
-		found := m.leaves[key]
-		if len(found) != 1 {
-			if containsTerm(key, "tshirt", "polo", "camicie", "felpe", "giubbotti", "pantaloni", "gilet", "softshell", "pile") && len(audiences(key)) == 0 {
-				return nil, "Verifica il destinatario del capo"
-			}
-			if containsTerm(key, "polo", "tshirt", "camicie") && !containsTerm(key, "manica") {
-				return nil, "Verifica la lunghezza della manica"
-			}
-			return nil, "Categoria assente o ambigua · " + key
-		}
-		ids = append(ids, found[0])
-	}
-	return CategorySet(ids, nil), "Riscontro · " + strings.Join(keys, ", ")
+	return keys, ""
 }
+
+var garmentFamilies = []string{"tshirt", "polo", "camicie", "felpe", "maglieria", "giubbotti", "pantaloncini", "pantaloni", "canotte", "gilet", "softshell", "pile"}
 
 func garmentKeys(title, body string) ([]string, string) {
 	text := title + " " + body
 	has := func(words ...string) bool { return containsTerm(text, words...) }
-	families := []string{"tshirt", "polo", "camicie", "felpe", "giubbotti", "pantaloncini", "pantaloni", "canotte", "gilet", "softshell", "pile"}
 	var family string
 	for _, source := range []string{title, body} {
-		for _, key := range families {
+		for _, key := range garmentFamilies {
 			if containsTerm(source, key) {
 				family = key
 				break

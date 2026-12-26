@@ -219,3 +219,55 @@ func TestAdminRemoCategoryBatchesRespectTreeAndConcurrentChanges(t *testing.T) {
 	admin.PutJSON(fmt.Sprintf("%s/%d", refs, root), map[string]any{"name": "Scrittura", "active": false}).AssertRedirect("/admin/catalog/references")
 	admin.PostJSON(endpoint, input).AssertOK().AssertJSONCount("rows", 1).AssertJSONPath("token", "")
 }
+
+func TestAdminRemoCategoryReorderingAndMoves(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	services.From(admin.Context()).AISearch = true
+	const endpoint = "/admin/remo/category-matches"
+	const refs = "/admin/catalog/references/categories"
+	create := func(name string, parent *int64) int64 {
+		t.Helper()
+		admin.PostJSON(refs, map[string]any{"name": name, "parent_id": parent}).AssertRedirect("/admin/catalog/references")
+		return catalogID(t, admin, "catalog_categories", "name", name)
+	}
+	oldParent, newParent := create("Sport", nil), create("Viaggi", nil)
+	bottles := create("Borracce", &oldParent)
+	create("Zaini", &oldParent)
+	update := func(parent int64) {
+		t.Helper()
+		admin.PutJSON(fmt.Sprintf("%s/%d", refs, bottles), map[string]any{
+			"name": "Borracce", "parent_id": parent, "sort_order": 20, "active": true,
+		}).AssertRedirect("/admin/catalog/references")
+		admin.AssertDatabaseHas("catalog_categories", db.Values{"id": bottles, "parent_id": parent, "sort_order": 20})
+	}
+	var ids []int64
+	for _, slug := range []string{"borraccia-rossa", "borraccia-blu"} {
+		admin.WithoutRedirects().PostJSON(productsPath, catalogProductData(slug, slug)).AssertStatus(302)
+		ids = append(ids, catalogID(t, admin, "catalog_products", "slug", slug))
+	}
+	review := func(id int64) map[string]any {
+		t.Helper()
+		r := admin.PostJSON(fmt.Sprintf("%s?selection=%d", endpoint, id), map[string]any{"question": "Abbina categorie"}).
+			AssertOK().AssertJSONCount("rows", 1).AssertJSONPath("rows.0.categories.0", bottles).JSON[struct {
+			Token string `json:"token"`
+		}]()
+		return map[string]any{"token": r.Token, "confirm": true, "selected": []map[string]any{{"product": id}}}
+	}
+	first, second := review(ids[0]), review(ids[1])
+	update(oldParent)
+	admin.PutJSON(endpoint, first).AssertOK()
+	update(newParent)
+	admin.AssertDatabaseHas("catalog_product_categories", db.Values{"product_id": ids[0], "category_id": bottles})
+	admin.PutJSON(endpoint, second).AssertStatus(409)
+	admin.AssertDatabaseMissing("catalog_product_categories", db.Values{"product_id": ids[1]})
+	refreshed := review(ids[1])
+	admin.PutJSON(fmt.Sprintf("%s/%d", refs, bottles), map[string]any{
+		"name": "Linea Aurora", "parent_id": newParent, "active": true,
+	}).AssertRedirect("/admin/catalog/references")
+	admin.PutJSON(endpoint, refreshed).AssertStatus(409)
+	admin.PostJSON(endpoint, map[string]any{"question": "Abbina categorie"}).AssertOK().
+		AssertJSONPath("rows.0.reason", "Articolo simile già abbinato in questo catalogo")
+	admin.PutJSON(endpoint, review(ids[1])).AssertOK()
+	admin.AssertDatabaseHas("catalog_product_categories", db.Values{"product_id": ids[1], "category_id": bottles})
+}

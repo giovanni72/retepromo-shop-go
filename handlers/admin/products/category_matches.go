@@ -112,16 +112,7 @@ func (CategoryMatches) Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	type source struct {
-		ID, Revision                    int64
-		Name, Model, Description, Specs string
-		DescriptionRich                 bool `db:"description_rich"`
-	}
-	rows, err := query.WhereGt("p.id", input.After).OrderBy("p.id").Limit(catalog.ProductBatchLimit+1).
-		Select("p.id", "p.revision", "p.name", "p.model", "p.description_rich").
-		SelectRaw("left(p.description,4096) AS description").
-		SelectRaw(`coalesce((SELECT left(string_agg(a.name || ' ' || v.value,' ' ORDER BY a.id),2048)
- FROM catalog_product_attributes v JOIN catalog_attributes a ON a.id=v.attribute_id WHERE v.product_id=p.id),'') AS specs`).Get[source](r)
+	rows, err := categorySources(r, query.WhereGt("p.id", input.After).OrderBy("p.id").Limit(catalog.ProductBatchLimit+1))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -132,13 +123,12 @@ func (CategoryMatches) Store(r *web.Request) *web.Response {
 	}
 	batch := categoryBatch{Leaves: leaves, Thread: input.Thread, Question: input.Question}
 	matcher := catalog.NewCategoryMatcher(leaves)
+	if err := loadLocalExamples(r, matcher, leaves, rows); err != nil {
+		return web.Fail(err)
+	}
 	review := make([]categoryReview, 0, len(rows))
 	for _, row := range rows {
-		description := row.Description
-		if row.DescriptionRich {
-			description = descriptionText(description)
-		}
-		ids, reason := matcher.Match(row.Name, description+" "+row.Specs)
+		ids, reason := matcher.Match(row.Name, row.details())
 		item := categoryProposal{ID: row.ID, Revision: row.Revision, Categories: ids}
 		batch.Products = append(batch.Products, item)
 		review = append(review, categoryReview{item, row.Name, row.Model, reason})
@@ -151,6 +141,77 @@ func (CategoryMatches) Store(r *web.Request) *web.Response {
 		}
 	}
 	return web.JSON(map[string]any{"token": token, "rows": review, "leaves": leaves, "next": next})
+}
+
+type categorySource struct {
+	ID, Revision                    int64
+	Name, Model, Description, Specs string
+	DescriptionRich                 bool `db:"description_rich"`
+}
+
+func categorySources(ctx context.Context, query *db.Query) ([]categorySource, error) {
+	return query.Select("p.id", "p.revision", "p.name", "p.model", "p.description_rich").
+		SelectRaw("left(p.description,4096) AS description").
+		SelectRaw(`coalesce((SELECT left(string_agg(a.name || ' ' || v.value,' ' ORDER BY a.id),2048)
+ FROM catalog_product_attributes v JOIN catalog_attributes a ON a.id=v.attribute_id WHERE v.product_id=p.id),'') AS specs`).Get[categorySource](ctx)
+}
+
+func (row categorySource) details() string {
+	description := row.Description
+	if row.DescriptionRich {
+		description = descriptionText(description)
+	}
+	return description + " " + row.Specs
+}
+
+func loadLocalExamples(ctx context.Context, matcher catalog.CategoryMatcher, leaves []catalog.CategoryLeaf, rows []categorySource) error {
+	if len(rows) == 0 || len(leaves) == 0 {
+		return nil
+	}
+	groups := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		groups[catalog.ExampleGroup(row.Name)] = true
+	}
+	ids := make([]int64, len(leaves))
+	for i, leaf := range leaves {
+		ids[i] = leaf.ID
+	}
+	// The category/product index bounds the sample per leaf. Read full
+	// details only for comparable names, never for the whole catalogue.
+	type example struct {
+		ID, Category int64
+		Name         string
+	}
+	examples, err := db.Select[example](ctx, `SELECT p.id,p.name,c.id AS category
+ FROM unnest(?::bigint[]) AS c(id)
+ CROSS JOIN LATERAL (
+    SELECT product_id FROM catalog_product_categories WHERE category_id=c.id ORDER BY product_id DESC LIMIT 64
+ ) e JOIN catalog_products p ON p.id=e.product_id
+ WHERE NOT EXISTS (SELECT 1 FROM catalog_product_categories other WHERE other.product_id=p.id AND other.category_id<>c.id)`, ids)
+	if err != nil {
+		return err
+	}
+	categories := make(map[int64]int64)
+	var products []int64
+	for _, ex := range examples {
+		if !groups[catalog.ExampleGroup(ex.Name)] {
+			continue
+		}
+		categories[ex.ID] = ex.Category
+		products = append(products, ex.ID)
+	}
+	for len(products) > 0 {
+		n := min(len(products), catalog.ProductBatchLimit)
+		sources, err := categorySources(ctx, db.Table("catalog_products AS p").WhereIn("p.id", products[:n]))
+		if err != nil {
+			return err
+		}
+		for _, source := range sources {
+			matcher.Learn(source.Name, source.details(), categories[source.ID])
+		}
+		products = products[n:]
+	}
+	return nil
 }
 
 func (CategoryMatches) Update(r *web.Request) *web.Response  { return commitReview(r, false) }

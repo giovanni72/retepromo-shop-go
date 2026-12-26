@@ -21,6 +21,8 @@ func TestCategoryMatchingUsesLocalLeavesAndExplicitEvidence(t *testing.T) {
 		{"LADIES PURE ORGANIC TEE", "Manica corta", []int64{2}},
 		{"T-shirt", "Manica corta", nil},
 		{"T-shirt donna", "", nil},
+		{"T-shirt donna", "Taglie XS S M L XL", nil},
+		{"T-shirt donna", "Manica corta. Taglie XS, S, M, L, XL", []int64{2}},
 		{"T-shirt uomo", "Manica lunga oppure manica corta", nil},
 		{"KIDS LONG SLEEVE T-SHIRT", "", []int64{3}},
 		{"MEN'S SMART SOFTSHELL GILET", "", []int64{4, 5}},
@@ -57,13 +59,66 @@ func TestCategoryMatchingAdaptsToShopTaxonomy(t *testing.T) {
 		{ID: 20, Name: "Polo", Path: "Donna / Polo"},
 		{ID: 26, Name: "Polo", Path: "Uomo / Polo"},
 		{ID: 50, Name: "T-shirt", Path: "T-shirt"},
+		{ID: 54, Name: "Prima infanzia", Path: "Abbigliamento / Abbigliamento bambino / Prima infanzia"},
+		{ID: 57, Name: "Maglieria donna", Path: "Felpe e maglieria / Felpe e maglieria donna / Maglieria donna"},
+		{ID: 58, Name: "Gilet e smanicati donna", Path: "Capispalla donna / Gilet e smanicati donna"},
 	})
 	for name, want := range map[string][]int64{
 		"Penna in metallo": {8}, "Polo donna": {20}, "Polo": nil, "Polo unisex": {20, 26},
-		"T-shirt uomo manica corta": {50},
+		"T-shirt uomo manica corta":       {50},
+		"Baby long sleeve T":              {54},
+		"Baby bodysuit":                   {54},
+		"Tazza baby blue":                 nil,
+		"Ladies' V-neck knitted cardigan": {57},
+		"Maglione donna scollo a V":       {57},
+		"Adult pullover":                  nil,
+		"Ladie’s nano bodywarmer":         {58},
 	} {
 		if got, _ := m.Match(name, ""); !slices.Equal(got, want) {
 			t.Errorf("%s matched %v, want %v", name, got, want)
 		}
+	}
+}
+
+func TestCategoryMatchingUsesLocalPathsAndExamplesOnly(t *testing.T) {
+	first := catalog.NewCategoryMatcher([]catalog.CategoryLeaf{
+		{ID: 31, Name: "Maniche corte", Path: "Per lei / Magliette / Maniche corte"},
+		{ID: 32, Name: "Manica corta", Path: "Per lui / Magliette / Manica corta"},
+		{ID: 33, Name: "Metallo", Path: "Scrittura / Penne / Metallo"},
+		{ID: 34, Name: "Orizzonte", Path: "Idee / Orizzonte"},
+		{ID: 35, Name: "Diari", Path: "Viaggio / Diari"},
+		{ID: 36, Name: "Diari", Path: "Scuola / Diari"},
+		{ID: 37, Name: "Edizione rossa", Path: "Serie / Edizione rossa"},
+	})
+	for name, want := range map[string]int64{
+		"Maglietta donna manica corta": 31, "Maglietta uomo manica corta": 32, "Penna in metallo": 33,
+		"Diari da viaggio": 35, "Diari scuola": 36,
+	} {
+		if got, _ := first.Match(name, ""); !slices.Equal(got, []int64{want}) {
+			t.Errorf("%s matched %v", name, got)
+		}
+	}
+	second := catalog.NewCategoryMatcher([]catalog.CategoryLeaf{{ID: 34, Name: "Diversa", Path: "Diversa"}})
+	first.Learn("Penna Alpha in metallo", "", 34)
+	first.Learn("Penna Beta in metallo", "", 34)
+	if got, _ := first.Match("Penna Gamma in metallo", ""); !slices.Equal(got, []int64{34}) {
+		t.Fatal("local examples take precedence", got)
+	}
+	first.Learn("Lampada rossa", "", 37)
+	for _, name := range []string{"Diari", "Lampada blu", "Vaso in metallo"} {
+		if got, _ := first.Match(name, ""); len(got) != 0 {
+			t.Fatal(name, got)
+		}
+	}
+	first.Learn("Tavoletta grafica rossa", "", 34)
+	if got, _ := first.Match("Tavoletta grafica blu", ""); !slices.Equal(got, []int64{34}) {
+		t.Fatal(got)
+	}
+	if got, _ := second.Match("Tavoletta grafica blu", ""); len(got) != 0 {
+		t.Fatal("cross-shop example", got)
+	}
+	first.Learn("Tavoletta grafica bianca", "", 33)
+	if got, _ := first.Match("Tavoletta grafica verde", ""); len(got) != 0 {
+		t.Fatal("conflicting examples", got)
 	}
 }
