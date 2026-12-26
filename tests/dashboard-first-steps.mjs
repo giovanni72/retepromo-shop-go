@@ -308,7 +308,7 @@ try {
                 '/admin/catalog/products/new?guide=product',
             );
             await page.getByLabel('Cerca per nome o modello').fill('Tazza');
-            await page.getByRole('button', { name: 'Cerca', exact: true }).click();
+            await page.getByRole('button', { name: 'Applica', exact: true }).click();
             await page.waitForURL((url) => url.searchParams.get('q') === 'Tazza');
             assert.equal(new URL(page.url()).searchParams.get('guide'), 'product');
             await guide.getByText('Crea un prodotto da zero').waitFor();
@@ -322,12 +322,17 @@ try {
             await panel.getByText(/Riprendi la bozza «Tazza di prova»/).waitFor();
             assert.equal(await resume.getAttribute('href'), draftHref);
             assert.equal(await panel.getByRole('link', { name: /Riprendi bozza/ }).getAttribute('href'), draftHref);
+            dashboard.props.purchaseCheck = { status: 'unknown', stale: true, checked_at: null, issues: 0 };
+            dashboard.props.adminPermissions.push('operations.read');
             progress.product = true;
             progress.draft = null;
             await page.goto('https://shop.test/admin');
             await page.getByText('Ciao, Anna').waitFor();
             assert.equal(await panel.count(), 0);
+            const checkLink = { name: 'Verifica il funzionamento del negozio' };
+            assert.equal(await page.getByRole('link', checkLink).getAttribute('href'), '/admin/diagnostics');
             await page.goto('https://shop.test/admin?first_steps=1');
+            assert.equal(await panel.getByRole('link', checkLink).getAttribute('href'), '/admin/diagnostics');
             await panel.getByText('Hai completato tutti i passaggi.').waitFor();
             assert.equal(await panel.getByRole('progressbar').getAttribute('aria-valuenow'), '8');
             await panel.getByRole('link', { name: 'Chiudi' }).click();

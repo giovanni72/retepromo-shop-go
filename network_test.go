@@ -938,6 +938,18 @@ func TestShopNetwork(t *testing.T) {
 		if !strings.Contains(request(host, "/admin", nil, 200), "setupProgress") {
 			t.Fatal("primi passi mancanti dopo setup")
 		}
+		const diagnosticPath = "/admin/diagnostics"
+		current := request(host, diagnosticPath, nil, 200)
+		if !strings.Contains(current, "purchaseCheck") || strings.Contains(current, "findings") {
+			t.Fatal("la verifica di un altro negozio non deve apparire dopo il setup")
+		}
+		if host == "uno.central.test" {
+			request("central.test", diagnosticPath+"/purchases", map[string]any{}, 404)
+			request(host, diagnosticPath+"/purchases", map[string]any{}, 200)
+			if !strings.Contains(request(host, diagnosticPath, nil, 200), "findings") || !strings.Contains(request(host, "/admin", nil, 200), "purchaseCheck") {
+				t.Fatal("esito del negozio assente dalla diagnostica o dalla dashboard")
+			}
+		}
 		request(host, "/admin/first-steps", map[string]any{"action": "welcome"}, 200)
 		if host == "uno.central.test" {
 			checkTemplate(host, "MarcaUno", "#007762", "stationery", "#bc7070")
@@ -1513,9 +1525,12 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_26_000168_assistant_avatar",
 		"2026_12_26_000169_admin_remo",
 		"2026_12_26_000170_remo_context",
+		"2026_12_26_000171_purchase_checks",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+DROP TABLE shop_purchase_check;
+DROP INDEX purchase_last_email_test;
 DROP TRIGGER record_publication ON jobs;
 DROP FUNCTION record_queue_publication();
 DROP TABLE admin_remo_messages,admin_remo_settings;
@@ -1659,6 +1674,11 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 	updated := reports[0].Database
 	if updated.Added != len(pendingMigrations) || updated.Applied != len(migrations.All) || updated.Backup == "" || updated.Failure != "" {
 		t.Fatalf("upgrade: %+v", updated)
+	}
+	var checkCount int
+	check(tenant.QueryRow(ctx, "SELECT count(*) FROM shop_purchase_check").Scan(&checkCount))
+	if checkCount != 0 {
+		t.Fatal("un negozio aggiornato non deve avere un esito di verifica inventato")
 	}
 	var defaultAssistant bool
 	check(tenant.QueryRow(ctx, "SELECT assistant_avatar='remo' AND assistant_name='' FROM store_identity WHERE id=1").Scan(&defaultAssistant))

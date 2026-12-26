@@ -18,7 +18,7 @@ const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ progress: SetupProgress }>();
-const page = usePage();
+const page = usePage<{ purchaseCheck?: unknown }>();
 const state = computed(() => page.props.firstSteps!);
 const review = computed(() => new URL(page.url, 'http://localhost').searchParams.get('first_steps') === '1');
 const busy = ref(false);
@@ -62,6 +62,13 @@ async function update(action: string) {
                 <ButtonLink v-if="next?.href" :href="next.href" icon="arrow-right" size="sm">{{
                     tr('Continue setup')
                 }}</ButtonLink>
+                <ButtonLink
+                    v-else-if="!next && page.props.purchaseCheck"
+                    href="/admin/diagnostics"
+                    icon="check"
+                    size="sm"
+                    >{{ tr('Check how the store works') }}</ButtonLink
+                >
             </div>
             <div class="flex items-center gap-4">
                 <div

@@ -162,6 +162,10 @@ func (c *PaymentClient) Allows(currency string, cents int64) bool {
 	return c.expect.Policy.Allows(currency, cents)
 }
 
+func (c *PaymentClient) AmountRange(currency string) paymentgateways.AmountRange {
+	return c.expect.Policy.amountRange(currency)
+}
+
 func (c *PaymentClient) SupportsCurrency(currency string) bool {
 	return c.expect.Policy.amountRange(currency).Valid()
 }

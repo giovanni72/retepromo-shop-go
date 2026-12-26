@@ -12,6 +12,10 @@ import { computed } from 'vue';
 import Card from '../../components/Card.vue';
 import Icon from '../../components/Icon.vue';
 import type { SetupProgress } from '../../composables/firstSteps';
+import PurchaseStatus from '../../components/dashboard/PurchaseStatus.vue';
+import type { CheckSummary } from '../../types/purchases';
+import { setupSteps } from '../../composables/firstSteps';
+import { useGuideLanguage } from '../../composables/guideLanguage';
 import FirstSteps from '../../components/dashboard/FirstSteps.vue';
 import MediaSpace from '../../components/dashboard/MediaSpace.vue';
 import type { Space } from '../../components/dashboard/mediaSpace';
@@ -25,6 +29,7 @@ const formats = useRegionalFormat();
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
     setupProgress?: SetupProgress;
+    purchaseCheck?: CheckSummary;
     mediaSpace?: Space | null;
     overview?: {
         orders: { total: number; payment: number; shipment: number };
@@ -179,12 +184,24 @@ const centralLinks = computed(() => [
         : []),
 ]);
 const regionalDate = useRegionalDate();
+const guideText = useGuideLanguage();
+const completed = computed(
+    () =>
+        !!(
+            props.setupProgress &&
+            page.props.firstSteps &&
+            setupSteps(props.setupProgress, page.props.firstSteps, page.props.centralCatalogEnabled, guideText).every(
+                (s) => s.done,
+            )
+        ),
+);
 </script>
 
 <template>
     <Head title="Dashboard" />
     <PageHeader :title="greeting" :description="tr('Here is how your store is performing.')" />
 
+    <PurchaseStatus v-if="purchaseCheck" :check="purchaseCheck" dashboard :completed="completed" />
     <FirstSteps v-if="setupProgress && page.props.firstSteps" :progress="setupProgress" />
     <div v-if="groups.length" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <section

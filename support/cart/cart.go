@@ -366,6 +366,7 @@ type QuoteTerms struct {
 	MissingArtwork      map[string]bool
 	PreviousPrintRuns   map[string][]Line
 	CustomerID          *int64
+	PreviewGroupID      int64
 	CouponID            *int64
 	CouponCode          *string
 	RetainedCoupon      *coupons.Coupon
@@ -385,7 +386,13 @@ func QuoteItems(ctx context.Context, items []Item, country string, terms QuoteTe
 		rates[terms.PrintPlan.added.classID] = terms.PrintPlan.added.tariff
 		offers = terms.PrintPlan.added.offers
 	}
-	group, err := customergroups.Schedule(ctx, terms.CustomerID)
+	var group customergroups.Group
+	var err error
+	if terms.PreviewGroupID != 0 {
+		group, err = customergroups.ForGroup(ctx, terms.PreviewGroupID)
+	} else {
+		group, err = customergroups.Schedule(ctx, terms.CustomerID)
+	}
 	if err != nil {
 		return quote, err
 	}

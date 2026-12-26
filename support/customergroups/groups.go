@@ -38,6 +38,14 @@ func Schedule(ctx context.Context, customerID *int64) (Group, error) {
 	if customerID != nil {
 		groupIDs = db.Table("customers").WhereEq("id", *customerID).Select("group_id")
 	}
+	return schedule(ctx, groupIDs)
+}
+
+func ForGroup(ctx context.Context, id int64) (Group, error) {
+	return schedule(ctx, Groups.WhereEq("id", id).Select("id"))
+}
+
+func schedule(ctx context.Context, groupIDs *db.Query) (Group, error) {
 	type row struct {
 		Tier
 		NameIT         string

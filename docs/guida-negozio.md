@@ -164,3 +164,51 @@ ordini. Per caricarli o eliminarli serve quello di scrittura.
   libreria media. **Utility → Registro operazioni** consente di consultare
   gli eventi di amministrazione, accesso e recupero amministrativo e gli
   esiti registrati delle operazioni commerciali e delle importazioni.
+
+### Verificare gli acquisti prima di aprire
+
+In **Utility → Diagnostica → Verifica acquisti**, seleziona **Esegui verifica
+completa**. Il negozio conserva solo l’ultimo rapporto. La dashboard ne
+mostra l’esito e la data. Dopo gli otto passaggi di **Primi passi** puoi
+aprire la stessa verifica anche dal collegamento finale.
+
+- **Operativo** indica che i controlli eseguiti sono superati.
+- **Con limitazioni** segnala problemi che possono interessare alcuni ordini
+  o le comunicazioni. Apri le sezioni evidenziate per vedere le impostazioni
+  da controllare. Le opzioni facoltative disattivate sono indicate a parte.
+- **Blocco vendita** indica un impedimento generale, per esempio la vetrina
+  in manutenzione o l’assenza di articoli acquistabili.
+- **Da aggiornare** compare prima della prima prova, dopo modifiche al
+  catalogo o alle impostazioni, al cambio di giorno del negozio o se il
+  campionamento raggiunge un limite. Seleziona **Ripeti controlli** dopo
+  aver corretto i problemi.
+
+I **Carrelli campione** usano prodotti del negozio, varianti disponibili,
+quantità minime, multipli e promozioni in corso. Ogni riga verifica una
+consegna e mostra i pagamenti compatibili. Il totale usa il primo pagamento
+disponibile. Le **Prove delle soglie** usano invece importi simulati intorno
+ai limiti configurati. Un bonifico con un minimo di 50 € può accettare 47 €
+di merce e 3 € di consegna, ma rifiutare la stessa merce con ritiro gratuito.
+Il controllo copre la configurazione di tutti i Paesi abilitati. Per contenere
+i tempi, le simulazioni automatiche arrivano a 40 Paesi, 120 combinazioni di
+carrello e consegna e 180 prove tecniche.
+
+In **Simula un carrello** cerca un articolo per nome, codice o SKU e aggiungi
+fino a dieci righe diverse. Scegli il Paese, il profilo e il tipo di cliente.
+Per un cliente registrato puoi selezionare il gruppo prezzi. Se serve, prova
+un coupon. Lascia la consegna automatica per cercare un abbinamento valido
+oppure seleziona un metodo preciso per verificare quel caso. Controlla merce,
+IVA, spese e totale. La simulazione non salva il carrello e non cambia l’esito
+sulla dashboard.
+
+Per aprire la verifica serve l’accesso alla diagnostica. Per consultare i
+carrelli e simulare acquisti serve anche la lettura di prodotti, spedizioni
+e metodi di pagamento. Gruppi, coupon, campi cliente e collegamenti alle
+impostazioni rispettano i relativi permessi.
+
+Le prove non creano clienti o ordini, non impegnano le scorte, non consumano
+coupon e non inviano email o richieste di pagamento. Verificano le regole del
+negozio. Per controllare la ricezione di un messaggio, invia una prova dal
+trasporto SMTP nelle impostazioni email e controlla la casella destinataria.
+La scheda **Infrastruttura** mantiene le verifiche di database, schema e
+archivio immagini.

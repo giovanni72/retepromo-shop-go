@@ -74,6 +74,7 @@ type methodPricing struct {
 	paymentFee  *int64
 	defaults    bool
 	offlineOnly bool
+	preview     *Simulation
 }
 
 func Countries(ctx context.Context) ([]string, error) {
@@ -145,6 +146,11 @@ func priceMethods(ctx context.Context, quote *Quote, settings fiscal.Settings, p
 	if err != nil {
 		return err
 	}
+	return priceSelection(ctx, quote, settings, pricing, methods)
+}
+
+func priceSelection(ctx context.Context, quote *Quote, settings fiscal.Settings, pricing methodPricing, methods []Method) error {
+	country := quote.Cart.Country
 	goods := quote.Cart.Totals.Gross
 	var shipping, payment *Option
 	for _, method := range methods {
@@ -189,7 +195,11 @@ func priceMethods(ctx context.Context, quote *Quote, settings fiscal.Settings, p
 			if pricing.offlineOnly || method.ProviderID == nil {
 				continue
 			}
-			gateway = OnlineGateway(ctx, *method.ProviderID)
+			if pricing.preview != nil {
+				gateway = pricing.preview.gateways[*method.ProviderID]
+			} else {
+				gateway = OnlineGateway(ctx, *method.ProviderID)
+			}
 			if gateway == nil {
 				continue
 			}
@@ -229,18 +239,23 @@ func priceMethods(ctx context.Context, quote *Quote, settings fiscal.Settings, p
 		quote.Issue = texts.Get(ctx, "No payment methods are available for this cart.")
 		return nil
 	}
-	if payment == nil && pricing.defaults && len(quote.Payment) == 1 {
+	if payment == nil && pricing.preview != nil && pricing.PaymentID == 0 {
+		payment = &quote.Payment[0]
+	}
+	if payment == nil && pricing.preview == nil && pricing.defaults && len(quote.Payment) == 1 {
 		payment = &quote.Payment[0]
 	}
 	if payment == nil {
 		return nil
 	}
 	quote.Selection.PaymentID = payment.ID
-	revisions, err := LoadMethodRevisions(ctx)
-	if err != nil {
-		return err
+	if pricing.preview == nil {
+		revisions, err := LoadMethodRevisions(ctx)
+		if err != nil {
+			return err
+		}
+		quote.revisions = pricingRevisions{Fiscal: settings.Revision, MethodRevisions: revisions}
 	}
-	quote.revisions = pricingRevisions{Fiscal: settings.Revision, MethodRevisions: revisions}
 	quote.Totals = &cart.Totals{
 		Net:   quote.Cart.Totals.Net + shipping.Fee.Net + payment.Fee.Net,
 		Tax:   quote.Cart.Totals.Tax + shipping.Fee.Tax + payment.Fee.Tax,

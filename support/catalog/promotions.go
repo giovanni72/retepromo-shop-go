@@ -21,13 +21,17 @@ type Promotion struct {
 	Specials       map[int64]int64 `db:"-"`
 }
 
+func CurrentPromotions(ctx context.Context, query *db.Query) *db.Query {
+	return query.WhereEq("promotion_enabled", true).
+		WhereRaw(`to_char(timezone((SELECT time_zone FROM store_regional_settings WHERE id=1), ?::timestamptz),'YYYY-MM-DD') BETWEEN promotion_from AND COALESCE(NULLIF(promotion_to,''),'9999-12-31')`, date.Now(ctx).UTC())
+}
+
 func ActivePromotions(ctx context.Context, ids []int64) (map[int64]Promotion, error) {
 	result := map[int64]Promotion{}
 	if len(ids) == 0 {
 		return result, nil
 	}
-	rows, err := db.Table("catalog_products").WhereIn("id", ids).WhereEq("promotion_enabled", true).
-		WhereRaw(`to_char(timezone((SELECT time_zone FROM store_regional_settings WHERE id=1), ?::timestamptz),'YYYY-MM-DD') BETWEEN promotion_from AND COALESCE(NULLIF(promotion_to,''),'9999-12-31')`, date.Now(ctx).UTC()).
+	rows, err := CurrentPromotions(ctx, db.Table("catalog_products").WhereIn("id", ids)).
 		Select("id", "promotion_mode", "promotion_value", "promotion_stack", "promotion_badge").Get[Promotion](ctx)
 	if err != nil {
 		return nil, err

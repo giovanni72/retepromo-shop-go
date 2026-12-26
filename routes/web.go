@@ -209,6 +209,9 @@ func AdminEndpoints(route *routing.Router) {
 					Middleware(web.MiddlewareFunc(adminaccess.RequireOwner), middleware.ThrottlePerMinute(6).WithBucket("admin-module-readiness"))
 			})
 			route.Get("/diagnostics", diagnostics.Show).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead)).Name("diagnostics")
+			route.Post("/diagnostics/purchases", diagnostics.Purchases{}.Store).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead), middleware.ThrottlePerMinute(6).WithBucket("admin-purchase-check"))
+			route.Get("/diagnostics/products", diagnostics.Products{}.Index).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead), adminaccess.RequireAny(adminaccess.ProductsRead))
+			route.Post("/diagnostics/preview", diagnostics.Preview{}.Store).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead), adminaccess.RequireAny(adminaccess.ProductsRead), middleware.ThrottlePerMinute(60).WithBucket("admin-purchase-preview"))
 			route.Get("/operations", operationevents.Index).Middleware(adminaccess.RequireAny(adminaccess.OperationsRead)).Name("operations")
 			route.Get("/error-logs", errorlogs.Index).Middleware(web.MiddlewareFunc(adminaccess.RequireOwner)).Name("error-logs")
 			route.Middleware(web.MiddlewareFunc(localManagement)).Group(func(route *routing.Router) {

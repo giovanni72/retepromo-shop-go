@@ -13,11 +13,22 @@ import (
 	"app/support/adminaccess"
 	"app/support/checkout"
 	"app/support/media"
+	"app/support/operations"
 )
 
 func Show(r *web.Request) *web.Response {
 	actor := adminaccess.Current(r)
 	props := inertia.Props{}
+	if actor.Has(adminaccess.OperationsRead) && services.From(r).Network == nil {
+		props["purchaseCheck"] = inertia.Lazy(func(ctx context.Context) (operations.PurchaseSummary, error) {
+			report, err := operations.LastPurchaseCheck(ctx, false)
+			if err != nil {
+				r.Report(err)
+				return operations.PurchaseSummary{Status: "unknown", Stale: true}, nil
+			}
+			return report.PurchaseSummary, nil
+		})
+	}
 	steps, err := services.LoadFirstSteps(r)
 	if err != nil {
 		return web.Fail(err)
