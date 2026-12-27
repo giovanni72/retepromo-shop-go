@@ -34,7 +34,8 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 	}
 	printing := r.URL.Path == "/admin/remo/print-analysis"
 	analysis := printing || r.URL.Path == "/admin/remo/category-analysis"
-	if (!analysis && r.URL.Path != "/admin/remo/interpret") || r.Method != "POST" {
+	compile := r.URL.Path == "/admin/remo/instructions/interpret"
+	if (!compile && !analysis && r.URL.Path != "/admin/remo/interpret") || r.Method != "POST" {
 		t.serve(w, r, next)
 		return
 	}
@@ -56,7 +57,19 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 	input := shopmodules.AIInput{Model: current.Model, Scope: current.Scope, Policy: current.Policy}
 	var prompt shopmodules.AdminPrompt
 	var review shopmodules.CategoryPrompt
-	if analysis {
+	var notes shopmodules.InstructionPrompt
+	if compile {
+		if releasefeed.CompareVersion(client.Version(), shopmodules.InstructionWorkerVersion) < 0 {
+			w.WriteHeader(426)
+			return
+		}
+		if json.Unmarshal(rec.Body.Bytes(), &notes) != nil || notes.Key == "" || !notes.Input.Valid() {
+			w.WriteHeader(422)
+			return
+		}
+		input.Instructions = &notes.Input
+		prompt.Model = notes.Model
+	} else if analysis {
 		minimum := shopmodules.CategoryWorkerVersion
 		if printing {
 			minimum = shopmodules.PrintWorkerVersion
@@ -82,7 +95,7 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 		input.Model = prompt.Model
 	}
 	if input.Model == "" {
-		if analysis {
+		if analysis || compile {
 			w.WriteHeader(http.StatusPreconditionFailed)
 			return
 		}
@@ -100,6 +113,10 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if compile {
+		json.NewEncoder(w).Encode(shopmodules.InstructionResult{Token: notes.Token, Plan: *out.Instructions, Proof: out.Instructions.Proof(notes.Key)})
+		return
+	}
 	if analysis {
 		var id int64
 		if out.Prediction.Certain && out.Prediction.Choice > 0 {

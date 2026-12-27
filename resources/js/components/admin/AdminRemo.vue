@@ -6,6 +6,7 @@ import Icon from '../Icon.vue';
 import type { IconName } from '../icons';
 import RemoMatchReview from './RemoMatchReview.vue';
 import RemoGuidedSearch from './RemoGuidedSearch.vue';
+import RemoInstructionsLink from './RemoInstructionsLink.vue';
 import RemoButton from './RemoButton.vue';
 import AssistantAvatar from '../catalog/AssistantAvatar.vue';
 import { assistantIdentity } from '../../types/assistantIdentity';
@@ -383,7 +384,7 @@ async function analyseMatches(products: number[]) {
         for (const [index, id] of products.entries()) {
             if (signal.aborted || review.value !== target || !canMatch.value) break;
             const row = target.rows.find((r) => r.id === id);
-            if (!row || row.blocked || !needsAnalysis(row)) continue;
+            if (!row || row.blocked || row.manual || !needsAnalysis(row)) continue;
             working.value = analysisProgress.value = tr(
                 'AI locale · :current di :total',
                 'Local AI · :current of :total',
@@ -866,6 +867,7 @@ function showResults(url: string) {
                                         </option>
                                     </select></label
                                 >
+                                <RemoInstructionsLink @click="change('closed')" />
                             </section>
                             <div v-else-if="historyOpen" class="grid max-h-56 gap-1 overflow-y-auto p-1">
                                 <button

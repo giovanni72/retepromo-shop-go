@@ -38,6 +38,14 @@ func TestAdminRemoReadOnlyScopeAndPermissions(t *testing.T) {
 	}))
 	other := admin.NewBrowser().ActingAs(&reader)
 	other.Get("/admin/remo/orders").AssertForbidden()
+	other.Get(notesPath).AssertForbidden()
+	other.PutJSON(notesPath, map[string]any{}).AssertForbidden()
+	admin.NewBrowser().GetJSON(notesPath).AssertUnauthorized()
+	for _, path := range []string{"/interpret", "/check", "/simulation"} {
+		other.PostJSON(notesPath+path, map[string]any{}).AssertForbidden()
+		admin.NewBrowser().PostJSON(notesPath+path, map[string]any{}).AssertUnauthorized()
+	}
+
 	for _, path := range []string{"overview", "references", "count"} {
 		admin.NewBrowser().GetJSON("/admin/remo/" + path).AssertUnauthorized()
 	}

@@ -598,6 +598,43 @@ func TestShopNetwork(t *testing.T) {
 			check(err)
 			var wanted int64
 			check(conn.QueryRow(ctx, `SELECT id FROM catalog_categories WHERE slug=$1`, expected).Scan(&wanted))
+			const instructions = "/admin/remo/instructions"
+			destination := strings.ReplaceAll(expected, "-", " ")
+			draft := map[string]any{"section": "categories", "enabled": true, "text": "Per i taccuini usa la categoria «" + destination + "».", "revision": 0}
+			var parsed shopmodules.InstructionResult
+			check(json.Unmarshal([]byte(request(host, instructions+"/interpret", draft, 200)), &parsed))
+			if parsed.Proof == "" || parsed.Token == "" {
+				t.Fatal("missing instruction proof")
+			}
+			var checked struct {
+				Token  string
+				Issues []string
+			}
+			check(json.Unmarshal([]byte(request(host, instructions+"/check", map[string]any{"draft": draft, "result": parsed}, 200)), &checked))
+			if checked.Token == "" {
+				t.Fatal("invalid instructions", checked.Issues, parsed.Plan)
+			}
+			var comparison struct {
+				Affected int
+				Rows     []struct{ Before, After string }
+			}
+			check(json.Unmarshal([]byte(request(host, instructions+"/simulation", map[string]any{"token": checked.Token, "area": "categories", "search": "TEST-REMO"}, 200)), &comparison))
+			if comparison.Affected != 1 || len(comparison.Rows) != 1 || comparison.Rows[0].Before != "Taccuini aziendali" || !strings.EqualFold(comparison.Rows[0].After, destination) {
+				t.Fatal("simulation", comparison)
+			}
+			applyRule := map[string]any{"token": checked.Token}
+			if host == store.Domain {
+				perform("PUT", "central.test", instructions, applyRule, 409)
+			}
+			var saved struct{ Revision int64 }
+			check(json.Unmarshal([]byte(perform("PUT", host, instructions, applyRule, 200)), &saved))
+			perform("PUT", host, instructions, applyRule, 409)
+			check(json.Unmarshal([]byte(request(host, matchPath+"?model=TEST-REMO", map[string]any{"question": "Abbina categorie"}, 200)), &review))
+			if len(review.Rows) != 1 || len(review.Rows[0].Categories) != 1 || review.Rows[0].Categories[0] != wanted {
+				t.Fatal("custom category not applied", host)
+			}
+			t.Log("Remo istruzioni verificate", host, comparison.Rows[0])
+
 			_, err = conn.Exec(ctx, `WITH f AS (INSERT INTO media_files(folder_id,name,storage_key,content_type,width,height,byte_size,created_at)
 				VALUES(1,'vision.png','test-vision','image/png',320,320,$1,now()) RETURNING id)
 				INSERT INTO catalog_products(name,model,slug,media_id,description,price_cents,stock,status,created_at,updated_at)
@@ -703,6 +740,24 @@ func TestShopNetwork(t *testing.T) {
 			}
 			perform("DELETE", host, printing, map[string]any{"token": receipt.Undo, "confirm": true}, 200)
 			t.Log("Remo codice stampa, foto e annullamento", host, prefix, desired)
+			draft = map[string]any{"section": "printing", "text": "Per il marchio Russell usa il codice " + prefix + "A1.\nPer le polo e le felpe usa il codice " + prefix + "A2.", "revision": saved.Revision, "enabled": true}
+			check(json.Unmarshal([]byte(request(host, instructions+"/interpret", draft, 200)), &parsed))
+			checked.Token = ""
+			check(json.Unmarshal([]byte(request(host, instructions+"/check", map[string]any{"draft": draft, "result": parsed}, 200)), &checked))
+			if checked.Token == "" {
+				t.Fatal("missing print instructions", parsed.Plan, checked.Issues)
+			}
+			testRule := map[string]any{"token": checked.Token, "area": "printing", "search": "TEST-VISION"}
+			check(json.Unmarshal([]byte(request(host, instructions+"/simulation", testRule, 200)), &comparison))
+			if comparison.Affected != 1 || len(comparison.Rows) != 1 || !strings.HasPrefix(comparison.Rows[0].After, prefix+"A1 · ") {
+				t.Fatal("print simulation", comparison, parsed.Plan)
+			}
+			perform("PUT", host, instructions, map[string]any{"token": checked.Token}, 200)
+			check(json.Unmarshal([]byte(request(host, printing+"?model=TEST-VISION", map[string]any{"question": "Abbina codici stampa"}, 200)), &printReview))
+			if len(printReview.Rows) != 1 || printReview.Rows[0].Code == 0 {
+				t.Fatal("missing local print instruction", host)
+			}
+			t.Log("Remo istruzioni stampa", host, comparison.Rows[0].After)
 
 		}
 		result = request(store.Domain, "/ai-search", map[string]any{"q": "Cerco borse Alba disponibili subito", "locale": "it"}, 200)
@@ -1592,6 +1647,7 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_26_000170_remo_context",
 		"2026_12_26_000171_purchase_checks",
 		"2026_12_26_000172_after_sales",
+		"2026_12_27_000173_remo_instructions",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
@@ -1603,7 +1659,7 @@ DROP TABLE shop_purchase_check;
 DROP INDEX purchase_last_email_test;
 DROP TRIGGER record_publication ON jobs;
 DROP FUNCTION record_queue_publication();
-DROP TABLE admin_remo_messages,admin_remo_settings;
+DROP TABLE admin_remo_instructions,admin_remo_messages,admin_remo_settings;
 ALTER TABLE store_identity DROP COLUMN assistant_avatar, DROP COLUMN assistant_name;
 DROP TABLE catalog_menu;
 ALTER TABLE catalog_products ADD COLUMN category_id bigint REFERENCES catalog_categories(id);

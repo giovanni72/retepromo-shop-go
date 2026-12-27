@@ -236,3 +236,19 @@ test('Category filters and totals include both paths of a dual assignment until 
     assert.deepEqual(matchTargets(review.rows[0]), [4]);
     assert.deepEqual(matchTotals(review), [{ id: 4, path: 'Lui', count: 1 }]);
 });
+
+test('Remo preserves a manual review instruction until the operator chooses a target', () => {
+    const review = prepareReview({
+        token: 'preview',
+        next: 0,
+        leaves: [{ id: 4, path: 'Viaggi' }],
+        rows: [{ id: 2, manual: true, instruction: 'Verifica a mano', categories: [] }],
+    });
+    const row = review.rows[0];
+    assert.equal(needsAnalysis(row), true);
+    assert.equal(attachAnalysis(review, 2, { category: 4 }), false);
+    assert.deepEqual(approvedMatches(review), []);
+    row.override = 4;
+    row.selected = true;
+    assert.deepEqual(approvedMatches(review), [{ product: 2, override: 4 }]);
+});

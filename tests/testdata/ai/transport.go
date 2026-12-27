@@ -78,6 +78,18 @@ func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	text := ""
 	switch {
+	case strings.Contains(prompt, "Per il marchio Russell"):
+		prefix := "SHOP"
+		if strings.Contains(prompt, "CENTRALA1") {
+			prefix = "CENTRAL"
+		}
+		text = fmt.Sprintf(`{"rules":[{"line":1,"area":"printing","action":"assign","all":["Russell"],"any":[],"none":[],"targets":["%sA1"]},{"line":2,"area":"printing","action":"assign","all":[],"any":["polo","felpe"],"none":[],"targets":["%sA2"]}]}`, prefix, prefix)
+	case strings.Contains(prompt, "Per i taccuini"):
+		target := "campioni rossi"
+		if strings.Contains(prompt, "campioni blu") {
+			target = "campioni blu"
+		}
+		text = fmt.Sprintf(`{"rules":[{"line":1,"area":"categories","action":"assign","all":["taccuini"],"any":[],"none":[],"targets":[%q]}]}`, target)
 	case strings.HasPrefix(prompt, "vision-"):
 		text = fmt.Sprintf(`{"choice":%s,"certain":true,"evidence":"Colore visibile nella foto"}`, strings.TrimPrefix(prompt, "vision-"))
 	case strings.Contains(prompt, "prodotti russel"):
@@ -101,7 +113,7 @@ func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	default:
 		return nil, fmt.Errorf("unknown synthetic query")
 	}
-	if strings.HasPrefix(text, "{") && !strings.Contains(text, `"tool"`) && !strings.Contains(text, "evidence") {
+	if strings.HasPrefix(text, "{") && !strings.Contains(text, `"tool"`) && !strings.Contains(text, "evidence") && !strings.Contains(text, `"rules"`) {
 		fields := map[string]any{"term": "", "category": "", "brand": "", "quantity": 0, "size": "", "compare": 0, "partial": false, "available": false, "color": ""}
 		if err := json.Unmarshal([]byte(text), &fields); err != nil {
 			return nil, err

@@ -44,16 +44,20 @@ func AIModels() []string { return slices.Clone(modelIDs) }
 var ErrAI = errors.New("verifica oMLX non riuscita")
 
 type AIInput struct {
-	Category *CategoryInput  `json:"category,omitempty"`
-	Admin    *AdminPrompt    `json:"admin,omitempty"`
-	Scope    string          `json:"scope,omitempty"`
-	Policy   InferencePolicy `json:"policy"`
-	Model    string          `json:"model"`
-	Search   *SearchInput    `json:"search,omitempty"`
-	Product  string          `json:"product"`
+	Instructions *InstructionInput `json:"instructions,omitempty"`
+	Category     *CategoryInput    `json:"category,omitempty"`
+	Admin        *AdminPrompt      `json:"admin,omitempty"`
+	Scope        string            `json:"scope,omitempty"`
+	Policy       InferencePolicy   `json:"policy"`
+	Model        string            `json:"model"`
+	Search       *SearchInput      `json:"search,omitempty"`
+	Product      string            `json:"product"`
 }
 
 func (in AIInput) Valid() bool {
+	if in.Instructions != nil && (!in.Instructions.Valid() || in.Category != nil || in.Admin != nil || in.Search != nil || in.Product != "") {
+		return false
+	}
 	if in.Category != nil && (in.Admin != nil || in.Search != nil || in.Product != "" || !in.Category.Valid()) {
 		return false
 	}
@@ -64,6 +68,7 @@ func (in AIInput) Valid() bool {
 }
 
 type AIOutput struct {
+	Instructions *InstructionPlan    `json:"instructions,omitempty"`
 	Prediction   *CategoryPrediction `json:"prediction,omitempty"`
 	Plan         *ProductPlan        `json:"plan,omitempty"`
 	InputTokens  uint64              `json:"input_tokens,omitempty"`
@@ -124,6 +129,8 @@ func (c *AIClient) Version() string { return c.descriptor.Version }
 
 func (in AIInput) acceptsOutput(out AIOutput) bool {
 	switch {
+	case in.Instructions != nil:
+		return out.Instructions != nil && in.Instructions.Accepts(*out.Instructions)
 	case in.Category != nil:
 		return out.Prediction != nil && in.Category.Accepts(*out.Prediction)
 	case in.Admin != nil:

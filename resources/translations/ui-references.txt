@@ -217,6 +217,9 @@
   ":value0: :value1 colours": [
     "resources/js/components/catalog/ProductCards.vue"
   ],
+  "A destination has changed. Check the affected lines before matching again.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "A full refund of %s was confirmed for your order %s.": [
     "mails/order_outcome.go"
   ],
@@ -377,6 +380,7 @@
     "resources/js/pages/Admin/Customers/Editor.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
@@ -654,6 +658,9 @@
   "Adults": [
     "resources/js/composables/commercialAssistant.ts"
   ],
+  "Affected by instructions": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "After": [
     "resources/js/components/catalog/RelatedFields.vue",
     "resources/js/pages/Admin/Catalog/ProductForm.vue"
@@ -760,6 +767,9 @@
   ],
   "All statuses": [
     "resources/js/components/admin/ShopTree.vue"
+  ],
+  "All terms": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "All types": [
     "resources/js/pages/Admin/Returns/Index.vue"
@@ -877,6 +887,9 @@
   ],
   "Anomalous subscription": [
     "resources/js/components/admin/ShopTree.vue"
+  ],
+  "Any term": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Appearance": [
     "resources/js/pages/Admin/Settings/Index.vue"
@@ -1012,6 +1025,9 @@
   "Assign attribute": [
     "resources/js/components/catalog/AttributeFields.vue",
     "resources/js/pages/Admin/Catalog/AttributeForm.vue"
+  ],
+  "Assign backpacks to the Travel category.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Assign list": [
     "modules/product-configurator/ui/Customizations.vue",
@@ -1188,6 +1204,9 @@
   "Back to addresses": [
     "resources/js/pages/Shop/Customer/AddressForm.vue"
   ],
+  "Back to catalogue references": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Back to checkout": [
     "resources/js/pages/Shop/Customer/AddressForm.vue"
   ],
@@ -1333,6 +1352,9 @@
   ],
   "Bold": [
     "resources/js/components/admin/RichEditor.vue"
+  ],
+  "Both operations": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Brand": [
     "resources/js/components/admin/RemoGuidedSearch.vue",
@@ -1619,6 +1641,9 @@
   "Catalogue pages": [
     "resources/js/pages/Shop/Products/Index.vue"
   ],
+  "Catalogue references": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Catalogue search": [
     "resources/js/layouts/PublicLayout.vue"
   ],
@@ -1664,6 +1689,10 @@
   ],
   "Category data": [
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue"
+  ],
+  "Category matching": [
+    "resources/js/components/admin/RemoMatchReview.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Central": [
     "resources/js/components/admin/EmailTemplate.vue",
@@ -1918,6 +1947,9 @@
   "Check the technique and position before calculating.": [
     "resources/js/composables/commercialAssistant.ts"
   ],
+  "Check the text and the length of each instruction.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Check the variant and quantities before calculating.": [
     "resources/js/composables/commercialAssistant.ts"
   ],
@@ -1929,6 +1961,9 @@
   ],
   "Check with the provider": [
     "resources/js/pages/Admin/Orders/Show.vue"
+  ],
+  "Check your access and enable Remo in the back office.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Check your quote: order and deposit are only updated with confirmation.": [
     "resources/js/pages/Admin/Orders/Editor.vue"
@@ -1944,6 +1979,7 @@
   ],
   "Checking…": [
     "resources/js/components/catalog/CommercialAssistant.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue",
     "resources/js/pages/Shop/Products/Show.vue"
   ],
   "Checkout": [
@@ -1995,6 +2031,10 @@
   ],
   "Choose a group": [
     "resources/js/pages/Admin/Catalog/AttributeForm.vue"
+  ],
+  "Choose a model in Remo settings.": [
+    "resources/js/components/admin/AdminRemo.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Choose a new password for your administrator account.": [
     "resources/js/pages/Admin/ResetPassword.vue"
@@ -2270,6 +2310,9 @@
   "Compare": [
     "resources/js/components/catalog/CommercialAssistant.vue",
     "resources/js/pages/Admin/Plans.vue"
+  ],
+  "Compare up to 500 unassigned products. The first 20 results prioritise affected items. Nothing is saved.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Compare with (pcs)": [
     "resources/js/components/catalog/CommercialAssistant.vue"
@@ -3724,6 +3767,9 @@
   "Enable graphic proposals, send to the customer and requests for revision. If you disable the management, the links are suspended and the history remains available to reactivate.": [
     "modules/product-configurator/ui/Artwork.vue"
   ],
+  "Enable on save": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Enable receipts to send the order summary to customers.": [
     "resources/js/components/admin/PurchaseChecks.vue"
   ],
@@ -3954,6 +4000,9 @@
   "Exchange programme": [
     "resources/js/components/admin/ShopContract.vue"
   ],
+  "Exclude": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Excluded": [
     "handlers/admin/suppliers/index.go",
     "resources/js/components/admin/ShopOffer.vue",
@@ -4110,6 +4159,9 @@
   "Filter customers": [
     "resources/js/pages/Admin/Customers/Index.vue"
   ],
+  "Filter destinations": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Filter for consumption": [
     "resources/js/components/admin/NetworkMediaSpace.vue"
   ],
@@ -4230,6 +4282,9 @@
   "For live keys, use HTTPS. In local use test keys.": [
     "resources/js/components/admin/ShopManagement.vue"
   ],
+  "For polos and sweatshirts use code A02.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "For this plan, choose the local server.": [
     "resources/js/components/admin/ShopOffer.vue"
   ],
@@ -4338,6 +4393,9 @@
   ],
   "General data": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue"
+  ],
+  "General instructions": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Generate a code for": [
     "resources/js/pages/Admin/Shops.vue"
@@ -5264,6 +5322,9 @@
   "Instructions and messages": [
     "resources/js/pages/Admin/Settings/Index.vue"
   ],
+  "Instructions saved. Products are unchanged.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Instructions sent on approval": [
     "resources/js/pages/Admin/Settings/Index.vue"
   ],
@@ -5509,6 +5570,9 @@
     "resources/js/components/admin/KoalaFTP.vue",
     "resources/js/pages/Admin/Settings/Koala.vue"
   ],
+  "Leave leather items for manual review.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Leave the active code if you want to use it in the store.": [
     "modules/product-configurator/ui/PrintDirectory.vue"
   ],
@@ -5624,6 +5688,9 @@
     "resources/js/components/cart/MiniCart.vue",
     "resources/js/components/customer/CheckoutDetailsForm.vue",
     "resources/js/components/media/MediaBrowser.vue"
+  ],
+  "Local AI is unavailable. Try again with fewer lines.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Local AI model configured centrally for each store.": [
     "resources/js/components/admin/moduleInfo.ts"
@@ -5795,6 +5862,9 @@
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Customers/GroupEditor.vue",
     "resources/js/pages/Admin/Customers/Groups.vue"
+  ],
+  "Matching type": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Matrix": [
     "modules/product-configurator/ui/Customizations.vue",
@@ -6115,6 +6185,9 @@
   "Name or slug": [
     "resources/js/pages/Admin/Catalog/Taxonomy.vue"
   ],
+  "Name, code or SKU": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Name, color and location of the state shown in orders and customers.": [
     "resources/js/pages/Admin/Orders/StatusEditor.vue"
   ],
@@ -6136,6 +6209,11 @@
   ],
   "Need help? Contact us": [
     "resources/js/components/errors/ErrorShop.vue"
+  ],
+  "Needs review": [
+    "resources/js/components/admin/AdminRemo.vue",
+    "resources/js/components/admin/RemoMatchReview.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Needs verification": [
     "resources/js/pages/Admin/Returns/Show.vue",
@@ -6494,6 +6572,9 @@
   "No matches. What else can I look for?": [
     "resources/js/composables/commercialAssistant.ts"
   ],
+  "No matching destinations.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "No matching products": [
     "resources/js/components/admin/CartSimulator.vue"
   ],
@@ -6678,6 +6759,9 @@
   "No variant. Add the first combination.": [
     "resources/js/components/catalog/VariantFields.vue"
   ],
+  "No versions yet.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Node": [
     "resources/js/components/admin/LocalShopDetail.vue",
     "resources/js/components/admin/RemoteShopDetail.vue"
@@ -6777,7 +6861,8 @@
     "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Off": [
-    "resources/js/components/admin/PurchaseChecks.vue"
+    "resources/js/components/admin/PurchaseChecks.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Offline. Keep your changes until you reconnect.": [
     "resources/js/recovery.ts"
@@ -7918,6 +8003,10 @@
   "Print code list": [
     "modules/product-configurator/ui/Customizations.vue"
   ],
+  "Print code matching": [
+    "resources/js/components/admin/RemoMatchReview.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Print codes": [
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue"
@@ -8012,6 +8101,7 @@
     "resources/js/components/admin/PurchaseChecks.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/Preview.vue"
   ],
@@ -8117,6 +8207,9 @@
   ],
   "Products published in total": [
     "resources/js/pages/Admin/Dashboard.vue"
+  ],
+  "Products reviewed": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Products shared by the network: choose which to import into the store and keep them updated.": [
     "resources/js/pages/Admin/Catalog/Central.vue"
@@ -8597,6 +8690,10 @@
   "Remaining payment": [
     "resources/js/pages/Admin/Returns/Show.vue"
   ],
+  "Remo instructions": [
+    "resources/js/components/admin/RemoInstructionsLink.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Removal": [
     "resources/js/components/admin/LocalShopDetail.vue",
     "resources/js/pages/Admin/Catalog/AttributeForm.vue",
@@ -8875,6 +8972,9 @@
   "Reset all": [
     "resources/js/pages/Admin/Settings/Translations.vue"
   ],
+  "Reset changes": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Reset filters": [
     "resources/js/components/admin/RemoGuidedSearch.vue"
   ],
@@ -8933,11 +9033,17 @@
     "resources/js/components/media/MediaBrowser.vue",
     "resources/js/components/media/MediaLibraryForms.vue"
   ],
+  "Restore a version as a draft. Verify and save to apply it.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Restore all (": [
     "modules/product-configurator/ui/PrintAssignment.vue"
   ],
   "Restore custom photos, including gallery and variants": [
     "resources/js/pages/Admin/Catalog/Central.vue"
+  ],
+  "Restore draft": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Restore plan": [
     "resources/js/components/admin/ShopOffer.vue"
@@ -9097,11 +9203,15 @@
   "Rules by country": [
     "resources/js/pages/Admin/Taxes/Index.vue"
   ],
+  "Rules recognised by Remo": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Run full check": [
     "resources/js/components/admin/PurchaseChecks.vue"
   ],
   "Run simulation": [
-    "resources/js/components/admin/CartSimulator.vue"
+    "resources/js/components/admin/CartSimulator.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "SEO description": [
     "resources/js/components/catalog/ProductCopy.vue",
@@ -9301,6 +9411,9 @@
   "Save group": [
     "resources/js/pages/Admin/Customers/GroupEditor.vue"
   ],
+  "Save instructions": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Save internal note": [
     "resources/js/components/orders/ReturnTimeline.vue"
   ],
@@ -9402,6 +9515,9 @@
   ],
   "Saved payment credentials": [
     "resources/js/components/admin/ShopManagement.vue"
+  ],
+  "Saving keeps the text and disables these instructions.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Savings": [
     "resources/js/pages/Admin/Plans.vue"
@@ -9584,6 +9700,9 @@
   ],
   "Select a destination in checkout settings first.": [
     "resources/js/components/admin/CartSimulator.vue"
+  ],
+  "Select a destination to insert it in the text.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Select a saved address.": [
     "handlers/shop/cartitems/detailsform.go"
@@ -10202,6 +10321,10 @@
   ],
   "Staff recipients, one per line": [
     "resources/js/pages/Admin/Settings/Index.vue"
+  ],
+  "Standard rule": [
+    "resources/js/components/admin/RemoMatchReview.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Start": [
     "resources/js/components/admin/NodeHistory.vue",
@@ -10959,6 +11082,10 @@
     "resources/js/pages/Admin/Modules.vue",
     "resources/js/pages/Admin/Shops.vue"
   ],
+  "The operation failed. Try again.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue",
+    "resources/js/types/requests.ts"
+  ],
   "The operation restarts the store’s services.": [
     "resources/js/pages/Admin/Modules.vue"
   ],
@@ -11012,6 +11139,9 @@
   ],
   "The position indicates where to print, for example on the front. The technique indicates how to print, for example in silkscreen printing.": [
     "modules/product-configurator/ui/PrintDirectory.vue"
+  ],
+  "The preview or catalogue has changed. Reload and verify again.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "The previous code of": [
     "resources/js/pages/Admin/Shops.vue"
@@ -11162,6 +11292,9 @@
   ],
   "There are no published promotions at the moment.": [
     "resources/js/pages/Promotions/Index.vue"
+  ],
+  "These instructions only affect matching in this catalogue. Specific instructions take priority over general ones.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "These models match your preference. Which do you prefer?": [
     "resources/js/composables/commercialAssistant.ts"
@@ -11474,6 +11607,9 @@
   "Try again the gearbox": [
     "resources/js/components/admin/ShopContract.vue"
   ],
+  "Try on real products": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Try removing some filters.": [
     "resources/js/pages/Shop/Products/Index.vue"
   ],
@@ -11666,6 +11802,9 @@
   "Up to ": [
     "resources/js/components/catalog/ProductBadges.vue"
   ],
+  "Up to 400 characters per line": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Update": [
     "resources/js/components/admin/NetworkNodes.vue",
     "resources/js/components/cart/PendingGuestCart.vue",
@@ -11704,6 +11843,9 @@
   ],
   "Update selection": [
     "resources/js/pages/Shop/Products/Show.vue"
+  ],
+  "Update the AI module to version 1.8.0 or later.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Update the configurator module to assign the print code during creation.": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue"
@@ -12112,6 +12254,9 @@
   "Verified registry backup": [
     "resources/js/components/admin/VpsInstaller.vue"
   ],
+  "Verified. Review the rules or run a simulation before saving.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Verify and activate": [
     "resources/js/components/admin/ShopAI.vue"
   ],
@@ -12124,6 +12269,9 @@
   "Verify email": [
     "mails/customer_auth.go",
     "resources/js/pages/Shop/Auth/VerifyEmail.vue"
+  ],
+  "Verify instructions": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Verify without resubmitting": [
     "resources/js/pages/Admin/Returns/Show.vue"
@@ -12144,6 +12292,9 @@
     "resources/js/components/admin/ShopDatabaseHistory.vue",
     "resources/js/components/orders/CustomerProof.vue",
     "resources/js/pages/Admin/Modules.vue"
+  ],
+  "Version history": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Version in the catalogue": [
     "resources/js/pages/Admin/Updates.vue"
@@ -12341,6 +12492,9 @@
     "resources/js/components/admin/ShopOverview.vue",
     "resources/js/components/admin/ShopTree.vue"
   ],
+  "With instructions": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "With variants": [
     "resources/js/components/admin/RemoGuidedSearch.vue",
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
@@ -12394,6 +12548,9 @@
   ],
   "Write a message": [
     "resources/js/components/catalog/CommercialAssistant.vue"
+  ],
+  "Write one instruction per line. Use the exact name, path or print code.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Year-month-day": [
     "resources/js/pages/Admin/Settings/Index.vue",
@@ -12647,6 +12804,7 @@
     "resources/js/pages/Admin/Customers/Editor.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
@@ -12755,6 +12913,7 @@
     "resources/js/pages/Admin/Customers/Editor.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
@@ -12831,6 +12990,7 @@
     "resources/js/pages/Admin/Customers/Editor.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
@@ -12965,6 +13125,7 @@
     "resources/js/pages/Admin/Customers/Editor.vue",
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Operations.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/customization/snapshot.go"
   ],
@@ -13185,9 +13346,11 @@
     "handlers/admin/catalogreferences/menu.go",
     "handlers/admin/productbatches/preview.go",
     "handlers/admin/products/category_matches.go",
+    "handlers/admin/products/instruction_rules.go",
     "handlers/admin/translations/entries.go",
     "handlers/shop/products/ai_search.go",
     "handlers/shop/products/index.go",
+    "modules/ai-assistant/instructions.go",
     "resources/js/components/catalog/CategoryBrowser.vue",
     "resources/js/components/catalog/StoreCatalogNavigation.vue",
     "resources/js/components/catalog/catalogMenu.ts",
@@ -13200,6 +13363,7 @@
     "resources/js/pages/Admin/Catalog/Taxonomy.vue",
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue",
     "resources/js/pages/Shop/Products/Index.vue",
     "resources/js/types/catalog-import.ts",
     "resources/js/types/catalog.ts",
@@ -13523,6 +13687,7 @@
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Admin/Orders/StatusEditor.vue",
     "resources/js/pages/Admin/Settings/Index.vue",
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue",
     "resources/js/pages/Admin/Settings/Storefront.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
     "resources/js/pages/Admin/Setup.vue",

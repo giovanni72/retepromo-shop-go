@@ -82,6 +82,9 @@ export function categoryIntent(question: string) {
 
 export type MatchProposal = {
     blocked?: boolean;
+    manual?: boolean;
+    example?: boolean;
+    instruction?: string;
     code_id?: number;
     id: number;
     name: string;
@@ -127,6 +130,7 @@ export function attachAnalysis(review: MatchReview, id: number, analysis: MatchA
     if (
         !row ||
         row.blocked ||
+        row.manual ||
         choice === undefined ||
         !needsAnalysis(row) ||
         (choice !== 0 && !review.options?.some((leaf) => leaf.id === choice))

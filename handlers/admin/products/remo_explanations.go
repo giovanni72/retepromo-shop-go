@@ -113,23 +113,32 @@ func (m *message) explainCategories(ctx context.Context, f filters) error {
 	if err != nil {
 		return err
 	}
-	rows, next, err := categoryReviewRows(ctx, missing, 0, leaves)
+	book, _, err := currentInstructions(ctx)
+	if err != nil {
+		return err
+	}
+	rows, next, err := categoryReviewRows(ctx, missing, 0, leaves, book)
 	if err != nil {
 		return err
 	}
 	if next > 0 {
 		m.Answer += fmt.Sprintf("\nVerifica dei primi %d prodotti. Restringi i filtri per esaminare gli altri.", len(rows))
 	}
+	unresolved := 0
 	groups := map[string]int{}
 	var ids []string
 	for _, row := range rows {
 		if len(row.Categories) != 0 {
 			continue
 		}
+		unresolved++
 		groups[row.Reason]++
+		if row.Manual {
+			continue
+		}
 		ids = append(ids, strconv.FormatInt(row.ID, 10))
 	}
-	if len(ids) > 0 {
+	if len(groups) > 0 {
 		m.Answer += "\nDa verificare con i dati attuali"
 		reasons := make([]string, 0, len(groups))
 		for reason := range groups {
@@ -142,7 +151,7 @@ func (m *message) explainCategories(ctx context.Context, f filters) error {
 		}
 		m.AIProducts = strings.Join(ids, ",")
 	}
-	if ready := len(rows) - len(ids); ready > 0 {
+	if ready := len(rows) - unresolved; ready > 0 {
 		m.Answer += fmt.Sprintf("\nCon una proposta ora disponibile da confermare · %d", ready)
 	}
 	return nil

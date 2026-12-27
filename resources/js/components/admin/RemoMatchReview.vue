@@ -55,7 +55,9 @@ function deselectHidden() {
 }
 const hiddenSelected = computed(() => approved.value.length - visible.value.filter((row) => row.selected).length);
 const pending = computed(() =>
-    visible.value.filter((row) => !row.blocked && needsAnalysis(row) && !row.analysis).map((row) => row.id),
+    visible.value
+        .filter((row) => !row.blocked && !row.manual && needsAnalysis(row) && !row.analysis)
+        .map((row) => row.id),
 );
 const suggestions = computed(() =>
     visible.value.filter((row) => !row.override && (row.targets.length || row.analysis?.choice)),
@@ -355,10 +357,28 @@ function choose(row: MatchReview['rows'][number], value: number) {
                                     >
                                 </p>
                             </template>
-                            <p v-else-if="!row.override" class="text-zinc-500">{{ row.reason }}</p>
+                            <template v-else-if="!row.override">
+                                <details
+                                    v-if="row.instruction"
+                                    class="rounded-md bg-violet-50 px-2 py-1 text-violet-900"
+                                >
+                                    <summary class="cursor-pointer font-semibold">
+                                        {{ tr('Istruzione del negozio', 'Store instruction') }}
+                                    </summary>
+                                    <p class="mt-1">{{ row.instruction }}</p>
+                                </details>
+                                <p v-else-if="row.targets.length" class="font-medium text-zinc-600">
+                                    {{
+                                        row.example
+                                            ? tr('Esempi del catalogo', 'Catalogue examples')
+                                            : tr('Regola standard', 'Standard rule')
+                                    }}
+                                </p>
+                                <p class="text-zinc-500">{{ row.reason }}</p>
+                            </template>
                             <button
                                 type="button"
-                                v-if="!row.blocked && needsAnalysis(row)"
+                                v-if="!row.blocked && !row.manual && needsAnalysis(row)"
                                 :disabled="busy"
                                 class="py-1 font-semibold text-mare-800 hover:underline disabled:opacity-50"
                                 :aria-label="tr('Analizza con AI locale', 'Analyse with local AI') + ' · ' + row.model"

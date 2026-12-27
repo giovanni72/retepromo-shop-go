@@ -21,7 +21,7 @@ import (
 	"app/internal/shopmodules"
 )
 
-var version = "1.7.0"
+var version = "1.8.0"
 
 const endpoint = "http://127.0.0.1:8200/v1"
 
@@ -105,6 +105,9 @@ func generate(ctx context.Context, in shopmodules.AIInput) (shopmodules.AIOutput
 		return shopmodules.AIOutput{}, shopmodules.ErrInferenceConfig
 	}
 	ctx = context.WithValue(ctx, routeKey{}, url)
+	if in.Instructions != nil {
+		return compileNotes(ctx, in, url, key)
+	}
 	if in.Category != nil {
 		return classify(ctx, in, url, key)
 	}

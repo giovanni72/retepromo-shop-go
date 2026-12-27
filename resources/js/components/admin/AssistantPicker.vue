@@ -4,6 +4,7 @@ import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messages from '../../../translations/ui/adminSettings.json';
 import { assistants, assistantIdentity } from '../../types/assistantIdentity';
 import AssistantAvatar from '../catalog/AssistantAvatar.vue';
+import RemoInstructionsLink from './RemoInstructionsLink.vue';
 import Alert from '../Alert.vue';
 import ModelInput from '../catalog/ModelInput.vue';
 import Card from '../Card.vue';
@@ -60,5 +61,6 @@ const selected = computed(() => assistantIdentity({ assistant_avatar: avatar.val
                 </div>
             </div>
         </fieldset>
+        <RemoInstructionsLink />
     </Card>
 </template>

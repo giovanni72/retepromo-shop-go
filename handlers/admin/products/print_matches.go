@@ -42,7 +42,7 @@ const productCategoryNames = `coalesce((SELECT left(string_agg(c.name,' ' ORDER 
  FROM catalog_product_categories l JOIN catalog_categories c ON c.id=l.category_id
  WHERE l.product_id=p.id AND c.active),'')`
 
-func printReviewRows(ctx context.Context, query *db.Query, after int64, codes []printCode) ([]matchReview, int64, error) {
+func printReviewRows(ctx context.Context, query *db.Query, after int64, codes []printCode, book instructionBook) ([]matchReview, int64, error) {
 	rows, err := sourceQuery(query.WhereGt("p.id", after).OrderBy("p.id").Limit(catalog.ProductBatchLimit + 1)).
 		SelectRaw(productCategoryNames + " AS categories").SelectRaw("(" + printable + ") AS printable").Get[categorySource](ctx)
 	if err != nil {
@@ -63,6 +63,7 @@ func printReviewRows(ctx context.Context, query *db.Query, after int64, codes []
 			return nil, 0, err
 		}
 	}
+	custom := book.matcher(printMatch, instructionTargets{Codes: codes})
 	review := make([]matchReview, 0, len(rows))
 	for _, row := range rows {
 		proposal := matchProposal{ID: row.ID, Revision: row.Revision, Blocked: !row.Printable}
@@ -70,7 +71,9 @@ func printReviewRows(ctx context.Context, query *db.Query, after int64, codes []
 		if row.Printable {
 			proposal.CodeID, reason = matcher.Match(catalog.PrintItem{Name: row.Name, Details: row.details(), Categories: row.Categories})
 		}
-		review = append(review, matchReview{proposal, row.Name, row.Model, reason})
+		item := matchReview{Example: reason == "Articoli simili già abbinati in questo catalogo", matchProposal: proposal, Name: row.Name, Model: row.Model, Reason: reason}
+		custom.apply(&item, row, true)
+		review = append(review, item)
 	}
 	return review, next, nil
 }

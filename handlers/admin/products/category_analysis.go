@@ -48,8 +48,15 @@ func (kind matchKind) analysis(r *web.Request) *web.Response {
 	if !found {
 		return web.Abort(409)
 	}
+	revision, err := instructionRevision(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if batch.Instructions != revision {
+		return web.Abort(409)
+	}
 	index := slices.IndexFunc(batch.Products, func(p matchProposal) bool { return p.ID == input.Product })
-	if index < 0 || batch.Products[index].Blocked || batch.Products[index].CodeID != 0 || len(batch.Products[index].Categories) > 0 {
+	if index < 0 || batch.Products[index].Manual || batch.Products[index].Blocked || batch.Products[index].CodeID != 0 || len(batch.Products[index].Categories) > 0 {
 		return web.Abort(422)
 	}
 	query := db.Table("catalog_products AS p").WhereEq("p.id", input.Product).WhereEq("p.revision", batch.Products[index].Revision)

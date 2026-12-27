@@ -47,6 +47,7 @@ type matchApproval struct {
 }
 
 type matchProposal struct {
+	Manual     bool    `json:"manual,omitempty"`
 	ID         int64   `json:"id"`
 	Revision   int64   `json:"revision"`
 	Categories []int64 `json:"categories"`
@@ -55,6 +56,9 @@ type matchProposal struct {
 }
 
 type matchReview struct {
+	Example     bool    `json:"example,omitempty"`
+	Instruction string  `json:"instruction,omitempty"`
+	Standard    []int64 `json:"-"`
 	matchProposal
 	Name   string `json:"name"`
 	Model  string `json:"model"`
@@ -62,13 +66,14 @@ type matchReview struct {
 }
 
 type matchBatch struct {
-	Codes     []printCode
-	Digest    string
-	Remaining string
-	Products  []matchProposal
-	Leaves    []catalog.CategoryLeaf
-	Thread    string
-	Question  string
+	Instructions int64
+	Codes        []printCode
+	Digest       string
+	Remaining    string
+	Products     []matchProposal
+	Leaves       []catalog.CategoryLeaf
+	Thread       string
+	Question     string
 }
 
 const reviewLifetime = 30 * time.Minute
@@ -134,19 +139,23 @@ func (kind matchKind) preview(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	batch := matchBatch{Thread: input.Thread, Question: input.Question}
+	book, revision, err := currentInstructions(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	batch := matchBatch{Instructions: revision, Thread: input.Thread, Question: input.Question}
 	var review []matchReview
 	var next int64
 	if kind == printMatch {
 		batch.Digest = r.Header.Get("X-Configurator-Version")
 		batch.Codes, err = printCodes(r)
 		if err == nil {
-			review, next, err = printReviewRows(r, query, input.After, batch.Codes)
+			review, next, err = printReviewRows(r, query, input.After, batch.Codes, book)
 		}
 	} else {
 		batch.Leaves, err = catalog.ActiveCategoryLeaves(r)
 		if err == nil {
-			review, next, err = categoryReviewRows(r, query, input.After, batch.Leaves)
+			review, next, err = categoryReviewRows(r, query, input.After, batch.Leaves, book)
 		}
 	}
 	if err != nil {
@@ -165,7 +174,7 @@ func (kind matchKind) preview(r *web.Request) *web.Response {
 	return web.JSON(map[string]any{"token": token, "rows": review, "leaves": batch.Leaves, "codes": batch.Codes, "next": next})
 }
 
-func categoryReviewRows(ctx context.Context, query *db.Query, after int64, leaves []catalog.CategoryLeaf) ([]matchReview, int64, error) {
+func categoryReviewRows(ctx context.Context, query *db.Query, after int64, leaves []catalog.CategoryLeaf, book instructionBook) ([]matchReview, int64, error) {
 	rows, err := categorySources(ctx, query.WhereGt("p.id", after).OrderBy("p.id").Limit(catalog.ProductBatchLimit+1))
 	if err != nil {
 		return nil, 0, err
@@ -179,15 +188,19 @@ func categoryReviewRows(ctx context.Context, query *db.Query, after int64, leave
 	if err := loadLocalExamples(ctx, matcher, leaves, rows); err != nil {
 		return nil, 0, err
 	}
+	custom := book.matcher(categoryMatch, instructionTargets{Leaves: leaves})
 	review := make([]matchReview, 0, len(rows))
 	for _, row := range rows {
 		ids, reason := matcher.Match(row.Name, row.details())
-		review = append(review, matchReview{matchProposal{ID: row.ID, Revision: row.Revision, Categories: ids}, row.Name, row.Model, reason})
+		item := matchReview{Example: reason == "Articolo simile già abbinato in questo catalogo", matchProposal: matchProposal{ID: row.ID, Revision: row.Revision, Categories: ids}, Name: row.Name, Model: row.Model, Reason: reason}
+		custom.apply(&item, row, false)
+		review = append(review, item)
 	}
 	return review, next, nil
 }
 
 type categorySource struct {
+	Brand                           string
 	Categories                      string
 	Printable                       bool
 	ID, Revision                    int64
@@ -202,6 +215,7 @@ func categorySources(ctx context.Context, query *db.Query) ([]categorySource, er
 func sourceQuery(query *db.Query) *db.Query {
 	return query.Select("p.id", "p.revision", "p.name", "p.model", "p.description_rich").
 		SelectRaw("left(p.description,4096) AS description").
+		SelectRaw("coalesce((SELECT name FROM catalog_brands WHERE id=p.brand_id),'') AS brand").
 		SelectRaw(`coalesce((SELECT left(string_agg(a.name || ' ' || v.value,' ' ORDER BY a.id),2048)
  FROM catalog_product_attributes v JOIN catalog_attributes a ON a.id=v.attribute_id WHERE v.product_id=p.id),'') AS specs`)
 }
@@ -308,6 +322,15 @@ func (kind matchKind) commit(r *web.Request, undo bool) *web.Response {
 		}
 		if !enabled || !role.Has(adminaccess.ProductsRead) || kind == printMatch && !role.Has(adminaccess.ProductsWrite) {
 			return auth.Allow(false)
+		}
+		if !undo {
+			revision, err := instructionRevision(ctx)
+			if err != nil {
+				return err
+			}
+			if batch.Instructions != revision {
+				return errReviewChanged
+			}
 		}
 		if _, err := fiscal.Lock(ctx); err != nil {
 			return err
