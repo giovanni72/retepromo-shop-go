@@ -55,6 +55,8 @@
     "Goods": "Merce",
     "Printing incl. setup": "Stampa e impianto",
     "Your quote": "Il tuo preventivo",
+    "Zoom in": "Ingrandisci",
+    "Zoom out": "Riduci",
     "Compare": "Confronta",
     "Shipping excluded.": "Spedizione esclusa.",
     "Edit quantities": "Modifica quantità",
@@ -410,6 +412,7 @@
     "Request changes": "Richiedi modifiche",
     "Requested changes": "Modifiche richieste",
     "Reset password": "Reimposta password",
+    "Reset zoom": "Reimposta zoom",
     "Resolve the cart merge": "Gestisci i carrelli da unire",
     "Resolve the cart merge [2]": {
         "en": "Resolve the cart merge",

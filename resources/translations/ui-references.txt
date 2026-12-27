@@ -2180,6 +2180,7 @@
     "resources/js/components/admin/ShopWelcome.vue",
     "resources/js/components/admin/VpsInstaller.vue",
     "resources/js/components/catalog/CommercialAssistant.vue",
+    "resources/js/components/catalog/ProductPhotoViewer.vue",
     "resources/js/components/dashboard/FirstSteps.vue",
     "resources/js/components/media/MediaBrowser.vue",
     "resources/js/components/media/MediaPicker.vue",
@@ -3853,7 +3854,8 @@
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue"
   ],
   "Enlarge image of ": [
-    "resources/js/components/ProductThumbnail.vue"
+    "resources/js/components/ProductThumbnail.vue",
+    "resources/js/pages/Shop/Products/Show.vue"
   ],
   "Enter a seven-character SDI recipient code.": [
     "support/customerfields/validation.go"
@@ -4943,6 +4945,7 @@
     "resources/js/pages/Admin/Components.vue"
   ],
   "Image unavailable": [
+    "resources/js/components/catalog/ProductPhotoViewer.vue",
     "resources/js/pages/Shop/Products/Show.vue"
   ],
   "Image updated.": [
@@ -5695,6 +5698,7 @@
     "resources/js/components/admin/NodeHistory.vue",
     "resources/js/components/admin/ShopTree.vue",
     "resources/js/components/cart/MiniCart.vue",
+    "resources/js/components/catalog/ProductPhotoViewer.vue",
     "resources/js/components/customer/CheckoutDetailsForm.vue",
     "resources/js/components/media/MediaBrowser.vue"
   ],
@@ -6426,6 +6430,7 @@
     "resources/js/pages/Admin/Orders/Show.vue"
   ],
   "Next photo": [
+    "resources/js/components/catalog/ProductPhotoViewer.vue",
     "resources/js/pages/Shop/Products/Show.vue"
   ],
   "No A3 format": [
@@ -7915,6 +7920,7 @@
     "resources/js/components/admin/NetworkActivity.vue"
   ],
   "Previous photo": [
+    "resources/js/components/catalog/ProductPhotoViewer.vue",
     "resources/js/pages/Shop/Products/Show.vue"
   ],
   "Previous result": [
@@ -8162,6 +8168,7 @@
     "resources/js/pages/Admin/Catalog/Central.vue"
   ],
   "Product gallery": [
+    "resources/js/components/catalog/ProductPhotoViewer.vue",
     "resources/js/pages/Shop/Products/Show.vue"
   ],
   "Product image": [
@@ -9030,6 +9037,9 @@
   ],
   "Reset your administrator password": [
     "mails/admin_password_reset.go"
+  ],
+  "Reset zoom": [
+    "resources/js/components/catalog/ProductPhotoViewer.vue"
   ],
   "Resolve the cart merge": [
     "resources/js/pages/Shop/Cart/Checkout.vue"
@@ -12714,6 +12724,12 @@
   "Zero goods value": [
     "resources/js/components/admin/PurchaseChecks.vue"
   ],
+  "Zoom in": [
+    "resources/js/components/catalog/ProductPhotoViewer.vue"
+  ],
+  "Zoom out": [
+    "resources/js/components/catalog/ProductPhotoViewer.vue"
+  ],
   "[Test] ": [
     "mails/smtp_test_message.go"
   ],
@@ -13599,6 +13615,7 @@
     "resources/js/components/admin/ShopOverview.vue",
     "resources/js/components/admin/SupplierBatchControls.vue",
     "resources/js/components/admin/SupplierConnections.vue",
+    "resources/js/components/catalog/ProductPhotoViewer.vue",
     "resources/js/composables/shopProvisioning.ts",
     "resources/js/pages/Admin/Catalog/Import.vue",
     "resources/js/pages/Admin/Catalog/ImportJob.vue",

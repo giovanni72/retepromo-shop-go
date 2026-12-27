@@ -20,6 +20,7 @@ import { type CatalogCard, type CatalogOption, type PublicBrand, type Specificat
 import type { PhotoPresentation } from '../../../components/catalog/photos';
 import ProductBadges from '../../../components/catalog/ProductBadges.vue';
 import CatalogImage from '../../../components/catalog/CatalogImage.vue';
+import ProductPhotoViewer from '../../../components/catalog/ProductPhotoViewer.vue';
 import ColorChoices from '../../../components/catalog/ColorChoices.vue';
 import { compareValues } from '../../../components/catalog/sizes';
 import ModuleView from '../../../components/ModuleView.vue';
@@ -249,7 +250,11 @@ const photo = computed(
         choicePhoto.value ||
         basePhoto.value,
 );
+const viewerOpen = shallowRef(false);
 const photoIndex = computed(() => photos.value.indexOf(photo.value));
+const photoCount = computed(() =>
+    tr('Photo :value0 of :value1', { value0: photoIndex.value + 1, value1: photos.value.length }),
+);
 const adjacentPhotos = computed(() => {
     const urls = photos.value;
     const index = photoIndex.value;
@@ -474,6 +479,10 @@ function photoSelection(url: string): Selection {
 function choosePhoto(event: MouseEvent, url: string) {
     if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
+    selectPhoto(url);
+}
+
+function selectPhoto(url: string) {
     if (assisted.value) {
         galleryPhoto.value = url;
         return;
@@ -498,15 +507,30 @@ function choosePhoto(event: MouseEvent, url: string) {
             <div
                 class="relative grid aspect-square grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center rounded-3xl border border-zinc-200 bg-white p-4"
             >
-                <CatalogImage
+                <button
                     v-if="photo"
-                    :url="photo"
-                    :photo="photoSizes[photo]"
-                    slot-size="detail"
-                    :alt="product.name"
-                    class="size-full min-h-0 min-w-0 object-contain"
-                    fetchpriority="high"
-                />
+                    type="button"
+                    :disabled="!enhanced"
+                    aria-haspopup="dialog"
+                    :aria-label="tr('Enlarge image of ') + product.name"
+                    class="relative size-full min-h-0 min-w-0 rounded-xl enabled:cursor-zoom-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mare-600"
+                    @click="viewerOpen = true"
+                >
+                    <CatalogImage
+                        :url="photo"
+                        :photo="photoSizes[photo]"
+                        slot-size="detail"
+                        :alt="product.name"
+                        class="size-full object-contain"
+                        fetchpriority="high"
+                    />
+                    <span
+                        v-if="enhanced"
+                        class="absolute right-0 bottom-0 grid size-9 place-items-center rounded-full border border-zinc-200 bg-white/95 text-zinc-700 shadow-sm"
+                    >
+                        <Icon name="expand" size="md" />
+                    </span>
+                </button>
                 <div v-else class="grid justify-items-center gap-2 text-sm text-zinc-500">
                     <Icon name="image" />{{ tr('Image unavailable') }}
                 </div>
@@ -530,11 +554,21 @@ function choosePhoto(event: MouseEvent, url: string) {
                         <Icon name="chevron-down" :class="direction === 'previous' ? 'rotate-90' : '-rotate-90'" />
                     </a>
                     <span role="status" class="sr-only">
-                        {{ tr('Photo :value0 of :value1', { value0: photoIndex + 1, value1: photos.length }) }}
+                        {{ photoCount }}
                         {{ colorNames.get(photo) }}
                     </span>
                 </template>
             </div>
+            <ProductPhotoViewer
+                v-if="viewerOpen && photo"
+                :photo="photo"
+                :name="product.name"
+                :counter="photoCount"
+                :color="colorNames.get(photo)"
+                :adjacent="adjacentPhotos"
+                @select="selectPhoto"
+                @close="viewerOpen = false"
+            />
             <nav
                 v-if="photos.length > 1"
                 class="flex min-w-0 items-start justify-between gap-2"
