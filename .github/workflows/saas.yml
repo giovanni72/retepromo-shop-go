@@ -74,6 +74,7 @@ jobs:
             - name: Prodotto e impostazioni con e senza configuratore
               run: |
                   npm run build
+                  node tests/base-contrast.mjs
                   npm run build:configurator
                   export CONFIGURATOR_UI_DIR="$(mktemp -d)"
                   go test -count=1 -run '^TestConfiguratorUnavailableProtectsShopAndAdmin$' ./tests/feature

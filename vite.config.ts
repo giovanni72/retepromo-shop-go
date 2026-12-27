@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+import { buttonVariants } from './resources/js/components/buttonStyles';
 
 // A shared key must also work in the storefront before any admin page has been rendered.
 function interfaceKeys() {
@@ -79,6 +80,19 @@ export default defineConfig({
             },
         },
         vue(),
+        {
+            name: 'button-link-styles',
+            enforce: 'pre',
+            load(id) {
+                if (id !== fileURLToPath(new URL('./resources/css/app.css', import.meta.url))) return;
+                // ButtonLink removes the enabled: guard because links never match :enabled.
+                const linkClasses = Object.values(buttonVariants)
+                    .flatMap((variant) => variant.split(' '))
+                    .filter((token) => token.startsWith('enabled:'))
+                    .map((token) => token.slice('enabled:'.length));
+                return readFileSync(id, 'utf8') + '\n@source inline("' + [...new Set(linkClasses)].join(' ') + '");';
+            },
+        },
         tailwindcss(),
     ]),
     ssr: { noExternal: true },
