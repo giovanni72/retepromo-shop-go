@@ -1,13 +1,8 @@
 package authforms
 
 import (
-	"errors"
-	"strings"
-
 	"go.laravel.com/hash"
 	"go.laravel.com/lang"
-	"go.laravel.com/rate"
-	"go.laravel.com/str"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -28,24 +23,6 @@ func (f *Login) Rules(r *web.Request) (validation.Rules, error) {
 		),
 		rule.Field(&f.Password, rule.Required.Message(lang.Get(r, "Enter your password."))),
 	), nil
-}
-
-func (f Login) attemptKey(r *web.Request) string {
-	return "login:" + strings.ToLower(str.ASCII(strings.TrimSpace(f.Email))) + "|" + r.IPNetwork()
-}
-
-func (f Login) CountAttempt(r *web.Request) error {
-	_, err := rate.Attempt(r, f.attemptKey(r), rate.PerMinute(5))
-	if blocked, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-		return blocked.On("email", lang.Get(r, "Too many login attempts. Try again in :seconds seconds."))
-	}
-	return err
-}
-
-func (f Login) ClearAttempts(r *web.Request) {
-	if err := rate.Clear(r, f.attemptKey(r)); err != nil {
-		r.Report(err)
-	}
 }
 
 type RequestLink struct {

@@ -43,6 +43,9 @@ func TestMountedAdminModuleUploadLimit(t *testing.T) {
 	const path = "/admin/modules/packages"
 	client.Upload(path, nil, webtest.FakeFile("package", "module.rpmodule", 128*1024)).AssertNoContent()
 	client.Upload(path, nil, webtest.FakeFile("package", "module.rpmodule", 129*1024)).AssertStatus(413)
+	client.PostBody(path, "application/octet-stream", make([]byte, (2<<20)+1)).AssertStatus(413)
+	client.Upload("/admin/suppliers", nil, webtest.FakeFile("file", "catalog.zip", 17*1024)).AssertNoContent()
+	client.Upload("/admin/files", nil, webtest.FakeFile("file", "other.bin", 3*1024)).AssertNoContent()
 	client.Upload("/admin/files", nil, webtest.FakeFile("file", "other.bin", 17*1024)).AssertStatus(413)
 }
 

@@ -286,6 +286,7 @@ func TestShopLoginAttemptsShareTheLimitAcrossLanguages(t *testing.T) {
 	for range 5 {
 		shop.PostJSON("/login", form).AssertUnprocessable().AssertJSONPath("errors.email.0", "Email o password non valide.")
 	}
-	shop.PostJSON("/en/login", form).AssertUnprocessable().AssertGuest().
-		AssertJSONPath("errors.email.0", "Too many login attempts. Try again in 12 seconds.")
+	shop.PostJSON("/en/login", form).AssertStatus(429).AssertGuest().
+		AssertHeader("Retry-After", "12").
+		AssertJSONPath("errors.email.0", "Too many login attempts. Please try again in 12 seconds.")
 }

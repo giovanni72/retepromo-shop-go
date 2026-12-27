@@ -45,9 +45,6 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := form.CountAttempt(r); err != nil {
-		return web.Fail(err)
-	}
 	user, err := auth.Validate[models.User](r, form.Email, form.Password)
 	if errors.Is(err, models.ErrAdminCredentialsChanged) || (err == nil && !user.CanAccessAdmin()) {
 		return web.Invalid("email", lang.Get(r, "The email or password is incorrect."))
@@ -60,7 +57,6 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	r.Session().Forget(adminaccess.SupportKey)
-	form.ClearAttempts(r)
 	r.Session().Put(adminaccess.SessionVersionKey, user.AdminAccessVersion)
 
 	return auth.RedirectIntendedRoute("dashboard").WithCookie(adminaccess.LocaleCookie(user.AdminLocale))

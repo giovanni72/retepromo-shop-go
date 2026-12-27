@@ -5,12 +5,13 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 
 	"app/tests"
 )
 
 func TestStorefrontTaxonomyPagesKeepLocalizedContentAndScopedFilters(t *testing.T) {
-	shop := tests.New(t)
+	shop := tests.New(t, laraveltest.Env(map[string]string{"APP_URL": "http://localhost:8000"}))
 	ctx := shop.Context()
 	insert := func(table string, values db.Values) int64 {
 		t.Helper()

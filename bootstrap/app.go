@@ -158,7 +158,7 @@ func jsonError(r *web.Request, res *web.Response, err error) *web.Response {
 		}
 	}
 	body := map[string]any{"status": res.Status, "message": message, "request_id": r.ID()}
-	if invalid, ok := errors.AsType[*web.InputError](err); ok && res.Status == http.StatusUnprocessableEntity {
+	if invalid, ok := errors.AsType[*web.InputError](err); ok && (res.Status == http.StatusUnprocessableEntity || res.Status == http.StatusTooManyRequests) {
 		body["errors"] = invalid.Fields
 	}
 	return res.WithBody(web.JSON(body)).WithHeader("Cache-Control", "no-store")

@@ -4,6 +4,7 @@ import (
 	texts "app/resources/translations"
 	"context"
 	"fmt"
+	"mime"
 	"net/http"
 	"sync"
 
@@ -57,8 +58,8 @@ func MountAdmin(app *laravel.Options, admin http.Handler) {
 		if bare != nil {
 			bare(route, cfg)
 		}
+		route = route.Middleware(web.MiddlewareFunc(forwardAdminUploads))
 		route.Handle("/admin", admin)
-		// The outer server also limits the stream passed to the admin application.
 		route.Handle("POST /admin/suppliers", admin).Limits(web.Limits{Uploads: 193 << 20, Files: 2})
 		route.Handle("POST /admin/modules/packages", admin).Limits(modulepackages.UploadLimits())
 		// Forward live validation to the admin kernel, which enforces opt-in on each route.
@@ -66,11 +67,21 @@ func MountAdmin(app *laravel.Options, admin http.Handler) {
 	}
 }
 
+// The outer kernel forwards a raw stream. Only the admin kernel parses the form.
+func forwardAdminUploads(r *web.Request, next web.Next) *web.Response {
+	if mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err == nil && mediaType == "multipart/form-data" {
+		limits := r.Limits()
+		limits.Body = limits.Uploads
+		r.SetLimits(limits)
+	}
+	return next(r)
+}
+
 func TrustReleaseProxy(app *laravel.Options) {
 	configure := app.Middleware
 	app.Middleware = func(m *laravel.Middleware, cfg *config.Config) {
 		configure(m, cfg)
-		m.Proxies = []string{"127.0.0.1", "::1"}
+		m.TrustedProxies = []string{"127.0.0.1", "::1"}
 	}
 }
 

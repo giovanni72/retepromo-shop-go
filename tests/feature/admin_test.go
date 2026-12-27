@@ -77,7 +77,8 @@ func TestAdminLoginAttemptsShareOnlyTheSameIPv6Network(t *testing.T) {
 		client.WithIP("2001:db8:1:2::1").PostJSON(path, map[string]string{"email": owner.Email, "password": "wrong"}).AssertUnprocessable()
 	}
 	valid := map[string]string{"email": owner.Email, "password": "password"}
-	client.WithIP("2001:db8:1:2::2").PostJSON(path, valid).AssertUnprocessable().AssertGuest().
+	client.WithIP("2001:db8:1:2::2").PostJSON(path, valid).AssertStatus(429).AssertGuest().
+		AssertHeader("Retry-After", "12").
 		AssertJSONPath("errors.email.0", "Troppi tentativi di accesso. Riprova tra 12 secondi.")
 	client.WithIP("2001:db8:1:3::1").Post(path, credentials(owner.Email, "password")).AssertAuthenticated()
 }
@@ -97,7 +98,8 @@ func TestLoginAttemptsAreSeparateByEmailAndResetAfterSignIn(t *testing.T) {
 	for range 5 {
 		client.PostJSON(path, map[string]string{"email": strings.ToUpper(owner.Email), "password": "wrong"}).AssertUnprocessable()
 	}
-	client.PostJSON(path, map[string]string{"email": owner.Email, "password": "password"}).AssertUnprocessable().AssertGuest().
+	client.PostJSON(path, map[string]string{"email": owner.Email, "password": "password"}).AssertStatus(429).AssertGuest().
+		AssertHeader("Retry-After", "12").
 		AssertJSONPath("errors.email.0", "Troppi tentativi di accesso. Riprova tra 12 secondi.")
 	client.PostJSON(path, map[string]string{"email": "other@example.test", "password": "wrong"}).AssertUnprocessable().
 		AssertJSONPath("errors.email.0", "Email o password non valide.")

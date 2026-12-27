@@ -21,9 +21,6 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := form.CountAttempt(r); err != nil {
-		return web.Fail(err)
-	}
 	user, err := auth.Validate[models.Customer](r, form.Email, form.Password)
 	if err != nil {
 		return web.Fail(err)
@@ -36,7 +33,6 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	form.ClearAttempts(r)
 	return customerrecords.RedirectAfterAccountAccess(r)
 }
 

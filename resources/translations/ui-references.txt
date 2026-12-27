@@ -11514,9 +11514,6 @@
   "Too many invalid codes. Try again in :seconds seconds.": [
     "handlers/shop/cartitems/coupon.go"
   ],
-  "Too many login attempts. Try again in :seconds seconds.": [
-    "handlers/authforms/forms.go"
-  ],
   "Too many requests": [
     "resources/js/pages/errorText.ts"
   ],
