@@ -1,5 +1,3 @@
 @import 'tailwindcss' source(none);
 @import '../../../resources/css/theme.css';
 @import './shared.css';
-@source './{ProductConfigurator,QuantityInput,QuantityTable,Examples,ConfiguredCartButton,QuoteLink}.vue';
-@source '../../../resources/js/components/{Button,Icon,FormFile,catalog/ColorSwatch,catalog/CatalogImage}.vue';
