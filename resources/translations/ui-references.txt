@@ -9565,6 +9565,12 @@
     "resources/js/pages/Admin/ResetPassword.vue",
     "resources/js/pages/Shop/Auth/ResetPassword.vue"
   ],
+  "Scroll product photos left": [
+    "resources/js/pages/Shop/Products/Show.vue"
+  ],
+  "Scroll product photos right": [
+    "resources/js/pages/Shop/Products/Show.vue"
+  ],
   "Sea": [
     "resources/js/pages/Admin/Components.vue"
   ],

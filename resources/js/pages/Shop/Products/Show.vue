@@ -249,6 +249,63 @@ const photo = computed(
         choicePhoto.value ||
         basePhoto.value,
 );
+const thumbnailTrack = shallowRef<HTMLElement>();
+const thumbnailList = shallowRef<HTMLElement>();
+const thumbnailOverflow = shallowRef(false);
+const canScrollLeft = shallowRef(false);
+const canScrollRight = shallowRef(false);
+let selectedInView = true;
+
+function updateThumbnailPosition(revealSelected: boolean) {
+    const track = thumbnailTrack.value;
+    if (!track) return;
+
+    const selected = track.querySelector<HTMLElement>('[aria-current="true"]');
+    if (selected) {
+        const left = selected.offsetLeft - track.scrollLeft;
+        const right = left + selected.offsetWidth - track.clientWidth;
+        selectedInView = left >= 0 && right <= 0;
+        if (revealSelected && !selectedInView) {
+            track.scrollBy({ left: left < 0 ? left : right, behavior: 'instant' });
+            selectedInView = true;
+        }
+    }
+
+    canScrollLeft.value = track.scrollLeft > 1;
+    canScrollRight.value = track.scrollWidth - track.clientWidth - track.scrollLeft > 1;
+}
+
+watchEffect(
+    (cleanup) => {
+        const nav = thumbnailTrack.value?.parentElement;
+        const list = thumbnailList.value;
+        if (!nav || !list || typeof ResizeObserver === 'undefined') return;
+
+        const measure = () => {
+            thumbnailOverflow.value = list.offsetWidth > nav.clientWidth;
+            // Keep the selection visible on resize unless the customer scrolled away from it.
+            updateThumbnailPosition(selectedInView);
+        };
+        const observer = new ResizeObserver(measure);
+        observer.observe(nav);
+        observer.observe(list);
+        measure();
+        cleanup(() => observer.disconnect());
+    },
+    { flush: 'post' },
+);
+
+watch([photo, photos, thumbnailOverflow], () => updateThumbnailPosition(true), { flush: 'post' });
+
+function scrollThumbnails(direction: -1 | 1) {
+    const track = thumbnailTrack.value;
+    if (!track) return;
+
+    track.scrollBy({
+        left: direction * track.clientWidth,
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+}
 const original = computed(() => variant.value?.original ?? props.product.original);
 const price = computed(
     () =>
@@ -452,40 +509,69 @@ function choosePhoto(event: MouseEvent, url: string) {
             </div>
             <nav
                 v-if="photos.length > 1"
-                class="-m-1 flex gap-2 overflow-x-auto p-1"
+                class="flex min-w-0 items-start justify-between gap-2"
                 :aria-label="tr('Product photos')"
             >
-                <a
-                    v-for="(url, i) in photos"
-                    :key="url"
-                    :href="viewUrl(photoSelection(url))"
-                    class="flex w-16 shrink-0 flex-col items-center gap-1 rounded-xl sm:w-20"
-                    :aria-label="
-                        colorNames.get(url) ||
-                        tr('Show photo :value0 of :value1', { value0: i + 1, value1: photos.length })
-                    "
-                    :aria-current="url === photo ? 'true' : undefined"
-                    @click="choosePhoto($event, url)"
+                <button
+                    v-if="thumbnailOverflow"
+                    type="button"
+                    :aria-label="tr('Scroll product photos left')"
+                    :disabled="!canScrollLeft"
+                    class="mt-4 grid size-10 shrink-0 place-items-center rounded-full border border-zinc-200 bg-white text-zinc-700 enabled:hover:border-mare-600 enabled:hover:text-mare-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mare-600 disabled:opacity-40 sm:mt-6"
+                    @click="scrollThumbnails(-1)"
                 >
-                    <CatalogImage
-                        :url="url"
-                        :photo="photoSizes[url]"
-                        slot-size="preview"
-                        alt=""
-                        class="size-16 shrink-0 rounded-xl border bg-white object-contain p-1 sm:size-20"
-                        :class="
-                            url === photo
-                                ? 'border-mare-600 ring-2 ring-mare-600'
-                                : 'border-zinc-200 hover:border-zinc-400'
-                        "
-                        loading="lazy"
-                    />
-                    <span
-                        v-if="colorNames.has(url)"
-                        class="w-full text-center text-xs leading-tight wrap-anywhere text-zinc-700"
-                        >{{ colorNames.get(url) }}</span
-                    >
-                </a>
+                    <Icon name="chevron-down" class="rotate-90" />
+                </button>
+                <div
+                    ref="thumbnailTrack"
+                    class="relative min-w-0 flex-1 overflow-x-auto overscroll-x-contain [--thumb-step:4.5rem] sm:[--thumb-step:5.5rem]"
+                    :class="{ 'thumbnail-pages': thumbnailOverflow }"
+                    @scroll.passive="updateThumbnailPosition(false)"
+                >
+                    <div ref="thumbnailList" class="flex w-max">
+                        <a
+                            v-for="(url, i) in photos"
+                            :key="url"
+                            :href="viewUrl(photoSelection(url))"
+                            class="flex w-(--thumb-step) shrink-0 snap-start flex-col items-center gap-1 rounded-xl p-1"
+                            :aria-label="
+                                colorNames.get(url) ||
+                                tr('Show photo :value0 of :value1', { value0: i + 1, value1: photos.length })
+                            "
+                            :aria-current="url === photo ? 'true' : undefined"
+                            @click="choosePhoto($event, url)"
+                        >
+                            <CatalogImage
+                                :url="url"
+                                :photo="photoSizes[url]"
+                                slot-size="preview"
+                                alt=""
+                                class="size-16 shrink-0 rounded-xl border bg-white object-contain p-1 sm:size-20"
+                                :class="
+                                    url === photo
+                                        ? 'border-mare-600 ring-2 ring-mare-600'
+                                        : 'border-zinc-200 hover:border-zinc-400'
+                                "
+                                loading="lazy"
+                            />
+                            <span
+                                v-if="colorNames.has(url)"
+                                class="w-full text-center text-xs leading-tight wrap-anywhere text-zinc-700"
+                                >{{ colorNames.get(url) }}</span
+                            >
+                        </a>
+                    </div>
+                </div>
+                <button
+                    v-if="thumbnailOverflow"
+                    type="button"
+                    :aria-label="tr('Scroll product photos right')"
+                    :disabled="!canScrollRight"
+                    class="mt-4 grid size-10 shrink-0 place-items-center rounded-full border border-zinc-200 bg-white text-zinc-700 enabled:hover:border-mare-600 enabled:hover:text-mare-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mare-600 disabled:opacity-40 sm:mt-6"
+                    @click="scrollThumbnails(1)"
+                >
+                    <Icon name="chevron-down" class="-rotate-90" />
+                </button>
             </nav>
         </section>
         <section class="grid min-w-0 gap-6">
@@ -795,6 +881,15 @@ function choosePhoto(event: MouseEvent, url: string) {
 </template>
 
 <style scoped>
+.thumbnail-pages {
+    /* Two 2.5rem buttons and their gaps leave room for whole thumbnails. */
+    max-width: max(var(--thumb-step), round(down, 100% - 6rem, var(--thumb-step)));
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+}
+.thumbnail-pages::-webkit-scrollbar {
+    display: none;
+}
 .dual-quote {
     min-height: calc(100svh - var(--quote-top, 8rem));
     border-top: 1px solid #e4e4e7;
