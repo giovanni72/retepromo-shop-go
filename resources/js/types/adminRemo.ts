@@ -1,6 +1,6 @@
 export const productList = '/admin/catalog/products';
 
-export type Scope = 'all' | 'page' | 'selected' | 'product' | 'previous';
+export type Scope = 'all' | 'page' | 'currentPage' | 'selected' | 'product' | 'previous';
 
 export function productContext(url: string, selection: number[]) {
     const path = url.split('?')[0];
@@ -10,10 +10,17 @@ export function productContext(url: string, selection: number[]) {
     return { list, product, scope, orders: path === '/admin/orders' };
 }
 
-export function productParams(scope: Scope, url: string, selection: number[], previous?: string) {
+export function productParams(
+    scope: Scope,
+    url: string,
+    selection: number[],
+    previous?: string,
+    rows: { id: number }[] = [],
+) {
     const source = scope === 'previous' ? previous : scope === 'page' ? url : '';
     const query = new URLSearchParams(source?.split('?')[1] ?? '');
     query.delete('page');
+    if (scope === 'currentPage') query.set('selection', rows.map((row) => row.id).join(','));
     if (scope === 'selected') query.set('selection', selection.join(','));
     if (scope === 'product') query.set('id', productContext(url, selection).product ?? '');
     return query.toString();
@@ -118,11 +125,18 @@ export type MatchAnalysis = {
     partial: boolean;
 };
 export type MatchDecision = { resolution?: string; product: number; override: number };
-export function prepareReview(preview: MatchPreview, printing = false) {
+export const analysisLimits = [10, 25, 50, 100, 200, 500];
+
+export function reviewFilters(analysisLimit = 0) {
+    return { analysisLimit, status: 'all' as 'all' | 'review' | 'selected' | 'ai', target: 0, term: '' };
+}
+
+export function prepareReview(preview: MatchPreview, printing = false, filters = reviewFilters()) {
     return {
         token: preview.token,
         next: preview.next,
         printing,
+        filters,
         options: printing ? preview.codes?.map((c) => ({ id: c.id, path: c.code + ' · ' + c.name })) : preview.leaves,
         rows: preview.rows.map((row) => {
             const targets = printing ? (row.code_id ? [row.code_id] : []) : (row.categories ?? []);
@@ -141,6 +155,27 @@ export type ReviewRow = MatchReview['rows'][number];
 export function needsAnalysis(row: ReviewRow) {
     return !row.override && !row.targets.length && !row.analysis?.choice;
 }
+
+export function visibleMatches(review: MatchReview) {
+    const { status, term, target } = review.filters;
+    const search = term.trim().toLowerCase();
+    return review.rows.filter(
+        (row) =>
+            (status !== 'review' || needsAnalysis(row)) &&
+            (status !== 'ai' || (row.analysis && !row.override)) &&
+            (status !== 'selected' || row.selected) &&
+            (!target || matchTargets(row).includes(target)) &&
+            (row.name + ' ' + row.model).toLowerCase().includes(search),
+    );
+}
+
+export function analysisProducts(rows: ReviewRow[], limit = 0) {
+    return rows
+        .filter((row) => !row.blocked && !row.manual && needsAnalysis(row) && !row.analysis)
+        .slice(0, limit || undefined)
+        .map((row) => row.id);
+}
+
 export function attachAnalysis(review: MatchReview, id: number, analysis: MatchAnalysis) {
     const row = review.rows.find((item) => item.id === id);
     const choice = review.printing ? analysis.code_id : analysis.category;

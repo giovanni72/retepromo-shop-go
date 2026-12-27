@@ -4,6 +4,10 @@ import {
     guidedParams,
     guidedFilters,
     quickParams,
+    analysisLimits,
+    analysisProducts,
+    reviewFilters,
+    visibleMatches,
     matchTargets,
     prepareReview,
     attachAnalysis,
@@ -34,6 +38,75 @@ test('Remo keeps the original query when Inertia changes page or clears selectio
     assert.equal(productContext('/admin/orders/1', selection).orders, false);
     assert.equal(productParams('all', url, selection), '');
     assert.equal(productParams('previous', url, selection, productList + '?missing_image=true'), 'missing_image=true');
+});
+
+test('Remo restricts the current page to the exact visible IDs independently of checked rows and list filters', () => {
+    const url = productList + '?brand_id=5&sort=name&direction=asc&page=14&per_page=100';
+    const rows = [{ id: 33 }, { id: 17 }, { id: 91 }];
+    assert.equal(productContext(url, []).scope, 'page');
+    assert.equal(productContext(url, [17]).scope, 'selected');
+    const page = productParams('currentPage', url, [17], productList + '?selection=5', rows);
+    assert.deepEqual(Object.fromEntries(new URLSearchParams(page)), { selection: '33,17,91' });
+    assert.equal(new URLSearchParams(quickParams(page, 'print_code_id')).get('selection'), '33,17,91');
+    assert.equal(productParams('selected', url, [17], undefined, rows), 'selection=17');
+    assert.equal(productParams('page', url, [], undefined, rows), 'brand_id=5&sort=name&direction=asc&per_page=100');
+});
+
+test('Remo limits each AI run after filtering and resumes after completed rows, even without a match', () => {
+    assert.deepEqual(analysisLimits, [10, 25, 50, 100, 200, 500]);
+    for (const printing of [false, true]) {
+        const rows = Array.from({ length: 18 }, (_, i) => ({ id: i + 1, name: 'Test', model: 'SKU', reason: '' }));
+        const review = prepareReview({ token: 'abc', next: 0, rows }, printing);
+        review.rows[1].blocked = true;
+        review.rows[2].manual = true;
+        review.rows[3].override = 7;
+        review.rows[4].targets = [7];
+        const visible = review.rows.slice(1);
+        assert.deepEqual(
+            analysisProducts(visible, review.filters.analysisLimit),
+            rows.slice(5).map((row) => row.id),
+        );
+        const first = analysisProducts(visible, 10);
+        assert.deepEqual(first, [6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+        for (const id of first) {
+            assert.ok(attachAnalysis(review, id, { category: 0, code_id: 0, evidence: '', photos: 0, partial: false }));
+        }
+        assert.deepEqual(analysisProducts(visible, 10), [16, 17, 18]);
+        assert.deepEqual(analysisProducts(review.rows, 500), [1, 16, 17, 18]);
+    }
+});
+
+test('Remo keeps preview filters on resume and recalculation, retaining only the limit for the next batch', () => {
+    const data = {
+        token: 'first',
+        next: 41,
+        rows: [
+            { id: 2, name: 'Felpa', model: 'AB', reason: '', categories: [8] },
+            { id: 3, name: 'Polo', model: 'CD', reason: '' },
+            { id: 4, name: 'Felpa', model: 'EF', reason: '' },
+        ],
+    };
+    const filters = reviewFilters();
+    const review = prepareReview(data, false, filters);
+    review.filters.term = ' FELPA ';
+    review.filters.status = 'review';
+    review.filters.analysisLimit = 10;
+    const pending = (r) => analysisProducts(visibleMatches(r), r.filters.analysisLimit);
+    assert.deepEqual(pending(review), [4]);
+    const refreshed = prepareReview({ ...data, token: 'second' }, false, filters);
+    assert.deepEqual(pending(refreshed), [4]);
+    assert.equal(refreshed.filters.analysisLimit, 10);
+    refreshed.filters.status = 'selected';
+    refreshed.filters.target = 8;
+    assert.deepEqual(
+        visibleMatches(refreshed).map((r) => r.id),
+        [2],
+    );
+    assert.deepEqual(pending(refreshed), []);
+    const next = prepareReview(data, false, reviewFilters(filters.analysisLimit));
+    assert.deepEqual(pending(next), [3, 4]);
+    assert.equal(next.filters.analysisLimit, 10);
+    assert.equal(prepareReview(data).filters.analysisLimit, 0);
 });
 
 test('Remo targets the current product, never the creation form or a stale list selection', () => {

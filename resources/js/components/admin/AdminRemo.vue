@@ -21,6 +21,7 @@ import {
     type MatchAnalysis,
     needsAnalysis,
     prepareReview,
+    reviewFilters,
     type MatchReview,
     type MatchDecision,
     type MatchPreview,
@@ -29,7 +30,7 @@ import {
     productParams,
     type Scope,
 } from '../../types/adminRemo';
-import { formatLocale, minorMoney, type Choice, type ProductChoice } from '../../types/catalog';
+import { formatLocale, minorMoney, type Choice, type Page, type ProductChoice } from '../../types/catalog';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import { useAdminPermissions } from '../../composables/adminPermissions';
 import { useRemoWindow } from '../../composables/remoWindow';
@@ -50,7 +51,7 @@ type References = { brands: Choice[]; categories: Choice[]; printCodes?: Choice[
 type OrderSummary = { total: number; cents: string; currency: string };
 const emit = defineEmits<{ available: [enabled: boolean] }>();
 const props = defineProps<{ selection: number[] }>();
-const page = usePage();
+const page = usePage<{ products?: Page<{ id: number }> }>();
 const can = useAdminPermissions();
 const tr = useInterfaceLanguage({});
 const { mode, conversation, change, center, startDrag, move, endDrag } = useRemoWindow();
@@ -88,8 +89,9 @@ const recentlyClosed = ref('');
 const previousMessage = computed(() => messages.value.findLast((m) => m.filters));
 const previous = computed(() => recentlyClosed.value || conversationScope(previousMessage.value));
 const remainingScope = computed(() => !!recentlyClosed.value || !!previousMessage.value?.remaining);
-const params = computed(() => productParams(scope.value, page.url, props.selection, previous.value));
 const context = computed(() => productContext(page.url, props.selection));
+const currentRows = computed(() => (context.value.list ? (page.props.products?.data ?? []) : []));
+const params = computed(() => productParams(scope.value, page.url, props.selection, previous.value, currentRows.value));
 const canReadOrders = computed(() => can('orders.read'));
 const orders = computed(() => context.value.orders && canReadOrders.value);
 const orderResult = ref<{ question: string; answer: string; url: string }>();
@@ -118,6 +120,8 @@ const scopeLabel = computed(() => {
             return selectionLabel.value;
         case 'page':
             return tr('Elenco prodotti', 'Product list');
+        case 'currentPage':
+            return tr('Pagina corrente', 'Current page');
         case 'product':
             return tr('Prodotto #', 'Product #') + context.value.product;
         case 'previous':
@@ -140,7 +144,7 @@ const relatedChoice = computed(() => {
     if (brand) return { label: tr('Stessa marca', 'Same brand'), params: 'brand_id=' + brand };
 });
 const analysisLabel = computed(() =>
-    scope.value === 'selected'
+    scope.value === 'selected' || scope.value === 'currentPage'
         ? tr('Verifica selezione', 'Check selection')
         : scope.value === 'product'
           ? tr('Verifica scheda', 'Check product')
@@ -198,10 +202,12 @@ const quick = computed(
 );
 let contextVersion = 0;
 watch(
-    [() => page.url, () => props.selection.join(','), canReadOrders],
+    [() => page.url, () => props.selection.join(','), canReadOrders, () => currentRows.value.length > 0],
     () => {
         contextVersion++;
-        scope.value = context.value.scope;
+        if (scope.value !== 'currentPage' || !currentRows.value.length || props.selection.length) {
+            scope.value = context.value.scope;
+        }
         searching.value = false;
         if (!busy.value) {
             showingResults.value = false;
@@ -365,7 +371,14 @@ async function summarizeOrders(work: 'shipment' | 'placed') {
 const canMatch = computed(() => can('products.bulk') && state.value?.settings.enabled);
 const canPrint = computed(() => canMatch.value && can('products.write') && printing.value);
 const review = ref<MatchReview>();
-const batch = ref<{ printing: boolean; filters: string; question: string; label: string; after: number }>();
+const batch = ref<{
+    printing: boolean;
+    query: string;
+    question: string;
+    label: string;
+    after: number;
+    filters: ReturnType<typeof reviewFilters>;
+}>();
 type Receipt = { message: Message; undo: string; count: number };
 const receipt = ref<Receipt>();
 const nextBatch = ref(0);
@@ -459,7 +472,7 @@ async function previewMatches(after: number, analyse = false) {
     error.value = '';
     try {
         const data = await api<MatchPreview>(
-            (source.printing ? 'print-matches?' : 'category-matches?') + source.filters,
+            (source.printing ? 'print-matches?' : 'category-matches?') + source.query,
             {
                 after,
                 question: source.question,
@@ -467,8 +480,9 @@ async function previewMatches(after: number, analyse = false) {
             },
         );
         if (!canMatch.value || batch.value !== source) return;
+        if (after !== source.after) source.filters = reviewFilters(source.filters.analysisLimit);
         source.after = after;
-        review.value = prepareReview(data, source.printing);
+        review.value = prepareReview(data, source.printing, source.filters);
         if (analyse) for (const row of review.value.rows) row.selected = false;
         analysisError.value = '';
         receipt.value = undefined;
@@ -556,7 +570,7 @@ function beginMatching(question: string, analysisQuery?: string, printing = fals
     nextBatch.value = 0;
     batch.value = {
         printing,
-        filters: analysisQuery ?? params.value,
+        query: analysisQuery ?? params.value,
         question,
         label: analysisQuery
             ? tr('Da verificare', 'Needs review')
@@ -565,6 +579,7 @@ function beginMatching(question: string, analysisQuery?: string, printing = fals
                   ? ' · ' + counts.value.total
                   : ''),
         after: 0,
+        filters: reviewFilters(),
     };
     return previewMatches(0, !!analysisQuery);
 }
@@ -798,6 +813,10 @@ function showResults(url: string) {
                                     <option value="all">{{ tr('Tutto il catalogo', 'Full catalogue') }}</option>
                                     <option v-if="context.list" value="page">
                                         {{ tr('Elenco con i filtri attuali', 'Current filtered list') }}
+                                    </option>
+                                    <option v-if="currentRows.length" value="currentPage">
+                                        {{ tr('Prodotti della pagina corrente', 'Products on the current page') }} ·
+                                        {{ currentRows.length }}
                                     </option>
                                     <option v-if="context.list && selection.length" value="selected">
                                         {{ selectionLabel }}

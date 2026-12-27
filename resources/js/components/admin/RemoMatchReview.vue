@@ -2,10 +2,12 @@
 import { computed, ref } from 'vue';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import {
+    analysisLimits,
+    analysisProducts,
     needsAnalysis,
     approvedMatches,
     matchTotals,
-    matchTargets,
+    visibleMatches,
     type MatchReview,
     type MatchDecision,
 } from '../../types/adminRemo';
@@ -24,42 +26,26 @@ const emit = defineEmits<{
     pause: [];
 }>();
 const tr = useInterfaceLanguage({});
-const filter = ref<'all' | 'review' | 'selected' | 'ai'>('all');
-const targetFilter = ref(0);
+const filters = computed(() => review.value.filters);
 const editLabel = computed(() =>
     review.value.printing
         ? tr('Modifica codice stampa', 'Change print code')
         : tr('Modifica categoria', 'Change category'),
 );
 const editing = ref(0);
-const term = ref('');
 const confirming = ref(false);
 const paths = computed(() => new Map(review.value.options?.map((c) => [c.id, c.path])));
 const unresolved = computed(() => review.value.rows.filter(needsAnalysis));
 const analysed = computed(() => review.value.rows.filter((row) => row.analysis && !row.override));
 const approved = computed(() => approvedMatches(review.value));
-const visible = computed(() => {
-    const source =
-        filter.value === 'review' ? unresolved.value : filter.value === 'ai' ? analysed.value : review.value.rows;
-    const search = term.value.trim().toLowerCase();
-    return source.filter(
-        (row) =>
-            (filter.value !== 'selected' || row.selected) &&
-            (!targetFilter.value || matchTargets(row).includes(targetFilter.value)) &&
-            (row.name + ' ' + row.model).toLowerCase().includes(search),
-    );
-});
+const visible = computed(() => visibleMatches(review.value));
 const totals = computed(() => matchTotals(review.value));
 function deselectHidden() {
     const shown = new Set(visible.value.map((row) => row.id));
     for (const row of review.value.rows) if (!shown.has(row.id)) row.selected = false;
 }
 const hiddenSelected = computed(() => approved.value.length - visible.value.filter((row) => row.selected).length);
-const pending = computed(() =>
-    visible.value
-        .filter((row) => !row.blocked && !row.manual && needsAnalysis(row) && !row.analysis)
-        .map((row) => row.id),
-);
+const pending = computed(() => analysisProducts(visible.value, filters.value.analysisLimit));
 const suggestions = computed(() =>
     visible.value.filter((row) => !row.override && (row.targets.length || row.analysis?.choice)),
 );
@@ -184,6 +170,17 @@ function choose(row: MatchReview['rows'][number], value: number) {
                     </button>
                 </template>
                 <template v-else>
+                    <label v-if="pending.length" class="flex flex-wrap items-center gap-1.5">
+                        {{ tr('Prodotti per analisi', 'Products per analysis') }}
+                        <select
+                            v-model="filters.analysisLimit"
+                            :disabled="busy"
+                            class="rounded-lg border border-zinc-200 bg-white p-1.5"
+                        >
+                            <option :value="0">{{ tr('Tutti i rimanenti', 'All remaining') }}</option>
+                            <option v-for="limit in analysisLimits" :key="limit" :value="limit">{{ limit }}</option>
+                        </select>
+                    </label>
                     <button
                         v-if="pending.length"
                         type="button"
@@ -198,9 +195,9 @@ function choose(row: MatchReview['rows'][number], value: number) {
                         class="font-semibold text-mare-800 underline"
                         type="button"
                         @click="
-                            filter = 'ai';
-                            term = '';
-                            targetFilter = 0;
+                            filters.status = 'ai';
+                            filters.term = '';
+                            filters.target = 0;
                         "
                     >
                         {{ tr('Esiti AI', 'AI results') }} · {{ analysed.length }}
@@ -221,7 +218,7 @@ function choose(row: MatchReview['rows'][number], value: number) {
             </Alert>
             <div class="flex flex-wrap items-center gap-1 text-xs">
                 <select
-                    v-model="filter"
+                    v-model="filters.status"
                     class="rounded-lg border border-zinc-200 p-1.5"
                     :aria-label="tr('Filtra proposte', 'Filter suggestions')"
                 >
@@ -233,7 +230,7 @@ function choose(row: MatchReview['rows'][number], value: number) {
                     </option>
                 </select>
                 <select
-                    v-model="targetFilter"
+                    v-model="filters.target"
                     class="max-w-44 rounded-lg border border-zinc-200 p-1.5"
                     :aria-label="
                         review.printing
@@ -249,7 +246,7 @@ function choose(row: MatchReview['rows'][number], value: number) {
                     </option>
                 </select>
                 <input
-                    v-model="term"
+                    v-model="filters.term"
                     class="min-w-24 flex-1 rounded-lg border border-zinc-200 p-1.5"
                     :aria-label="tr('Nome o codice', 'Name or code')"
                     :placeholder="tr('Nome o codice', 'Name or code')"
