@@ -227,7 +227,7 @@ e `ERROR_JOURNAL_MAX_FILES`, mantenendo separato il percorso del centrale.
 
 Il titolare configura [le regole fotografiche di Remo](modulo-ai/README.md#istruzioni-visive) dal pannello del catalogo interessato. Le regole del centrale e le osservazioni sulle immagini rimangono nel database centrale. Ogni negozio ha testi, categorie, codici stampa e memoria delle osservazioni indipendenti, anche quando utilizza immagini condivise.
 
-Per abilitare la funzione, aggiornare la base fino alla migrazione 174 e il modulo Assistente AI alla versione 1.9.0 sul nodo interessato. Verificare l’assegnazione al negozio e il modello multimodale. Una sessione di assistenza non dà accesso a Remo.
+Per abilitare la funzione, aggiornare la base fino alla migrazione 174 e il modulo Assistente AI alla versione 1.9.1 sul nodo interessato. Su OrbStack aggiornare anche il [ponte oMLX](modulo-ai/README.md#collegamento-privato-della-preview-orbstack). Verificare l’assegnazione al negozio e il modello multimodale. Una sessione di assistenza non dà accesso a Remo.
 
 ### Isolamento dei processi Linux
 

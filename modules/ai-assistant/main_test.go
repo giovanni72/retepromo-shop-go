@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"go.laravel.com"
@@ -16,6 +18,58 @@ import (
 
 	"app/internal/shopmodules"
 )
+
+func TestRemoStructuredOutputBudgets(t *testing.T) {
+	c := laraveltest.New(t, laravel.Options{Env: config.NewEnv(map[string]string{"APP_ENV": "testing"})})
+	for _, tt := range []struct {
+		field      string
+		conditions int
+		tokens     int
+	}{
+		{"rules", 0, 3072},
+		{"observations", 3, 704},
+		{"observations", 12, 2432},
+	} {
+		t.Run(tt.field+"-"+strconv.Itoa(tt.conditions), func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var body struct {
+					MaxTokens int `json:"max_tokens"`
+					Format    struct {
+						Type       string
+						JSONSchema struct {
+							Schema struct {
+								Type       string
+								Properties map[string]struct{ Type string }
+							}
+						} `json:"json_schema"`
+					} `json:"response_format"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Error(err)
+				}
+				schema := body.Format.JSONSchema.Schema
+				if body.MaxTokens != tt.tokens || body.Format.Type != "json_schema" || schema.Type != "object" ||
+					len(schema.Properties) != 1 || schema.Properties[tt.field].Type != "array" {
+					t.Errorf("richiesta incompatibile con il ponte oMLX: %d token, formato %q, schema %q", body.MaxTokens, body.Format.Type, schema.Type)
+				}
+				w.WriteHeader(http.StatusUnprocessableEntity)
+			}))
+			defer server.Close()
+			in := shopmodules.AIInput{Model: shopmodules.Qwen4}
+			var err error
+			if tt.conditions == 0 {
+				in.Instructions = &shopmodules.InstructionInput{Section: "printing", Lines: []string{"Per le polo usa P1"}}
+				_, err = compileNotes(c.Context(), in, server.URL, "fixture")
+			} else {
+				in.Vision = &shopmodules.VisionInput{Conditions: make([]string, tt.conditions)}
+				_, err = observe(c.Context(), in, server.URL, "fixture")
+			}
+			if err != shopmodules.ErrInferenceInvalid {
+				t.Fatalf("rifiuto del ponte inatteso: %v", err)
+			}
+		})
+	}
+}
 
 func TestLocalModelGate(t *testing.T) {
 	c := laraveltest.New(t, laravel.Options{Env: config.NewEnv(map[string]string{"APP_ENV": "testing"})})

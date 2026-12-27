@@ -2,7 +2,7 @@
 
 ## Configurazione multi-negozio
 
-Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.9.0) include il worker su socket Unix per oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
+Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.9.1) include il worker compilato con Laravel Go 0.7.0 e comunica su socket Unix per usare oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
 
 ### Configurazione dal centrale
 
@@ -13,7 +13,7 @@ Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.9.0) includ
 
 ### Remo in amministrazione · strumenti guidati
 
-Aggiornare la base con le migrazioni fino alla 174 e il worker **1.9.0** su ogni nodo interessato. Se il modulo è attivo, aprire **Remo** nella barra superiore dell’amministrazione. Servono il permesso di lettura prodotti e una sessione personale. Le sessioni di assistenza aperte dal centrale non accedono alla cronologia del proprietario.
+Aggiornare la base con le migrazioni fino alla 174 e il worker **1.9.1** su ogni nodo interessato. Se il modulo è attivo, aprire **Remo** nella barra superiore dell’amministrazione. Servono il permesso di lettura prodotti e una sessione personale. Le sessioni di assistenza aperte dal centrale non accedono alla cronologia del proprietario.
 
 - Dal centrale e dai negozi, **Remo** apre gli strumenti in basso al centro. Si può usare anche **⌘ K** o **Ctrl K** da fuori dei campi di modifica. **Esc** minimizza il pannello e poi lo chiude. La ricerca libera del cliente in vetrina resta separata.
 - Trascinare la maniglia in alto per spostare la finestra. Un doppio clic sulla maniglia o **Ricentra** ripristina la posizione iniziale. **Espandi** mostra più messaggi. **Minimizza** lascia visibile lo stato del lavoro. Fare clic su **Risultati pronti** per leggere la risposta. La pagina resta utilizzabile anche durante l’elaborazione.
@@ -143,7 +143,7 @@ La ricerca seleziona fino a otto parole della richiesta, cerca i titoli pubblici
 
 ### Worker e verifica
 
-Aggiornare insieme base, worker 1.9.0 e, per OrbStack, entrambe le estremità del ponte. Le richieste al worker includono l’identità dell’inferenza ricavata dal registro del nodo. Il catalogo ha l’identità riservata `@catalog`. In **Configura LLM** il centrale sceglie modello, alias locale, concorrenza, posti in coda, attesa e timeout. L’identità segue il negozio anche dopo un trasferimento. Le credenziali rimangono sul nodo.
+Aggiornare insieme base, worker 1.9.1 e, per OrbStack, entrambe le estremità del ponte. Le richieste al worker includono l’identità dell’inferenza ricavata dal registro del nodo. Il catalogo ha l’identità riservata `@catalog`. In **Configura LLM** il centrale sceglie modello, alias locale, concorrenza, posti in coda, attesa e timeout. L’identità segue il negozio anche dopo un trasferimento. Le credenziali rimangono sul nodo.
 
 Ogni negozio ha una coda separata. Il worker dà precedenza alle richieste della vetrina e alterna i negozi in attesa. I valori iniziali sono 2 richieste simultanee, 10 posti in coda, 5 secondi di attesa e 30 secondi di timeout. All’avvio il nodo prova in background i modelli assegnati e ripete il controllo dopo un riavvio del worker. Una prima ricerca può ancora arrivare durante il caricamento.
 
@@ -153,9 +153,13 @@ Con l’alias `local` le inferenze dei negozi condividono la capacità fisica di
 
 Il processo del modulo accetta esclusivamente Chat Completions su loopback. Il servizio predefinito è `http://127.0.0.1:8200/v1`. Usa il file privato `ai-assistant.settings.json` nella radice dei moduli oppure, se assente, `~/.omlx/settings.json` dell'utente che avvia il worker. Il formato richiesto è quello di oMLX con il campo `auth.api_key`. Permessi 0600. Nessuna chiave nel registro dei negozi o nel browser. Su una VM il loopback identifica la VM stessa. Prima dell'attivazione in OrbStack occorre un collegamento privato al servizio del Mac e una credenziale locale del worker. Non esporre la porta sulla rete pubblica.
 
-### Collegamento privato della preview 357
+### Collegamento privato della preview OrbStack
 
 Il LaunchAgent utente `it.retepromo.preview.omlx` avvia con Python 3 la copia di [orbstack-omlx.py](../../scripts/orbstack-omlx.py) installata in `~/.local/share/retepromo-omlx/bridge.py`. Copiare anche [ai_models.json](../../internal/shopmodules/ai_models.json) accanto a `bridge.py` a ogni aggiornamento. Il file definisce i modelli autorizzati anche per base, worker, interfaccia e laboratorio. Il Mac deve avere una sessione utente attiva, OrbStack e oMLX avviati. Il processo apre un canale standard di input e output con `vps-node-1-centrale`. Nella VM ascolta solo su `127.0.0.1:8200` e genera al primo avvio una credenziale privata del worker. La chiave oMLX viene letta sul Mac a ogni chiamata. Per trasportare le foto il ponte accetta richieste fino a 1 MiB. Il ponte associa ogni risposta alla richiesta, annulla le connessioni scadute e gestisce fino a 16 richieste in parallelo, limitate ai due modelli previsti e senza streaming. Il laboratorio comparativo sulla 8211 è indipendente.
+
+Per installare la 1.9.1 aggiornare anche il ponte e riavviare il LaunchAgent. Il ponte precedente rifiuta con HTTP 422 le richieste sopra 512 token prima di raggiungere oMLX. Il nuovo ponte mantiene questo limite per le risposte ordinarie. Per i due formati strutturati di Remo ammette fino a 3.072 token per interpretare le istruzioni (`rules`) e fino a 2.432 per le osservazioni sulle foto (`observations`). Il worker chiede 128 token più 192 per ciascuna delle 1–12 condizioni visive. I limiti riguardano la risposta, non la lunghezza dei dati inviati.
+
+Per il collaudo controllare che il worker e il ponte usino lo stesso elenco di modelli. Provare una regola in linguaggio naturale che richiede il modello e una foto con almeno tre condizioni nuove. Con tre condizioni il worker chiede 704 token. Verificare anche la ricerca in vetrina e l’isolamento tra centrale e negozio.
 
 Per la diagnosi controllare sul Mac `launchctl print gui/$(id -u)/it.retepromo.preview.omlx` e nella VM `systemctl --user status retepromo-module-ai-assistant`. Dopo modifiche allo script aggiornare la copia installata e riavviare il LaunchAgent. Il controllo completo è **Genera anteprima** dal dettaglio negozio. Se oMLX è spento il worker può comunque risultare attivo.
 
@@ -167,7 +171,7 @@ Dalla radice del progetto, per il test HTTP con un negozio temporaneo e oMLX gi�
 NETWORK_TEST_OMLX=1 bash scripts/test-shop-network.sh
 ```
 
-Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.9.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
+Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.9.1 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
 
 Il resto del documento descrive il progetto esteso. API dedicate, provider cloud, crediti, lavorazioni in coda e integrazione nell'editor prodotto sono ancora da implementare. Il selettore locale non richiede al negoziante di configurare nulla.
 

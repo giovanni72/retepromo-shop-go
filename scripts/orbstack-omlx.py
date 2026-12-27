@@ -19,14 +19,34 @@ if not MODEL_FILE.exists():
     MODEL_FILE = Path(__file__).resolve().parents[1] / "internal/shopmodules/ai_models.json"
 LIMIT = 1024 * 1024
 MAX_ACTIVE = 16
+DEFAULT_OUTPUT_LIMIT = 512
+REMO_OUTPUT_LIMITS = {"rules": 3072, "observations": 192 * 12 + 128}
+
+
+def output_limit(payload):
+    # Only Remo's two structured responses need more than the ordinary budget.
+    fmt = payload.get("response_format")
+    if not isinstance(fmt, dict) or fmt.get("type") != "json_schema":
+        return DEFAULT_OUTPUT_LIMIT
+    schema = fmt["json_schema"]["schema"]
+    fields = schema["properties"]
+    if schema["type"] != "object" or not isinstance(fields, dict) or len(fields) != 1:
+        return DEFAULT_OUTPUT_LIMIT
+    name, spec = next(iter(fields.items()))
+    if not isinstance(spec, dict) or spec.get("type") != "array":
+        return DEFAULT_OUTPUT_LIMIT
+    return REMO_OUTPUT_LIMITS.get(name, DEFAULT_OUTPUT_LIMIT)
 
 
 def infer(line):
     payload = json.loads(line)
     models = {row["id"] for row in json.loads(MODEL_FILE.read_text())}
-    if payload["model"] not in models or payload.get("stream"):
+    if payload["model"] not in models or payload.get("stream", False) is not False:
         raise ValueError()
-    if not 0 < (payload.get("max_tokens") or payload.get("max_completion_tokens", 0)) <= 512:
+    if "max_tokens" in payload and "max_completion_tokens" in payload:
+        raise ValueError()
+    tokens = payload.get("max_tokens", payload.get("max_completion_tokens"))
+    if type(tokens) is not int or not 0 < tokens <= output_limit(payload):
         raise ValueError()
     key = json.loads((Path.home() / ".omlx/settings.json").read_text())["auth"]["api_key"]
     client = http.client.HTTPConnection("127.0.0.1", 8200, timeout=46)
