@@ -139,25 +139,25 @@ function keydown(event: KeyboardEvent) {
         @close="emit('close')"
         @keydown="keydown"
     >
-        <div class="flex h-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-            <div class="flex items-center justify-between gap-4 px-4 py-3 sm:px-7 sm:py-4">
-                <div class="min-w-0">
-                    <p class="truncate text-sm font-semibold sm:text-base">{{ name }}</p>
-                    <p role="status" class="truncate text-sm text-zinc-300">
-                        {{ counter }}<template v-if="color"> · {{ color }}</template>
-                    </p>
-                </div>
-                <button
-                    type="button"
-                    class="control bg-white/10"
-                    :aria-label="tr('Close')"
-                    autofocus
-                    @click="dialog?.close()"
-                >
-                    <Icon name="close" />
-                </button>
+        <div
+            class="grid h-full grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)_auto_auto] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] min-[540px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+        >
+            <div class="col-start-1 row-start-1 min-w-0 self-center px-4 sm:px-7">
+                <p class="truncate text-sm font-semibold sm:text-base">{{ name }}</p>
+                <p role="status" class="truncate text-sm text-zinc-300">
+                    {{ counter }}<template v-if="color"> · {{ color }}</template>
+                </p>
             </div>
-            <div class="relative min-h-0 flex-1">
+            <button
+                type="button"
+                class="control col-end-[-1] row-start-1 my-3 mr-4 place-self-center justify-self-end bg-white/10 sm:mr-7"
+                :aria-label="tr('Close')"
+                autofocus
+                @click="dialog?.close()"
+            >
+                <Icon name="close" />
+            </button>
+            <div class="relative col-span-full row-start-2 min-h-0">
                 <div
                     ref="stage"
                     class="flex size-full touch-none items-center justify-center overflow-hidden select-none"
@@ -198,7 +198,9 @@ function keydown(event: KeyboardEvent) {
                 </button>
             </div>
             <!-- Keep focus inside the dialog when a zoom control reaches its limit. -->
-            <div class="my-3 flex items-center self-center rounded-full bg-white/10 p-1 sm:my-4">
+            <div
+                class="col-span-full row-start-3 my-2 flex place-self-center items-center rounded-full bg-white/10 p-1 min-[540px]:col-span-1 min-[540px]:col-start-2 min-[540px]:row-start-1 sm:my-3"
+            >
                 <button
                     type="button"
                     class="control"
@@ -231,6 +233,9 @@ function keydown(event: KeyboardEvent) {
                 >
                     <Icon name="shrink" />
                 </button>
+            </div>
+            <div v-if="adjacent" class="col-span-full row-start-4 min-w-0 px-3 pb-3 min-[540px]:pt-3 sm:px-7 sm:pb-4">
+                <slot />
             </div>
         </div>
     </dialog>

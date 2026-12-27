@@ -8188,7 +8188,7 @@
     "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "Product photos": [
-    "resources/js/pages/Shop/Products/Show.vue"
+    "resources/js/components/catalog/ProductPhotoThumbnails.vue"
   ],
   "Product slug": [
     "resources/js/pages/Admin/Settings/Translations.vue"
@@ -9585,10 +9585,10 @@
     "resources/js/pages/Shop/Auth/ResetPassword.vue"
   ],
   "Scroll product photos left": [
-    "resources/js/pages/Shop/Products/Show.vue"
+    "resources/js/components/catalog/ProductPhotoThumbnails.vue"
   ],
   "Scroll product photos right": [
-    "resources/js/pages/Shop/Products/Show.vue"
+    "resources/js/components/catalog/ProductPhotoThumbnails.vue"
   ],
   "Sea": [
     "resources/js/pages/Admin/Components.vue"
@@ -10199,7 +10199,7 @@
     "resources/js/components/catalog/ProductDescriptionPreview.vue"
   ],
   "Show photo :value0 of :value1": [
-    "resources/js/pages/Shop/Products/Show.vue"
+    "resources/js/components/catalog/ProductPhotoThumbnails.vue"
   ],
   "Show preview": [
     "resources/js/pages/Admin/Settings/Email.vue"
