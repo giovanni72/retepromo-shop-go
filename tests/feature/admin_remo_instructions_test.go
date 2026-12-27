@@ -25,6 +25,8 @@ func TestRemoInstructionLifecycleAndApproval(t *testing.T) {
 	admin.PostJSON(notesPath+"/interpret", map[string]any{"enabled": true, "text": strings.Repeat("x", 401), "section": "general"}).AssertUnprocessable()
 	admin.PostJSON(notesPath+"/check", map[string]any{"draft": map[string]any{"section": "orders"}}).AssertUnprocessable()
 	admin.PostJSON(notesPath+"/simulation", map[string]any{"area": "orders"}).AssertUnprocessable()
+	admin.PostJSON(notesPath+"/vision", map[string]any{}).AssertUnprocessable()
+	admin.PostJSON(notesPath+"/vision", map[string]any{"product": 1, "token": "absent"}).AssertStatus(409)
 	admin.PutJSON(notesPath, map[string]any{}).AssertUnprocessable()
 	for _, name := range []string{"Borracce", "Viaggi"} {
 		admin.PostJSON("/admin/catalog/references/categories", map[string]any{"name": name}).AssertRedirect("/admin/catalog/references")

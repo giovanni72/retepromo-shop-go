@@ -47,8 +47,10 @@ func adminCatalog(route *routing.Router) {
 			route.Delete("/", products.PrintMatches{}.Destroy).Limits(web.Limits{Body: 512})
 		})
 		route.Post("/print-analysis", products.PrintAnalysis{}.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsBulk), adminaccess.RequireAny(adminaccess.ProductsWrite), web.MiddlewareFunc(requireConfigurator), middleware.ThrottlePerMinute(90).WithBucket("remo-print-analysis")).Limits(web.Limits{Body: 512})
+		route.Post("/print-vision", products.PrintVision{}.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsBulk), adminaccess.RequireAny(adminaccess.ProductsWrite), web.MiddlewareFunc(requireConfigurator), middleware.ThrottlePerMinute(600).WithBucket("remo-print-vision")).Limits(web.Limits{Body: 512})
 		route.Get("/orders", products.RemoOrders{}.Index).Middleware(adminaccess.RequireAny(adminaccess.OrdersRead), middleware.ThrottlePerMinute(30).WithBucket("remo-orders"))
 		route.Post("/category-analysis", products.CategoryAnalysis{}.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsBulk), middleware.ThrottlePerMinute(90).WithBucket("remo-category-analysis")).Limits(web.Limits{Body: 512})
+		route.Post("/category-vision", products.CategoryVision{}.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsBulk), middleware.ThrottlePerMinute(600).WithBucket("remo-category-vision")).Limits(web.Limits{Body: 512})
 		route.Post("/interpret", products.Interpretation{}.Store).Middleware(middleware.ThrottlePerMinute(15).WithBucket("remo-interpret")).Limits(web.Limits{Body: 2048})
 		route.Post("/messages", products.Remo{}.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("remo-messages")).Limits(web.Limits{Body: 8192})
 		route.Prefix("/instructions").Middleware(web.MiddlewareFunc(adminaccess.RequireOwner)).Group(func(route *routing.Router) {
@@ -56,6 +58,7 @@ func adminCatalog(route *routing.Router) {
 			route.Post("/interpret", products.InstructionInterpretation{}.Store).Middleware(middleware.ThrottlePerMinute(10).WithBucket("remo-instructions")).Limits(web.Limits{Body: 32768})
 			route.Post("/check", products.InstructionCheck{}.Store).Limits(web.Limits{Body: 65536, Fields: 1024})
 			route.Post("/simulation", products.InstructionSimulation{}.Store).Middleware(middleware.ThrottlePerMinute(25).WithBucket("remo-simulation")).Limits(web.Limits{Body: 2048})
+			route.Post("/vision", products.InstructionVision{}.Store).Middleware(middleware.ThrottlePerMinute(90).WithBucket("remo-vision")).Limits(web.Limits{Body: 2048})
 			route.Put("/", products.RemoInstructions{}.Update).Limits(web.Limits{Body: 512})
 		})
 		route.Put("/settings", products.RemoSettings{}.Update).Middleware(web.MiddlewareFunc(adminaccess.RequireOwner)).Limits(web.Limits{Body: 512})

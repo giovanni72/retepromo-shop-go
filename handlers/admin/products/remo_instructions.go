@@ -289,6 +289,7 @@ func (InstructionSimulation) Store(r *web.Request) *web.Response {
 		}
 		book[checked.Section] = checked.Document
 	}
+	batch := matchBatch{Instructions: revision, Area: in.Area, Draft: in.Token}
 	var rows []matchReview
 	var next int64
 	f := filters{Search: in.Search, MissingCategory: in.Area == categoryMatch}
@@ -301,6 +302,7 @@ func (InstructionSimulation) Store(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
+		batch.Codes = codes
 		for _, c := range codes {
 			names[c.ID] = c.Code + " · " + c.Name
 		}
@@ -314,6 +316,7 @@ func (InstructionSimulation) Store(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
+		batch.Leaves = leaves
 		for _, leaf := range leaves {
 			names[leaf.ID] = leaf.Path
 		}
@@ -330,6 +333,8 @@ func (InstructionSimulation) Store(r *web.Request) *web.Response {
 		return strings.Join(labels, " + ")
 	}
 	type sample struct {
+		ID     int64  `json:"id"`
+		Visual bool   `json:"visual,omitempty"`
 		Name   string `json:"name"`
 		Model  string `json:"model"`
 		Before string `json:"before"`
@@ -337,6 +342,7 @@ func (InstructionSimulation) Store(r *web.Request) *web.Response {
 		Note   string `json:"note"`
 		Reason string `json:"reason"`
 	}
+	visual := []sample{}
 	affected := []sample{}
 	others := []sample{}
 	for _, row := range rows {
@@ -344,14 +350,28 @@ func (InstructionSimulation) Store(r *web.Request) *web.Response {
 		if row.CodeID > 0 {
 			ids = []int64{row.CodeID}
 		}
-		entry := sample{row.Name, row.Model, label(ids), label(ids), row.Instruction, row.Reason}
+		entry := sample{row.ID, row.Visual, row.Name, row.Model, label(ids), label(ids), row.Instruction, row.Reason}
 		if row.Instruction != "" {
 			entry.Before = label(row.Standard)
-			affected = append(affected, entry)
+			if row.Visual {
+				visual = append(visual, entry)
+				if len(visual) <= 20 {
+					batch.Products = append(batch.Products, row.matchProposal)
+				}
+			} else {
+				affected = append(affected, entry)
+			}
 		} else {
 			others = append(others, entry)
 		}
 	}
-	samples := append(affected, others...)
-	return web.JSON(map[string]any{"total": len(rows), "affected": len(affected), "more": next > 0, "rows": samples[:min(len(samples), 20)]})
+	token := ""
+	if len(visual) > 0 {
+		token = rand.Text()
+		if err := cache.Put(r, instructionKey(r, "simulation", token), batch, reviewLifetime); err != nil {
+			return web.Fail(err)
+		}
+	}
+	samples := append(append(visual, affected...), others...)
+	return web.JSON(map[string]any{"total": len(rows), "token": token, "visual": len(visual), "affected": len(affected) + len(visual), "more": next > 0, "rows": samples[:min(len(samples), 20)]})
 }

@@ -752,12 +752,98 @@ func TestShopNetwork(t *testing.T) {
 			if comparison.Affected != 1 || len(comparison.Rows) != 1 || !strings.HasPrefix(comparison.Rows[0].After, prefix+"A1 · ") {
 				t.Fatal("print simulation", comparison, parsed.Plan)
 			}
-			perform("PUT", host, instructions, map[string]any{"token": checked.Token}, 200)
+			check(json.Unmarshal([]byte(perform("PUT", host, instructions, map[string]any{"token": checked.Token}, 200)), &saved))
 			check(json.Unmarshal([]byte(request(host, printing+"?model=TEST-VISION", map[string]any{"question": "Abbina codici stampa"}, 200)), &printReview))
 			if len(printReview.Rows) != 1 || printReview.Rows[0].Code == 0 {
 				t.Fatal("missing local print instruction", host)
 			}
 			t.Log("Remo istruzioni stampa", host, comparison.Rows[0].After)
+
+			shade := "rosso"
+			if host == store.Domain {
+				shade = "blu"
+			}
+			for _, test := range []struct{ section, path, visual, target string }{
+				{"categories", matchPath, "/admin/remo/category-vision", "categoria «" + desired + "»"},
+				{"printing", printing, "/admin/remo/print-vision", "codice stampa «" + prefix + "A1»"},
+			} {
+				draft = map[string]any{"section": test.section, "enabled": true, "text": "Per il marchio Russell se nella foto si vede il colore " + shade + " usa la " + test.target + ".", "revision": saved.Revision}
+				if test.section == "printing" {
+					draft["text"] = strings.Replace(draft["text"].(string), "usa la", "usa il", 1)
+				}
+				check(json.Unmarshal([]byte(request(host, instructions+"/interpret", draft, 200)), &parsed))
+				checked.Token = ""
+				check(json.Unmarshal([]byte(request(host, instructions+"/check", map[string]any{"draft": draft, "result": parsed}, 200)), &checked))
+				if checked.Token == "" || len(parsed.Plan.Rules) != 1 || parsed.Plan.Rules[0].Visual == "" {
+					t.Fatal("visual compile", host, parsed.Plan, checked.Issues)
+				}
+				type sample struct {
+					Token string
+					Rows  []struct {
+						ID     int64
+						Visual bool
+					}
+				}
+				var sim sample
+				check(json.Unmarshal([]byte(request(host, instructions+"/simulation", map[string]any{"token": checked.Token, "area": test.section, "search": "TEST-VISION"}, 200)), &sim))
+				if sim.Token == "" || len(sim.Rows) != 1 || !sim.Rows[0].Visual {
+					t.Fatal("visual sample", sim, parsed.Plan)
+				}
+				id := sim.Rows[0].ID
+				query := map[string]any{"product": id, "token": sim.Token}
+				if host == store.Domain {
+					request("central.test", instructions+"/vision", query, 409)
+				}
+				type decision struct {
+					IDs                       []int64
+					After, Resolution, Reason string
+					Photos                    int
+					Details                   []struct {
+						Feature, Verdict, Evidence string
+						Reused                     bool
+					}
+				}
+				var trial decision
+				check(json.Unmarshal([]byte(request(host, instructions+"/vision", query, 200)), &trial))
+				if len(trial.IDs) != 1 || trial.Resolution != "" || trial.Photos != 1 || len(trial.Details) != 1 || trial.Details[0].Verdict != "yes" || trial.Details[0].Evidence == "" || test.section == "categories" && (trial.IDs[0] != wanted || trial.Details[0].Reused) || test.section == "printing" && (!strings.HasPrefix(trial.After, prefix+"A1 · ") || !trial.Details[0].Reused) {
+					t.Fatal("visual simulation", host, test.section, trial, parsed.Plan)
+				}
+				check(json.Unmarshal([]byte(perform("PUT", host, instructions, map[string]any{"token": checked.Token}, 200)), &saved))
+				request(host, instructions+"/vision", query, 409)
+				var live sample
+				check(json.Unmarshal([]byte(request(host, test.path+"?model=TEST-VISION", map[string]any{"question": "Abbina"}, 200)), &live))
+				if len(live.Rows) != 1 || !live.Rows[0].Visual {
+					t.Fatal("visual preview", live)
+				}
+				query["token"] = live.Token
+				request(host, strings.Replace(test.visual, "-vision", "-analysis", 1), query, 422)
+				var suggestion decision
+				check(json.Unmarshal([]byte(request(host, test.visual, query, 200)), &suggestion))
+				if suggestion.Resolution == "" || suggestion.After != trial.After || len(suggestion.Details) != 1 || !suggestion.Details[0].Reused {
+					t.Fatal("reuse", suggestion)
+				}
+				check(json.Unmarshal([]byte(perform("PUT", host, test.path, map[string]any{"token": live.Token, "confirm": true, "selected": []map[string]any{{"product": id, "resolution": suggestion.Resolution}}}, 200)), &receipt))
+				if receipt.Count != 1 || receipt.Undo == "" {
+					t.Fatal("vision approval", receipt)
+				}
+				perform("DELETE", host, test.path, map[string]any{"token": receipt.Undo, "confirm": true}, 200)
+				t.Log("Remo verifica visiva e riuso", host, test.section, suggestion.After, suggestion.Details)
+				if test.section == "printing" {
+					check(json.Unmarshal([]byte(request(host, test.path+"?model=TEST-VISION", map[string]any{"question": "Abbina"}, 200)), &live))
+					query["token"] = live.Token
+					check(json.Unmarshal([]byte(request(host, test.visual, query, 200)), &suggestion))
+					path := filepath.Join(dir, "original")
+					check(os.Rename(path, path+".old"))
+					var noPhoto decision
+					check(json.Unmarshal([]byte(request(host, test.visual, query, 200)), &noPhoto))
+					if len(noPhoto.IDs) > 0 || noPhoto.Photos != 0 || len(noPhoto.Details) != 1 || noPhoto.Details[0].Verdict != "unknown" {
+						t.Fatal("missing photo did not block", noPhoto)
+					}
+					perform("PUT", host, test.path, map[string]any{"token": live.Token, "confirm": true, "selected": []map[string]any{{"product": id, "resolution": suggestion.Resolution}}}, 409)
+					check(os.Rename(path+".old", path))
+					t.Log("Remo foto rimossa, conferma precedente rifiutata", host)
+				}
+			}
 
 		}
 		result = request(store.Domain, "/ai-search", map[string]any{"q": "Cerco borse Alba disponibili subito", "locale": "it"}, 200)
@@ -1648,6 +1734,7 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_26_000171_purchase_checks",
 		"2026_12_26_000172_after_sales",
 		"2026_12_27_000173_remo_instructions",
+		"2026_12_27_000174_remo_vision",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
@@ -1659,7 +1746,7 @@ DROP TABLE shop_purchase_check;
 DROP INDEX purchase_last_email_test;
 DROP TRIGGER record_publication ON jobs;
 DROP FUNCTION record_queue_publication();
-DROP TABLE admin_remo_instructions,admin_remo_messages,admin_remo_settings;
+DROP TABLE admin_remo_vision,admin_remo_instructions,admin_remo_messages,admin_remo_settings;
 ALTER TABLE store_identity DROP COLUMN assistant_avatar, DROP COLUMN assistant_name;
 DROP TABLE catalog_menu;
 ALTER TABLE catalog_products ADD COLUMN category_id bigint REFERENCES catalog_categories(id);

@@ -56,43 +56,12 @@ func (kind matchKind) analysis(r *web.Request) *web.Response {
 		return web.Abort(409)
 	}
 	index := slices.IndexFunc(batch.Products, func(p matchProposal) bool { return p.ID == input.Product })
-	if index < 0 || batch.Products[index].Manual || batch.Products[index].Blocked || batch.Products[index].CodeID != 0 || len(batch.Products[index].Categories) > 0 {
+	if index < 0 || batch.Products[index].Visual || batch.Products[index].Manual || batch.Products[index].Blocked || batch.Products[index].CodeID != 0 || len(batch.Products[index].Categories) > 0 {
 		return web.Abort(422)
 	}
-	query := db.Table("catalog_products AS p").WhereEq("p.id", input.Product).WhereEq("p.revision", batch.Products[index].Revision)
-	var leaves []catalog.CategoryLeaf
-	if kind == printMatch {
-		codes, err := printCodes(r)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if batch.Digest == "" || batch.Digest != r.Header.Get("X-Configurator-Version") || !slices.Equal(codes, batch.Codes) {
-			return web.Abort(409)
-		}
-		for _, code := range codes {
-			leaves = append(leaves, catalog.CategoryLeaf{ID: code.ID, Path: code.Code + " · " + code.Name})
-		}
-		query = query.WhereRaw(printable).WhereNotIn("p.id", db.Table("product_print_codes").Select("product_id")).SelectRaw(productCategoryNames + " AS categories")
-	} else {
-		leaves, err = catalog.ActiveCategoryLeaves(r)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if !slices.Equal(leaves, batch.Leaves) {
-			return web.Abort(409)
-		}
-		query = query.WhereNotIn("p.id", catalog.ProductCategories.Select("product_id"))
-	}
-	rows, err := categorySources(r, query)
-	if err != nil {
-		return web.Fail(err)
-	}
-	if len(rows) != 1 {
-		return web.Abort(409)
-	}
-	source := rows[0]
-	if source.DescriptionRich {
-		source.Description = descriptionText(source.Description)
+	source, leaves, failure := kind.analysisSource(r, batch, batch.Products[index], false)
+	if failure != nil {
+		return failure
 	}
 	prompt := shopmodules.CategoryPrompt{Model: settings.Model, Input: shopmodules.CategoryInput{Name: source.Name, Description: source.Description, Attributes: source.Specs}}
 	if kind == printMatch {
@@ -186,7 +155,7 @@ func categoryPhotos(ctx context.Context, id int64) ([][]byte, error) {
  SELECT media_id,image_key,0 AS priority,0 AS position FROM catalog_products WHERE id=?
  UNION ALL SELECT media_id,image_key,1,position FROM catalog_product_images WHERE product_id=?
  UNION ALL SELECT media_id,image_key,2,id FROM catalog_variants WHERE product_id=? AND active
- ) photos WHERE media_id IS NOT NULL OR image_key IS NOT NULL ORDER BY priority,position LIMIT 8`, id, id, id)
+ ) photos WHERE media_id IS NOT NULL OR image_key IS NOT NULL ORDER BY priority,position,media_id,image_key LIMIT 8`, id, id, id)
 	if err != nil {
 		return nil, err
 	}
@@ -206,4 +175,45 @@ func categoryPhotos(ctx context.Context, id int64) ([][]byte, error) {
 		}
 	}
 	return photos, nil
+}
+
+func (kind matchKind) analysisSource(r *web.Request, batch matchBatch, row matchProposal, simulation bool) (categorySource, []catalog.CategoryLeaf, *web.Response) {
+	query := db.Table("catalog_products AS p").WhereEq("p.id", row.ID).WhereEq("p.revision", row.Revision)
+	var leaves []catalog.CategoryLeaf
+	var err error
+	if kind == printMatch {
+		codes, err := printCodes(r)
+		if err != nil {
+			return categorySource{}, nil, web.Fail(err)
+		}
+		if !services.From(r).ConfiguratorReady(r) || !simulation && (batch.Digest == "" || batch.Digest != r.Header.Get("X-Configurator-Version")) || !slices.Equal(codes, batch.Codes) {
+			return categorySource{}, nil, web.Abort(409)
+		}
+		for _, code := range codes {
+			leaves = append(leaves, catalog.CategoryLeaf{ID: code.ID, Path: code.Code + " · " + code.Name})
+		}
+		query = query.WhereRaw(printable).WhereNotIn("p.id", db.Table("product_print_codes").Select("product_id")).SelectRaw(productCategoryNames + " AS categories")
+	} else {
+		leaves, err = catalog.ActiveCategoryLeaves(r)
+		if err != nil {
+			return categorySource{}, nil, web.Fail(err)
+		}
+		if !slices.Equal(leaves, batch.Leaves) {
+			return categorySource{}, nil, web.Abort(409)
+		}
+		query = query.WhereNotIn("p.id", catalog.ProductCategories.Select("product_id"))
+	}
+	rows, err := categorySources(r, query)
+	if err != nil {
+		return categorySource{}, nil, web.Fail(err)
+	}
+	if len(rows) != 1 {
+		return categorySource{}, nil, web.Abort(409)
+	}
+	source := rows[0]
+	if source.DescriptionRich {
+		source.Description = descriptionText(source.Description)
+		source.DescriptionRich = false
+	}
+	return source, leaves, nil
 }

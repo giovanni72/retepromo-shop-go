@@ -81,3 +81,19 @@ func TestProviderErrorCategories(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoIsolatesTermsImportedFromAnotherInstruction(t *testing.T) {
+	c := laraveltest.New(t, laravel.Options{Env: config.NewEnv(map[string]string{"APP_ENV": "testing"})})
+	fake := aitest.New(c).PreventStrayPrompts()
+	bad := shopmodules.InstructionRule{Line: 1, Area: "printing", Action: "assign", All: []string{"Russell"}, Any: []string{"polo", "felpe"}, Targets: []string{"P1"}}
+	second := shopmodules.InstructionRule{Line: 2, Area: "printing", Action: "assign", Any: []string{"polo", "felpe"}, Targets: []string{"P2"}, Visual: "taschino"}
+	first := bad
+	first.Any = nil
+	fake.Respond(aitest.Structured(shopmodules.InstructionPlan{Rules: []shopmodules.InstructionRule{bad, second}}), aitest.Structured(shopmodules.InstructionPlan{Rules: []shopmodules.InstructionRule{first}}))
+	input := shopmodules.InstructionInput{Section: "printing", Lines: []string{"Per il marchio Russell usa P1", "Per le polo e le felpe con taschino usa P2"}}
+	result, err := compileNotes(c.Context(), shopmodules.AIInput{Model: shopmodules.Qwen4, Instructions: &input}, endpoint, "test")
+	if err != nil || result.Instructions == nil || !input.Accepts(*result.Instructions) || len(result.Instructions.Rules[0].Any) != 0 || result.Instructions.Rules[1].Visual != "taschino" {
+		t.Fatal(result, err)
+	}
+	fake.AssertPromptedCount(2)
+}

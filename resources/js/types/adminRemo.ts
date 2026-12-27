@@ -80,7 +80,17 @@ export function categoryIntent(question: string) {
     );
 }
 
+export type VisualResult = {
+    ids: number[] | null;
+    after: string;
+    note: string;
+    reason: string;
+    photos: number;
+    resolution?: string;
+    details: { feature: string; verdict: 'yes' | 'no' | 'unknown'; evidence: string; reused: boolean }[];
+};
 export type MatchProposal = {
+    visual?: boolean;
     blocked?: boolean;
     manual?: boolean;
     example?: boolean;
@@ -99,8 +109,15 @@ export type MatchPreview = {
     rows: MatchProposal[];
     leaves?: { id: number; path: string }[] | null;
 };
-export type MatchAnalysis = { category?: number; code_id?: number; evidence: string; photos: number; partial: boolean };
-export type MatchDecision = { product: number; override: number };
+export type MatchAnalysis = {
+    visual?: VisualResult;
+    category?: number;
+    code_id?: number;
+    evidence: string;
+    photos: number;
+    partial: boolean;
+};
+export type MatchDecision = { resolution?: string; product: number; override: number };
 export function prepareReview(preview: MatchPreview, printing = false) {
     return {
         token: preview.token,
@@ -131,6 +148,7 @@ export function attachAnalysis(review: MatchReview, id: number, analysis: MatchA
         !row ||
         row.blocked ||
         row.manual ||
+        row.visual ||
         choice === undefined ||
         !needsAnalysis(row) ||
         (choice !== 0 && !review.options?.some((leaf) => leaf.id === choice))
@@ -140,13 +158,41 @@ export function attachAnalysis(review: MatchReview, id: number, analysis: MatchA
     row.selected = false;
     return true;
 }
+export function attachVision(review: MatchReview, id: number, result: VisualResult) {
+    const row = review.rows.find((item) => item.id === id);
+    const ids = result.ids ?? [];
+    if (
+        !row?.visual ||
+        row.blocked ||
+        row.manual ||
+        !needsAnalysis(row) ||
+        ids.length > (review.printing ? 1 : 2) ||
+        (ids.length && !result.resolution) ||
+        ids.some((id) => !review.options?.some((o) => o.id === id))
+    )
+        return false;
+    row.analysis = {
+        choice: ids[0] ?? 0,
+        visual: result,
+        photos: result.photos,
+        evidence: result.reason,
+        partial: false,
+    };
+    row.selected = false;
+    return true;
+}
 export function approvedMatches(review: MatchReview) {
     return review.rows
         .filter((row) => !row.blocked && row.selected && (row.override || row.targets.length || row.analysis?.choice))
-        .map((row) => ({ product: row.id, override: row.override || row.analysis?.choice || 0 }));
+        .map((row) =>
+            !row.override && row.analysis?.visual?.resolution
+                ? { product: row.id, override: 0, resolution: row.analysis.visual.resolution }
+                : { product: row.id, override: row.override || row.analysis?.choice || 0 },
+        );
 }
 
 export function matchTargets(row: ReviewRow) {
+    if (!row.override && row.analysis?.visual?.ids?.length) return row.analysis.visual.ids;
     const override = row.override || row.analysis?.choice;
     return override ? [override] : row.targets;
 }

@@ -36,8 +36,9 @@ const (
 )
 
 type matchChoice struct {
-	Product  int64 `json:"product"`
-	Override int64 `json:"override"`
+	Resolution string `json:"resolution,omitempty"`
+	Product    int64  `json:"product"`
+	Override   int64  `json:"override"`
 }
 
 type matchApproval struct {
@@ -47,6 +48,8 @@ type matchApproval struct {
 }
 
 type matchProposal struct {
+	Visual     bool    `json:"visual,omitempty"`
+	Baseline   []int64 `json:"baseline,omitempty"`
 	Manual     bool    `json:"manual,omitempty"`
 	ID         int64   `json:"id"`
 	Revision   int64   `json:"revision"`
@@ -66,6 +69,8 @@ type matchReview struct {
 }
 
 type matchBatch struct {
+	Draft        string
+	Area         matchKind
 	Instructions int64
 	Codes        []printCode
 	Digest       string
@@ -298,6 +303,11 @@ func (kind matchKind) commit(r *web.Request, undo bool) *web.Response {
 	}
 	if !found {
 		return web.Abort(409)
+	}
+	if !undo {
+		if failure := kind.resolveChoices(r, &batch, input); failure != nil {
+			return failure
+		}
 	}
 	if !undo && !batch.selectRows(input.Selected) {
 		return web.Abort(422)

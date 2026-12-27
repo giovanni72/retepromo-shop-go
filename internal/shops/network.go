@@ -545,6 +545,7 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Domain selection and both Laravel surfaces must use the same authority.
 		r.Header.Del("X-Forwarded-Host")
+		r.Header.Del(shopmodules.VisionHeader)
 		host := strings.ToLower(r.Host)
 		if backofficePath(r) && ((n.surfaces != nil && host == "admin."+n.surfaces.base) || (n.surfaces == nil && strings.EqualFold(host, n.central.Host))) {
 			n.backoffice(w, r, n.centralTraffic, central, n.CatalogAISettings)

@@ -7,6 +7,7 @@ import {
     matchTargets,
     prepareReview,
     attachAnalysis,
+    attachVision,
     needsAnalysis,
     approvedMatches,
     categoryIntent,
@@ -251,4 +252,36 @@ test('Remo preserves a manual review instruction until the operator chooses a ta
     row.override = 4;
     row.selected = true;
     assert.deepEqual(approvedMatches(review), [{ product: 2, override: 4 }]);
+});
+
+test('visual checks require confirmation, preserve two categories and allow a manual correction', () => {
+    const preview = prepareReview({
+        token: 'a',
+        leaves: [
+            { id: 2, path: 'A' },
+            { id: 4, path: 'B' },
+        ],
+        rows: [{ id: 1, visual: true }],
+    });
+    const row = preview.rows[0];
+    assert.equal(attachAnalysis(preview, 1, { category: 4 }), false);
+    assert.equal(attachVision(preview, 1, { ids: [2, 4] }), false);
+    assert.equal(attachVision(preview, 1, { ids: [2, 9], resolution: 'bad' }), false);
+    assert.equal(attachVision(preview, 1, { ids: [2, 4], resolution: 'verified' }), true);
+    assert.deepEqual(approvedMatches(preview), []);
+    assert.deepEqual(matchTargets(row), [2, 4]);
+    row.selected = true;
+    assert.deepEqual(approvedMatches(preview), [{ product: 1, override: 0, resolution: 'verified' }]);
+    row.override = 4;
+    assert.deepEqual(approvedMatches(preview), [{ product: 1, override: 4 }]);
+    assert.deepEqual(matchTargets(row), [4]);
+});
+test('uncertain photo checks do not create print assignments', () => {
+    const review = prepareReview(
+        { token: 'a', codes: [{ id: 3, code: 'A1', name: 'Polo' }], rows: [{ id: 4, visual: true }] },
+        true,
+    );
+    assert.equal(attachVision(review, 4, { ids: [] }), true);
+    assert.equal(needsAnalysis(review.rows[0]), true);
+    assert.deepEqual(approvedMatches(review), []);
 });

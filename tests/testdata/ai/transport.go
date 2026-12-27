@@ -43,6 +43,7 @@ func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 				Number int
 				Path   string
 			}
+			Conditions  []string
 			Description string
 			Printing    bool
 		}
@@ -70,6 +71,9 @@ func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		if red > blue {
 			expected = "Campioni rossi"
 		}
+		if len(input.Conditions) == 1 && input.Conditions[0] == "colore "+strings.ToLower(strings.TrimPrefix(strings.ReplaceAll(expected, "rossi", "rosso"), "Campioni ")) {
+			prompt = "feature"
+		}
 		for _, opt := range input.Options {
 			if (opt.Path == expected || input.Printing && strings.HasSuffix(opt.Path, " · "+expected)) && strings.Contains(input.Description, "monocromatico") {
 				prompt = fmt.Sprintf("vision-%d", opt.Number)
@@ -78,18 +82,32 @@ func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	text := ""
 	switch {
+	case prompt == "feature":
+		text = `{"observations":[{"number":1,"verdict":"yes","evidence":"Colore uniforme nella foto"}]}`
+	case strings.Contains(prompt, "nella foto si vede"):
+		area, target, feature := "categories", "Campioni rossi", "colore rosso"
+		if strings.Contains(prompt, "colore blu") {
+			target, feature = "Campioni blu", "colore blu"
+		}
+		if strings.Contains(prompt, "codice stampa") {
+			area, target = "printing", "CENTRALA1"
+			if strings.Contains(prompt, "SHOPA1") {
+				target = "SHOPA1"
+			}
+		}
+		text = fmt.Sprintf(`{"rules":[{"line":1,"area":%q,"action":"assign","all":["Russell"],"visual":%q,"any":[],"none":[],"targets":[%q]}]}`, area, feature, target)
 	case strings.Contains(prompt, "Per il marchio Russell"):
 		prefix := "SHOP"
 		if strings.Contains(prompt, "CENTRALA1") {
 			prefix = "CENTRAL"
 		}
-		text = fmt.Sprintf(`{"rules":[{"line":1,"area":"printing","action":"assign","all":["Russell"],"any":[],"none":[],"targets":["%sA1"]},{"line":2,"area":"printing","action":"assign","all":[],"any":["polo","felpe"],"none":[],"targets":["%sA2"]}]}`, prefix, prefix)
+		text = fmt.Sprintf(`{"rules":[{"line":1,"area":"printing","action":"assign","visual":"","all":["Russell"],"any":[],"none":[],"targets":["%sA1"]},{"line":2,"area":"printing","action":"assign","visual":"","all":[],"any":["polo","felpe"],"none":[],"targets":["%sA2"]}]}`, prefix, prefix)
 	case strings.Contains(prompt, "Per i taccuini"):
 		target := "campioni rossi"
 		if strings.Contains(prompt, "campioni blu") {
 			target = "campioni blu"
 		}
-		text = fmt.Sprintf(`{"rules":[{"line":1,"area":"categories","action":"assign","all":["taccuini"],"any":[],"none":[],"targets":[%q]}]}`, target)
+		text = fmt.Sprintf(`{"rules":[{"line":1,"area":"categories","action":"assign","visual":"","all":["taccuini"],"any":[],"none":[],"targets":[%q]}]}`, target)
 	case strings.HasPrefix(prompt, "vision-"):
 		text = fmt.Sprintf(`{"choice":%s,"certain":true,"evidence":"Colore visibile nella foto"}`, strings.TrimPrefix(prompt, "vision-"))
 	case strings.Contains(prompt, "prodotti russel"):

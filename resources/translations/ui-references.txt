@@ -1848,6 +1848,9 @@
     "resources/js/components/dashboard/FirstSteps.vue",
     "resources/js/components/dashboard/PurchaseStatus.vue"
   ],
+  "Check in photos": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Check in progress. The store could restart during the rescue.": [
     "resources/js/components/admin/PaymentConnections.vue"
   ],
@@ -2311,7 +2314,7 @@
     "resources/js/components/catalog/CommercialAssistant.vue",
     "resources/js/pages/Admin/Plans.vue"
   ],
-  "Compare up to 500 unassigned products. The first 20 results prioritise affected items. Nothing is saved.": [
+  "Compare up to 500 unassigned products. The first 20 results prioritise affected items. Products remain unchanged. Confirmed observations can be reused.": [
     "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Compare with (pcs)": [
@@ -2543,6 +2546,9 @@
   ],
   "Confirmed revision": [
     "resources/js/pages/Admin/Orders/Editor.vue"
+  ],
+  "Confirmed visually": [
+    "resources/js/components/admin/RemoVisionEvidence.vue"
   ],
   "Confirming payment…": [
     "resources/js/pages/Shop/Orders/Payment.vue"
@@ -3285,6 +3291,9 @@
   ],
   "Descending": [
     "resources/js/pages/Admin/Catalog/Products.vue"
+  ],
+  "Describe a visible detail, for example a chest pocket on a polo shirt. Remo checks photos only for matching products.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Describe the image for screen readers. Leave empty for a decorative image.": [
     "resources/js/components/admin/PageBodyEditor.vue"
@@ -6213,6 +6222,7 @@
   "Needs review": [
     "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/admin/RemoMatchReview.vue",
+    "resources/js/components/admin/RemoVisionEvidence.vue",
     "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Needs verification": [
@@ -6673,6 +6683,9 @@
   ],
   "No rate.": [
     "resources/js/pages/Admin/Taxes/Index.vue"
+  ],
+  "No readable photo": [
+    "resources/js/components/admin/RemoVisionEvidence.vue"
   ],
   "No recorded cases.": [
     "resources/js/pages/Admin/Customers/Editor.vue"
@@ -7694,8 +7707,20 @@
   "Phone ": [
     "resources/js/components/orders/OrderParties.vue"
   ],
+  "Photo check pending": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
+  "Photo checks in this sample": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Photos": [
     "resources/js/components/catalog/VariantFields.vue"
+  ],
+  "Photos checked": [
+    "resources/js/components/admin/RemoVisionEvidence.vue"
+  ],
+  "Photos only": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Pick a colour and enter quantities next to the sizes you want.": [
     "modules/product-configurator/ui/ProductConfigurator.vue"
@@ -9087,6 +9112,9 @@
   "Resume installation": [
     "resources/js/components/admin/VpsInstaller.vue"
   ],
+  "Resume photo checks": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Resume quote": [
     "resources/js/components/catalog/CommercialAssistant.vue"
   ],
@@ -9145,6 +9173,9 @@
   "Reusable options, such as Size or Color, with the values used in variants.": [
     "resources/js/pages/Admin/Catalog/Options.vue"
   ],
+  "Reused observation": [
+    "resources/js/components/admin/RemoVisionEvidence.vue"
+  ],
   "Review all files by": [
     "resources/js/components/orders/CustomerProof.vue"
   ],
@@ -9199,6 +9230,9 @@
   ],
   "Roles without account": [
     "resources/js/pages/Admin/Access/Roles.vue"
+  ],
+  "Ruled out visually": [
+    "resources/js/components/admin/RemoVisionEvidence.vue"
   ],
   "Rules by country": [
     "resources/js/pages/Admin/Taxes/Index.vue"
@@ -10433,6 +10467,9 @@
   "Stock not tracked": [
     "resources/js/pages/Admin/Returns/Show.vue"
   ],
+  "Stop photo checks": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Stop routing all shops on this node and revoke access. Reservations are retained. Remote services may still be running.": [
     "resources/js/components/admin/VpsInstaller.vue"
   ],
@@ -10830,8 +10867,14 @@
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue"
   ],
+  "Text and photos": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Text editor": [
     "resources/js/pages/Admin/Components.vue"
+  ],
+  "Text rule": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Text version": [
     "resources/js/components/admin/EmailTemplate.vue",
@@ -11844,7 +11887,8 @@
   "Update selection": [
     "resources/js/pages/Shop/Products/Show.vue"
   ],
-  "Update the AI module to version 1.8.0 or later.": [
+  "Update the AI module to version 1.9.0 or later.": [
+    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Update the configurator module to assign the print code during creation.": [
@@ -12325,6 +12369,9 @@
   ],
   "View in store": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue"
+  ],
+  "View product and photos": [
+    "resources/js/components/admin/RemoVisionEvidence.vue"
   ],
   "View published products": [
     "resources/js/pages/Admin/Dashboard.vue"
@@ -13882,6 +13929,7 @@
     "handlers/admin/products/category_analysis.go",
     "handlers/admin/products/category_matches.go",
     "handlers/admin/products/products.go",
+    "handlers/admin/products/vision.go",
     "handlers/admin/productvariants/editor.go",
     "handlers/admin/productvariants/list.go",
     "handlers/admin/productvariants/productvariants.go",

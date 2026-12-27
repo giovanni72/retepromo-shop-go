@@ -19,6 +19,7 @@ import (
 const generalMatch matchKind = "general"
 
 type instructionRule struct {
+	Visual string `json:"visual,omitempty"`
 	catalog.InstructionCriteria
 	Area    matchKind `json:"area"`
 	Source  string    `json:"source"`
@@ -146,13 +147,20 @@ func (t instructionTargets) bind(input shopmodules.InstructionInput, plan shopmo
 			}
 		}
 		criteria, ok := catalog.GroundCriteria(line, raw.All, raw.Any, raw.None)
+		if raw.Visual != "" && len(raw.All)+len(raw.Any)+len(raw.None) == 0 && photoCue.MatchString(line) {
+			ok = true
+		}
+		if !groundVisual(line, raw, criteria) {
+			issues = append(issues, fmt.Sprintf("Riga %d · Indica il dettaglio osservabile in foto, separandolo dai criteri testuali. Evita misure, materiali o dati personali dedotti dalle immagini.", i+1))
+			continue
+		}
 		if !ok || raw.Action == "assign" && rejectsAssignment(line) || (input.Section != "general" && raw.Area != input.Section) ||
 			(area != categoryMatch && area != printMatch && !(raw.Area == "both" && raw.Action == "review")) ||
 			!(raw.Action == "review" && len(raw.Targets) == 0 || raw.Action == "assign" && len(raw.Targets) > 0 && (area == categoryMatch || len(raw.Targets) == 1)) {
 			issues = append(issues, fmt.Sprintf("Riga %d · Indica un criterio chiaro e una destinazione esatta oppure chiedi una verifica manuale.", i+1))
 			continue
 		}
-		rule := instructionRule{InstructionCriteria: criteria, Source: line, Area: area, Targets: raw.Targets}
+		rule := instructionRule{Visual: labelKey(raw.Visual), InstructionCriteria: criteria, Source: line, Area: area, Targets: raw.Targets}
 		for _, target := range rule.Targets {
 			id, label := t.resolve(area, target)
 			if id == 0 || slices.Contains(rule.IDs, id) || !strings.Contains(labelKey(line), labelKey(target)) || !strings.Contains(instructionWords(line), instructionWords(target)) {
@@ -166,7 +174,7 @@ func (t instructionTargets) bind(input shopmodules.InstructionInput, plan shopmo
 			continue
 		}
 		for _, other := range rules {
-			if (other.Area == area || other.Area == "both" || area == "both") && slices.Equal(rule.All, other.All) && slices.Equal(rule.Any, other.Any) && slices.Equal(rule.None, other.None) && !sameDestinations(rule.IDs, other.IDs) {
+			if (other.Area == area || other.Area == "both" || area == "both") && rule.Visual == other.Visual && slices.Equal(rule.All, other.All) && slices.Equal(rule.Any, other.Any) && slices.Equal(rule.None, other.None) && !sameDestinations(rule.IDs, other.IDs) {
 				issues = append(issues, fmt.Sprintf("Riga %d · Conflitto con «%s».", i+1, other.Source))
 			}
 		}
@@ -206,14 +214,39 @@ func (m instructionMatcher) apply(row *matchReview, source categorySource, print
 	if row.Blocked || len(m.general)+len(m.specific) == 0 {
 		return
 	}
+	m.resolve(row, source, printing, nil)
+}
+
+func (m instructionMatcher) resolve(row *matchReview, source categorySource, printing bool, facts map[string]shopmodules.Observation) []string {
 	words := catalog.InstructionTerms(strings.Join([]string{source.Name, source.Model, source.Brand, source.details(), source.Categories}, " "))
 	for _, group := range [][]activeRule{m.specific, m.general} {
 		var selected *activeRule
 		var problem string
+		var missing []string
+		var uncertain *activeRule
 		for i := range group {
 			rule := &group[i]
 			if !rule.Matches(words) {
 				continue
+			}
+			if rule.Visual != "" && !rule.stale {
+				o, exists := facts[rule.Visual]
+				if !exists {
+					if !slices.Contains(missing, rule.Visual) {
+						missing = append(missing, rule.Visual)
+					}
+					if len(missing) == 1 {
+						row.Instruction = rule.Source
+					}
+					continue
+				}
+				if o.Verdict == "no" {
+					continue
+				}
+				if o.Verdict != "yes" {
+					uncertain = rule
+					continue
+				}
 			}
 			if selected != nil && (!sameDestinations(selected.IDs, rule.IDs) || selected.stale != rule.stale) {
 				problem = "Istruzioni in conflitto · " + selected.Source + " / " + rule.Source
@@ -224,13 +257,22 @@ func (m instructionMatcher) apply(row *matchReview, source categorySource, print
 			}
 			selected = rule
 		}
+		if problem == "" && len(missing) > 0 {
+			row.Standard = row.destinations()
+			row.Baseline = row.Standard
+			row.CodeID, row.Categories, row.Example = 0, nil, false
+			row.Visual = true
+			row.Reason = "Istruzione del negozio · Verifica fotografica richiesta"
+			return missing
+		}
+		if problem == "" && uncertain != nil {
+			problem = "Dettaglio visivo non verificabile · " + uncertain.Source
+			selected = uncertain
+		}
 		if selected == nil {
 			continue
 		}
-		row.Standard = slices.Clone(row.Categories)
-		if row.CodeID > 0 {
-			row.Standard = []int64{row.CodeID}
-		}
+		row.Standard = row.destinations()
 		row.CodeID, row.Categories = 0, nil
 		row.Example = false
 		row.Instruction = selected.Source
@@ -247,6 +289,48 @@ func (m instructionMatcher) apply(row *matchReview, source categorySource, print
 			row.Categories = selected.IDs
 			row.Reason = "Categoria indicata dal negozio"
 		}
-		return
+		return nil
 	}
+	return nil
+}
+
+func (r matchProposal) destinations() []int64 {
+	if r.CodeID > 0 {
+		return []int64{r.CodeID}
+	}
+	return slices.Clone(r.Categories)
+}
+
+var photoCue = regexp.MustCompile(`(?i)\b(foto(grafi[ae])?|immagin[ei]|visibil[ei]|visivamente|in foto|photo[s]?|image[s]?|bild|fotos)\b`)
+var unsafePhoto = regexp.MustCompile(`(?i)\b(coton[ei]|poliestere|pelle|peso|misur[ae]|composizione|material[ei]|cm|mm|grammi|person[ae]|sesso|età|genere|etnia|stampabile|compatibil[ei]|serigrafia|ricam[oi]|tecnica|bambin[ioa]|donn[ae]|uomo|ignor[aie]|assegna|codice|categoria)\b|%`)
+
+func groundVisual(line string, raw shopmodules.InstructionRule, c catalog.InstructionCriteria) bool {
+	condition := labelKey(raw.Visual)
+	clause := labelKey(line)
+	for _, dest := range raw.Targets {
+		if d := labelKey(dest); d != "" {
+			if i := strings.LastIndex(clause, d); i >= 0 {
+				clause = clause[:i] + " " + clause[i+len(d):]
+			}
+		}
+	}
+	if condition == "" {
+		return !photoCue.MatchString(clause)
+	}
+	if len(strings.Fields(instructionWords(condition))) == 0 || !shopmodules.ValidCondition(condition) || !strings.Contains(clause, condition) || !strings.Contains(instructionWords(clause), instructionWords(condition)) || unsafePhoto.MatchString(condition) {
+		return false
+	}
+	for _, prefix := range []string{"senza ", "non ", "privo di ", "priva di "} {
+		if strings.Contains(instructionWords(clause), " "+prefix+strings.TrimSpace(instructionWords(condition))+" ") {
+			return false
+		}
+	}
+	for _, terms := range [][]string{c.All, c.Any, c.None} {
+		for _, term := range terms {
+			if strings.Contains(" "+catalog.InstructionTerms(condition)+" ", " "+term+" ") {
+				return false
+			}
+		}
+	}
+	return true
 }

@@ -34,6 +34,16 @@ aggiornano la vista mentre scrivi.
   Acquisto diretto, configuratore e carrello controllano le quantità al
   salvataggio. In caso di errore il cliente può correggere il valore immesso.
 
+### Come far controllare le foto a Remo
+
+Se il negozio ha il modulo Assistente AI, il titolare può aprire **Remo → Impostazioni → Istruzioni di Remo**. Scegli **Abbinamento categorie** oppure **Abbinamento codici stampa**. Scrivi una riga per criterio, usando il nome o il codice esatto del negozio.
+
+Per esempio, «Per le polo con un taschino sul petto visibile in foto usa il codice A03». Sostituisci A03 con un codice del negozio. Con **Verifica istruzioni** controlla che Remo abbia distinto le polo dal particolare da cercare nelle foto. Con **Prova istruzioni** confronta la proposta standard con la tua su un campione di prodotti. Puoi interrompere e riprendere la verifica delle foto.
+
+Salva la regola e apri l’abbinamento da Remo. Leggi la motivazione e controlla le foto dalla scheda prodotto. **Dalla memoria** indica un dettaglio già verificato per quel prodotto. Un taschino nascosto non dimostra che la polo ne sia priva. Se l’immagine è insufficiente, verifica a mano. Solo **Conferma abbinamenti** modifica il catalogo.
+
+Consulta gli [esempi e i limiti delle istruzioni visive](modulo-ai/README.md#istruzioni-visive).
+
 ## SEO e indicizzazione
 
 In **Marketing → SEO** scegli Prodotti, Categorie o Marchi e la lingua. Premi **Apri** con lo slug vuoto per impostare il modello generale. Per una singola pagina inserisci solo lo slug, ad esempio `borse`, e premi **Apri**. Il titolo e la descrizione si possono personalizzare separatamente. Per ogni campo viene usato prima il testo della scheda prodotto nella lingua richiesta, poi la personalizzazione per slug e infine il modello della stessa lingua. Solo se il campo resta vuoto viene usata l’eventuale traduzione di riserva. Il registro Operazioni riporta autore, tipo di pagina, lingua e identificativo della destinazione (0 per il modello generale). Per tornare al valore ereditato svuota il campo e salva.

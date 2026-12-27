@@ -71,3 +71,93 @@ func TestRemoInstructionConflictsAndCatalogueBoundaries(t *testing.T) {
 		t.Fatal("unprintable product selected")
 	}
 }
+
+func TestRemoVisionCriteriaAndPriority(t *testing.T) {
+	targets := instructionTargets{Codes: []printCode{{ID: 1, Code: "P1", Name: "Stampa"}, {ID: 2, Code: "P2", Name: "Altro"}}}
+	raw := shopmodules.InstructionRule{Line: 1, Area: "printing", Action: "assign", Visual: "taschino", All: []string{"polo"}, Targets: []string{"P1"}}
+	bind := func(line string, r shopmodules.InstructionRule) []instructionRule {
+		rules, issues := targets.bind(shopmodules.InstructionInput{Section: "printing", Lines: []string{line}}, shopmodules.InstructionPlan{Rules: []shopmodules.InstructionRule{r}})
+		if len(issues) > 0 {
+			return nil
+		}
+		return rules
+	}
+	for _, line := range []string{"Per le polo senza taschino usa P1", "Per le polo in foto con zip usa P1"} {
+		if bind(line, raw) != nil {
+			t.Fatal("unverified visual criterion", line)
+		}
+	}
+	for _, feature := range []string{"", "cotone", "persona", "20 cm", "tecnica"} {
+		invalid := raw
+		invalid.Visual = feature
+		if bind("Per le polo se la foto indica "+feature+" usa P1", invalid) != nil {
+			t.Fatal("unsupported condition", feature)
+		}
+	}
+	pure := raw
+	pure.All = nil
+	if len(bind("Se in foto c'è un taschino usa P1", pure)) != 1 || bind("Taschino P1", pure) != nil {
+		t.Fatal("global condition must explicitly require photos")
+	}
+	rules := bind("Per le polo con taschino visibile in foto usa P1", raw)
+	if len(rules) != 1 {
+		t.Fatal("missing visual rule")
+	}
+	fallback := raw
+	fallback.Visual = ""
+	fallback.Targets = []string{"P2"}
+	book := instructionBook{printMatch: {Enabled: true, Rules: rules}, generalMatch: {Enabled: true, Rules: bind("Per le polo usa P2", fallback)}}
+	matcher := book.matcher(printMatch, targets)
+	source := categorySource{Name: "Polo classica"}
+	pending := matchReview{matchProposal: matchProposal{CodeID: 2}}
+	matcher.apply(&pending, source, true)
+	if !pending.Visual || pending.Manual || pending.CodeID != 0 || !slices.Equal(pending.Standard, []int64{2}) {
+		t.Fatal(pending)
+	}
+	unrelated := matchReview{matchProposal: matchProposal{CodeID: 2}}
+	matcher.apply(&unrelated, categorySource{Name: "Penna"}, true)
+	if unrelated.Visual || unrelated.CodeID != 2 {
+		t.Fatal("unrelated photos requested")
+	}
+	for verdict, want := range map[string]int64{"yes": 1, "no": 2, "unknown": 0} {
+		row := matchReview{matchProposal: matchProposal{CodeID: 2}}
+		missing := matcher.resolve(&row, source, true, map[string]shopmodules.Observation{"taschino": {Verdict: verdict}})
+		if len(missing) > 0 || row.CodeID != want || row.Manual != (want == 0) {
+			t.Fatal(verdict, row)
+		}
+	}
+	stale := book.matcher(printMatch, instructionTargets{})
+	row := matchReview{}
+	stale.apply(&row, source, true)
+	if !row.Manual || row.Visual {
+		t.Fatal("obsolete target", row)
+	}
+	conflict := matcher
+	conflict.specific = append(slices.Clone(matcher.specific), matcher.general...)
+	row = matchReview{}
+	conflict.resolve(&row, source, true, map[string]shopmodules.Observation{"taschino": {Verdict: "yes"}})
+	if !row.Manual || row.CodeID != 0 {
+		t.Fatal("visual conflict", row)
+	}
+}
+
+func TestRemoVisionFingerprint(t *testing.T) {
+	data := shopmodules.VisionInput{Photos: [][]byte{{1}, {2}}, Name: "Polo", Details: "Cotone"}
+	original := visionFingerprint("store1", "model", data)
+	data.Conditions = []string{"taschino"}
+	if original != visionFingerprint("store1", "model", data) {
+		t.Fatal("target changes should not expire independent features")
+	}
+	if original == visionFingerprint("store2", "model", data) || original == visionFingerprint("store1", "other", data) {
+		t.Fatal("profile isolation")
+	}
+	data.Details = "Lana"
+	if original == visionFingerprint("store1", "model", data) {
+		t.Fatal("changed description")
+	}
+	data.Details = "Cotone"
+	data.Photos[1][0] = 3
+	if original == visionFingerprint("store1", "model", data) {
+		t.Fatal("changed image")
+	}
+}

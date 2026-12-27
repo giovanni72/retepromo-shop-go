@@ -11,6 +11,7 @@ import {
 } from '../../types/adminRemo';
 import Alert from '../Alert.vue';
 import Icon from '../Icon.vue';
+import RemoVisionEvidence from './RemoVisionEvidence.vue';
 
 const review = defineModel<MatchReview>({ required: true });
 defineProps<{ busy: boolean; failed: boolean; progress: string; analysisError: string }>();
@@ -325,7 +326,8 @@ function choose(row: MatchReview['rows'][number], value: number) {
                                 {{ tr('Manuale', 'Manual') }} · {{ paths.get(row.override) }}
                             </p>
                             <p v-else-if="row.analysis?.choice" class="font-semibold text-mare-800">
-                                {{ tr('AI locale', 'Local AI') }} · {{ paths.get(row.analysis.choice) }}
+                                {{ tr('AI locale', 'Local AI') }} ·
+                                {{ row.analysis.visual?.after || paths.get(row.analysis.choice) }}
                             </p>
                             <p v-else-if="!row.targets.length" class="font-medium text-amber-800">
                                 {{ tr('Da verificare', 'Needs review') }}
@@ -337,7 +339,12 @@ function choose(row: MatchReview['rows'][number], value: number) {
                             >
                                 {{ paths.get(id) }}
                             </p>
-                            <template v-if="row.analysis && !row.override">
+                            <RemoVisionEvidence
+                                v-if="row.analysis?.visual && !row.override"
+                                :product="row.id"
+                                :result="row.analysis.visual"
+                            />
+                            <template v-else-if="row.analysis && !row.override">
                                 <p class="text-zinc-700">{{ row.analysis.evidence }}</p>
                                 <p class="text-zinc-500">
                                     {{

@@ -58,7 +58,11 @@ func (in CategoryInput) Valid() bool {
 	if total > MaxCategoryText {
 		return false
 	}
-	for _, data := range in.Photos {
+	return validPhotos(in.Photos)
+}
+
+func validPhotos(photos [][]byte) bool {
+	for _, data := range photos {
 		if len(data) > 192<<10 {
 			return false
 		}

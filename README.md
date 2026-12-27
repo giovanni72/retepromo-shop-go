@@ -17,8 +17,8 @@ spiega come scaricare preventivi, riepiloghi e revisioni e come condividere
 una fattura o un documento di trasporto con il cliente.
 La [guida all’architettura](docs/architettura.md) indica dove
 aggiungere funzioni di base, moduli opzionali e operazioni della rete SaaS.
-Il [progetto del modulo AI](docs/modulo-ai/README.md) descrive le integrazioni previste
-e il collaudo iniziale con modelli locali.
+La [guida al modulo AI](docs/modulo-ai/README.md) descrive il collaudo locale e le
+[istruzioni visive di Remo](docs/modulo-ai/README.md#istruzioni-visive) per categorie e codici stampa.
 La [guida operativa di rete](docs/rete-operativa.md) descrive il dimensionamento
 dei pool, la distribuzione dei domini e il backup e ripristino di un nodo.
 Per recuperare un dominio usa [Verifica assegnazione](docs/rete-operativa.md#verifica-assegnazione).

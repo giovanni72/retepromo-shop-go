@@ -223,6 +223,12 @@ Il registro degli errori del singolo negozio raccoglie gli errori delle sue
 applicazioni in `SHOPS_ROOT/<id>/error-journal`. Rispetta `ERROR_JOURNAL_ENABLED`
 e `ERROR_JOURNAL_MAX_FILES`, mantenendo separato il percorso del centrale.
 
+### Istruzioni visive nel centrale e nei negozi
+
+Il titolare configura [le regole fotografiche di Remo](modulo-ai/README.md#istruzioni-visive) dal pannello del catalogo interessato. Le regole del centrale e le osservazioni sulle immagini rimangono nel database centrale. Ogni negozio ha testi, categorie, codici stampa e memoria delle osservazioni indipendenti, anche quando utilizza immagini condivise.
+
+Per abilitare la funzione, aggiornare la base fino alla migrazione 174 e il modulo Assistente AI alla versione 1.9.0 sul nodo interessato. Verificare l’assegnazione al negozio e il modello multimodale. Una sessione di assistenza non dà accesso a Remo.
+
 ### Isolamento dei processi Linux
 
 Il valore predefinito `SHOPS_ISOLATION=linux` richiede binari Linux statici

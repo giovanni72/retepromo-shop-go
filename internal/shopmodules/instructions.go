@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 )
 
-const InstructionWorkerVersion = "1.8.0"
+const InstructionWorkerVersion = "1.9.0"
 
 // Only the owner's notes enter the compiler. Catalogue IDs and session
 // credentials never leave the catalogue node for inference.
@@ -41,6 +41,7 @@ type InstructionRule struct {
 	Any     []string `json:"any"`
 	None    []string `json:"none"`
 	Targets []string `json:"targets"`
+	Visual  string   `json:"visual"`
 }
 type InstructionPlan struct {
 	Rules []InstructionRule `json:"rules"`
@@ -51,7 +52,7 @@ func (in InstructionInput) Accepts(plan InstructionPlan) bool {
 		return false
 	}
 	for i, r := range plan.Rules {
-		if r.Line != i+1 || len(r.Targets) > 2 || len(r.All)+len(r.Any)+len(r.None) > 24 {
+		if r.Visual != "" && !ValidCondition(r.Visual) || r.Line != i+1 || len(r.Targets) > 2 || len(r.All)+len(r.Any)+len(r.None) > 24 {
 			return false
 		}
 		for _, list := range [][]string{r.All, r.Any, r.None, r.Targets} {

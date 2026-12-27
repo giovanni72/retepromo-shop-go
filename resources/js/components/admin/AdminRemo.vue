@@ -16,6 +16,8 @@ import {
     categorySelection,
     conversationScope,
     attachAnalysis,
+    attachVision,
+    type VisualResult,
     type MatchAnalysis,
     needsAnalysis,
     prepareReview,
@@ -247,7 +249,14 @@ async function api<T>(
         cache: 'no-store',
         redirect: 'error',
     });
-    if (path.endsWith('-analysis') && response.status === 412)
+    if (path.endsWith('-vision') && response.status === 426)
+        throw new Error(
+            tr(
+                'Aggiorna il modulo AI alla versione 1.9.0 o successiva.',
+                'Update the AI module to version 1.9.0 or later.',
+            ),
+        );
+    if ((path.endsWith('-analysis') || path.endsWith('-vision')) && response.status === 412)
         throw new Error(tr('Scegli un modello nelle impostazioni di Remo.', 'Choose a model in Remo settings.'));
     if (path === 'print-analysis' && response.status === 426)
         throw new Error(
@@ -390,6 +399,17 @@ async function analyseMatches(products: number[]) {
                 'Local AI · :current of :total',
                 { current: index + 1, total: products.length },
             );
+            if (row.visual) {
+                const result = await api<VisualResult>(
+                    target.printing ? 'print-vision' : 'category-vision',
+                    { token: target.token, product: id },
+                    'POST',
+                    signal,
+                );
+                if (signal.aborted || review.value !== target || !canMatch.value) break;
+                attachVision(target, id, result);
+                continue;
+            }
             const result = await api<MatchAnalysis>(
                 target.printing ? 'print-analysis' : 'category-analysis',
                 { token: target.token, product: id },
@@ -464,8 +484,10 @@ async function previewMatches(after: number, analyse = false) {
         working.value = '';
         scrollChat();
     }
-    if (analyse && review.value && batch.value === source && !error.value) {
-        await analyseMatches(review.value.rows.filter(needsAnalysis).map((row) => row.id));
+    if (review.value?.options?.length && batch.value === source && !error.value) {
+        await analyseMatches(
+            review.value.rows.filter((row) => (analyse || row.visual) && needsAnalysis(row)).map((row) => row.id),
+        );
     }
 }
 async function commitMatches(selected?: MatchDecision[]) {

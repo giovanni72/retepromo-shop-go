@@ -2,7 +2,7 @@
 
 ## Configurazione multi-negozio
 
-Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.8.0) include il worker su socket Unix per oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
+Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.9.0) include il worker su socket Unix per oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
 
 ### Configurazione dal centrale
 
@@ -13,7 +13,7 @@ Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.8.0) includ
 
 ### Remo in amministrazione · strumenti guidati
 
-Aggiornare la base con le migrazioni fino alla 173 e il worker **1.8.0** su ogni nodo interessato. Se il modulo è attivo, aprire **Remo** nella barra superiore dell’amministrazione. Servono il permesso di lettura prodotti e una sessione personale. Le sessioni di assistenza aperte dal centrale non accedono alla cronologia del proprietario.
+Aggiornare la base con le migrazioni fino alla 174 e il worker **1.9.0** su ogni nodo interessato. Se il modulo è attivo, aprire **Remo** nella barra superiore dell’amministrazione. Servono il permesso di lettura prodotti e una sessione personale. Le sessioni di assistenza aperte dal centrale non accedono alla cronologia del proprietario.
 
 - Dal centrale e dai negozi, **Remo** apre gli strumenti in basso al centro. Si può usare anche **⌘ K** o **Ctrl K** da fuori dei campi di modifica. **Esc** minimizza il pannello e poi lo chiude. La ricerca libera del cliente in vetrina resta separata.
 - Trascinare la maniglia in alto per spostare la finestra. Un doppio clic sulla maniglia o **Ricentra** ripristina la posizione iniziale. **Espandi** mostra più messaggi. **Minimizza** lascia visibile lo stato del lavoro. Fare clic su **Risultati pronti** per leggere la risposta. La pagina resta utilizzabile anche durante l’elaborazione.
@@ -24,7 +24,7 @@ Aggiornare la base con le migrazioni fino alla 173 e il worker **1.8.0** su ogni
 - Con **Cerca prodotti** scegliere marca, stato, categoria, codice stampa o anomalie. Il testo cerca nome, modello o SKU e, se selezionato, anche la descrizione. **Altri filtri** include tipologia, modello, prezzo, scorte e data di modifica. Il numero di risultati si aggiorna prima di premere **Mostra risultati**. **Azzera filtri** mantiene gli ID selezionati. Per ricominciare dall’intero catalogo scegliere **Tutto il catalogo** in alto.
 - Con **Analizza catalogo**, **Verifica selezione** o **Verifica scheda** si salva un riepilogo del gruppo. Se ci sono prodotti senza categoria, il collegamento apre quel sottoinsieme. Nella scheda Remo può proporre prodotti correlati, della stessa categoria o marca. Dalle pagine categorie e codici stampa evidenzia l’abbinamento pertinente. In sola lettura **Mostra prodotti** apre i risultati senza modificare il catalogo.
 - Nella lista ordini, chi può leggere gli ordini dispone dei pulsanti **Da evadere** e **Totale ordini**. Il primo considera gli ordini in attesa di spedizione o in preparazione. Il secondo comprende tutti gli ordini confermati. I totali lordi sono suddivisi per valuta ed escludono gli annullati. **Mostra ordini** apre l’elenco corrispondente. Questi riepiloghi vengono calcolati dal gestionale e rimangono fuori dalla cronologia prodotti.
-- Conteggi e ricerca guidata usano il gestionale e non richiedono inferenza. Il modello interviene sulle righe incerte quando si sceglie **Analizza con AI locale**. L’apertura del pannello e il conteggio durante la compilazione non aggiungono messaggi. Ogni database conserva risultati e filtri per operatore. Il pannello mostra gli ultimi 100 scambi. **Apri elenco prodotti** riesegue i filtri sui dati correnti.
+- Conteggi e ricerca guidata usano il gestionale e non richiedono inferenza. Il modello verifica le istruzioni, controlla i dettagli visivi richiesti e interviene sulle altre righe incerte quando si sceglie **Analizza con AI locale**. L’apertura del pannello e il conteggio durante la compilazione non aggiungono messaggi. Ogni database conserva risultati e filtri per operatore. Il pannello mostra gli ultimi 100 scambi. **Apri elenco prodotti** riesegue i filtri sui dati correnti.
 
 ### Istruzioni personalizzate di Remo
 
@@ -32,13 +32,40 @@ Il titolare apre **Remo → Impostazioni → Istruzioni di Remo** oppure il coll
 
 1. Scegliere **Istruzioni generali**, **Abbinamento categorie** oppure **Abbinamento codici stampa**. Scrivere un’istruzione per riga, fino a 20 righe, 400 caratteri per riga e 4.000 in tutto per sezione. Usare **Riferimenti del catalogo** per inserire una sigla o un percorso completo, soprattutto se più categorie hanno lo stesso nome.
 2. Scrivere per esempio «Lascia gli articoli in pelle da verificare a mano», «Assegna gli zaini alla categoria Viaggi» o «Per le polo e le felpe usa il codice A02», sostituendo le destinazioni con quelle del negozio. Si possono indicare fino a due categorie congiunte o un solo codice stampa. Specificare i termini che distinguono una variante, per esempio cotone o poliestere.
-3. Con **Attiva al salvataggio** selezionato, premere **Verifica istruzioni**. Remo invia le righe al modello locale configurato, poi verifica termini e destinazioni nel catalogo corrente. Controllare i criteri riconosciuti, comprese alternative ed esclusioni. Riformulare le righe ambigue o troppo complesse. Le regole richiedono riscontri testuali, quindi condizioni su immagini, calcoli o percentuali esatte non sono supportate. Se il modello non risponde provare con meno righe. Il controllo non salva il testo.
+3. Con **Attiva al salvataggio** selezionato, premere **Verifica istruzioni**. Remo invia le righe al modello locale configurato, poi verifica termini e destinazioni nel catalogo corrente. Controllare i criteri riconosciuti, comprese alternative ed esclusioni. Riformulare le righe ambigue o troppo complesse. Per le condizioni visive controllare la voce **Da controllare in foto**. Le regole non supportano calcoli e percentuali esatte. Se il modello non risponde provare con meno righe. Il controllo non salva il testo.
 4. **Prova istruzioni** confronta la classificazione standard con quella personalizzata su un massimo di 500 prodotti ancora senza abbinamento. Mostra fino a 20 esempi, dando precedenza a quelli interessati. Per provare un prodotto specifico cercarne il nome, il modello o lo SKU. Con le istruzioni generali si può scegliere il tipo di abbinamento da simulare.
 5. Premere **Salva istruzioni** entro 30 minuti dalla verifica. Si salva solo la sezione aperta. Per sospenderla mantenendo il testo, togliere la spunta, verificare e salvare. **Storico versioni** mostra le ultime 20 versioni per sezione. **Ripristina in bozza** riporta il testo nell’editor e consente di verificarlo prima di salvarlo come nuova versione.
 
 Le regole vengono riutilizzate localmente su nome, modello, marchio, descrizione, attributi e, per la stampa, categorie del prodotto. Quelle specifiche prevalgono sulle generali. In assenza di istruzioni pertinenti vale il comportamento standard. Un conflitto fra regole applicabili dello stesso livello, una destinazione modificata o la richiesta di controllo manuale lasciano la riga **Da verificare**. La matita permette la scelta manuale. Un nuovo parere AI non sostituisce questa verifica.
 
 Nell’anteprima aprire **Istruzione del negozio** per leggere la riga pertinente. Gli operatori abilitati agli abbinamenti possono vedere queste righe, quindi evitare dati riservati. Il salvataggio di una versione invalida le anteprime aperte. Le assegnazioni già confermate restano valide e l’annullamento mantiene i controlli previsti. Soltanto **Conferma abbinamenti** scrive nel catalogo.
+
+#### Istruzioni visive
+
+Nel centrale e in ogni negozio con Assistente AI attivo, scegliere un modello locale multimodale. Per aggiungere una condizione fotografica basta scriverla nella sezione pertinente. Le istruzioni già salvate conservano i criteri originali. Per aggiungere il controllo delle foto a una vecchia regola, modificarla e ripetere **Verifica istruzioni**.
+
+| Esempio | Come lo interpreta Remo |
+| --- | --- |
+| Per le polo in cotone usa il codice A02. | **Solo testo**. Cerca tipo e composizione nei dati della scheda. |
+| Se in foto si vede un cappuccio, lascia da verificare. | **Solo foto**. Senza un filtro testuale, il controllo può riguardare tutto il gruppo. |
+| Per le felpe con zip intera visibile in foto usa la categoria «Felpe con zip». | **Testo e foto**. Cerca le felpe, poi controlla la lunghezza della cerniera. |
+| Per le polo con un taschino sul petto visibile in foto usa il codice A03. | **Testo e foto**. Verifica il taschino sulle polo che possono ricevere un codice stampa. |
+
+Usare i percorsi e i codici di **Riferimenti del catalogo**. Per limitare il lavoro, indicare un tipo di prodotto o un marchio. Verificare sempre che il dettaglio riconosciuto mantenga le eventuali negazioni. Se una riga comprende troppe alternative, dividerla in condizioni semplici. Il dettaglio visivo può contenere fino a 160 caratteri. Più di 12 dettagli nuovi da controllare insieme sullo stesso prodotto richiedono una verifica manuale.
+
+**Prova istruzioni** confronta i risultati testuali sui primi 500 articoli idonei. Per la parte fotografica elabora in sequenza il campione mostrato, fino a 20 articoli, con precedenza alle righe che richiedono foto. Per vedere un prodotto in particolare, cercarne il modello o lo SKU. **Interrompi verifica foto** conserva gli esiti visibili. **Riprendi verifica foto** continua le righe in attesa finché l’anteprima è valida.
+
+**Abbina categorie** e **Abbina codici stampa** avviano automaticamente le verifiche fotografiche pertinenti, anche quando il criterio standard avrebbe già proposto un abbinamento. Tenere aperta la pagina. Si può ridurre Remo e interrompere l’analisi. Le proposte visive iniziano senza spunta. Controllare il dettaglio, la motivazione e la destinazione prima di selezionarle. **Apri prodotto e foto** apre la scheda in una nuova scheda del browser. Per una verifica interrotta usare **Analizza con AI locale** sulle righe rimaste in attesa.
+
+- **Confermato** indica che le foto mostrano il dettaglio richiesto. Se due istruzioni dello stesso livello indicano destinazioni incompatibili, scegliere a mano.
+- **Escluso** indica che le foto mostrano il contrario. Remo valuta le altre regole applicabili e infine la proposta standard.
+- **Da verificare** indica che la foto manca, il particolare è nascosto, la scheda è discordante o l’analisi è incerta. In questi casi la regola visiva non autorizza alcuna assegnazione. Si può correggere la scheda o scegliere la destinazione con la matita.
+
+Una foto può aiutare a distinguere una zip intera da una corta. Per materiale, misure esatte e compatibilità di stampa servono dati tecnici. La persona che indossa un capo non determina la categoria. Per i codici stampa restano necessari il configuratore, le opzioni e almeno una variante attiva.
+
+**Dalla memoria** segnala una verifica precedente dello stesso dettaglio per quel prodotto. Anche la simulazione può registrare un’osservazione certa. Il database del singolo catalogo conserva il dettaglio, l’esito positivo o negativo, la motivazione, la data e un’impronta delle foto analizzate, del nome, della descrizione, degli attributi e del profilo del modello. La tabella `admin_remo_vision` non duplica le immagini. Modificare la destinazione mantenendo il medesimo dettaglio permette di riutilizzare l’osservazione anche fra categorie e stampa. Cambiare il dettaglio, le foto esaminate, i dati confrontati, il modello o la versione del worker richiede una nuova verifica. Gli esiti incerti non entrano in memoria. L’eliminazione del prodotto rimuove le sue osservazioni.
+
+Il nodo invia al worker solo le condizioni ancora da controllare, i dati della scheda utili al confronto e fino a due foto locali autorizzate. Il catalogo applica le priorità e decide la destinazione. Una simulazione non produce conferme utilizzabili. Prima della conferma delle proposte visive il server ricontrolla le foto, il profilo e la validità dell’anteprima. Se sono cambiati, ripetere l’abbinamento.
 
 ### Remo in amministrazione · fase 2 · Abbinamento categorie
 
@@ -115,7 +142,7 @@ La ricerca seleziona fino a otto parole della richiesta, cerca i titoli pubblici
 
 ### Worker e verifica
 
-Aggiornare insieme base, worker 1.8.0 e, per OrbStack, entrambe le estremità del ponte. Le richieste al worker includono l’identità dell’inferenza ricavata dal registro del nodo. Il catalogo ha l’identità riservata `@catalog`. In **Configura LLM** il centrale sceglie modello, alias locale, concorrenza, posti in coda, attesa e timeout. L’identità segue il negozio anche dopo un trasferimento. Le credenziali rimangono sul nodo.
+Aggiornare insieme base, worker 1.9.0 e, per OrbStack, entrambe le estremità del ponte. Le richieste al worker includono l’identità dell’inferenza ricavata dal registro del nodo. Il catalogo ha l’identità riservata `@catalog`. In **Configura LLM** il centrale sceglie modello, alias locale, concorrenza, posti in coda, attesa e timeout. L’identità segue il negozio anche dopo un trasferimento. Le credenziali rimangono sul nodo.
 
 Ogni negozio ha una coda separata. Il worker dà precedenza alle richieste della vetrina e alterna i negozi in attesa. I valori iniziali sono 2 richieste simultanee, 10 posti in coda, 5 secondi di attesa e 30 secondi di timeout. All’avvio il nodo prova in background i modelli assegnati e ripete il controllo dopo un riavvio del worker. Una prima ricerca può ancora arrivare durante il caricamento.
 
@@ -139,7 +166,7 @@ Dalla radice del progetto, per il test HTTP con un negozio temporaneo e oMLX gi�
 NETWORK_TEST_OMLX=1 bash scripts/test-shop-network.sh
 ```
 
-Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.8.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
+Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.9.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
 
 Il resto del documento descrive il progetto esteso. API dedicate, provider cloud, crediti, lavorazioni in coda e integrazione nell'editor prodotto sono ancora da implementare. Il selettore locale non richiede al negoziante di configurare nulla.
 

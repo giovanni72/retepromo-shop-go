@@ -54,6 +54,8 @@ func TestAdminRemoReadOnlyScopeAndPermissions(t *testing.T) {
 
 	other.PostJSON("/admin/remo/category-analysis", map[string]any{}).AssertForbidden()
 	other.PostJSON("/admin/remo/print-analysis", map[string]any{}).AssertForbidden()
+	other.PostJSON("/admin/remo/category-vision", map[string]any{}).AssertForbidden()
+	other.PostJSON("/admin/remo/print-vision", map[string]any{}).AssertForbidden()
 	other.PostJSON(printEndpoint, map[string]any{}).AssertForbidden()
 	other.PutJSON(printEndpoint, map[string]any{}).AssertForbidden()
 	other.DeleteJSON(printEndpoint, map[string]any{}).AssertForbidden()

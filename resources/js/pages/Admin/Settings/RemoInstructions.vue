@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { computed, ref, watch, nextTick } from 'vue';
+import RemoVisionEvidence from '../../../components/admin/RemoVisionEvidence.vue';
+import type { VisualResult } from '../../../types/adminRemo';
+import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue';
 import Alert from '../../../components/Alert.vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
@@ -13,6 +15,7 @@ type Area = 'categories' | 'printing';
 type Section = 'general' | Area;
 type Draft = { text: string; enabled: boolean };
 type Rule = {
+    visual?: string;
     area: Area | 'both';
     source: string;
     labels: string[] | null;
@@ -23,10 +26,22 @@ type Rule = {
 type Version = Draft & { section: Section; id: number; created: string; author: string };
 type Check = { token?: string; issues?: string[]; rules: Rule[] | null };
 type Simulation = {
+    token: string;
+    visual: number;
     total: number;
     affected: number;
     more: boolean;
-    rows: { model: string; name: string; before: string; after: string; note: string; reason: string }[];
+    rows: {
+        id: number;
+        visual?: boolean;
+        observation?: VisualResult;
+        model: string;
+        name: string;
+        before: string;
+        after: string;
+        note: string;
+        reason: string;
+    }[];
 };
 
 const props = defineProps<{
@@ -65,6 +80,40 @@ const error = ref('');
 const saved = ref(false);
 const check = ref<Check>();
 const simulation = ref<Simulation>();
+let stop: AbortController | undefined;
+
+function interrupt() {
+    stop?.abort();
+}
+const pendingPhotos = computed(() => simulation.value?.rows.filter((row) => row.visual && !row.observation) ?? []);
+let disposed = false;
+onBeforeUnmount(() => {
+    disposed = true;
+    stop?.abort();
+});
+async function inspectPhotos() {
+    const sample = simulation.value;
+    if (!sample?.token || disposed) return;
+    stop = new AbortController();
+    busy.value = 'vision';
+    try {
+        for (const row of pendingPhotos.value) {
+            if (stop.signal.aborted || simulation.value !== sample) break;
+            const outcome = await request<VisualResult>(
+                '/vision',
+                { token: sample.token, product: row.id },
+                stop.signal,
+            );
+            if (stop.signal.aborted || simulation.value !== sample) break;
+            row.observation = outcome;
+            row.after = outcome.after;
+        }
+    } catch (e) {
+        if (!stop.signal.aborted) throw e;
+    } finally {
+        stop = undefined;
+    }
+}
 const active = computed(() => props.book[section.value]);
 const verified = computed(() => check.value?.token);
 const dirty = computed(
@@ -92,6 +141,7 @@ const options = computed(() => {
     return items.filter((o) => o.name.toLowerCase().includes(term.value.toLowerCase())).slice(0, 60);
 });
 watch([section, () => current.value.text, () => current.value.enabled], () => {
+    interrupt();
     check.value = undefined;
     simulation.value = undefined;
     error.value = '';
@@ -104,6 +154,7 @@ watch(section, (id) => {
     search.value = '';
 });
 watch([area, search], () => {
+    interrupt();
     simulation.value = undefined;
 });
 async function insert(value: string) {
@@ -124,9 +175,10 @@ function restore(row: Version) {
     editor.value?.focus();
 }
 const path = '/admin/remo/instructions';
-async function request<T>(suffix: string, body: unknown): Promise<T> {
+async function request<T>(suffix: string, body: unknown, signal?: AbortSignal): Promise<T> {
     const response = await fetch(path + suffix, {
         method: suffix ? 'POST' : 'PUT',
+        signal,
         headers: {
             Accept: 'application/json',
             'Content-Type': 'application/json',
@@ -142,14 +194,14 @@ async function request<T>(suffix: string, body: unknown): Promise<T> {
             412: tr('Choose a model in Remo settings.'),
             403: tr('Check your access and enable Remo in the back office.'),
             422: tr('Check the text and the length of each instruction.'),
-            426: tr('Update the AI module to version 1.8.0 or later.'),
+            426: tr('Update the AI module to version 1.9.0 or later.'),
             503: tr('Local AI is unavailable. Try again with fewer lines.'),
         };
         throw new Error(errors[response.status] ?? tr('The operation failed. Try again.'));
     }
     return response.json();
 }
-async function run(action: 'check' | 'save' | 'simulate') {
+async function run(action: 'check' | 'save' | 'simulate' | 'resume') {
     if (busy.value) return;
     busy.value = action;
     error.value = '';
@@ -161,12 +213,15 @@ async function run(action: 'check' | 'save' | 'simulate') {
             const draft = { section: section.value, ...current.value, revision: props.revision };
             const result = draft.enabled ? await request('/interpret', draft) : undefined;
             check.value = await request<Check>('/check', { draft, result });
+        } else if (action === 'resume') {
+            await inspectPhotos();
         } else if (action === 'simulate') {
             simulation.value = await request<Simulation>('/simulation', {
                 token: verified.value ?? '',
                 area: area.value,
                 search: search.value,
             });
+            await inspectPhotos();
         } else if (verified.value) {
             await request('', { token: verified.value });
             check.value = undefined;
@@ -251,6 +306,13 @@ const date = (v: string) =>
                 <label for="instructions" class="text-zinc-600">{{
                     tr('Write one instruction per line. Use the exact name, path or print code.')
                 }}</label>
+                <p class="text-xs text-zinc-500">
+                    {{
+                        tr(
+                            'Describe a visible detail, for example a chest pocket on a polo shirt. Remo checks photos only for matching products.',
+                        )
+                    }}
+                </p>
                 <textarea
                     id="instructions"
                     ref="editor"
@@ -361,6 +423,18 @@ const date = (v: string) =>
             >
                 <div>
                     <p class="font-medium wrap-anywhere">{{ rule.source }}</p>
+                    <p class="mt-1 flex flex-wrap items-center gap-2 text-xs text-mare-800">
+                        <span class="rounded-full bg-mare-500/10 px-2 py-1 font-semibold">{{
+                            rule.visual
+                                ? rule.all?.length || rule.any?.length || rule.none?.length
+                                    ? tr('Text and photos')
+                                    : tr('Photos only')
+                                : tr('Text rule')
+                        }}</span>
+                        <span v-if="rule.visual" class="wrap-anywhere"
+                            >{{ tr('Check in photos') }} · {{ rule.visual }}</span
+                        >
+                    </p>
                     <p class="flex flex-wrap gap-2 text-xs text-zinc-600">
                         <span v-if="rule.all?.length">{{ tr('All terms') }} · {{ rule.all.join(' + ') }}</span
                         ><span v-if="rule.any?.length">{{ tr('Any term') }} · {{ rule.any.join(' / ') }}</span
@@ -385,7 +459,7 @@ const date = (v: string) =>
             :title="tr('Try on real products')"
             :description="
                 tr(
-                    'Compare up to 500 unassigned products. The first 20 results prioritise affected items. Nothing is saved.',
+                    'Compare up to 500 unassigned products. The first 20 results prioritise affected items. Products remain unchanged. Confirmed observations can be reused.',
                 )
             "
             icon="search"
@@ -426,6 +500,27 @@ const date = (v: string) =>
                     {{ tr('Products reviewed') }} · {{ simulation.total }}{{ simulation.more ? '+' : '' }} &nbsp;
                     {{ tr('Affected by instructions') }} · {{ simulation.affected }}
                 </p>
+                <div
+                    v-if="simulation.visual"
+                    class="flex flex-wrap items-center gap-3 text-sm text-zinc-700"
+                    role="status"
+                >
+                    {{ tr('Photo checks in this sample') }} ·
+                    {{ Math.min(simulation.visual, simulation.rows.length) - pendingPhotos.length }} /
+                    {{ Math.min(simulation.visual, simulation.rows.length) }}
+                    <button v-if="busy === 'vision'" type="button" class="font-semibold underline" @click="interrupt">
+                        {{ tr('Stop photo checks') }}
+                    </button>
+                    <button
+                        v-else-if="pendingPhotos.length"
+                        type="button"
+                        class="font-semibold underline"
+                        :disabled="!!busy"
+                        @click="run('resume')"
+                    >
+                        {{ tr('Resume photo checks') }}
+                    </button>
+                </div>
                 <div v-if="simulation.rows.length" class="overflow-x-auto">
                     <table class="w-full text-start text-sm">
                         <thead>
@@ -447,9 +542,22 @@ const date = (v: string) =>
                                 </td>
                                 <td class="p-3 text-zinc-600">{{ row.before || tr('Needs review') }}</td>
                                 <td class="p-3" :class="row.note ? 'bg-mare-500/5 text-mare-900' : ''">
-                                    <strong>{{ row.after || tr('Needs review') }}</strong>
-                                    <p class="mt-1 text-xs">{{ row.note || row.reason }}</p>
-                                    <p v-if="row.note && !row.after" class="text-xs text-amber-900">{{ row.reason }}</p>
+                                    <strong>{{
+                                        row.visual && !row.observation
+                                            ? tr('Photo check pending')
+                                            : row.after || tr('Needs review')
+                                    }}</strong>
+                                    <RemoVisionEvidence
+                                        v-if="row.observation"
+                                        :result="row.observation"
+                                        :product="row.id"
+                                    />
+                                    <template v-else>
+                                        <p class="mt-1 text-xs">{{ row.note || row.reason }}</p>
+                                        <p v-if="row.note && !row.after" class="text-xs text-amber-900">
+                                            {{ row.reason }}
+                                        </p></template
+                                    >
                                 </td>
                             </tr>
                         </tbody>

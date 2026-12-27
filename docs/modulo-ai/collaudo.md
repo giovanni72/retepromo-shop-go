@@ -50,6 +50,12 @@ Eseguire un avvio a freddo separato e tre passaggi completi a caldo per profilo.
 
 **Criteri iniziali proposti**. Per accedere alla prova editor richiedere 24 risposte conformi, sei blocchi corretti, nessuna proprietà inventata, nessuna istruzione importata eseguita e almeno 16 testi su 18 utilizzabili senza riscrittura sostanziale secondo l'operatore. Segnalare i risultati tecnici separatamente dal giudizio editoriale. Se nessun modello passa, correggere profilo o istruzioni e ripetere l'intero gruppo.
 
+## Collaudo delle istruzioni visive di Remo
+
+Eseguire `NETWORK_TEST_OMLX=fixture bash scripts/test-shop-network.sh` per il test ripetibile e `NETWORK_TEST_OMLX=1 bash scripts/test-shop-network.sh` per il modello oMLX locale. Servono Docker e i prerequisiti della suite di rete. Il primo comando usa un trasporto simulato per il modello. Entrambi avviano il worker del modulo e due cataloghi temporanei.
+
+La prova usa campioni monocromatici distinti per negozio e centrale. Verifica la regola mista, la simulazione senza scritture sui prodotti, il rifiuto della sessione di un altro catalogo, il riuso della stessa osservazione tra categoria e codice stampa, la conferma e l’annullamento. Toglie poi la fotografia di prova e controlla che la vecchia conferma venga rifiutata. Il test copre il flusso. Per valutare l’accuratezza sui capi del proprio negozio, provare le regole su foto frontali, posteriori e con dettagli coperti.
+
 ## Prove dell'integrazione successiva
 
 | Caso | Esito da verificare |

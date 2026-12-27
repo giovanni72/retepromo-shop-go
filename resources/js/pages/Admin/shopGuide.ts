@@ -88,6 +88,18 @@ export const chapters: Chapter[] = [
         intro: 'Contratti, accessi, servizi e funzioni disponibili per ogni cliente.',
         topics: [
             {
+                id: 'remo-foto',
+                title: 'Remo e le istruzioni visive',
+                steps: [
+                    'Apri Remo → Impostazioni → Istruzioni di Remo con la sessione del titolare. Ogni catalogo conserva regole e osservazioni proprie.',
+                    'Scegli categorie o codici stampa. Indica il tipo di articolo, il dettaglio da cercare nelle foto e una destinazione del catalogo.',
+                    'Verifica le istruzioni e provale sul campione. Salva la regola, avvia l’abbinamento e controlla le motivazioni prima di confermare le proposte.',
+                ],
+                example:
+                    'Per le polo con taschino sul petto visibile in foto usa il codice A03. Sostituisci A03 con un codice del negozio.',
+                note: 'Dalla memoria indica un dettaglio già verificato per quel prodotto. In caso di foto mancanti o incerte, controlla la scheda a mano.',
+            },
+            {
                 id: 'contratto',
                 title: 'Impostare un piano e gestire i rinnovi',
                 steps: [

@@ -32,6 +32,17 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 		w.WriteHeader(503)
 		return
 	}
+	if r.Method == "POST" && (r.URL.Path == "/admin/remo/print-vision" || r.URL.Path == "/admin/remo/category-vision" || r.URL.Path == "/admin/remo/instructions/vision") {
+		if releasefeed.CompareVersion(client.Version(), shopmodules.InstructionWorkerVersion) < 0 {
+			w.WriteHeader(426)
+			return
+		}
+		n.vision(ctx, w, r, t, next, settings, current, client)
+		return
+	}
+	if r.Method == "PUT" && (r.URL.Path == "/admin/remo/category-matches" || r.URL.Path == "/admin/remo/print-matches") {
+		r.Header.Set(shopmodules.VisionHeader, visionProfile(current, client).Encode())
+	}
 	printing := r.URL.Path == "/admin/remo/print-analysis"
 	analysis := printing || r.URL.Path == "/admin/remo/category-analysis"
 	compile := r.URL.Path == "/admin/remo/instructions/interpret"
