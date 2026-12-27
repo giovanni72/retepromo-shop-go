@@ -754,72 +754,80 @@ function restart() {
                                     {{ t('Prices for the whole order, setup included.') }}
                                 </p>
                             </div>
-                            <fieldset
-                                v-for="p in positions"
-                                :key="p.id"
-                                class="grid gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3 sm:p-4"
-                            >
-                                <legend
-                                    class="float-left mb-1 text-xs font-semibold tracking-wider text-zinc-900 uppercase"
-                                >
-                                    {{ p.name }}
-                                </legend>
-                                <div class="clear-both flex min-w-0 items-center gap-3">
-                                    <img
-                                        v-if="positionImage(p.options[0]?.position_image)"
-                                        loading="lazy"
-                                        decoding="async"
-                                        :src="positionImage(p.options[0]?.position_image)"
-                                        alt=""
-                                        class="size-16 shrink-0 rounded bg-white object-contain"
-                                    />
-                                    <select
-                                        class="form-field min-w-0 flex-1"
-                                        :aria-label="t('Print technique') + ' · ' + p.name"
-                                        :value="selections[p.id]?.id ?? 0"
-                                        @change="setPrint(p.id, Number(($event.target as HTMLSelectElement).value))"
+                            <div v-if="positions.length" class="@container min-w-0">
+                                <div class="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
+                                    <fieldset
+                                        v-for="p in positions"
+                                        :key="p.id"
+                                        class="grid min-w-0 content-start gap-2 only:col-span-full rounded-xl border border-zinc-200 bg-zinc-50 p-3 sm:p-4"
                                     >
-                                        <option :value="0">{{ t('No print') }}</option>
-                                        <option
-                                            v-for="o in p.options"
-                                            :key="o.combination_id"
-                                            :value="o.combination_id"
+                                        <legend
+                                            class="float-left mb-1 wrap-anywhere text-xs font-semibold tracking-wider text-zinc-900 uppercase"
                                         >
-                                            {{ o.technique }} · {{ optionPrice(o.net, o.gross) }}
-                                        </option>
-                                    </select>
-                                </div>
-                                <template v-for="sp in selectedPrints" :key="sp?.option.combination_id">
-                                    <div
-                                        v-if="sp && sp.option.position_id === p.id && sp.option.a3_gross !== null"
-                                        class="flex flex-wrap items-center gap-2 text-sm"
-                                    >
-                                        <span class="text-zinc-600">{{ t('Format') }}</span>
-                                        <label
-                                            v-for="a3 in [false, true]"
-                                            :key="String(a3)"
-                                            class="cursor-pointer rounded-full border border-zinc-200 bg-white px-3 py-1 has-checked:border-mare-600 has-checked:bg-mare-600 has-checked:text-white"
-                                        >
-                                            <input
-                                                v-model="selections[p.id]!.a3"
-                                                type="radio"
-                                                class="sr-only"
-                                                :name="uid + '-format-' + p.id"
-                                                :value="a3"
+                                            {{ p.name }}
+                                        </legend>
+                                        <div class="clear-both flex min-w-0 items-center gap-3">
+                                            <img
+                                                v-if="positionImage(p.options[0]?.position_image)"
+                                                loading="lazy"
+                                                decoding="async"
+                                                :src="positionImage(p.options[0]?.position_image)"
+                                                alt=""
+                                                class="size-16 shrink-0 rounded bg-white object-contain"
                                             />
-                                            {{ a3 ? 'A3' : 'A4' }} ·
-                                            <PriceAmount
-                                                :parts="
-                                                    priceParts(
-                                                        a3 ? sp.option.a3_net! : sp.option.net,
-                                                        a3 ? sp.option.a3_gross! : sp.option.gross,
-                                                    )
+                                            <select
+                                                class="form-field min-w-0 flex-1 text-ellipsis"
+                                                :aria-label="t('Print technique') + ' · ' + p.name"
+                                                :value="selections[p.id]?.id ?? 0"
+                                                @change="
+                                                    setPrint(p.id, Number(($event.target as HTMLSelectElement).value))
                                                 "
-                                            />
-                                        </label>
-                                    </div>
-                                </template>
-                            </fieldset>
+                                            >
+                                                <option :value="0">{{ t('No print') }}</option>
+                                                <option
+                                                    v-for="o in p.options"
+                                                    :key="o.combination_id"
+                                                    :value="o.combination_id"
+                                                >
+                                                    {{ o.technique }} · {{ optionPrice(o.net, o.gross) }}
+                                                </option>
+                                            </select>
+                                        </div>
+                                        <template v-for="sp in selectedPrints" :key="sp?.option.combination_id">
+                                            <div
+                                                v-if="
+                                                    sp && sp.option.position_id === p.id && sp.option.a3_gross !== null
+                                                "
+                                                class="flex flex-wrap items-center gap-2 text-sm"
+                                            >
+                                                <span class="text-zinc-600">{{ t('Format') }}</span>
+                                                <label
+                                                    v-for="a3 in [false, true]"
+                                                    :key="String(a3)"
+                                                    class="cursor-pointer rounded-full border border-zinc-200 bg-white px-3 py-1 has-checked:border-mare-600 has-checked:bg-mare-600 has-checked:text-white"
+                                                >
+                                                    <input
+                                                        v-model="selections[p.id]!.a3"
+                                                        type="radio"
+                                                        class="sr-only"
+                                                        :name="uid + '-format-' + p.id"
+                                                        :value="a3"
+                                                    />
+                                                    {{ a3 ? 'A3' : 'A4' }} ·
+                                                    <PriceAmount
+                                                        :parts="
+                                                            priceParts(
+                                                                a3 ? sp.option.a3_net! : sp.option.net,
+                                                                a3 ? sp.option.a3_gross! : sp.option.gross,
+                                                            )
+                                                        "
+                                                    />
+                                                </label>
+                                            </div>
+                                        </template>
+                                    </fieldset>
+                                </div>
+                            </div>
                             <p v-if="result && !positions.length" class="text-sm text-zinc-600">
                                 {{ t('No print options for this quantity.') }}
                             </p>

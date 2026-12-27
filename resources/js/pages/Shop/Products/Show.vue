@@ -846,7 +846,7 @@ function selectPhoto(url: string) {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 20px 0 12px;
+    padding: 16px 20px;
     background: white;
     position: sticky;
     top: var(--quote-top, 8rem);
@@ -881,7 +881,7 @@ function selectPhoto(url: string) {
     .quote-heading {
         flex-direction: column;
         gap: 6px;
-        padding: 8px 0;
+        padding: 12px;
     }
     .quote-toggle {
         font-size: clamp(10px, 3.2vw, 13px);
