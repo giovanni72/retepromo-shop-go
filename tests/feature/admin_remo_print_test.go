@@ -5,7 +5,10 @@ import (
 	"testing"
 
 	"app/database/factories"
+	"app/internal/shopmodules"
+	"app/modules/product-configurator/rules"
 	"app/services"
+	"app/support/customization"
 	"app/tests"
 	"go.laravel.com/db"
 )
@@ -13,6 +16,9 @@ import (
 const printEndpoint = "/admin/remo/print-matches"
 
 type printPreview struct {
+	Message struct {
+		Thread string `json:"thread"`
+	} `json:"message"`
 	Token string `json:"token"`
 	Undo  string `json:"undo"`
 	Rows  []struct {
@@ -167,6 +173,17 @@ func TestRemoPrintPartialApprovalAndConcurrentChanges(t *testing.T) {
 	admin.AssertDatabaseHas("product_print_codes", db.Values{"product_id": first, "code_id": code})
 	admin.AssertDatabaseMissing("product_print_codes", db.Values{"product_id": last})
 	admin.Get("/admin/remo/messages").AssertJSONPath("messages.0.remaining", fmt.Sprintf("print:%d", last))
+	progress := map[string]any{"thread": done.Message.Thread, "previous": done.Undo, "question": "Abbina codici stampa"}
+	admin.PostJSON(fmt.Sprintf("%s?selection=%d", printEndpoint, first), progress).AssertStatus(422)
+	residual := fmt.Sprintf("%s?selection=%d", printEndpoint, last)
+	svc := services.From(ctx)
+	original, engine := svc.ModuleConfigurator, svc.Configurator
+	updated, _ := rulesSocketForDigest(t, shopmodules.Digest([]byte("updated rules")), rules.Evaluate)
+	svc.ModuleConfigurator, svc.Configurator = updated, customization.External(updated)
+	withRulesVersion(admin).PostJSON(residual, progress).AssertStatus(409)
+	svc.ModuleConfigurator, svc.Configurator = original, engine
+	admin.PostJSON(residual, progress).AssertOK().AssertJSONCount("rows", 1).AssertJSONPath("rows.0.id", last)
+	admin.AssertDatabaseMissing("product_print_codes", db.Values{"product_id": last})
 	exec("UPDATE product_print_codes SET minimum=10 WHERE product_id=?", first)
 	admin.DeleteJSON(printEndpoint, map[string]any{"confirm": true, "token": done.Undo}).AssertStatus(409)
 	admin.AssertDatabaseHas("product_print_codes", db.Values{"product_id": first, "minimum": 10})

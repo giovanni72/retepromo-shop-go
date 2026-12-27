@@ -7,6 +7,7 @@ import {
     needsAnalysis,
     approvedMatches,
     matchTotals,
+    nextPassProducts,
     visibleMatches,
     type MatchReview,
     type MatchDecision,
@@ -14,11 +15,12 @@ import {
 import Alert from '../Alert.vue';
 import Icon from '../Icon.vue';
 import RemoVisionEvidence from './RemoVisionEvidence.vue';
+import RemoPassSummary from './RemoPassSummary.vue';
 
 const review = defineModel<MatchReview>({ required: true });
 defineProps<{ busy: boolean; failed: boolean; progress: string; analysisError: string }>();
 const emit = defineEmits<{
-    apply: [rows: MatchDecision[]];
+    apply: [rows: MatchDecision[], proceed?: boolean];
     cancel: [];
     next: [];
     retry: [];
@@ -27,6 +29,15 @@ const emit = defineEmits<{
 }>();
 const tr = useInterfaceLanguage({});
 const filters = computed(() => review.value.filters);
+const session = computed(() => review.value.session);
+const nextProducts = computed(() => nextPassProducts(review.value));
+const noNewSuggestions = computed(
+    () =>
+        session.value.enabled &&
+        (session.value.passes.length > 0 || review.value.rows.some((row) => row.analysis)) &&
+        !review.value.rows.some((row) => row.targets.length || row.analysis?.choice || row.override) &&
+        !analysisProducts(review.value.rows).length,
+);
 const editLabel = computed(() =>
     review.value.printing
         ? tr('Modifica codice stampa', 'Change print code')
@@ -68,6 +79,10 @@ function choose(row: MatchReview['rows'][number], value: number) {
                     : tr('Abbinamento categorie', 'Category matching')
             }}
         </h3>
+        <RemoPassSummary :session="session" />
+        <p v-if="session.enabled" class="text-xs font-semibold text-mare-800">
+            {{ tr('Passaggio :n', 'Pass :n', { n: session.passes.length + 1 }) }} / {{ session.maximum }}
+        </p>
         <p v-if="!review.rows.length" class="py-2">
             {{
                 review.printing
@@ -125,6 +140,15 @@ function choose(row: MatchReview['rows'][number], value: number) {
                     })
                 }}
             </p>
+            <p v-if="nextProducts.length" class="text-xs text-zinc-700">
+                {{
+                    tr(
+                        'Prodotti da riesaminare nel prossimo passaggio · :n. Remo usa l’AI solo sui casi ancora incerti.',
+                        'Products to review in the next pass · :n. Remo uses AI only for unresolved cases.',
+                        { n: nextProducts.length },
+                    )
+                }}
+            </p>
             <div class="flex flex-wrap justify-end gap-2">
                 <button type="button" class="px-3 py-2" :disabled="busy" @click="confirming = false">
                     {{ tr('Indietro', 'Back') }}
@@ -132,12 +156,26 @@ function choose(row: MatchReview['rows'][number], value: number) {
                 <button
                     type="button"
                     :disabled="busy"
-                    class="rounded-xl bg-mare-800 px-3 py-2 font-semibold text-white disabled:opacity-50"
+                    class="rounded-xl px-3 py-2 font-semibold disabled:opacity-50"
+                    :class="nextProducts.length ? 'border border-mare-700 text-mare-800' : 'bg-mare-800 text-white'"
                     @click="emit('apply', approved)"
                 >
                     {{
-                        busy ? tr('Elaborazione in corso…', 'Working…') : tr('Conferma abbinamenti', 'Confirm matches')
+                        busy
+                            ? tr('Elaborazione in corso…', 'Working…')
+                            : session.enabled
+                              ? tr('Conferma e termina', 'Confirm and finish')
+                              : tr('Conferma abbinamenti', 'Confirm matches')
                     }}
+                </button>
+                <button
+                    v-if="nextProducts.length"
+                    type="button"
+                    class="rounded-xl bg-mare-800 px-3 py-2 font-semibold text-white disabled:opacity-50"
+                    :disabled="busy"
+                    @click="emit('apply', approved, true)"
+                >
+                    {{ tr('Conferma e continua', 'Confirm and continue') }}
                 </button>
             </div>
         </template>
@@ -155,6 +193,59 @@ function choose(row: MatchReview['rows'][number], value: number) {
                           )
                 }}
             </p>
+            <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-700">
+                <label class="flex items-center gap-1.5 font-semibold">
+                    <input
+                        type="checkbox"
+                        v-model="session.enabled"
+                        :disabled="busy || !!session.passes.length"
+                        class="accent-mare-800"
+                    />
+                    {{ tr('Classificazione progressiva assistita', 'Assisted progressive classification') }}
+                </label>
+                <template v-if="session.enabled">
+                    <label class="flex items-center gap-1.5">
+                        {{ tr('Passaggi massimi', 'Maximum passes') }}
+                        <select
+                            v-model="session.maximum"
+                            class="rounded-lg border border-zinc-200 bg-white p-1"
+                            :disabled="busy || !!session.passes.length"
+                        >
+                            <option v-for="n in [2, 3, 4, 5]" :key="n" :value="n">{{ n }}</option>
+                        </select>
+                    </label>
+                    <label class="flex items-center gap-1.5">
+                        <input
+                            type="checkbox"
+                            v-model="session.preferExamples"
+                            :disabled="busy || !!session.passes.length"
+                            class="accent-mare-800"
+                        />
+                        {{
+                            tr(
+                                'Dai priorità agli esempi confermati in questa sessione',
+                                'Prioritise examples confirmed in this session',
+                            )
+                        }}
+                    </label>
+                    <p class="w-full">
+                        {{
+                            tr(
+                                'Ogni passaggio richiede conferma. Remo si ferma se non trova nuove proposte.',
+                                'Each pass requires confirmation. Remo stops when there are no new suggestions.',
+                            )
+                        }}
+                    </p>
+                    <p v-if="noNewSuggestions && !busy" role="status" class="font-semibold text-amber-900">
+                        {{
+                            tr(
+                                'Nessuna nuova proposta. Puoi chiudere o scegliere manualmente.',
+                                'No new suggestions. Close or choose manually.',
+                            )
+                        }}
+                    </p>
+                </template>
+            </div>
             <div
                 v-if="pending.length || progress || analysed.length"
                 class="flex flex-wrap items-center gap-2 rounded-xl bg-mare-500/5 px-3 py-2 text-xs"

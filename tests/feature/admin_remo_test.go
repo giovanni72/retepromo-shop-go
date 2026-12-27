@@ -469,3 +469,42 @@ func TestRemoGuidedCountersAndSearchKeepTheSameScope(t *testing.T) {
 	admin.PostJSON("/admin/remo/category-matches"+query, map[string]string{"question": "Abbina categorie"}).AssertOK().AssertJSONCount("rows", 1).AssertJSONPath("rows.0.id", one)
 	admin.AssertDatabaseCount("catalog_product_categories", 0)
 }
+
+func TestRemoProgressiveExamplesStayInConfirmedBatch(t *testing.T) {
+	c := tests.NewAdmin(t)
+	admin := c.ActingAs(new(c.Create(factories.User.State(factories.Admin))))
+	ctx := admin.Context()
+	services.From(ctx).AISearch = true
+	admin.PostJSON("/admin/catalog/references/categories", map[string]any{"name": "Serie speciale"}).AssertRedirectContains("/admin/catalog/references")
+	cat := catalogID(t, admin, "catalog_categories", "slug", "serie-speciale")
+	var ids []int64
+	for i, name := range []string{"Aurora blu", "Aurora rosso", "Cosmo", "Escluso"} {
+		slug := fmt.Sprintf("serie-%d", i)
+		data := catalogProductData(slug, slug)
+		data["name"] = name
+		admin.WithoutRedirects().PostJSON(productsPath, data).AssertStatus(302)
+		ids = append(ids, catalogID(t, admin, "catalog_products", "slug", slug))
+	}
+	if _, err := db.Exec(ctx, `WITH added AS (INSERT INTO catalog_products(name,model,slug)
+ SELECT 'Altro '||n,'m'||n,'altro-'||n FROM generate_series(1,65) n RETURNING id)
+ INSERT INTO catalog_product_categories(product_id,category_id) SELECT id,? FROM added`, cat); err != nil {
+		t.Fatal(err)
+	}
+	const endpoint = "/admin/remo/category-matches?selection="
+	req := map[string]any{"question": "Abbina categorie"}
+	first := admin.PostJSON(fmt.Sprintf("%s%d,%d,%d", endpoint, ids[0], ids[1], ids[2]), req).AssertOK().JSON[printPreview]()
+	receipt := admin.PutJSON("/admin/remo/category-matches", map[string]any{"token": first.Token, "confirm": true, "selected": []map[string]any{{"product": ids[0], "override": cat}}}).AssertOK().JSON[printPreview]()
+	url := fmt.Sprintf("%s%d,%d", endpoint, ids[1], ids[2])
+	admin.PostJSON(url, req).AssertOK().AssertJSONPath("rows.0.example", false)
+	req["thread"] = receipt.Message.Thread
+	req["previous"] = receipt.Undo
+	admin.PostJSON(endpoint+fmt.Sprint(ids[3]), req).AssertStatus(422)
+	req["standard_examples"] = true
+	admin.PostJSON(url, req).AssertOK().AssertJSONPath("rows.0.example", false)
+	delete(req, "standard_examples")
+	second := admin.PostJSON(url, req).AssertOK().AssertJSONCount("rows", 2).AssertJSONPath("rows.0.example", true).AssertJSONPath("rows.0.categories.0", cat).JSON[printPreview]()
+	admin.PostJSON("/admin/remo/category-analysis", map[string]any{"token": second.Token, "product": ids[2]}).AssertOK().AssertJSONPath("input.options.0.examples.0", "Aurora blu")
+	admin.AssertDatabaseMissing("catalog_product_categories", db.Values{"product_id": ids[1]})
+	admin.DeleteJSON("/admin/remo/category-matches", map[string]any{"token": receipt.Undo, "confirm": true}).AssertOK()
+	admin.PostJSON(url, req).AssertStatus(409)
+}

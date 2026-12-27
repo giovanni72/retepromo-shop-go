@@ -68,7 +68,7 @@ func (kind matchKind) analysis(r *web.Request) *web.Response {
 		prompt.Input.Printing = true
 		prompt.Input.Categories = source.Categories
 	}
-	if err := categoryOptions(r, &prompt, leaves); err != nil {
+	if err := categoryOptions(r, &prompt, leaves, batch.Examples); err != nil {
 		return web.Fail(err)
 	}
 	photos, err := categoryPhotos(r, input.Product)
@@ -84,7 +84,7 @@ func (kind matchKind) analysis(r *web.Request) *web.Response {
 
 // Keep all paths when possible. For very large trees rank by the product's
 // words before taking a bounded shortlist and report the restriction.
-func categoryOptions(ctx context.Context, p *shopmodules.CategoryPrompt, leaves []catalog.CategoryLeaf) error {
+func categoryOptions(ctx context.Context, p *shopmodules.CategoryPrompt, leaves []catalog.CategoryLeaf, preferred []int64) error {
 	total := 0
 	for _, leaf := range leaves {
 		total += len(leaf.Path)
@@ -121,17 +121,13 @@ func categoryOptions(ctx context.Context, p *shopmodules.CategoryPrompt, leaves 
 		Category int64
 		Name     string
 	}
-	statement := `SELECT c.id AS category, left(p.name,60) AS name FROM unnest(?::bigint[]) AS c(id)
- CROSS JOIN LATERAL (SELECT product_id FROM catalog_product_categories WHERE category_id=c.id ORDER BY product_id DESC LIMIT 2) ex
- JOIN catalog_products p ON p.id=ex.product_id
- WHERE NOT EXISTS (SELECT 1 FROM catalog_product_categories other WHERE other.product_id=p.id AND other.category_id<>c.id)`
+	sample, args := categoryExamples(p.IDs, preferred, 2)
+	statement := `SELECT c.id AS category, left(p.name,60) AS name ` + sample
 	if p.Input.Printing {
-		statement = `SELECT e.code_id AS category,left(p.name,60) AS name FROM (
- SELECT product_id,code_id,row_number() OVER (PARTITION BY code_id ORDER BY product_id DESC) AS n
- FROM product_print_codes WHERE code_id=ANY(?::bigint[])) e JOIN catalog_products p ON p.id=e.product_id WHERE e.n<=2
- AND NOT EXISTS (SELECT FROM product_print_exclusions x WHERE x.product_id=e.product_id) ORDER BY e.code_id,e.n`
+		sample, args = printExamples(p.IDs, preferred, 2)
+		statement = `SELECT a.code_id AS category,left(p.name,60) AS name ` + sample
 	}
-	examples, err := db.Select[example](ctx, statement, p.IDs)
+	examples, err := db.Select[example](ctx, statement, args...)
 	if err != nil {
 		return err
 	}

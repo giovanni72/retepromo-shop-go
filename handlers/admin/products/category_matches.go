@@ -69,6 +69,7 @@ type matchReview struct {
 }
 
 type matchBatch struct {
+	Examples     []int64
 	Draft        string
 	Area         matchKind
 	Instructions int64
@@ -101,14 +102,16 @@ func (kind matchKind) preview(r *web.Request) *web.Response {
 		return web.Abort(403)
 	}
 	input, err := r.Bind[struct {
-		After    int64  `json:"after"`
-		Thread   string `json:"thread"`
-		Question string `json:"question"`
+		Previous         string `json:"previous"`
+		StandardExamples bool   `json:"standard_examples"`
+		After            int64  `json:"after"`
+		Thread           string `json:"thread"`
+		Question         string `json:"question"`
 	}]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	if input.After < 0 || !(shopmodules.AdminPrompt{Question: input.Question}).Valid() {
+	if input.After < 0 || len(input.Previous) > 64 || !(shopmodules.AdminPrompt{Question: input.Question}).Valid() {
 		return web.Abort(422)
 	}
 	if input.Thread != "" {
@@ -149,18 +152,45 @@ func (kind matchKind) preview(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	batch := matchBatch{Instructions: revision, Thread: input.Thread, Question: input.Question}
+	if kind == printMatch {
+		batch.Digest = r.Header.Get("X-Configurator-Version")
+	}
+	if input.Previous != "" {
+		previous, found, err := cache.Get[matchBatch](r, kind.reviewKey(r, input.Previous, true))
+		if err != nil {
+			return web.Fail(err)
+		}
+		if !found || input.After != 0 || len(f.selected) == 0 || previous.Thread != batch.Thread ||
+			previous.Instructions != revision || previous.Digest != batch.Digest {
+			return web.Abort(409)
+		}
+		remaining := strings.Split(previous.Remaining, ",")
+		for _, id := range f.selected {
+			if !slices.Contains(remaining, strconv.FormatInt(id, 10)) {
+				return web.Abort(422)
+			}
+		}
+		if !input.StandardExamples {
+			for _, row := range previous.Products {
+				batch.Examples = append(batch.Examples, row.ID)
+			}
+			batch.Examples = append(batch.Examples, previous.Examples...)
+			if len(batch.Examples)+len(f.selected) > catalog.ProductBatchLimit {
+				return web.Abort(422)
+			}
+		}
+	}
 	var review []matchReview
 	var next int64
 	if kind == printMatch {
-		batch.Digest = r.Header.Get("X-Configurator-Version")
 		batch.Codes, err = printCodes(r)
 		if err == nil {
-			review, next, err = printReviewRows(r, query, input.After, batch.Codes, book)
+			review, next, err = printReviewRows(r, query, input.After, batch.Codes, book, batch.Examples)
 		}
 	} else {
 		batch.Leaves, err = catalog.ActiveCategoryLeaves(r)
 		if err == nil {
-			review, next, err = categoryReviewRows(r, query, input.After, batch.Leaves, book)
+			review, next, err = categoryReviewRows(r, query, input.After, batch.Leaves, book, batch.Examples)
 		}
 	}
 	if err != nil {
@@ -179,7 +209,7 @@ func (kind matchKind) preview(r *web.Request) *web.Response {
 	return web.JSON(map[string]any{"token": token, "rows": review, "leaves": batch.Leaves, "codes": batch.Codes, "next": next})
 }
 
-func categoryReviewRows(ctx context.Context, query *db.Query, after int64, leaves []catalog.CategoryLeaf, book instructionBook) ([]matchReview, int64, error) {
+func categoryReviewRows(ctx context.Context, query *db.Query, after int64, leaves []catalog.CategoryLeaf, book instructionBook, preferred []int64) ([]matchReview, int64, error) {
 	rows, err := categorySources(ctx, query.WhereGt("p.id", after).OrderBy("p.id").Limit(catalog.ProductBatchLimit+1))
 	if err != nil {
 		return nil, 0, err
@@ -190,7 +220,7 @@ func categoryReviewRows(ctx context.Context, query *db.Query, after int64, leave
 		next = rows[len(rows)-1].ID
 	}
 	matcher := catalog.NewCategoryMatcher(leaves)
-	if err := loadLocalExamples(ctx, matcher, leaves, rows); err != nil {
+	if err := loadLocalExamples(ctx, matcher, leaves, rows, preferred); err != nil {
 		return nil, 0, err
 	}
 	custom := book.matcher(categoryMatch, instructionTargets{Leaves: leaves})
@@ -199,6 +229,13 @@ func categoryReviewRows(ctx context.Context, query *db.Query, after int64, leave
 		ids, reason := matcher.Match(row.Name, row.details())
 		item := matchReview{Example: reason == "Articolo simile già abbinato in questo catalogo", matchProposal: matchProposal{ID: row.ID, Revision: row.Revision, Categories: ids}, Name: row.Name, Model: row.Model, Reason: reason}
 		custom.apply(&item, row, false)
+		if custom.menswear != "" && item.Instruction == "" && item.Reason == catalog.CheckGarmentAudience {
+			if id := matcher.MenswearFallback(row.Name, row.details()); id != 0 {
+				item.Categories = []int64{id}
+				item.Instruction = custom.menswear
+				item.Reason = "Destinatario non indicato · preferenza del negozio per la linea uomo"
+			}
+		}
 		review = append(review, item)
 	}
 	return review, next, nil
@@ -233,7 +270,7 @@ func (row categorySource) details() string {
 	return description + " " + row.Specs
 }
 
-func loadLocalExamples(ctx context.Context, matcher catalog.CategoryMatcher, leaves []catalog.CategoryLeaf, rows []categorySource) error {
+func loadLocalExamples(ctx context.Context, matcher catalog.CategoryMatcher, leaves []catalog.CategoryLeaf, rows []categorySource, preferred []int64) error {
 	if len(rows) == 0 || len(leaves) == 0 {
 		return nil
 	}
@@ -251,12 +288,8 @@ func loadLocalExamples(ctx context.Context, matcher catalog.CategoryMatcher, lea
 		ID, Category int64
 		Name         string
 	}
-	examples, err := db.Select[example](ctx, `SELECT p.id,p.name,c.id AS category
- FROM unnest(?::bigint[]) AS c(id)
- CROSS JOIN LATERAL (
-    SELECT product_id FROM catalog_product_categories WHERE category_id=c.id ORDER BY product_id DESC LIMIT 64
- ) e JOIN catalog_products p ON p.id=e.product_id
- WHERE NOT EXISTS (SELECT 1 FROM catalog_product_categories other WHERE other.product_id=p.id AND other.category_id<>c.id)`, ids)
+	sample, args := categoryExamples(ids, preferred, 64)
+	examples, err := db.Select[example](ctx, `SELECT p.id,p.name,c.id AS category `+sample, args...)
 	if err != nil {
 		return err
 	}

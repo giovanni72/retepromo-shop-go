@@ -121,3 +121,30 @@ func TestRemoInstructionPrintPriorityAndStaleDestination(t *testing.T) {
 	}
 	admin.AssertDatabaseCount("product_print_codes", 0)
 }
+
+func TestRemoGarmentPreferencePreviewAndApproval(t *testing.T) {
+	c := tests.NewAdmin(t)
+	admin := c.ActingAs(new(c.Create(factories.User.State(factories.Admin))))
+	services.From(admin.Context()).AISearch = true
+	for _, name := range []string{"Polo uomo", "Polo donna"} {
+		admin.PostJSON("/admin/catalog/references/categories", map[string]any{"name": name}).AssertRedirectContains("/admin/catalog/references")
+	}
+	for i, name := range []string{"Polo", "Polo donna", "Polo unisex", "Polo bambino", "Polo da lavoro", "Borraccia"} {
+		slug := fmt.Sprintf("capo-%d", i)
+		data := catalogProductData(slug, slug)
+		data["name"] = name
+		admin.WithoutRedirects().PostJSON(productsPath, data).AssertStatus(302)
+	}
+	const line = "quando sei indeciso per un indumento appartenenza di sesso tra uomo e donna, assegna a uomo"
+	draft := map[string]any{"section": "general", "text": line, "enabled": true}
+	prompt := admin.PostJSON(notesPath+"/interpret", draft).AssertOK().JSON[shopmodules.InstructionPrompt]()
+	plan := shopmodules.InstructionPlan{Rules: []shopmodules.InstructionRule{{Line: 1, Area: "categories", Action: "prefer_menswear"}}}
+	checked := admin.PostJSON(notesPath+"/check", map[string]any{"draft": draft, "result": shopmodules.InstructionResult{Token: prompt.Token, Plan: plan, Proof: plan.Proof(prompt.Key)}}).AssertOK().AssertJSONPath("rules.0.prefer_menswear", true).JSON[printPreview]()
+	admin.PostJSON(notesPath+"/simulation", map[string]any{"token": checked.Token, "area": "categories"}).AssertOK().AssertJSONPath("affected", 1).AssertJSONPath("rows.0.after", "Polo uomo")
+	const match = "/admin/remo/category-matches"
+	req := map[string]any{"question": "Abbina categorie"}
+	admin.PostJSON(match, req).AssertOK().AssertJSONMissingPath("rows.0.instruction")
+	admin.PutJSON(notesPath, map[string]any{"token": checked.Token}).AssertOK()
+	admin.PostJSON(match, req).AssertOK().AssertJSONPath("rows.0.instruction", line).AssertJSONMissingPath("rows.1.instruction").AssertJSONMissingPath("rows.2.instruction").AssertJSONMissingPath("rows.3.instruction")
+	admin.AssertDatabaseCount("catalog_product_categories", 0)
+}

@@ -78,7 +78,6 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 			w.WriteHeader(422)
 			return
 		}
-		input.Instructions = &notes.Input
 		prompt.Model = notes.Model
 	} else if analysis {
 		minimum := shopmodules.CategoryWorkerVersion
@@ -113,7 +112,16 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 		w.WriteHeader(409)
 		return
 	}
-	out, err := client.Generate(ctx, input)
+	var out shopmodules.AIOutput
+	if compile {
+		out.Instructions, err = compileInstructions(notes.Input, func(lines shopmodules.InstructionInput) (*shopmodules.InstructionPlan, error) {
+			input.Instructions = &lines
+			result, err := client.Generate(ctx, input)
+			return result.Instructions, err
+		})
+	} else {
+		out, err = client.Generate(ctx, input)
+	}
 	if err != nil {
 		w.WriteHeader(503)
 		return
@@ -141,6 +149,36 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 		return
 	}
 	json.NewEncoder(w).Encode(out.Plan.Grounded(prompt.Question))
+}
+
+// Keep one signed plan in the original order, including mixed drafts.
+func compileInstructions(in shopmodules.InstructionInput, generate func(shopmodules.InstructionInput) (*shopmodules.InstructionPlan, error)) (*shopmodules.InstructionPlan, error) {
+	plan := &shopmodules.InstructionPlan{Rules: make([]shopmodules.InstructionRule, len(in.Lines))}
+	other := shopmodules.InstructionInput{Section: in.Section}
+	var positions []int
+	for i, line := range in.Lines {
+		if shopmodules.PreferMenswear(line) {
+			plan.Rules[i] = shopmodules.InstructionRule{Line: i + 1, Area: "categories", Action: "prefer_menswear"}
+			continue
+		}
+		positions = append(positions, i)
+		other.Lines = append(other.Lines, line)
+	}
+	if len(positions) == 0 {
+		return plan, nil
+	}
+	result, err := generate(other)
+	if err != nil {
+		return nil, err
+	}
+	if result == nil || !other.Accepts(*result) {
+		return nil, shopmodules.ErrInferenceInvalid
+	}
+	for j, i := range positions {
+		plan.Rules[i] = result.Rules[j]
+		plan.Rules[i].Line = i + 1
+	}
+	return plan, nil
 }
 
 func backofficePath(r *http.Request) bool {

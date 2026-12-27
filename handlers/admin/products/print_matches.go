@@ -42,7 +42,7 @@ const productCategoryNames = `coalesce((SELECT left(string_agg(c.name,' ' ORDER 
  FROM catalog_product_categories l JOIN catalog_categories c ON c.id=l.category_id
  WHERE l.product_id=p.id AND c.active),'')`
 
-func printReviewRows(ctx context.Context, query *db.Query, after int64, codes []printCode, book instructionBook) ([]matchReview, int64, error) {
+func printReviewRows(ctx context.Context, query *db.Query, after int64, codes []printCode, book instructionBook, preferred []int64) ([]matchReview, int64, error) {
 	rows, err := sourceQuery(query.WhereGt("p.id", after).OrderBy("p.id").Limit(catalog.ProductBatchLimit + 1)).
 		SelectRaw(productCategoryNames + " AS categories").SelectRaw("(" + printable + ") AS printable").Get[categorySource](ctx)
 	if err != nil {
@@ -59,7 +59,7 @@ func printReviewRows(ctx context.Context, query *db.Query, after int64, codes []
 	}
 	matcher := catalog.NewPrintMatcher(labels)
 	if len(rows) > 0 && len(codes) > 0 {
-		if err := learnPrintCodes(ctx, matcher, codes); err != nil {
+		if err := learnPrintCodes(ctx, matcher, codes, preferred); err != nil {
 			return nil, 0, err
 		}
 	}
@@ -78,20 +78,17 @@ func printReviewRows(ctx context.Context, query *db.Query, after int64, codes []
 	return review, next, nil
 }
 
-func learnPrintCodes(ctx context.Context, m catalog.PrintMatcher, codes []printCode) error {
+func learnPrintCodes(ctx context.Context, m catalog.PrintMatcher, codes []printCode, preferred []int64) error {
 	ids := make([]int64, len(codes))
 	for i, c := range codes {
 		ids[i] = c.ID
 	}
+	sample, args := printExamples(ids, preferred, 64)
 	examples, err := db.Select[struct {
 		Name, Description, Categories string
 		DescriptionRich               bool  `db:"description_rich"`
 		CodeID                        int64 `db:"code_id"`
-	}](ctx, `SELECT a.code_id,p.name,left(p.description,1024) AS description,p.description_rich,`+productCategoryNames+` AS categories
- FROM (SELECT code_id,product_id,row_number() OVER (PARTITION BY code_id ORDER BY product_id DESC) AS n
- FROM product_print_codes WHERE code_id=ANY(?::bigint[])) a JOIN catalog_products p ON p.id=a.product_id
- WHERE a.n<=64 AND NOT EXISTS (SELECT FROM product_print_exclusions e WHERE e.product_id=p.id)
- ORDER BY a.n,a.code_id LIMIT 2048`, ids)
+	}](ctx, `SELECT a.code_id,p.name,left(p.description,1024) AS description,p.description_rich,`+productCategoryNames+` AS categories `+sample+` LIMIT 2048`, args...)
 	if err != nil {
 		return err
 	}

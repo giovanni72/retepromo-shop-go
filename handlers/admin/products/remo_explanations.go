@@ -117,7 +117,7 @@ func (m *message) explainCategories(ctx context.Context, f filters) error {
 	if err != nil {
 		return err
 	}
-	rows, next, err := categoryReviewRows(ctx, missing, 0, leaves, book)
+	rows, next, err := categoryReviewRows(ctx, missing, 0, leaves, book, nil)
 	if err != nil {
 		return err
 	}

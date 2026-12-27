@@ -5698,9 +5698,6 @@
     "resources/js/components/customer/CheckoutDetailsForm.vue",
     "resources/js/components/media/MediaBrowser.vue"
   ],
-  "Local AI is unavailable. Try again with fewer lines.": [
-    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
-  ],
   "Local AI model configured centrally for each store.": [
     "resources/js/components/admin/moduleInfo.ts"
   ],
@@ -7831,6 +7828,9 @@
   "Predefinite if the method does not specify an initial state": [
     "resources/js/pages/Admin/Orders/StatusEditor.vue"
   ],
+  "Prefer Men only when the garment has two equivalent Men and Women categories and no audience is specified.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
   "Preferred language": [
     "resources/js/pages/Shop/Customer/Profile.vue"
   ],
@@ -8714,6 +8714,9 @@
   ],
   "Remaining payment": [
     "resources/js/pages/Admin/Returns/Show.vue"
+  ],
+  "Remo could not complete the check. Try again or rephrase the instruction with a clear condition and destination.": [
+    "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Remo instructions": [
     "resources/js/components/admin/RemoInstructionsLink.vue",

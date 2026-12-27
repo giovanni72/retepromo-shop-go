@@ -15,6 +15,7 @@ type Area = 'categories' | 'printing';
 type Section = 'general' | Area;
 type Draft = { text: string; enabled: boolean };
 type Rule = {
+    prefer_menswear?: boolean;
     visual?: string;
     area: Area | 'both';
     source: string;
@@ -195,7 +196,9 @@ async function request<T>(suffix: string, body: unknown, signal?: AbortSignal): 
             403: tr('Check your access and enable Remo in the back office.'),
             422: tr('Check the text and the length of each instruction.'),
             426: tr('Update the AI module to version 1.9.0 or later.'),
-            503: tr('Local AI is unavailable. Try again with fewer lines.'),
+            503: tr(
+                'Remo could not complete the check. Try again or rephrase the instruction with a clear condition and destination.',
+            ),
         };
         throw new Error(errors[response.status] ?? tr('The operation failed. Try again.'));
     }
@@ -451,7 +454,13 @@ const date = (v: string) =>
                                   : sections[1].name
                         }}
                     </p>
-                    {{ rule.labels?.join(' + ') || tr('Needs review') }}
+                    {{
+                        rule.prefer_menswear
+                            ? tr(
+                                  'Prefer Men only when the garment has two equivalent Men and Women categories and no audience is specified.',
+                              )
+                            : rule.labels?.join(' + ') || tr('Needs review')
+                    }}
                 </div>
             </div>
         </Card>

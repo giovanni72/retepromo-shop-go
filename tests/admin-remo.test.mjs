@@ -5,6 +5,9 @@ import {
     guidedFilters,
     quickParams,
     analysisLimits,
+    nextPassProducts,
+    nextPassQuery,
+    confirmedPass,
     analysisProducts,
     reviewFilters,
     visibleMatches,
@@ -358,3 +361,71 @@ test('uncertain photo checks do not create print assignments', () => {
     assert.equal(needsAnalysis(review.rows[0]), true);
     assert.deepEqual(approvedMatches(review), []);
 });
+
+for (const printing of [false, true]) {
+    test(
+        'Remo progressive passes only retry unresolved products within the confirmed scope · ' +
+            (printing ? 'print' : 'category'),
+        () => {
+            const sample = {
+                next: 0,
+                token: 't1',
+                codes: [{ id: 8, code: 'A1', name: 'Polo' }],
+                leaves: [{ id: 8, path: 'Polo' }],
+                rows: Array.from({ length: 100 }, (_, i) => ({ id: i + 1, name: 'Polo ' + i, model: 'P', reason: '' })),
+            };
+            const proposed = printing ? { code_id: 8 } : { categories: [8] };
+            Object.assign(sample.rows[0], proposed);
+            Object.assign(sample.rows[1], proposed, { example: true });
+            sample.rows[2].manual = true;
+            sample.rows[3].blocked = true;
+            const review = prepareReview(sample, printing, reviewFilters(10));
+            assert.equal(review.session.enabled, false);
+            assert.equal(review.session.maximum, 3);
+            assert.equal(review.session.preferExamples, true);
+            assert.deepEqual(nextPassProducts(review), []);
+            review.session.enabled = true;
+            assert.deepEqual(nextPassProducts(review), [5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+            for (const id of nextPassProducts(review)) {
+                const choice = id < 8 ? 8 : 0;
+                assert.equal(
+                    attachAnalysis(review, id, {
+                        [printing ? 'code_id' : 'category']: choice,
+                        photos: 0,
+                        evidence: '',
+                        partial: false,
+                    }),
+                    true,
+                );
+            }
+            review.rows[4].selected = true;
+            review.rows[5].override = 8;
+            review.rows[5].selected = true;
+            review.filters.status = 'selected';
+            const selected = approvedMatches(review);
+            assert.deepEqual(
+                selected.map((x) => x.product),
+                [1, 2, 5, 6],
+            );
+            const summary = confirmedPass(review, selected);
+            assert.deepEqual(summary, { rules: 1, examples: 1, ai: 1, manual: 1 });
+            assert.deepEqual(nextPassProducts(review), [8, 9, 10, 11, 12, 13, 14]);
+            for (const invalid of [undefined, '', 'print:', '7,9&brand_id=3', printing ? '8,9' : 'print:8,9'])
+                assert.equal(nextPassQuery(review, invalid), '');
+            const prefix = printing ? 'print:' : '';
+            assert.equal(nextPassQuery(review, prefix + '3,4,7,8,10,20,500'), categorySelection('8,10', printing));
+            review.session.passes.push(summary);
+            const second = prepareReview(
+                { ...sample, token: 't2', rows: sample.rows.slice(7, 14) },
+                printing,
+                reviewFilters(10),
+                review.session,
+            );
+            assert.deepEqual(approvedMatches(second), []);
+            assert.deepEqual(nextPassProducts(second), [8, 9, 10, 11, 12, 13, 14]);
+            second.session.passes.push(summary);
+            assert.deepEqual(nextPassProducts(second), []);
+            assert.equal(prepareReview(sample, printing).session.passes.length, 0);
+        },
+    );
+}

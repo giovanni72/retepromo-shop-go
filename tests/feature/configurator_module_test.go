@@ -25,12 +25,17 @@ import (
 
 func rulesSocket(t *testing.T, evaluate func(p.Request) p.Result) (*shopmodules.ConfiguratorClient, context.CancelFunc) {
 	t.Helper()
+	return rulesSocketForDigest(t, shopmodules.Digest([]byte("rules")), evaluate)
+}
+
+func rulesSocketForDigest(t *testing.T, digest string, evaluate func(p.Request) p.Result) (*shopmodules.ConfiguratorClient, context.CancelFunc) {
+	t.Helper()
 	root, err := os.MkdirTemp("/tmp", "rp-rules-")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(root) })
-	entry := shopmodules.Entry{ID: shopmodules.Configurator, Version: "4.0.0", Digest: shopmodules.Digest([]byte("rules")), Enabled: true}
+	entry := shopmodules.Entry{ID: shopmodules.Configurator, Version: "4.0.0", Digest: digest, Enabled: true}
 	if err := shopmodules.EnsureToken(root, entry.ID); err != nil {
 		t.Fatal(err)
 	}

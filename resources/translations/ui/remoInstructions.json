@@ -1,4 +1,6 @@
 {
+    "Remo could not complete the check. Try again or rephrase the instruction with a clear condition and destination.": "Remo non ha completato la verifica. Riprova o riformula l’istruzione indicando la condizione e la destinazione.",
+    "Prefer Men only when the garment has two equivalent Men and Women categories and no audience is specified.": "Preferisci Uomo solo se esistono due categorie equivalenti Uomo e Donna per lo stesso capo e il destinatario non è indicato.",
     "Remo instructions": "Istruzioni di Remo",
     "General instructions": "Istruzioni generali",
     "Category matching": "Abbinamento categorie",
@@ -8,7 +10,6 @@
     "Check your access and enable Remo in the back office.": "Controlla i permessi e attiva Remo in amministrazione.",
     "Check the text and the length of each instruction.": "Controlla il testo e la lunghezza di ogni istruzione.",
     "Update the AI module to version 1.9.0 or later.": "Aggiorna il modulo AI alla versione 1.9.0 o successiva.",
-    "Local AI is unavailable. Try again with fewer lines.": "AI locale non disponibile. Riprova con meno righe.",
     "The operation failed. Try again.": "Operazione non riuscita. Riprova.",
     "These instructions only affect matching in this catalogue. Specific instructions take priority over general ones.": "Le istruzioni valgono solo per gli abbinamenti di questo catalogo. Quelle specifiche hanno la precedenza sulle generali.",
     "Version history": "Storico versioni",

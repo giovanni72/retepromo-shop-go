@@ -14,6 +14,36 @@ type CategoryMatcher struct {
 	eligible map[int64]string
 }
 
+const CheckGarmentAudience = "Verifica il destinatario del capo"
+
+// Require the two cuts of the same garment, with no other unresolved choice.
+func (m CategoryMatcher) MenswearFallback(name, details string) int64 {
+	title, body := categoryWords(name), categoryWords(details)
+	text := title + " " + body
+	if len(audiences(text)) != 0 || containsTerm(text,
+		"unisex", "baby", "bebe", "bebè", "neonati", "neonato", "neonata", "neonate", "bimba", "bimbe", "infanzia",
+		"infant", "infants", "child", "toddler", "toddlers", "newborn", "newborns", "teen", "teens",
+		"femmina", "femminili", "female", "sciancrata", "sagomata") {
+		return 0
+	}
+	keys, reason := productCategoryKeys(title, body)
+	if reason != "" || len(keys) != 1 || !containsTerm(keys[0], garmentFamilies...) {
+		return 0
+	}
+	if len(m.paths[concept(keys[0])]) != 0 || len(m.paths[concept(keys[0]+" unisex")]) != 0 {
+		return 0
+	}
+	men, women := m.paths[concept(keys[0]+" uomo")], m.paths[concept(keys[0]+" donna")]
+	if len(men) != 1 || len(women) != 1 || men[0] == women[0] {
+		return 0
+	}
+	male, female := m.eligible[men[0]], m.eligible[women[0]]
+	if len(audiences(male)) != 1 || len(audiences(female)) != 1 || concept(male+" donna") != concept(female+" uomo") {
+		return 0
+	}
+	return men[0]
+}
+
 type categoryLabel struct {
 	id     int64
 	name   string
@@ -233,7 +263,7 @@ func (m CategoryMatcher) Match(name, details string) ([]int64, string) {
 		found := m.paths[concept(key)]
 		if len(found) != 1 {
 			if containsTerm(key, garmentFamilies...) && len(audiences(key)) == 0 {
-				return nil, "Verifica il destinatario del capo"
+				return nil, CheckGarmentAudience
 			}
 			if containsTerm(key, "polo", "tshirt", "camicie") && !containsTerm(key, "manica") {
 				return nil, "Verifica la lunghezza della manica"

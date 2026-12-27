@@ -307,7 +307,7 @@ func (InstructionSimulation) Store(r *web.Request) *web.Response {
 			names[c.ID] = c.Code + " · " + c.Name
 		}
 		f.PrintCodeID = -1
-		rows, next, err = printReviewRows(r, productScope(f, ""), 0, codes, book)
+		rows, next, err = printReviewRows(r, productScope(f, ""), 0, codes, book, nil)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -320,7 +320,7 @@ func (InstructionSimulation) Store(r *web.Request) *web.Response {
 		for _, leaf := range leaves {
 			names[leaf.ID] = leaf.Path
 		}
-		rows, next, err = categoryReviewRows(r, productScope(f, ""), 0, leaves, book)
+		rows, next, err = categoryReviewRows(r, productScope(f, ""), 0, leaves, book, nil)
 		if err != nil {
 			return web.Fail(err)
 		}

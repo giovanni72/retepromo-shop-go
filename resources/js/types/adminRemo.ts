@@ -127,12 +127,24 @@ export type MatchAnalysis = {
 export type MatchDecision = { resolution?: string; product: number; override: number };
 export const analysisLimits = [10, 25, 50, 100, 200, 500];
 
+type PassSummary = { rules: number; examples: number; ai: number; manual: number };
+export function assistedSession() {
+    return { enabled: false, maximum: 3, preferExamples: true, passes: [] as PassSummary[] };
+}
+export type AssistedSession = ReturnType<typeof assistedSession>;
+
 export function reviewFilters(analysisLimit = 0) {
     return { analysisLimit, status: 'all' as 'all' | 'review' | 'selected' | 'ai', target: 0, term: '' };
 }
 
-export function prepareReview(preview: MatchPreview, printing = false, filters = reviewFilters()) {
+export function prepareReview(
+    preview: MatchPreview,
+    printing = false,
+    filters = reviewFilters(),
+    session = assistedSession(),
+) {
     return {
+        session,
         token: preview.token,
         next: preview.next,
         printing,
@@ -174,6 +186,49 @@ export function analysisProducts(rows: ReviewRow[], limit = 0) {
         .filter((row) => !row.blocked && !row.manual && needsAnalysis(row) && !row.analysis)
         .slice(0, limit || undefined)
         .map((row) => row.id);
+}
+
+export function confirmedPass(review: MatchReview, selected: MatchDecision[]): PassSummary {
+    const ids = new Set(selected.map((choice) => choice.product));
+    const counts = { rules: 0, examples: 0, ai: 0, manual: 0 };
+    for (const row of review.rows) {
+        if (!ids.has(row.id)) continue;
+        if (row.override) counts.manual++;
+        else if (row.analysis?.choice) counts.ai++;
+        else if (row.example) counts.examples++;
+        else counts.rules++;
+    }
+    return counts;
+}
+
+export function nextPassProducts(review: MatchReview) {
+    const { enabled, maximum, passes } = review.session;
+    if (!enabled || passes.length + 1 >= maximum) return [];
+    // Keep retries within the analysed set even after switching to the selected/AI tab.
+    // Declined suggestions, manual checks and unchanged photo evidence stay out.
+    if (review.rows.some((row) => row.analysis && !row.visual)) {
+        return review.rows
+            .filter(
+                (row) =>
+                    row.analysis && !row.visual && !row.blocked && !row.manual && !row.selected && needsAnalysis(row),
+            )
+            .slice(0, review.filters.analysisLimit || undefined)
+            .map((row) => row.id);
+    }
+    return analysisProducts(visibleMatches(review), review.filters.analysisLimit);
+}
+
+export function nextPassQuery(review: MatchReview, remaining?: string) {
+    if (!remaining || remaining.startsWith('print:') !== review.printing) return '';
+    const ids = review.printing ? remaining.slice(6) : remaining;
+    if (!categorySelection(ids, review.printing)) return '';
+    const allowed = new Set(ids.split(',').map(Number));
+    return categorySelection(
+        nextPassProducts(review)
+            .filter((id) => allowed.has(id))
+            .join(','),
+        review.printing,
+    );
 }
 
 export function attachAnalysis(review: MatchReview, id: number, analysis: MatchAnalysis) {

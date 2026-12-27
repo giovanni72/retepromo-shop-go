@@ -5,12 +5,24 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/v2"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 )
 
 const InstructionWorkerVersion = "1.9.0"
+
+// An audience preference is relative to each garment's category pair.
+// It cannot be compiled as an assignment to a single catalogue label.
+var mensPreference = regexp.MustCompile(`^(?:(?:quando|se) sei indeciso|in caso di dubbio|nel dubbio) (?:per (?:un |gli |i )?(?:indument[oi]|cap[oi](?: di abbigliamento)?)(?: (?:sull |l )?appartenenza di sesso)? )?(?:tra|fra) (?:uomo e donna|donna e uomo) (?:assegna|preferisci|scegli) (?:a |all |la categoria )?uomo$`)
+
+func PreferMenswear(line string) bool {
+	words := strings.FieldsFunc(strings.ToLower(line), func(r rune) bool {
+		return unicode.IsSpace(r) || strings.ContainsRune(",.!'’«»", r)
+	})
+	return mensPreference.MatchString(strings.Join(words, " "))
+}
 
 // Only the owner's notes enter the compiler. Catalogue IDs and session
 // credentials never leave the catalogue node for inference.

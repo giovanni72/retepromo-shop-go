@@ -19,7 +19,8 @@ import (
 const generalMatch matchKind = "general"
 
 type instructionRule struct {
-	Visual string `json:"visual,omitempty"`
+	PreferMenswear bool   `json:"prefer_menswear,omitempty"`
+	Visual         string `json:"visual,omitempty"`
 	catalog.InstructionCriteria
 	Area    matchKind `json:"area"`
 	Source  string    `json:"source"`
@@ -93,6 +94,9 @@ func (t instructionTargets) resolve(kind matchKind, target string) (int64, strin
 }
 
 func (t instructionTargets) valid(r instructionRule) bool {
+	if r.PreferMenswear {
+		return r.Area == categoryMatch && shopmodules.PreferMenswear(r.Source) && len(r.IDs) == 0
+	}
 	if len(r.Targets) != len(r.IDs) || len(r.Targets) != len(r.Labels) {
 		return false
 	}
@@ -137,6 +141,14 @@ func (t instructionTargets) bind(input shopmodules.InstructionInput, plan shopmo
 	for i, raw := range plan.Rules {
 		line := input.Lines[i]
 		area := matchKind(raw.Area)
+		if raw.Action == "prefer_menswear" {
+			if input.Section == "printing" || area != categoryMatch || !shopmodules.PreferMenswear(line) {
+				issues = append(issues, fmt.Sprintf("Riga %d · Specifica la preferenza tra Uomo e Donna nelle istruzioni generali o nelle categorie.", i+1))
+				continue
+			}
+			rules = append(rules, instructionRule{Area: categoryMatch, Source: line, PreferMenswear: true})
+			continue
+		}
 		if raw.Action == "assign" && len(raw.Targets) <= 1 {
 			if target := explicitDestination(line, area); target != "" {
 				if len(raw.Targets) == 1 && labelKey(raw.Targets[0]) != labelKey(target) && !strings.HasSuffix(labelKey(target), " / "+labelKey(raw.Targets[0])) {
@@ -193,13 +205,21 @@ type activeRule struct {
 }
 type instructionMatcher struct {
 	specific, general []activeRule
+	menswear          string
 }
 
 func (book instructionBook) matcher(kind matchKind, t instructionTargets) instructionMatcher {
+	var matcher instructionMatcher
 	load := func(section matchKind) []activeRule {
 		var rules []activeRule
 		if doc := book[section]; doc.Enabled {
 			for _, r := range doc.Rules {
+				if r.PreferMenswear {
+					if kind == categoryMatch && matcher.menswear == "" && t.valid(r) {
+						matcher.menswear = r.Source
+					}
+					continue
+				}
 				if r.Area == kind || r.Area == "both" {
 					rules = append(rules, activeRule{r, !t.valid(r)})
 				}
@@ -207,7 +227,9 @@ func (book instructionBook) matcher(kind matchKind, t instructionTargets) instru
 		}
 		return rules
 	}
-	return instructionMatcher{load(kind), load(generalMatch)}
+	matcher.specific = load(kind)
+	matcher.general = load(generalMatch)
+	return matcher
 }
 
 func (m instructionMatcher) apply(row *matchReview, source categorySource, printing bool) {

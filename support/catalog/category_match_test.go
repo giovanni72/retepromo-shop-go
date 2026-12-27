@@ -159,3 +159,32 @@ func TestCategoryMatchingClassicAdultTeeKeepsSpecificCutsAndLocalPaths(t *testin
 		t.Fatal(got)
 	}
 }
+
+func TestCategoryMatchingGarmentPreferenceRequiresEquivalentCuts(t *testing.T) {
+	men := catalog.CategoryLeaf{ID: 1, Name: "Polo uomo manica corta", Path: "Abbigliamento / Abbigliamento uomo / Polo uomo manica corta"}
+	women := catalog.CategoryLeaf{ID: 2, Name: "Polo donna manica corta", Path: "Abbigliamento / Abbigliamento donna / Polo donna manica corta"}
+	matcher := catalog.NewCategoryMatcher([]catalog.CategoryLeaf{men, women})
+	const title = "Polo manica corta"
+	if ids, reason := matcher.Match(title, ""); len(ids) != 0 || reason != catalog.CheckGarmentAudience {
+		t.Fatal(ids, reason)
+	}
+	if id := matcher.MenswearFallback(title, ""); id != men.ID {
+		t.Fatal(id)
+	}
+	for _, details := range []string{"donna", "bambino", "unisex", "baby", "women", "junior", "manica lunga", "uomo e donna", "per neonata", "neonate", "child", "infants", "toddler"} {
+		if id := matcher.MenswearFallback(title, details); id != 0 {
+			t.Error(details, id)
+		}
+	}
+	other := women
+	other.Path = "Sport / Polo donna manica corta"
+	for _, leaves := range [][]catalog.CategoryLeaf{
+		{men}, {men, other}, {men, women, {ID: 3, Name: "Polo manica corta", Path: "Sport / Polo manica corta"}},
+		{men, women, {ID: 3, Name: "Polo unisex manica corta", Path: "Abbigliamento / Polo unisex manica corta"}},
+		{men, women, {ID: 3, Name: women.Name, Path: other.Path}},
+	} {
+		if id := catalog.NewCategoryMatcher(leaves).MenswearFallback(title, ""); id != 0 {
+			t.Fatal(leaves, id)
+		}
+	}
+}

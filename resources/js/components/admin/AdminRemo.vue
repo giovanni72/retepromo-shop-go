@@ -5,6 +5,7 @@ import Alert from '../Alert.vue';
 import Icon from '../Icon.vue';
 import type { IconName } from '../icons';
 import RemoMatchReview from './RemoMatchReview.vue';
+import RemoPassSummary from './RemoPassSummary.vue';
 import RemoGuidedSearch from './RemoGuidedSearch.vue';
 import RemoInstructionsLink from './RemoInstructionsLink.vue';
 import RemoButton from './RemoButton.vue';
@@ -12,6 +13,10 @@ import AssistantAvatar from '../catalog/AssistantAvatar.vue';
 import { assistantIdentity } from '../../types/assistantIdentity';
 import {
     quickParams,
+    analysisProducts,
+    assistedSession,
+    confirmedPass,
+    nextPassQuery,
     type RemoOverview,
     categorySelection,
     conversationScope,
@@ -378,6 +383,8 @@ const batch = ref<{
     label: string;
     after: number;
     filters: ReturnType<typeof reviewFilters>;
+    session: ReturnType<typeof assistedSession>;
+    residual?: string;
 }>();
 type Receipt = { message: Message; undo: string; count: number };
 const receipt = ref<Receipt>();
@@ -451,6 +458,13 @@ function discardReview() {
     error.value = '';
 }
 function closeReview() {
+    if (batch.value?.session.passes.length && receipt.value) {
+        review.value = undefined;
+        error.value = analysisError.value = '';
+        showingResults.value = true;
+        scrollChat();
+        return;
+    }
     const remaining = review.value?.rows
         .filter((row) => !row.selected)
         .map((row) => row.id)
@@ -463,51 +477,73 @@ function closeReview() {
         scope.value = 'previous';
     }
 }
-async function previewMatches(after: number, analyse = false) {
+async function previewMatches(after: number, analyse = false, residual?: string) {
     if (!canMatch.value || !batch.value || busy.value) return;
     const source = batch.value;
+    const previous = residual ? receipt.value?.undo : undefined;
+    const interrupted = tr(
+        'Abbinamenti salvati. Per continuare, avvia una nuova verifica sui prodotti rimasti.',
+        'Matches saved. To continue, start a new review of the remaining products.',
+    );
+    if (residual && !previous) {
+        error.value = interrupted;
+        return;
+    }
     working.value = source.printing
         ? tr('Cerco i codici stampa…', 'Matching print codes…')
         : tr('Cerco le categorie…', 'Matching categories…');
     error.value = '';
     try {
         const data = await api<MatchPreview>(
-            (source.printing ? 'print-matches?' : 'category-matches?') + source.query,
+            (source.printing ? 'print-matches?' : 'category-matches?') + (residual || source.query),
             {
+                previous,
+                standard_examples: residual ? !source.session.preferExamples : undefined,
                 after,
                 question: source.question,
                 thread: thread.value,
             },
         );
         if (!canMatch.value || batch.value !== source) return;
-        if (after !== source.after) source.filters = reviewFilters(source.filters.analysisLimit);
+        if (after !== source.after || residual !== source.residual) {
+            source.filters = reviewFilters(source.filters.analysisLimit);
+            if (!residual) source.session = assistedSession();
+        }
+        source.residual = residual;
         source.after = after;
-        review.value = prepareReview(data, source.printing, source.filters);
+        review.value = prepareReview(data, source.printing, source.filters, source.session);
         if (analyse) for (const row of review.value.rows) row.selected = false;
         analysisError.value = '';
-        receipt.value = undefined;
+        if (!residual) receipt.value = undefined;
         confirmUndo.value = false;
         if (conversation.value) change('expanded');
         else {
             unread.value = true;
         }
     } catch (e) {
-        error.value = (e as Error).message;
+        error.value = residual ? interrupted : (e as Error).message;
         unread.value = !conversation.value;
     } finally {
         working.value = '';
         scrollChat();
     }
     if (review.value?.options?.length && batch.value === source && !error.value) {
+        if (residual) {
+            await analyseMatches(analysisProducts(review.value.rows, source.filters.analysisLimit));
+            return;
+        }
         await analyseMatches(
             review.value.rows.filter((row) => (analyse || row.visual) && needsAnalysis(row)).map((row) => row.id),
         );
     }
 }
-async function commitMatches(selected?: MatchDecision[]) {
+async function commitMatches(selected?: MatchDecision[], proceed = false) {
     if (!canMatch.value || busy.value || !state.value) return;
     const token = selected ? review.value?.token : receipt.value?.undo;
     if (!token || (!selected && !confirmUndo.value)) return;
+    const source = batch.value;
+    const target = review.value;
+    let residual = '';
     working.value = tr('Elaborazione in corso…', 'Working…');
     error.value = '';
     try {
@@ -516,8 +552,14 @@ async function commitMatches(selected?: MatchDecision[]) {
             { token, confirm: true, selected },
             selected ? 'PUT' : 'DELETE',
         );
-        if (!canMatch.value) return;
-        if (review.value) nextBatch.value = review.value.next;
+        if (!canMatch.value || batch.value !== source || review.value !== target) return;
+        if (target && !source?.residual) nextBatch.value = target.next;
+        if (selected && target?.session.enabled) {
+            if (proceed) residual = nextPassQuery(target, result.message.remaining);
+            target.session.passes.push(confirmedPass(target, selected));
+        } else if (!selected && source) {
+            source.session = assistedSession();
+        }
         receipt.value = result;
         review.value = undefined;
         recentlyClosed.value = '';
@@ -537,6 +579,7 @@ async function commitMatches(selected?: MatchDecision[]) {
         unread.value = !conversation.value;
         scrollChat();
     }
+    if (residual && batch.value === source) await previewMatches(0, false, residual);
 }
 
 function analyseRemaining(message: Message) {
@@ -564,10 +607,10 @@ function beginMatching(question: string, analysisQuery?: string, printing = fals
         return;
     }
     if (!canMatch.value || busy.value) return;
+    discardReview();
     searching.value = false;
     historyOpen.value = settingsOpen.value = false;
     orderResult.value = undefined;
-    nextBatch.value = 0;
     batch.value = {
         printing,
         query: analysisQuery ?? params.value,
@@ -580,6 +623,7 @@ function beginMatching(question: string, analysisQuery?: string, printing = fals
                   : ''),
         after: 0,
         filters: reviewFilters(),
+        session: assistedSession(),
     };
     return previewMatches(0, !!analysisQuery);
 }
@@ -876,7 +920,7 @@ function showResults(url: string) {
                                 @pause="pauseAnalysis"
                                 @cancel="closeReview"
                                 @apply="commitMatches"
-                                @retry="previewMatches(batch?.after ?? 0)"
+                                @retry="previewMatches(batch?.after ?? 0, false, batch?.residual)"
                                 @next="previewMatches(review.next)"
                             />
                             <section
@@ -999,6 +1043,7 @@ function showResults(url: string) {
                                         v-if="canMatch && receipt && !orders"
                                         class="flex flex-wrap items-center gap-2 text-xs"
                                     >
+                                        <RemoPassSummary v-if="batch" :session="batch.session" />
                                         <template v-if="receipt.undo">
                                             <button
                                                 v-if="!confirmUndo"
