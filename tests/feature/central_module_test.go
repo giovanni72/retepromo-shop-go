@@ -2,9 +2,11 @@ package feature_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -225,7 +227,10 @@ func TestCentralImportStandaloneModule(t *testing.T) {
 	data["markup"] = 0
 	admin.PostJSON(centralPath, data).AssertOK()
 	admin.AssertDatabaseHas("catalog_products", db.Values{"model": "TEST-A", "price_cents": 1299})
-	admin.Get(centralPath).AssertProp("perPage", 25)
+	admin.Get(centralPath).AssertProp("perPage", 100).AssertProp("pageSizes", []int{10, 25, 50, 100, 200, 500})
+	admin.WithCookie("retepromo_admin_central_page_size", "20").Get(centralPath).AssertProp("perPage", 100)
+	admin.Get(centralPath+"?per_page=20").AssertOK().AssertProp("perPage", 100)
+	admin.Get(centralPath + "?per_page=501").AssertStatus(400)
 	var cursor, firstPageID int64
 	for i := 1; i <= 11; i++ {
 		productID := addProduct(fmt.Sprintf("TEST-PAGE-%02d", i), brand)
@@ -240,6 +245,10 @@ func TestCentralImportStandaloneModule(t *testing.T) {
 	admin.Get(filter+"&per_page=10").AssertProp("perPage", 10).AssertProp("more", true).AssertProp("items.9.id", cursor)
 	admin.Get(fmt.Sprintf("%s&after=%d", filter, cursor)).AssertProp("perPage", 10).AssertProp("more", false).AssertProp("items.0.model", "TEST-PAGE-11")
 	admin.Get(filter+"&per_page=100").AssertProp("more", false).AssertProp("items.10.model", "TEST-PAGE-11")
+	admin.Get(filter+"&per_page=200").AssertProp("perPage", 200)
+	admin.Get(filter+"&per_page=500").AssertProp("perPage", 500)
+	admin.Get(filter+"&per_page=20").AssertProp("perPage", 500).AssertPropCount("items", 11)
+	admin.Get(filter+"&status=imported").AssertProp("perPage", 500)
 	admin.PostJSON(centralPath, map[string]any{"id": firstPageID, "action": "import"}).AssertOK().AssertJSONPath("created", true)
 	admin.Get(filter+"&per_page=10").AssertOK().AssertProp("importStatus", "pending").
 		AssertProp("items.0.model", "TEST-PAGE-02").AssertProp("items.9.model", "TEST-PAGE-11").AssertProp("more", false)
@@ -367,6 +376,83 @@ func TestCentralImportRequiresMatchingLocalTaxClass(t *testing.T) {
 	}
 	admin.PostJSON(centralPath, syncPrices).AssertOK()
 	admin.AssertDatabaseHas("catalog_products", db.Values{"id": id, "price_cents": 1419})
+}
+
+func TestCentralImportPageLimitAcrossNodes(t *testing.T) {
+	central := tests.New(t)
+	tax := catalogID(t, central, "catalog_tax_classes", "name", "IVA 22% · IT")
+	if _, err := db.Exec(central.Context(), `INSERT INTO catalog_products (name,model,slug,status,tax_class_id,price_cents)
+		SELECT 'Polo', 'TEST-' || i, 'test-' || i, 'published', ?, 1200 FROM generate_series(1,501) AS i`, tax); err != nil {
+		t.Fatal(err)
+	}
+	source := &services.CentralCatalog{Context: func(context.Context) context.Context { return central.Context() }}
+	dir, err := os.MkdirTemp("/tmp", "cat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	socket := filepath.Join(dir, "catalog.sock")
+	stop, err := source.ListenFeed(socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	shop := tests.New(t)
+	svc := services.From(shop.Context())
+	svc.Managed = true
+	svc.ModuleCentral = new(shopmodules.CentralClient)
+	svc.Central = &services.CentralCatalog{Upstream: services.RemoteCatalog(socket)}
+	handler := svc.CatalogHandler(func(context.Context) context.Context { return shop.Context() })
+	page := func(after int64) services.CentralOffers {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		body := fmt.Sprintf(`{"Action":"offers","Status":"pending","PerPage":500,"After":%d}`, after)
+		handler.ServeHTTP(rec, httptest.NewRequest("POST", "/", strings.NewReader(body)))
+		var offers services.CentralOffers
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &offers) != nil {
+			t.Fatalf("catalog HTTP %d: %s", rec.Code, rec.Body.String())
+		}
+		return offers
+	}
+	first := page(0)
+	if len(first.Items) != 500 || !first.More || first.Items[499].Model != "TEST-500" {
+		t.Fatalf("first page: %d items, more=%t", len(first.Items), first.More)
+	}
+	last := page(first.Items[499].ID)
+	if len(last.Items) != 1 || last.More || last.Items[0].Model != "TEST-501" {
+		t.Fatalf("last page: %d items, more=%t", len(last.Items), last.More)
+	}
+	for _, endpoint := range []http.Handler{handler, source.PublicFeed()} {
+		rec := httptest.NewRecorder()
+		endpoint.ServeHTTP(rec, httptest.NewRequest("POST", "/", strings.NewReader(`{"Action":"offers","Status":"pending","PerPage":501}`)))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("page size 501: HTTP %d", rec.Code)
+		}
+	}
+	t.Run("ImportFullPage", func(t *testing.T) {
+		if os.Getenv("CENTRAL_TEST_FULL_PAGE") != "1" {
+			t.Skip("run CENTRAL_TEST_FULL_PAGE=1 bash scripts/test-central-module.sh")
+		}
+		tenant := labShop(t, 5)
+		admin := tests.AdminOnSharedDatabase(t, tenant, laraveltest.Env(map[string]string{
+			"MANAGED_SHOP": "tenant", "SHOP_ALLOWED_MODULES": shopmodules.CentralCatalog, shopmodules.RootEnv: os.Getenv("CENTRAL_TEST_ROOT"),
+		}))
+		services.From(admin.Context()).Central = svc.Central
+		owner := admin.Create(factories.User.State(factories.Admin))
+		admin = admin.ActingAs(&owner)
+		admin.Get(centralPath+"?per_page=500").AssertOK().AssertPropCount("items", 500).AssertProp("more", true)
+		start := time.Now()
+		for _, row := range first.Items {
+			admin.PostJSON(centralPath, map[string]any{"action": "import", "id": row.ID}).AssertOK().AssertJSONPath("created", true)
+		}
+		t.Logf("500 sequential imports: %s", time.Since(start))
+		count, err := db.Table("catalog_products").WhereEq("status", "draft").Count(admin.Context())
+		if err != nil || count != 500 {
+			t.Fatalf("drafts: %d, error: %v", count, err)
+		}
+		admin.Get(centralPath).AssertPropCount("items", 1).AssertProp("items.0.model", "TEST-501")
+		admin.Get(centralPath+"?status=imported").AssertPropCount("items", 500).AssertProp("more", false)
+	})
 }
 
 func TestCentralImportSearchMatchesLiteralNamesAndModels(t *testing.T) {

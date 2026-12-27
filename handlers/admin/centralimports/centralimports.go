@@ -25,7 +25,7 @@ import (
 
 const pageSizeCookie = "retepromo_admin_central_page_size"
 
-var pageSizes = []int{10, 20, 25, 50, 100}
+var pageSizes = []int{10, 25, 50, 100, 200, services.MaxCentralPageSize}
 
 type filters struct {
 	PerPage int    `json:"per_page"`
@@ -72,11 +72,15 @@ func Index(r *web.Request) *web.Response {
 		return web.Abort(400)
 	}
 	saved := r.CookieValue(pageSizeCookie)
+	// Older bookmarks include the retired page size. Keep their filters and cursor.
+	if f.PerPage == 20 {
+		f.PerPage = 0
+	}
 	remember := f.PerPage != 0 && strconv.Itoa(f.PerPage) != saved
 	if f.PerPage == 0 {
 		f.PerPage, _ = strconv.Atoi(saved)
 		if !slices.Contains(pageSizes, f.PerPage) {
-			f.PerPage = 25
+			f.PerPage = 100
 		}
 	} else if !slices.Contains(pageSizes, f.PerPage) {
 		return web.Abort(400)

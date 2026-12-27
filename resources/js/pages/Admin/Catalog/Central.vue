@@ -103,10 +103,11 @@ const restore = ref(false);
 const selected = ref<number[]>([]);
 const busy = ref(false);
 const batch = ref<CatalogBatch | null>(null);
+// Updating the progress dialog should not render the product list for each request.
+const batchFinished = computed(() => batch.value?.current === null);
 const showProgress = ref(false);
-const eligible = computed(() =>
-    props.items.filter((row) => (action.value === 'import' ? !row.local_id : !!row.local_id)),
-);
+const isEligible = (row: Row) => (action.value === 'import' ? !row.local_id : !!row.local_id);
+const eligible = computed(() => props.items.filter(isEligible));
 const disabled = computed(
     () =>
         busy.value ||
@@ -153,6 +154,22 @@ function resultsChanged(syncDraft = true) {
     restore.value = false;
     restoreTexts.value = false;
 }
+async function postProduct(data: Record<string, unknown>) {
+    const send = () =>
+        jsonRequest<{
+            created: boolean;
+            translation_conflicts?: string[];
+            missing_colors: string[] | null;
+        }>(path, 'post', data);
+    try {
+        return await send();
+    } catch (error) {
+        // A previous page may still be using the administrator's rate limit.
+        if (!(error instanceof Error) || error.cause !== 429) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        return send();
+    }
+}
 async function submit() {
     if (disabled.value) return;
     const sync = action.value === 'sync';
@@ -182,11 +199,7 @@ async function submit() {
     for (const row of list) {
         batch.value.current = row;
         try {
-            const result = await jsonRequest<{
-                created: boolean;
-                translation_conflicts?: string[];
-                missing_colors: string[] | null;
-            }>(path, 'post', {
+            const result = await postProduct({
                 id: row.id,
                 action: action.value,
                 markup: !sync || prices.value ? markup.value : 0,
@@ -429,7 +442,7 @@ async function submit() {
                         >
                     </div>
                     <div
-                        v-if="batch && !batch.current"
+                        v-if="batch && batchFinished"
                         class="flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-1"
                         :class="
                             batch.failures.length || batch.warnings.length
@@ -479,7 +492,7 @@ async function submit() {
                                     v-model="selected"
                                     type="checkbox"
                                     class="size-4 enabled:cursor-pointer accent-mare-700"
-                                    :disabled="!eligible.includes(row)"
+                                    :disabled="!isEligible(row)"
                                     :value="row.id"
                                 />
                                 <div class="grid place-items-center">
@@ -488,7 +501,7 @@ async function submit() {
                                 <label
                                     :for="`central-product-${row.id}`"
                                     class="min-w-0 break-words"
-                                    :class="{ 'cursor-pointer': eligible.includes(row) }"
+                                    :class="{ 'cursor-pointer': isEligible(row) }"
                                 >
                                     <strong class="block font-semibold text-zinc-900">{{ row.name }}</strong
                                     ><span class="text-xs text-zinc-500">{{ row.model }}</span></label
@@ -512,7 +525,7 @@ async function submit() {
                                         validPercent &&
                                         (markup || convertTax) &&
                                         currency === localCurrency &&
-                                        eligible.includes(row)
+                                        isEligible(row)
                                     "
                                     class="block text-xs text-mare-800"
                                     >{{ tr('Shop VAT') }} {{ localMode === 'inclusive' ? 'inclusa' : 'esclusa' }} ·

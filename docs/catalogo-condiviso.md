@@ -126,8 +126,9 @@ nel registro della preview.
    e confermare con la password del proprietario del centrale.
 3. Nel negozio, con permesso di scrittura prodotti, aprire **Catalogo → Catalogo
    centrale**. Filtrare per marchio (anche **Senza marchio**), cercare per
-   nome o modello e scegliere 10, 20, 25, 50 o 100 prodotti per pagina.
-   Il browser conserva la scelta per 180 giorni. Il valore iniziale è 25.
+   nome o modello e scegliere 10, 25, 50, 100, 200 o 500 prodotti per pagina.
+   Il browser conserva la scelta per 180 giorni. Il valore iniziale è 100.
+   **Seleziona tutti in pagina** include solo i prodotti della pagina corrente.
    La scheda iniziale **Nuova importazione** mostra solo i prodotti ancora
    da importare. **Sincronizzazione** mostra solo quelli già collegati al
    negozio, comprese le bozze. Cambiando scheda si torna alla prima pagina
@@ -181,6 +182,9 @@ Non vengono trasferiti dati dei clienti, ordini o credenziali del centrale.
 Per ripetere l'audit dopo npm run build usare bash scripts/test-central-module.sh
 e bash scripts/test-shop-network.sh. Quest'ultimo verifica anche l'aggiornamento
 dalle migrazioni precedenti, i backup, l'isolamento dei guasti e il riavvio.
+Con `CENTRAL_TEST_FULL_PAGE=1 bash scripts/test-central-module.sh` si verifica
+anche l'importazione sequenziale di 500 prodotti semplici in bozza su PostgreSQL
+temporaneo, controllando che il prodotto 501 resti da importare.
 
 ### Audit finale dell’integrazione
 

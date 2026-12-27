@@ -85,7 +85,7 @@ func (c *CentralCatalog) PublicFeed() http.Handler {
 			result, err = catalog.MenuTemplate(ctx)
 		case q.Action == "categories":
 			result, err = catalog.CentralCategories(ctx)
-		case q.Action == "offers" && q.PerPage > 0 && q.PerPage <= 100 && q.After >= 0 && len(q.Search) <= 240 && (q.Status == "pending" || q.Status == "imported"):
+		case q.validOffers():
 			result, err = c.publicPage(ctx, q)
 		case q.Action == "thumbnail" && q.ID > 0:
 			result, err = c.Thumbnail(ctx, q.ID)

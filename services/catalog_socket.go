@@ -15,6 +15,8 @@ import (
 
 var ErrCatalogBusy = errors.New("catalogo centrale occupato")
 
+const MaxCentralPageSize = 500
+
 // Each socket belongs to one shop. The parent fixes both database contexts;
 // requests only select public catalog operations, never paths or credentials.
 type catalogRequest struct {
@@ -26,9 +28,14 @@ type catalogRequest struct {
 	Sync                   *catalogimport.SyncOptions
 }
 
+func (q catalogRequest) validOffers() bool {
+	return q.Action == "offers" && q.PerPage > 0 && q.PerPage <= MaxCentralPageSize &&
+		q.After >= 0 && len(q.Search) <= 240 && (q.Status == "pending" || q.Status == "imported")
+}
+
 func (s *Services) CatalogHandler(scope func(context.Context) context.Context) http.Handler {
 	slots := make(chan struct{}, 2)
-	// Bound the backlog to one full page of thumbnails per shop.
+	// Keep the per-shop backlog bounded independently of the lazy-loaded thumbnails.
 	admitted := make(chan struct{}, cap(slots)+100)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
@@ -66,7 +73,7 @@ func (s *Services) CatalogHandler(scope func(context.Context) context.Context) h
 			result, err = s.Central.Menu(ctx)
 		case q.Action == "categories":
 			result, err = s.Central.Categories(ctx)
-		case q.Action == "offers" && q.PerPage > 0 && q.PerPage <= 100 && q.After >= 0 && len(q.Search) <= 240 && (q.Status == "pending" || q.Status == "imported"):
+		case q.validOffers():
 			result, err = s.Offers(ctx, q.Search, q.Status, q.Brand, q.After, q.PerPage)
 		case q.Action == "thumbnail" && q.ID > 0:
 			result, err = s.Central.Thumbnail(ctx, q.ID)

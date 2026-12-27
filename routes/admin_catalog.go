@@ -26,6 +26,7 @@ import (
 	"app/handlers/admin/products"
 	"app/handlers/admin/productvariants"
 	"app/handlers/admin/taxes"
+	"app/services"
 	"app/support/adminaccess"
 	"app/support/catalog"
 )
@@ -104,7 +105,8 @@ func adminCatalog(route *routing.Router) {
 		route.Get("/products/new", products.Create).Middleware(adminaccess.RequireAny(adminaccess.ProductsCreate))
 		route.Get("/central", centralimports.Index).Middleware(adminaccess.RequireAny(adminaccess.ProductsImport))
 		route.Get("/central/{product}/thumbnail", centralimports.Show).Middleware(adminaccess.RequireAny(adminaccess.ProductsImport))
-		route.Post("/central", centralimports.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsImport), middleware.ThrottlePerMinute(120).WithBucket("central-catalog")).Limits(web.Limits{Body: 4096})
+		// Each selected product is a separate POST. Allow one full page per administrator.
+		route.Post("/central", centralimports.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsImport), middleware.ThrottlePerMinute(services.MaxCentralPageSize).WithBucket("central-catalog")).Limits(web.Limits{Body: 4096})
 		route.Get("/products/import", products.ImportPage).Middleware(adminaccess.RequireAny(adminaccess.ProductsImport))
 		route.Post("/products/import/preview", products.ImportPreview).Middleware(adminaccess.RequireAny(adminaccess.ProductsImport)).Limits(web.Limits{Body: 8 * products.ImportLimit})
 		route.Post("/products/import", products.ImportStore).Middleware(adminaccess.RequireAny(adminaccess.ProductsImport)).Limits(web.Limits{Body: 8 * products.ImportLimit})
