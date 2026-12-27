@@ -60,6 +60,8 @@ type Filters = {
     selection: string;
     missing_category: boolean;
     missing_image: boolean;
+    depleted: boolean;
+    include_description: boolean;
     id: number | null;
     q: string;
     model: string;
@@ -277,6 +279,8 @@ const listProps = ['products', 'filters', 'hiddenColumns'];
         :only="listProps"
         v-slot="actions"
     >
+        <input v-if="filters.depleted" type="hidden" name="depleted" value="true" />
+        <input v-if="filters.include_description && filters.q" type="hidden" name="include_description" value="true" />
         <input v-if="filters.missing_image" type="hidden" name="missing_image" :value="filters.missing_image" />
         <input
             v-if="filters.missing_category"
@@ -285,7 +289,32 @@ const listProps = ['products', 'filters', 'hiddenColumns'];
             :value="filters.missing_category"
         />
         <input v-if="filters.selection" type="hidden" name="selection" :value="filters.selection" />
-        <div v-if="filters.selection || filters.missing_category || filters.missing_image" class="flex flex-wrap gap-2">
+        <div
+            v-if="
+                filters.selection ||
+                filters.missing_category ||
+                filters.missing_image ||
+                filters.depleted ||
+                (filters.include_description && filters.q)
+            "
+            class="flex flex-wrap gap-2"
+        >
+            <Link
+                v-if="filters.depleted"
+                :href="path + '?' + filterParams({ ...props.filters, depleted: false })"
+                :only="listProps"
+                preserve-scroll
+                class="rounded-full bg-mare-50 px-3 py-1 text-sm"
+                >{{ tr('Esauriti', 'Out of stock') }} ×</Link
+            >
+            <Link
+                v-if="filters.include_description && filters.q"
+                :href="path + '?' + filterParams({ ...props.filters, include_description: false })"
+                :only="listProps"
+                preserve-scroll
+                class="rounded-full bg-mare-50 px-3 py-1 text-sm"
+                >{{ tr('Includi descrizione', 'Include description') }} ×</Link
+            >
             <Link
                 v-if="filters.selection"
                 :href="path + '?' + filterParams({ ...props.filters, selection: '' })"

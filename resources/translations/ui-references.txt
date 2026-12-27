@@ -697,6 +697,8 @@
   ],
   "All": [
     "modules/product-configurator/ui/PrintDirectory.vue",
+    "resources/js/components/admin/RemoGuidedSearch.vue",
+    "resources/js/components/admin/RemoMatchReview.vue",
     "resources/js/components/orders/OrderFilters.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Returns/Index.vue",
@@ -720,6 +722,7 @@
     "resources/js/components/media/MediaBrowser.vue"
   ],
   "All items": [
+    "resources/js/components/admin/RemoGuidedSearch.vue",
     "resources/js/components/admin/RemoMatchReview.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/Taxonomy.vue",
@@ -1332,6 +1335,7 @@
     "resources/js/components/admin/RichEditor.vue"
   ],
   "Brand": [
+    "resources/js/components/admin/RemoGuidedSearch.vue",
     "resources/js/pages/Admin/Catalog/Central.vue",
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
@@ -1651,6 +1655,7 @@
     "resources/js/pages/Admin/Catalog/References.vue"
   ],
   "Category": [
+    "resources/js/components/admin/RemoGuidedSearch.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/References.vue",
     "resources/js/pages/Admin/Components.vue",
@@ -5939,6 +5944,7 @@
     "resources/js/pages/Admin/Content/Popups.vue"
   ],
   "Model": [
+    "resources/js/components/admin/RemoGuidedSearch.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Components.vue",
     "support/suppliers/preview.go"
@@ -6014,7 +6020,8 @@
     "resources/js/pages/Admin/Plans.vue"
   ],
   "More filters": [
-    "resources/js/components/admin/FilterActions.vue"
+    "resources/js/components/admin/FilterActions.vue",
+    "resources/js/components/admin/RemoGuidedSearch.vue"
   ],
   "Move or rename": [
     "resources/js/components/media/MediaBrowser.vue"
@@ -7161,6 +7168,7 @@
     "resources/js/pages/Shop/Orders/Show.vue"
   ],
   "Orders": [
+    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/customer/AccountPage.vue",
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Customers/Editor.vue",
@@ -7210,7 +7218,10 @@
     "resources/js/components/catalog/CommercialAssistant.vue"
   ],
   "Out of stock": [
+    "resources/js/components/admin/AdminRemo.vue",
+    "resources/js/components/admin/RemoGuidedSearch.vue",
     "resources/js/components/catalog/ProductCards.vue",
+    "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Shop/Products/Show.vue"
   ],
   "Outcome": [
@@ -7791,6 +7802,7 @@
     "resources/js/components/dashboard/PurchaseStatus.vue"
   ],
   "Price": [
+    "resources/js/components/admin/RemoGuidedSearch.vue",
     "resources/js/components/catalog/VariantFields.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/Variants.vue",
@@ -7808,6 +7820,7 @@
     "modules/product-configurator/ui/ProductConfigurator.vue"
   ],
   "Price comparison": [
+    "resources/js/components/admin/RemoGuidedSearch.vue",
     "resources/js/pages/Admin/Catalog/Products.vue"
   ],
   "Price from": [
@@ -7895,6 +7908,7 @@
     "modules/product-configurator/ui/Customizations.vue",
     "modules/product-configurator/ui/PrintAssignment.vue",
     "modules/product-configurator/ui/ProductCustomizations.vue",
+    "resources/js/components/admin/RemoGuidedSearch.vue",
     "resources/js/pages/Admin/Catalog/Products.vue"
   ],
   "Print code [2]": [
@@ -8861,6 +8875,9 @@
   "Reset all": [
     "resources/js/pages/Admin/Settings/Translations.vue"
   ],
+  "Reset filters": [
+    "resources/js/components/admin/RemoGuidedSearch.vue"
+  ],
   "Reset password": [
     "resources/js/pages/Admin/ResetPassword.vue",
     "resources/js/pages/Shop/Auth/ResetPassword.vue"
@@ -9489,6 +9506,8 @@
     "resources/js/pages/Admin/Orders/Index.vue"
   ],
   "Search products": [
+    "resources/js/components/admin/AdminRemo.vue",
+    "resources/js/components/admin/RemoGuidedSearch.vue",
     "resources/js/components/errors/ErrorShop.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
@@ -9667,7 +9686,6 @@
     "resources/js/pages/Admin/Catalog/Central.vue"
   ],
   "Send": [
-    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/catalog/CommercialAssistant.vue"
   ],
   "Send a new link": [
@@ -10084,6 +10102,7 @@
     "resources/js/pages/Shop/Auth/Login.vue"
   ],
   "Simple": [
+    "resources/js/components/admin/RemoGuidedSearch.vue",
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Catalog/Products.vue"
   ],
@@ -10243,6 +10262,7 @@
     "resources/js/components/admin/LocalShopDetail.vue",
     "resources/js/components/admin/NetworkMediaSpace.vue",
     "resources/js/components/admin/NetworkNodes.vue",
+    "resources/js/components/admin/RemoGuidedSearch.vue",
     "resources/js/components/admin/RemoteShopDetail.vue",
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
@@ -10273,6 +10293,7 @@
   ],
   "Stock": [
     "modules/product-configurator/ui/QuantityInput.vue",
+    "resources/js/components/admin/RemoGuidedSearch.vue",
     "resources/js/components/admin/SupplierConnections.vue",
     "resources/js/components/catalog/VariantFields.vue",
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
@@ -11446,6 +11467,7 @@
   ],
   "Try again": [
     "modules/product-configurator/ui/ProductConfigurator.vue",
+    "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/catalog/CommercialAssistant.vue",
     "resources/js/composables/commercialAssistant.ts"
   ],
@@ -12320,6 +12342,7 @@
     "resources/js/components/admin/ShopTree.vue"
   ],
   "With variants": [
+    "resources/js/components/admin/RemoGuidedSearch.vue",
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Catalog/Products.vue"
   ],

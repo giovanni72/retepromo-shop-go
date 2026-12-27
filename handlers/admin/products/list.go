@@ -30,26 +30,28 @@ const productPageSizeCookie = "retepromo_admin_product_page_size"
 var productPageSizes = []int{10, 20, 25, 50, 100, catalog.ProductBatchLimit}
 
 type filters struct {
-	Selection       string `json:"selection"`
-	MissingCategory bool   `json:"missing_category"`
-	MissingImage    bool   `json:"missing_image"`
-	selected        []int64
-	ID              int64  `json:"id"`
-	Search          string `json:"q"`
-	Model           string `json:"model"`
-	Status          string `json:"status"`
-	Type            string `json:"type"`
-	CategoryID      int64  `json:"category_id"`
-	BrandID         int64  `json:"brand_id"`
-	PrintCodeID     int64  `json:"print_code_id"`
-	Price           string `json:"price"`
-	PriceOp         string `json:"price_op"`
-	Stock           string `json:"stock"`
-	StockOp         string `json:"stock_op"`
-	Modified        string `json:"modified_date"`
-	Sort            string `json:"sort"`
-	Direction       string `json:"direction"`
-	PerPage         int    `json:"per_page"`
+	Depleted           bool   `json:"depleted"`
+	IncludeDescription bool   `json:"include_description"`
+	Selection          string `json:"selection"`
+	MissingCategory    bool   `json:"missing_category"`
+	MissingImage       bool   `json:"missing_image"`
+	selected           []int64
+	ID                 int64  `json:"id"`
+	Search             string `json:"q"`
+	Model              string `json:"model"`
+	Status             string `json:"status"`
+	Type               string `json:"type"`
+	CategoryID         int64  `json:"category_id"`
+	BrandID            int64  `json:"brand_id"`
+	PrintCodeID        int64  `json:"print_code_id"`
+	Price              string `json:"price"`
+	PriceOp            string `json:"price_op"`
+	Stock              string `json:"stock"`
+	StockOp            string `json:"stock_op"`
+	Modified           string `json:"modified_date"`
+	Sort               string `json:"sort"`
+	Direction          string `json:"direction"`
+	PerPage            int    `json:"per_page"`
 
 	includePrintCode bool
 	priceCents       int64
@@ -134,12 +136,7 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	choices := inertia.Lazy(func(ctx context.Context) (map[string][]catalog.Choice, error) {
-		choices, err := catalog.Choices(ctx)
-		if err != nil || !configurator {
-			return choices, err
-		}
-		choices["printCodes"], err = db.Select[catalog.Choice](ctx, `SELECT id, code || ' · ' || name AS name, active FROM print_codes ORDER BY code, id`)
-		return choices, err
+		return productReferences(ctx, configurator)
 	})
 	response := inertia.Render("Admin/Catalog/Products", inertia.Props{
 		"products": page.WithQueryString().Appends(url.Values{"per_page": {strconv.Itoa(f.PerPage)}}),
@@ -151,6 +148,15 @@ func Index(r *web.Request) *web.Response {
 		return response.WithCookie(preference)
 	}
 	return response
+}
+
+func productReferences(ctx context.Context, configurator bool) (map[string][]catalog.Choice, error) {
+	choices, err := catalog.Choices(ctx)
+	if err != nil || !configurator {
+		return choices, err
+	}
+	choices["printCodes"], err = db.Select[catalog.Choice](ctx, `SELECT id, code || ' · ' || name AS name, active FROM print_codes ORDER BY code, id`)
+	return choices, err
 }
 
 func (f *filters) parseComparisons() bool {
@@ -265,7 +271,7 @@ func descriptionText(body string) string {
 }
 
 func (f filters) filtered() bool {
-	return f.MissingCategory || f.MissingImage || f.Selection != "" || f.ID > 0 || f.Search != "" || f.Model != "" || f.CategoryID > 0 || f.BrandID > 0 || f.PrintCodeID != 0 ||
+	return f.Depleted || f.MissingCategory || f.MissingImage || f.Selection != "" || f.ID > 0 || f.Search != "" || f.Model != "" || f.CategoryID > 0 || f.BrandID > 0 || f.PrintCodeID != 0 ||
 		f.Status != "" || f.Type != "" || f.Price != "" || f.Stock != "" || f.Modified != ""
 }
 
@@ -276,6 +282,7 @@ const (
 	variantStock = "(SELECT sum(v.stock) FROM catalog_variants v WHERE v.product_id = p.id AND v.active)"
 	price        = "CASE WHEN " + hasOptions + " THEN " + variantPrice + " ELSE p.price_cents END"
 	stock        = "CASE WHEN " + hasOptions + " THEN " + variantStock + " ELSE p.stock END"
+	depleted     = "p.manage_stock AND coalesce((" + stock + "),0) <= 0"
 	modified     = `coalesce((SELECT e.created_at FROM operation_events e
 		WHERE e.area='catalog' AND e.resource IN ('catalog_products','catalog_products_translations') AND e.resource_key=p.id::text
 		ORDER BY e.created_at DESC, e.id DESC LIMIT 1), p.updated_at)`
@@ -306,7 +313,16 @@ func productScope(f filters, zone string) *db.Query {
 		}
 	}
 	if search := strings.TrimSpace(f.Search); search != "" {
-		query = searchProducts(query, search)
+		if f.IncludeDescription {
+			query = query.WhereGroup(func(q *db.Query) *db.Query {
+				return searchProducts(q, search).OrWhereRaw("strpos(lower(p.description), lower(?)) > 0", search)
+			})
+		} else {
+			query = searchProducts(query, search)
+		}
+	}
+	if f.Depleted {
+		query = query.WhereRaw(depleted)
 	}
 	if f.Price != "" {
 		query = query.WhereRaw("("+price+") "+comparisons[f.PriceOp]+" ?", f.priceCents)

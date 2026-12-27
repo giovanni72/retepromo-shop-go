@@ -33,6 +33,9 @@ import (
 func adminCatalog(route *routing.Router) {
 	route.Prefix("/remo").Middleware(adminaccess.RequireAny(adminaccess.ProductsRead), web.MiddlewareFunc(products.RequireRemo)).Group(func(route *routing.Router) {
 		route.Get("/messages", products.Remo{}.Index)
+		route.Get("/count", products.RemoOverview{CountOnly: true}.Index).Middleware(middleware.ThrottlePerMinute(120).WithBucket("remo-count"))
+		route.Get("/overview", products.RemoOverview{}.Index).Middleware(middleware.ThrottlePerMinute(90).WithBucket("remo-overview"))
+		route.Get("/references", products.RemoReferences{}.Index).Middleware(middleware.ThrottlePerMinute(30).WithBucket("remo-references"))
 		route.Prefix("/category-matches").Middleware(adminaccess.RequireAny(adminaccess.ProductsBulk), middleware.ThrottlePerMinute(20).WithBucket("remo-category-matches")).Group(func(route *routing.Router) {
 			route.Post("/", products.CategoryMatches{}.Store).Limits(web.Limits{Body: 4096})
 			route.Put("/", products.CategoryMatches{}.Update).Limits(web.Limits{Body: 65536, Fields: 4*catalog.ProductBatchLimit + 10})

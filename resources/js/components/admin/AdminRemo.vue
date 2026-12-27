@@ -5,12 +5,13 @@ import Alert from '../Alert.vue';
 import Icon from '../Icon.vue';
 import type { IconName } from '../icons';
 import RemoMatchReview from './RemoMatchReview.vue';
+import RemoGuidedSearch from './RemoGuidedSearch.vue';
 import RemoButton from './RemoButton.vue';
 import AssistantAvatar from '../catalog/AssistantAvatar.vue';
 import { assistantIdentity } from '../../types/assistantIdentity';
 import {
-    categoryIntent,
-    printIntent,
+    quickParams,
+    type RemoOverview,
     categorySelection,
     conversationScope,
     attachAnalysis,
@@ -25,7 +26,7 @@ import {
     productParams,
     type Scope,
 } from '../../types/adminRemo';
-import { formatLocale, minorMoney, type ProductChoice } from '../../types/catalog';
+import { formatLocale, minorMoney, type Choice, type ProductChoice } from '../../types/catalog';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import { useAdminPermissions } from '../../composables/adminPermissions';
 import { useRemoWindow } from '../../composables/remoWindow';
@@ -41,15 +42,8 @@ type Message = {
 };
 type Settings = { enabled: boolean; model: string };
 type History = { settings: Settings; messages: Message[] | null; tools: string[] };
-type Plan = {
-    tool: string;
-    missing_category?: boolean;
-    missing_image?: boolean;
-    status?: string;
-    stock?: string;
-    stock_op?: string;
-};
-type Suggestion = { label: string; icon: IconName; plan?: Plan; params?: string; orders?: 'shipment' | 'placed' };
+type Tool = 'guided_search' | 'analyze_products' | 'explain_categories';
+type References = { brands: Choice[]; categories: Choice[]; printCodes?: Choice[] };
 type OrderSummary = { total: number; cents: string; currency: string };
 const emit = defineEmits<{ available: [enabled: boolean] }>();
 const props = defineProps<{ selection: number[] }>();
@@ -67,7 +61,22 @@ const working = ref('');
 const busy = computed(() => Boolean(working.value));
 const unread = ref(false);
 const error = ref('');
-const text = ref('');
+const showingResults = ref(false);
+const readingHistory = ref(false);
+const searching = ref(false);
+const searchQuery = ref('');
+const references = ref<References>();
+const overview = ref<RemoOverview>();
+const counts = computed(() => overview.value?.counts);
+const previewTotal = ref<number>();
+const pendingOrders = ref<number>();
+const loadError = ref('');
+const reload = ref(0);
+const path = computed(() => page.url.split('?')[0]);
+const onCodes = computed(() => path.value.startsWith('/admin/catalog/customizations/codes'));
+const onCategories = computed(() => path.value.startsWith('/admin/catalog/categories'));
+const printing = computed(() => page.props.configuratorState === 'ready' && !!page.props.configuratorViews?.digest);
+
 const thread = ref('');
 const scope = ref<Scope>('all');
 const messages = computed(() => (state.value?.messages ?? []).filter((m) => m.thread === thread.value).reverse());
@@ -114,90 +123,90 @@ const scopeLabel = computed(() => {
             return page.props.managedShop ? tr('Negozio', 'Shop') : tr('Catalogo centrale', 'Central catalogue');
     }
 });
-const placeholder = computed(() => {
-    if (busy.value || unread.value) return status.value;
-    if (scope.value === 'selected') return tr('Chiedi sulla selezione…', 'Ask about the selection…');
-    if (scope.value === 'product') return tr('Chiedi di questo prodotto…', 'Ask about this product…');
-    if (scope.value === 'previous') return tr('Chiedi sui risultati…', 'Ask about the results…');
-    return tr('Chiedi a Remo…', 'Ask Remo…');
+const relatedChoice = computed(() => {
+    if (scope.value !== 'product') return;
+    const saved = page.props.related as ProductChoice[] | undefined;
+    const category = (page.props.categoryIds as number[] | undefined)?.[0];
+    const brand = (page.props.product as { brand_id?: number } | undefined)?.brand_id;
+    if (saved?.length)
+        return {
+            label: tr('Prodotti correlati', 'Related products'),
+            params: 'selection=' + saved.map((p) => p.id).join(','),
+        };
+    if (category) return { label: tr('Stessa categoria', 'Same category'), params: 'category_id=' + category };
+    if (brand) return { label: tr('Stessa marca', 'Same brand'), params: 'brand_id=' + brand };
 });
-const suggestions = computed<Suggestion[]>(() => {
-    if (orders.value)
-        return [
-            { label: tr('Da evadere', 'Awaiting shipment'), icon: 'checklist', orders: 'shipment' },
-            { label: tr('Totale ordini', 'Order totals'), icon: 'shopping-cart', orders: 'placed' },
-        ];
-    const analyze: Suggestion = { label: tr('Analizza', 'Analyse'), icon: 'scan', plan: { tool: 'analyze_products' } };
-    if (scope.value === 'product') {
-        analyze.label = tr('Verifica scheda', 'Check product');
-        const choices = [analyze];
-        const related = page.props.related as ProductChoice[] | undefined;
-        const category = (page.props.categoryIds as number[] | undefined)?.[0];
-        const brand = (page.props.product as { brand_id?: number } | undefined)?.brand_id;
-        if (related?.length)
-            choices.push({
-                label: tr('Prodotti correlati', 'Related products'),
-                icon: 'layers',
-                plan: { tool: 'search_products' },
-                params: 'selection=' + related.map((p) => p.id).join(','),
-            });
-        else if (category)
-            choices.push({
-                label: tr('Stessa categoria', 'Same category'),
-                icon: 'folder',
-                plan: { tool: 'search_products' },
-                params: 'category_id=' + category,
-            });
-        else if (brand)
-            choices.push({
-                label: tr('Stessa marca', 'Same brand'),
-                icon: 'tag',
-                plan: { tool: 'search_products' },
-                params: 'brand_id=' + brand,
-            });
-        return choices;
+const analysisLabel = computed(() =>
+    scope.value === 'selected'
+        ? tr('Verifica selezione', 'Check selection')
+        : scope.value === 'product'
+          ? tr('Verifica scheda', 'Check product')
+          : tr('Analizza catalogo', 'Analyse catalogue'),
+);
+const categoryTitle = computed(() => tr('Abbina categorie', 'Match categories'));
+const printTitle = computed(() => tr('Abbina codici stampa', 'Match print codes'));
+const tools = computed(() => {
+    const actions: {
+        icon: IconName;
+        printing: boolean;
+        missing: number;
+        label: string;
+        action: string;
+        match: boolean;
+    }[] = [];
+    const c = counts.value;
+    if (!c || !c.total) return actions;
+    if (printing.value && c.unprinted != null && !onCategories.value) {
+        const match = !!canPrint.value && !!overview.value?.match_print;
+        actions.push({
+            printing: true,
+            icon: 'printer',
+            missing: c.unprinted,
+            label: tr('Senza codice stampa', 'Missing print code'),
+            action: match ? printTitle.value : tr('Mostra prodotti', 'Show products'),
+            match,
+        });
     }
-    const active = new URLSearchParams(params.value);
-    const categoryFiltered = Number(active.get('category_id')) > 0 || active.get('missing_category') === 'true';
-    const choices: Suggestion[] = [
-        categoryFiltered
-            ? {
-                  label: tr('Senza immagine', 'Missing image'),
-                  icon: 'image',
-                  plan: { tool: 'search_products', missing_image: true },
-              }
-            : {
-                  label: tr('Senza categoria', 'Uncategorised'),
-                  icon: 'folder',
-                  plan: { tool: 'search_products', missing_category: true },
-              },
-        {
-            label: tr('Solo bozze', 'Drafts only'),
-            icon: 'document',
-            plan: { tool: 'search_products', status: 'draft' },
-        },
-    ];
-    if (scope.value === 'selected') {
-        analyze.label = tr('Verifica selezione', 'Check selection');
-        return [analyze, ...choices];
+    if (!onCodes.value || !actions.length) {
+        const match = !!canMatch.value && !!overview.value?.match_categories;
+        actions.push({
+            printing: false,
+            icon: 'folder',
+            missing: c.uncategorized,
+            label: tr('Senza categoria', 'Uncategorised'),
+            action: match ? categoryTitle.value : tr('Mostra prodotti', 'Show products'),
+            match,
+        });
     }
-    choices.push(
-        {
-            label: tr('Almeno 500 pezzi', 'At least 500 units'),
-            icon: 'box',
-            plan: { tool: 'search_products', stock: '500', stock_op: 'gte' },
-        },
-        analyze,
-    );
-    return choices;
+    return actions;
 });
+const quick = computed(
+    () =>
+        [
+            {
+                key: 'missing_image',
+                icon: 'image',
+                label: tr('Senza immagine', 'Missing image'),
+                count: counts.value?.unpictured,
+            },
+            { key: 'status', icon: 'document', label: tr('Solo bozze', 'Drafts only'), count: counts.value?.drafts },
+            { key: 'depleted', icon: 'box', label: tr('Esauriti', 'Out of stock'), count: counts.value?.depleted },
+        ] as const,
+);
 let contextVersion = 0;
 watch(
     [() => page.url, () => props.selection.join(','), canReadOrders],
     () => {
         contextVersion++;
         scope.value = context.value.scope;
+        searching.value = false;
+        if (!busy.value) {
+            showingResults.value = false;
+            orderResult.value = undefined;
+        }
         if (!canReadOrders.value) orderResult.value = undefined;
+        references.value = undefined;
+        if (orders.value) historyOpen.value = false;
     },
     { immediate: true },
 );
@@ -213,8 +222,8 @@ watch(mode, () => {
     }
 });
 function toggle() {
-    if (mode.value !== 'closed' && mode.value !== 'mini') change('closed');
-    else change(review.value ? 'expanded' : unread.value || !state.value?.settings.enabled ? 'talk' : 'bar');
+    if (conversation.value) change('mini');
+    else change(review.value ? 'expanded' : 'talk', true);
 }
 async function api<T>(
     path: string,
@@ -237,16 +246,6 @@ async function api<T>(
         cache: 'no-store',
         redirect: 'error',
     });
-    if (path === 'messages' && response.status === 422) {
-        const issue = await response.json().catch(() => null);
-        if (issue?.code === 'brand_not_unique')
-            throw new Error(
-                tr(
-                    'Non trovo un marchio univoco. Controlla il nome o seleziona il marchio nei filtri prodotti.',
-                    'No unique brand found. Check the name or select the brand in the product filters.',
-                ),
-            );
-    }
     if (path.endsWith('-analysis') && response.status === 412)
         throw new Error(tr('Scegli un modello nelle impostazioni di Remo.', 'Choose a model in Remo settings.'));
     if (path === 'print-analysis' && response.status === 426)
@@ -291,7 +290,7 @@ async function api<T>(
             response.status === 409
                 ? 'Verifica il modello nelle impostazioni di Remo e riprova.'
                 : response.status === 422
-                  ? 'Filtro non riconosciuto o ambiguo. Prova a precisare la richiesta.'
+                  ? tr('Verifica i filtri selezionati.', 'Check the selected filters.')
                   : response.status === 429
                     ? 'Troppe richieste. Riprova tra un minuto.'
                     : 'Servizio non disponibile. Riprova o ricarica la pagina.',
@@ -312,41 +311,49 @@ function switchThread(value: string) {
     recentlyClosed.value = '';
     thread.value = value;
     error.value = '';
-    text.value = '';
+    searching.value = false;
+    readingHistory.value = showingResults.value = !!value;
     historyOpen.value = false;
     settingsOpen.value = false;
     orderResult.value = undefined;
     scope.value = value && previous.value ? 'previous' : context.value.scope;
     scrollChat();
 }
-async function summarizeOrders(question: string, work: 'shipment' | 'placed') {
-    const query = work === 'shipment' ? '?work=shipment' : '';
-    const totals = await api<OrderSummary[] | null>('orders' + query);
-    if (!canReadOrders.value) return;
-    const label =
-        work === 'shipment' ? tr('Da evadere', 'Awaiting shipment') : tr('Ordini confermati', 'Placed orders');
-    const lines = totals?.map(
-        (row) =>
-            label +
-            ' · ' +
-            row.total +
-            ' · ' +
-            minorMoney(row.cents, row.currency, formatLocale(page.props.adminLocale)),
-    );
-    orderResult.value = {
-        question,
-        answer: lines?.join('\n') || label + ' · 0',
-        url: '/admin/orders' + (query || '?status=placed'),
-    };
+async function summarizeOrders(work: 'shipment' | 'placed') {
+    if (!orders.value || busy.value) return;
+    const question = work === 'shipment' ? tr('Da evadere', 'Awaiting shipment') : tr('Totale ordini', 'Order totals');
+    const version = contextVersion;
+    working.value = tr('Elaborazione in corso…', 'Working…');
+    error.value = '';
+    try {
+        const query = work === 'shipment' ? '?work=shipment' : '';
+        const totals = await api<OrderSummary[] | null>('orders' + query);
+        if (!orders.value || version !== contextVersion) return;
+        const label =
+            work === 'shipment' ? tr('Da evadere', 'Awaiting shipment') : tr('Ordini confermati', 'Placed orders');
+        const lines = totals?.map(
+            (row) =>
+                label +
+                ' · ' +
+                row.total +
+                ' · ' +
+                minorMoney(row.cents, row.currency, formatLocale(page.props.adminLocale)),
+        );
+        orderResult.value = {
+            question,
+            answer: lines?.join('\n') || label + ' · 0',
+            url: '/admin/orders' + (query || '?status=placed'),
+        };
+    } catch (e) {
+        if (version === contextVersion) error.value = (e as Error).message;
+    } finally {
+        working.value = '';
+        unread.value = !conversation.value && !!orderResult.value;
+        scrollChat();
+    }
 }
 const canMatch = computed(() => can('products.bulk') && state.value?.settings.enabled);
-const canPrint = computed(
-    () =>
-        canMatch.value &&
-        can('products.write') &&
-        page.props.configuratorState === 'ready' &&
-        !!page.props.configuratorViews?.digest,
-);
+const canPrint = computed(() => canMatch.value && can('products.write') && printing.value);
 const review = ref<MatchReview>();
 const batch = ref<{ printing: boolean; filters: string; question: string; label: string; after: number }>();
 type Receipt = { message: Message; undo: string; count: number };
@@ -416,6 +423,7 @@ function closeReview() {
         .join(',');
     const query = remaining && categorySelection(remaining, review.value?.printing);
     discardReview();
+    backToTools();
     if (query) {
         recentlyClosed.value = productList + '?' + query;
         scope.value = 'previous';
@@ -446,7 +454,6 @@ async function previewMatches(after: number, analyse = false) {
         confirmUndo.value = false;
         if (conversation.value) change('expanded');
         else {
-            if (mode.value === 'bar') change('mini');
             unread.value = true;
         }
     } catch (e) {
@@ -478,8 +485,11 @@ async function commitMatches(selected?: MatchDecision[]) {
         review.value = undefined;
         recentlyClosed.value = '';
         thread.value = result.message.thread;
-        scope.value = 'previous';
+        if (result.message.filters || result.message.remaining) scope.value = 'previous';
         state.value.messages = [result.message, ...(state.value.messages ?? [])].slice(0, 100);
+        reload.value++;
+        readingHistory.value = false;
+        showingResults.value = true;
         if (context.value.list) router.reload({ only: ['products', 'filters'] });
     } catch (e) {
         error.value = (e as Error).message;
@@ -501,7 +511,7 @@ function explainRemaining(message: Message) {
     const query = message.remaining ? categorySelection(message.remaining) : message.filters.split('?')[1];
     if (!query) return;
     const label = tr('Perché sono senza categoria?', 'Why are they uncategorised?');
-    return send(label, { label, icon: 'folder', params: query, plan: { tool: 'explain_categories' } });
+    return send(label, 'explain_categories', query);
 }
 function beginMatching(question: string, analysisQuery?: string, printing = false) {
     if (printing && (!canPrint.value || Number(new URLSearchParams(params.value).get('print_code_id')) > 0)) {
@@ -517,6 +527,7 @@ function beginMatching(question: string, analysisQuery?: string, printing = fals
         return;
     }
     if (!canMatch.value || busy.value) return;
+    searching.value = false;
     historyOpen.value = settingsOpen.value = false;
     orderResult.value = undefined;
     nextBatch.value = 0;
@@ -524,84 +535,121 @@ function beginMatching(question: string, analysisQuery?: string, printing = fals
         printing,
         filters: analysisQuery ?? params.value,
         question,
-        label: analysisQuery ? tr('Da verificare', 'Needs review') : scopeLabel.value,
+        label: analysisQuery
+            ? tr('Da verificare', 'Needs review')
+            : scopeLabel.value +
+              (counts.value && scope.value !== 'selected' && scope.value !== 'product'
+                  ? ' · ' + counts.value.total
+                  : ''),
         after: 0,
     };
     return previewMatches(0, !!analysisQuery);
 }
-function composerKey(event: KeyboardEvent) {
-    if (event.isComposing || event.shiftKey) return;
-    event.preventDefault();
-    if (!event.repeat) void send(text.value);
-}
-async function send(question: string, shortcut?: Suggestion) {
-    question = question.replace(/[\r\n\t]+/g, ' ').trim();
-    if (!state.value?.settings.enabled || busy.value || review.value) return;
-    if (!question) {
-        historyOpen.value = settingsOpen.value = false;
-        return change('talk', true);
-    }
-    const version = contextVersion;
-    const currentThread = thread.value;
-    const action = shortcut ?? suggestions.value.find((item) => item.label.toLowerCase() === question.toLowerCase());
-    const filters = action?.params ?? params.value;
-    const analysis = /^(analizza|verifica|controlla)( (la selezione|il catalogo|i prodotti|la scheda))?[.!]?$/i.test(
-        question,
-    );
+function backToTools() {
+    searching.value = showingResults.value = historyOpen.value = settingsOpen.value = confirmUndo.value = false;
     error.value = '';
     orderResult.value = undefined;
+    reload.value++;
+    if (mode.value === 'expanded') change('talk');
+}
+function search() {
+    searchQuery.value = params.value;
+    error.value = '';
+    showingResults.value = false;
+    searching.value = true;
+}
+function runQuick(key: Parameters<typeof quickParams>[1], label: string) {
+    return send(label, 'guided_search', quickParams(params.value, key));
+}
+async function send(question: string, tool: Tool, filters = params.value) {
+    if (!state.value?.settings.enabled || busy.value || review.value || !state.value.tools.includes(tool)) return;
+    const version = contextVersion;
+    error.value = '';
+    confirmUndo.value = false;
+    orderResult.value = undefined;
     historyOpen.value = settingsOpen.value = false;
-    if (!conversation.value) change('talk');
-    if (!shortcut && printIntent(question)) {
-        await beginMatching(question, undefined, true);
-        if (review.value) text.value = '';
-        return;
-    }
-    if (!shortcut && categoryIntent(question)) {
-        if (!canMatch.value) {
-            error.value = tr(
-                'Per abbinare le categorie serve il permesso di modifica multipla prodotti.',
-                'Bulk product permission is required to match categories.',
-            );
-            return;
-        }
-        await beginMatching(question);
-        if (review.value) text.value = '';
-        return;
-    }
-    working.value = tr('Elaborazione in corso…', 'Working…');
-    scrollChat();
+    working.value =
+        tool === 'analyze_products' ? tr('Analisi in corso…', 'Analysing…') : tr('Ricerca in corso…', 'Searching…');
     try {
-        if (action?.orders && orders.value) {
-            await summarizeOrders(question, action.orders);
-        } else {
-            const plan =
-                action?.plan ?? (analysis ? { tool: 'analyze_products' } : await api<Plan>('interpret', { question }));
-            if (!state.value.tools.includes(plan.tool))
-                throw new Error('Richiesta non supportata. Prova una ricerca prodotti.');
-            working.value =
-                plan.tool === 'analyze_products'
-                    ? tr('Analisi in corso…', 'Analysing…')
-                    : tr('Ricerca in corso…', 'Searching…');
-            const m = await api<Message>('messages?' + filters, {
-                thread: currentThread,
-                question,
-                plan,
-            });
-            state.value.messages = [m, ...(state.value.messages ?? [])].slice(0, 100);
-            recentlyClosed.value = '';
-            thread.value = m.thread;
-            if (m.filters && version === contextVersion) scope.value = 'previous';
-        }
-        if (!shortcut) text.value = '';
+        const m = await api<Message>('messages?' + filters, { thread: thread.value, question, plan: { tool } });
+        state.value.messages = [m, ...(state.value.messages ?? [])].slice(0, 100);
+        recentlyClosed.value = '';
+        thread.value = m.thread;
+        searching.value = false;
+        readingHistory.value = false;
+        showingResults.value = true;
+        if (m.filters && version === contextVersion && tool !== 'analyze_products') scope.value = 'previous';
+        reload.value++;
     } catch (e) {
         error.value = (e as Error).message;
     } finally {
         working.value = '';
-        unread.value = !conversation.value && (!action?.orders || !!orderResult.value || !!error.value);
+        unread.value = !conversation.value;
         scrollChat();
     }
 }
+const showTools = computed(
+    () =>
+        conversation.value &&
+        state.value?.settings.enabled &&
+        !historyOpen.value &&
+        !settingsOpen.value &&
+        !review.value,
+);
+watch(
+    [showTools, orders, params, searching, searchQuery, printing, reload, () => page.props.products, () => page.url],
+    (_, __, cleanup) => {
+        overview.value = undefined;
+        pendingOrders.value = undefined;
+        previewTotal.value = undefined;
+        loadError.value = '';
+        if (!showTools.value) return;
+        const stop = new AbortController();
+        const signal = stop.signal;
+        const timer = setTimeout(
+            async () => {
+                try {
+                    if (orders.value) {
+                        const result = await api<OrderSummary[] | null>(
+                            'orders?work=shipment',
+                            undefined,
+                            'GET',
+                            signal,
+                        );
+                        if (!signal.aborted) pendingOrders.value = (result ?? []).reduce((sum, r) => sum + r.total, 0);
+                    } else if (searching.value) {
+                        if (!references.value) {
+                            const options = await api<References>('references', undefined, 'GET', signal);
+                            if (signal.aborted) return;
+                            references.value = options;
+                        }
+                        const result = await api<{ total: number }>(
+                            'count?' + searchQuery.value,
+                            undefined,
+                            'GET',
+                            signal,
+                        );
+                        if (!signal.aborted) previewTotal.value = result.total;
+                    } else {
+                        const result = await api<RemoOverview>('overview?' + params.value, undefined, 'GET', signal);
+                        if (!signal.aborted) overview.value = result;
+                    }
+                } catch (e) {
+                    if (!signal.aborted) loadError.value = (e as Error).message;
+                }
+            },
+            searching.value ? 240 : 120,
+        );
+        cleanup(() => {
+            clearTimeout(timer);
+            stop.abort();
+        });
+    },
+);
+watch(printing, () => {
+    references.value = undefined;
+    searching.value = false;
+});
 async function configure(changes: Partial<Settings>) {
     if (!state.value || busy.value) return;
     working.value = tr('Elaborazione in corso…', 'Working…');
@@ -619,7 +667,7 @@ async function configure(changes: Partial<Settings>) {
 }
 function showResults(url: string) {
     if (!url.startsWith(productList + '?') && !(canReadOrders.value && url === orderResult.value?.url)) return;
-    change('bar');
+    change('mini');
     router.visit(url);
 }
 </script>
@@ -670,33 +718,56 @@ function showResults(url: string) {
                     :aria-label="status"
                     type="button"
                     class="flex items-center gap-2 rounded-full pe-2 font-semibold text-mare-800"
-                    @click="change('talk')"
+                    @click="change(review ? 'expanded' : 'talk')"
                 >
                     <AssistantAvatar class="size-8 shrink-0" :avatar="assistantIdentity()" />
                     <span role="status" class="min-w-0 truncate"
-                        >{{ status }}<progress v-if="busy" class="mt-1 block h-1 w-full accent-mare-600"></progress
+                        >{{ status
+                        }}<span v-if="!busy && !unread" class="ms-1 text-xs font-medium"
+                            >·
+                            {{
+                                review ? tr('Anteprima', 'Preview') : orders ? tr('Ordini', 'Orders') : scopeLabel
+                            }}</span
+                        ><progress v-if="busy" class="mt-1 block h-1 w-full accent-mare-600"></progress
                     ></span>
                     <Icon name="chevron-down" size="md" class="rotate-180" />
                 </button>
                 <template v-else>
                     <template v-if="conversation">
                         <div class="flex items-center gap-0.5 pt-1 pb-1.5 ps-1.5 max-[455px]:flex-wrap">
-                            <strong class="text-[15px] text-mare-800 max-[455px]:grow">Remo</strong>
+                            <div class="relative me-1.5 shrink-0">
+                                <AssistantAvatar class="size-10 max-sm:size-8" :avatar="assistantIdentity()" />
+                                <span
+                                    class="absolute end-0 bottom-0 size-3.5 rounded-full border-2 border-white bg-emerald-500"
+                                ></span>
+                            </div>
+                            <strong class="me-1 text-[16px] text-mare-800 max-[455px]:grow">Remo</strong>
                             <span v-if="review" class="min-w-0 flex-1 truncate px-1 text-xs text-zinc-600"
                                 >{{ batch?.label }} · {{ tr('Anteprima', 'Preview') }}</span
                             >
+                            <span
+                                v-else-if="orders && !historyOpen && !settingsOpen"
+                                class="grow px-2 text-xs text-zinc-600"
+                                >{{ tr('Ordini', 'Orders') }}</span
+                            >
                             <label
                                 v-else-if="state.settings.enabled"
-                                class="relative mx-1 flex min-w-0 flex-1 items-center gap-0.5 rounded text-xs text-zinc-500 focus-within:ring-2 focus-within:ring-mare-500 max-[455px]:order-last max-[455px]:mx-0 max-[455px]:basis-full"
+                                class="relative mx-1 flex min-w-0 flex-1 items-center gap-1 rounded-lg bg-zinc-50 p-1.5 text-xs text-zinc-700 focus-within:ring-2 focus-within:ring-mare-500 max-[455px]:order-last max-[455px]:mx-0 max-[455px]:basis-full"
                                 :title="scopeLabel"
                             >
-                                <span class="truncate">{{ scopeLabel }}</span>
+                                <span class="truncate">{{ scopeLabel }}</span
+                                ><b
+                                    v-if="counts && scope !== 'product' && scope !== 'selected'"
+                                    class="shrink-0 tabular-nums"
+                                    >· {{ counts.total }}</b
+                                >
                                 <Icon name="chevron-down" size="sm" />
                                 <span v-if="!canMatch" class="ms-1 shrink-0 text-[11px] text-zinc-500"
                                     >· {{ tr('Sola lettura', 'Read only') }}</span
                                 >
                                 <select
                                     v-model="scope"
+                                    @change="backToTools"
                                     :disabled="busy"
                                     :aria-label="tr('Cerca in', 'Search in')"
                                     class="absolute inset-0 w-full cursor-pointer opacity-0"
@@ -719,22 +790,16 @@ function showResults(url: string) {
                             <span v-else class="grow"></span>
                             <RemoButton icon="center" :label="tr('Ricentra', 'Centre')" @click="center" />
                             <RemoButton
-                                v-if="state.settings.enabled && !review"
+                                v-if="state.settings.enabled && !review && !orders"
                                 icon="history"
                                 :label="tr('Conversazioni', 'Conversations')"
                                 :aria-pressed="historyOpen"
                                 :disabled="busy"
                                 @click="
+                                    searching = false;
                                     historyOpen = !historyOpen;
                                     settingsOpen = false;
                                 "
-                            />
-                            <RemoButton
-                                v-if="state.settings.enabled && !review"
-                                icon="plus"
-                                :label="tr('Nuova conversazione', 'New conversation')"
-                                :disabled="busy"
-                                @click="switchThread('')"
                             />
                             <RemoButton
                                 v-if="page.props.admin?.owner && state.settings.enabled && !review"
@@ -743,6 +808,7 @@ function showResults(url: string) {
                                 :aria-pressed="settingsOpen"
                                 :disabled="busy"
                                 @click="
+                                    searching = false;
                                     settingsOpen = !settingsOpen;
                                     historyOpen = false;
                                 "
@@ -822,74 +888,74 @@ function showResults(url: string) {
                             </div>
                             <template v-else-if="state.settings.enabled">
                                 <div
+                                    v-if="
+                                        !searching && ((!orders && (showingResults || receipt)) || orderResult || busy)
+                                    "
                                     ref="chat"
                                     aria-live="polite"
                                     class="chat space-y-3 overflow-y-auto overscroll-contain px-1.5 py-2 wrap-anywhere"
                                 >
-                                    <div v-if="!messages.length && !orderResult && !busy" class="leading-relaxed">
-                                        <strong>{{ tr('Come posso aiutarti?', 'How can I help?') }}</strong>
-                                        <p class="text-zinc-600">
-                                            {{
-                                                orders
-                                                    ? tr(
-                                                          'Scegli un riepilogo ordini o cerca nel catalogo.',
-                                                          'Choose an order summary or search the catalogue.',
-                                                      )
-                                                    : tr(
-                                                          'Cerca per nome, codice, prezzo o disponibilità. Puoi restringere la ricerca ai risultati precedenti.',
-                                                          'Search by name, code, price or stock. Refine the previous results.',
-                                                      )
-                                            }}
-                                        </p>
-                                    </div>
-                                    <article v-for="(m, i) in messages" :key="i">
-                                        <p class="question">{{ m.question }}</p>
-                                        <p class="whitespace-pre-line">{{ m.answer }}</p>
-                                        <button
-                                            v-if="m.filters"
-                                            type="button"
-                                            class="result"
-                                            @click="showResults(m.filters)"
+                                    <template v-if="showingResults && !orders">
+                                        <article
+                                            v-for="(m, i) in readingHistory ? messages : messages.slice(-1)"
+                                            :key="i"
                                         >
-                                            {{ tr('Apri elenco prodotti →', 'Open products →') }}
-                                        </button>
-                                        <div
-                                            v-if="
-                                                m.ai_products ||
-                                                (m.remaining && !m.remaining.startsWith('print:')) ||
-                                                m.filters.includes('missing_category=true')
-                                            "
-                                            class="mt-1 flex flex-wrap items-center gap-2 text-xs"
-                                        >
+                                            <p class="question">{{ m.question }}</p>
+                                            <p class="whitespace-pre-line">{{ m.answer }}</p>
                                             <button
-                                                v-if="m.ai_products && canMatch"
+                                                v-if="m.filters"
                                                 type="button"
-                                                class="rounded-lg bg-mare-800 px-3 py-2 font-semibold text-white disabled:opacity-50"
-                                                :disabled="busy"
-                                                @click="analyseRemaining(m)"
+                                                class="result"
+                                                @click="showResults(m.filters)"
                                             >
-                                                {{ tr('Analizza con AI locale', 'Analyse with local AI') }} ·
-                                                {{ m.ai_products.split(',').length }}
+                                                {{ tr('Apri elenco prodotti →', 'Open products →') }}
                                             </button>
-                                            <button
-                                                v-else-if="!m.ai_products"
-                                                type="button"
-                                                class="font-semibold text-mare-800 underline disabled:opacity-50"
-                                                :disabled="busy"
-                                                @click="explainRemaining(m)"
+                                            <div
+                                                v-if="
+                                                    m.ai_products ||
+                                                    (m.remaining && !m.remaining.startsWith('print:')) ||
+                                                    m.filters.includes('missing_category=true')
+                                                "
+                                                class="mt-1 flex flex-wrap items-center gap-2 text-xs"
                                             >
-                                                {{ tr('Perché sono senza categoria?', 'Why are they uncategorised?') }}
-                                            </button>
-                                        </div>
-                                    </article>
-                                    <article v-if="canReadOrders && orderResult">
+                                                <button
+                                                    v-if="m.ai_products && canMatch"
+                                                    type="button"
+                                                    class="rounded-lg bg-mare-800 px-3 py-2 font-semibold text-white disabled:opacity-50"
+                                                    :disabled="busy"
+                                                    @click="analyseRemaining(m)"
+                                                >
+                                                    {{ tr('Analizza con AI locale', 'Analyse with local AI') }} ·
+                                                    {{ m.ai_products.split(',').length }}
+                                                </button>
+                                                <button
+                                                    v-else-if="!m.ai_products"
+                                                    type="button"
+                                                    class="font-semibold text-mare-800 underline disabled:opacity-50"
+                                                    :disabled="busy"
+                                                    @click="explainRemaining(m)"
+                                                >
+                                                    {{
+                                                        tr(
+                                                            'Perché sono senza categoria?',
+                                                            'Why are they uncategorised?',
+                                                        )
+                                                    }}
+                                                </button>
+                                            </div>
+                                        </article>
+                                    </template>
+                                    <article v-if="orders && orderResult">
                                         <p class="question">{{ orderResult.question }}</p>
                                         <p class="whitespace-pre-line">{{ orderResult.answer }}</p>
                                         <button type="button" class="result" @click="showResults(orderResult.url)">
                                             {{ tr('Mostra ordini', 'Show orders') }} →
                                         </button>
                                     </article>
-                                    <div v-if="canMatch && receipt" class="flex flex-wrap items-center gap-2 text-xs">
+                                    <div
+                                        v-if="canMatch && receipt && !orders"
+                                        class="flex flex-wrap items-center gap-2 text-xs"
+                                    >
                                         <template v-if="receipt.undo">
                                             <button
                                                 v-if="!confirmUndo"
@@ -942,121 +1008,202 @@ function showResults(url: string) {
                                         }}<progress class="mt-1.5 block h-1 w-full accent-mare-600"></progress>
                                     </div>
                                 </div>
-                                <div class="tips flex flex-wrap gap-1.5 px-0.5 pt-1.5 pb-2.5">
-                                    <button
-                                        v-if="canMatch && !orders"
-                                        type="button"
-                                        :disabled="busy"
-                                        class="inline-flex items-center gap-1 rounded-full border border-mare-600/30 bg-mare-500/10 px-2 py-1.5 text-xs font-semibold text-mare-800 disabled:opacity-50"
-                                        @click="beginMatching(tr('Abbina categorie', 'Match categories'))"
-                                    >
-                                        <Icon name="layers" size="sm" />{{ tr('Abbina categorie', 'Match categories') }}
+                                <div
+                                    v-if="loadError"
+                                    class="flex items-center justify-between gap-2 p-2 text-sm text-amber-900"
+                                    role="alert"
+                                >
+                                    {{ loadError
+                                    }}<RemoButton
+                                        icon="refresh"
+                                        :label="tr('Riprova', 'Try again')"
+                                        @click="reload++"
+                                    />
+                                </div>
+                                <template v-if="searching">
+                                    <RemoGuidedSearch
+                                        v-if="references"
+                                        :source="searchQuery"
+                                        :references="references"
+                                        :total="previewTotal"
+                                        :busy="busy"
+                                        @preview="searchQuery = $event"
+                                        @search="(q, label) => send(label, 'guided_search', q)"
+                                        @back="backToTools"
+                                    />
+                                    <button v-else type="button" class="p-3 text-mare-800" @click="backToTools">
+                                        {{ tr('Indietro', 'Back') }} · {{ tr('Cerca prodotti', 'Search products') }}
                                     </button>
-                                    <button
-                                        v-if="canPrint && !orders"
-                                        type="button"
-                                        :disabled="busy"
-                                        class="inline-flex items-center gap-1 rounded-full border border-mare-600/30 bg-mare-500/10 px-2 py-1.5 text-xs font-semibold text-mare-800 disabled:opacity-50"
-                                        @click="
-                                            beginMatching(
-                                                tr('Abbina codici stampa', 'Match print codes'),
-                                                undefined,
-                                                true,
-                                            )
-                                        "
+                                </template>
+                                <div v-else-if="orders" class="space-y-2 p-1.5">
+                                    <p
+                                        v-if="pendingOrders !== undefined"
+                                        class="rounded-xl bg-mare-50 px-3 py-2 font-semibold text-mare-800"
                                     >
-                                        <Icon name="tag" size="sm" />{{
-                                            tr('Abbina codici stampa', 'Match print codes')
+                                        {{ tr('Da evadere', 'Awaiting shipment') }} · {{ pendingOrders }}
+                                    </p>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button
+                                            type="button"
+                                            class="tool"
+                                            :disabled="busy"
+                                            @click="summarizeOrders('shipment')"
+                                        >
+                                            <Icon name="checklist" />{{ tr('Da evadere', 'Awaiting shipment') }}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="tool"
+                                            :disabled="busy"
+                                            @click="summarizeOrders('placed')"
+                                        >
+                                            <Icon name="shopping-cart" />{{ tr('Totale ordini', 'Order totals') }}
+                                        </button>
+                                    </div>
+                                </div>
+                                <div v-else-if="!busy" class="space-y-2.5 px-1.5 pt-1.5 pb-1">
+                                    <div
+                                        v-if="tools.length"
+                                        class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,196px),1fr))] gap-2.5"
+                                        aria-live="polite"
+                                    >
+                                        <button
+                                            v-for="tool in tools"
+                                            :key="tool.label"
+                                            type="button"
+                                            class="flex min-w-0 flex-col gap-1 rounded-2xl p-3.5 text-start enabled:hover:ring-1 enabled:hover:ring-current"
+                                            :class="
+                                                tool.printing
+                                                    ? 'bg-mare-500/10 text-mare-800'
+                                                    : 'bg-violet-50 text-violet-900'
+                                            "
+                                            :disabled="!tool.missing"
+                                            @click="
+                                                tool.match
+                                                    ? beginMatching(tool.action, undefined, tool.printing)
+                                                    : runQuick(
+                                                          tool.printing ? 'print_code_id' : 'missing_category',
+                                                          tool.label,
+                                                      )
+                                            "
+                                        >
+                                            <span class="flex w-full items-center justify-between gap-2">
+                                                <strong
+                                                    class="text-[27px] leading-none font-semibold tracking-tight tabular-nums"
+                                                    >{{ tool.missing }}</strong
+                                                >
+                                                <span class="grid size-8 place-items-center rounded-xl bg-white/80"
+                                                    ><Icon :name="tool.icon" /></span
+                                            ></span>
+                                            <span class="text-[13px] text-zinc-800">{{ tool.label }}</span>
+                                            <span v-if="mode === 'expanded' && counts" class="text-xs">{{
+                                                tr('Già abbinati · :n', 'Already matched · :n', {
+                                                    n: counts.total - tool.missing,
+                                                })
+                                            }}</span>
+                                            <span
+                                                class="mt-auto inline-flex items-center gap-1.5 pt-2 text-[13px] font-semibold"
+                                            >
+                                                <template v-if="tool.missing"
+                                                    >{{ tool.action }}<Icon name="arrow-right" size="sm"
+                                                /></template>
+                                                <template v-else>{{
+                                                    tr('Tutto assegnato', 'All assigned')
+                                                }}</template></span
+                                            >
+                                        </button>
+                                    </div>
+                                    <p
+                                        v-else-if="!loadError"
+                                        role="status"
+                                        class="rounded-xl bg-zinc-50 p-3 text-zinc-600"
+                                    >
+                                        {{
+                                            counts
+                                                ? tr('Nessun prodotto', 'No products')
+                                                : tr('Analisi in corso…', 'Analysing…')
                                         }}
-                                    </button>
-                                    <button
-                                        v-for="tip in suggestions"
-                                        :key="tip.label"
-                                        type="button"
-                                        class="inline-flex items-center gap-1 rounded-full border border-zinc-200 px-2 py-1.5 text-xs font-medium text-mare-800 hover:bg-mare-500/10 disabled:opacity-50"
-                                        :disabled="busy"
-                                        @click="send(tip.label, tip)"
-                                    >
-                                        <Icon :name="tip.icon" size="sm" class="max-sm:hidden" />{{ tip.label }}
-                                    </button>
+                                    </p>
+                                    <div class="grid grid-cols-2 gap-2.5">
+                                        <button
+                                            v-if="relatedChoice"
+                                            type="button"
+                                            class="tool"
+                                            @click="send(relatedChoice.label, 'guided_search', relatedChoice.params)"
+                                        >
+                                            <Icon name="layers" />{{ relatedChoice.label }}
+                                        </button>
+                                        <button v-else type="button" class="tool" @click="search">
+                                            <Icon name="search" />{{ tr('Cerca prodotti', 'Search products') }}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="tool"
+                                            :disabled="!counts?.total"
+                                            @click="send(analysisLabel, 'analyze_products')"
+                                        >
+                                            <Icon name="scan" />{{ analysisLabel }}
+                                        </button>
+                                    </div>
+                                    <div v-if="counts" class="flex flex-wrap gap-1.5 pt-0.5">
+                                        <button
+                                            v-for="control in quick"
+                                            :key="control.key"
+                                            type="button"
+                                            class="inline-flex items-center gap-1.5 rounded-lg bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-600 enabled:hover:bg-mare-50 enabled:hover:text-mare-800 disabled:opacity-55"
+                                            :disabled="!control.count"
+                                            @click="runQuick(control.key, control.label)"
+                                        >
+                                            <Icon :name="control.icon" size="sm" />{{ control.label }}
+                                            <b class="font-semibold text-zinc-900 tabular-nums">{{ control.count }}</b>
+                                        </button>
+                                        <button
+                                            v-if="showingResults || scope === 'previous'"
+                                            type="button"
+                                            class="ms-auto px-2 text-xs font-semibold text-mare-800"
+                                            @click="
+                                                scope = context.scope;
+                                                backToTools();
+                                            "
+                                        >
+                                            {{ tr('Torna agli strumenti', 'Back to tools') }}
+                                        </button>
+                                    </div>
                                 </div>
                             </template>
                             <Alert v-if="error" tone="error">{{ error }}</Alert>
                         </div>
                     </template>
-                    <form
-                        v-if="state.settings.enabled && !review"
-                        class="flex items-center gap-1.5"
-                        :class="conversation && 'border-t border-zinc-200 pt-2'"
-                        @submit.prevent="send(text)"
-                    >
-                        <button
-                            type="button"
-                            class="relative shrink-0 rounded-full p-0.5"
-                            :aria-label="
-                                conversation
-                                    ? tr('Riduci a barra', 'Collapse to bar')
-                                    : tr('Apri conversazione', 'Open conversation')
-                            "
-                            @click="change(conversation ? 'bar' : 'talk')"
-                        >
-                            <AssistantAvatar class="size-10 max-sm:size-8" :avatar="assistantIdentity()" />
-                            <span
-                                class="absolute right-0.5 bottom-0.5 size-3.5 rounded-full border-2 border-white bg-emerald-500"
-                            ></span>
-                        </button>
-                        <textarea
-                            ref="input"
-                            rows="2"
-                            @keydown.enter="composerKey"
-                            v-model="text"
-                            :aria-label="tr('Richiesta a Remo', 'Ask Remo')"
-                            maxlength="300"
-                            autocomplete="off"
-                            :placeholder="placeholder"
-                            :readonly="busy"
-                            class="composer min-w-0 flex-1 resize-none rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-base leading-6 outline-none placeholder:text-zinc-500 focus:border-mare-600 focus:bg-white focus:ring-2 focus:ring-mare-500/15"
-                            @focus="mode === 'bar' && change('talk')"
-                            @click="mode === 'bar' && change('talk')"
-                        />
-                        <template v-if="!conversation">
-                            <RemoButton icon="minus" :label="tr('Minimizza', 'Minimise')" @click="change('mini')" />
-                            <RemoButton
-                                icon="chevron-down"
-                                class="rotate-180"
-                                :label="tr('Apri conversazione', 'Open conversation')"
-                                @click="change('talk')"
-                            />
-                        </template>
-                        <button
-                            type="submit"
-                            class="grid size-[37px] shrink-0 place-items-center rounded-full bg-mare-800 text-white hover:bg-mare-600 disabled:opacity-50"
-                            :disabled="busy"
-                            :aria-label="tr('Invia', 'Send')"
-                        >
-                            <Icon class="-rotate-90" name="arrow-right" />
-                        </button>
-                    </form>
                 </template>
             </section>
         </Teleport>
     </template>
 </template>
 <style scoped>
+.tool {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid var(--color-zinc-200);
+    border-radius: 11px;
+    padding: 10px 6px;
+    font-size: 13px;
+    font-weight: 600;
+}
+.tool:enabled:hover {
+    background: var(--color-mare-50);
+    border-color: var(--color-mare-500);
+}
+.tool:disabled {
+    opacity: 0.5;
+}
 .remo {
-    width: 568px;
+    width: 548px;
     transform: translate(-50%, -100%);
     box-shadow:
         0 12px 40px #18394a24,
         0 3px 10px #18394a12;
-}
-.composer {
-    field-sizing: content;
-    min-height: 70px;
-    max-height: 142px;
-}
-.remo[data-mode='bar'] .composer {
-    min-height: 58px;
 }
 .remo[data-mode='expanded'] {
     width: 720px;

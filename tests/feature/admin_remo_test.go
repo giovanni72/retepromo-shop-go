@@ -27,6 +27,7 @@ func TestAdminRemoReadOnlyScopeAndPermissions(t *testing.T) {
 	const messages = "/admin/remo/messages"
 	const settings = "/admin/remo/settings"
 	admin.Get(messages).AssertStatus(404)
+	admin.Get("/admin/remo/overview").AssertStatus(404)
 	services.From(admin.Context()).AISearch = true
 	admin.NewBrowser().PostJSON(messages, map[string]any{}).AssertUnauthorized()
 	const roles = "/admin/settings/roles"
@@ -37,6 +38,12 @@ func TestAdminRemoReadOnlyScopeAndPermissions(t *testing.T) {
 	}))
 	other := admin.NewBrowser().ActingAs(&reader)
 	other.Get("/admin/remo/orders").AssertForbidden()
+	for _, path := range []string{"overview", "references", "count"} {
+		admin.NewBrowser().GetJSON("/admin/remo/" + path).AssertUnauthorized()
+	}
+	other.GetJSON("/admin/remo/overview").AssertOK().AssertJSONPath("match_categories", false).AssertJSONPath("match_print", false).AssertJSONMissingPath("counts.unprinted")
+	other.GetJSON("/admin/remo/references").AssertOK().AssertJSONMissingPath("printCodes").AssertJSONMissingPath("taxClasses")
+
 	other.PostJSON("/admin/remo/category-analysis", map[string]any{}).AssertForbidden()
 	other.PostJSON("/admin/remo/print-analysis", map[string]any{}).AssertForbidden()
 	other.PostJSON(printEndpoint, map[string]any{}).AssertForbidden()
@@ -72,6 +79,9 @@ func TestAdminRemoReadOnlyScopeAndPermissions(t *testing.T) {
 	admin.Get(productsPath).AssertProp("products.total", 2)
 	admin.PutJSON(settings, map[string]any{"enabled": false}).AssertOK()
 	admin.Get("/admin/remo/orders").AssertForbidden()
+	for _, path := range []string{"overview", "references", "count"} {
+		admin.GetJSON("/admin/remo/" + path).AssertForbidden()
+	}
 	other.Get(messages).AssertStatus(404)
 	admin.PostJSON("/admin/remo/interpret", map[string]any{"question": "ciao"}).AssertForbidden()
 	admin.PostJSON(messages, input).AssertForbidden()
@@ -413,4 +423,39 @@ func TestAdminRemoExplainsLocalCategoryDecisionsAndHistory(t *testing.T) {
 	ask["question"] = "come mai alcuni prodotti Russell sono rimasti senza categoria?"
 	ask["plan"] = map[string]any{"tool": "explain_categories", "brand": "Russell"}
 	admin.PostJSON(messages, ask).AssertOK().AssertJSONPath("ai_products", m.AIProducts)
+}
+
+func TestRemoGuidedCountersAndSearchKeepTheSameScope(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	services.From(admin.Context()).AISearch = true
+	const overview = "/admin/remo/overview"
+	for _, name := range []string{"uno", "due", "tre"} {
+		item := catalogProductData(name, name)
+		item["manage_stock"] = name != "due"
+		item["description"] = "Felpa sportiva"
+		if name == "tre" {
+			item["stock"] = 12
+		}
+		admin.WithoutRedirects().PostJSON(productsPath, item).AssertStatus(302)
+	}
+	one := catalogID(t, admin, "catalog_products", "slug", "uno")
+	admin.GetJSON(overview).AssertOK().AssertJSONPath("counts.total", 3).AssertJSONPath("counts.depleted", 1).AssertJSONPath("counts.drafts", 3).AssertJSONPath("counts.unpictured", 3).AssertJSONPath("counts.uncategorized", 3)
+	admin.GetJSON(overview + "?selection=bad").AssertUnprocessable()
+	admin.GetJSON(overview + "?category_id=1&missing_category=true").AssertUnprocessable()
+	admin.GetJSON(overview + "?print_code_id=-1").AssertUnprocessable()
+	admin.GetJSON("/admin/remo/count?stock=-3").AssertUnprocessable()
+	admin.GetJSON("/admin/remo/count?q=felpa").AssertOK().AssertJSONPath("total", 0)
+	query := fmt.Sprintf("?selection=%d&status=draft&depleted=true&q=FELPA&include_description=true", one)
+	admin.GetJSON("/admin/remo/count"+query).AssertOK().AssertJSONPath("total", 1)
+	admin.GetJSON(overview+query).AssertOK().AssertJSONPath("counts.total", 1)
+	admin.GetJSON(overview+query+"&model=due").AssertOK().AssertJSONPath("counts.total", 0)
+	admin.AssertDatabaseCount("admin_remo_messages", 0)
+	m := admin.PostJSON("/admin/remo/messages"+query, map[string]any{"question": "Cerca prodotti · Perché senza categoria?", "plan": map[string]string{"tool": "guided_search"}}).AssertOK().JSON[map[string]string]()
+	if !strings.HasPrefix(m["answer"], "Prodotti trovati · 1") || !strings.Contains(m["filters"], "depleted=true") || !strings.Contains(m["filters"], "include_description=true") {
+		t.Fatal(m)
+	}
+	admin.Get(m["filters"]).AssertProp("products.total", 1).AssertProp("products.data.0.id", one)
+	admin.PostJSON("/admin/remo/category-matches"+query, map[string]string{"question": "Abbina categorie"}).AssertOK().AssertJSONCount("rows", 1).AssertJSONPath("rows.0.id", one)
+	admin.AssertDatabaseCount("catalog_product_categories", 0)
 }

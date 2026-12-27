@@ -45,6 +45,8 @@ func TestRemoPrintConfirmationAndUndo(t *testing.T) {
 		t.Fatal(all)
 	}
 	admin.AssertDatabaseCount("product_print_codes", 0)
+	admin.GetJSON("/admin/remo/overview").AssertOK().AssertJSONPath("counts.unprinted", 2).AssertJSONPath("match_print", true)
+	admin.GetJSON("/admin/remo/references").AssertOK().AssertJSONPath("printCodes.0.id", code)
 	preview := func() string {
 		return admin.PostJSON(fmt.Sprintf("%s?selection=%d", printEndpoint, id), query).AssertOK().AssertJSONPath("rows.0.code_id", code).JSON[printPreview]().Token
 	}
@@ -67,6 +69,7 @@ func TestRemoPrintConfirmationAndUndo(t *testing.T) {
 	admin.PutJSON(printEndpoint, apply).AssertStatus(422)
 	apply["confirm"] = true
 	receipt := admin.PutJSON(printEndpoint, apply).AssertOK().AssertJSONPath("count", 1).JSON[printPreview]()
+	admin.GetJSON("/admin/remo/overview?print_code_id=-1").AssertOK().AssertJSONPath("counts.unprinted", 1).AssertJSONPath("counts.total", 1).AssertJSONPath("match_print", false)
 	if receipt.Undo == "" {
 		t.Fatal("missing undo")
 	}
@@ -76,6 +79,7 @@ func TestRemoPrintConfirmationAndUndo(t *testing.T) {
 	admin.PostJSON(printEndpoint+"?model=MAGLIA", query).AssertOK().AssertJSONPath("token", "")
 	undo := map[string]any{"token": receipt.Undo, "confirm": true}
 	admin.DeleteJSON(printEndpoint, undo).AssertOK()
+	admin.GetJSON("/admin/remo/overview").AssertOK().AssertJSONPath("counts.unprinted", 2)
 	admin.DeleteJSON(printEndpoint, undo).AssertStatus(409)
 	admin.AssertDatabaseCount("product_print_codes", 0)
 	apply["token"] = preview()

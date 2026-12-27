@@ -1,13 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    guidedParams,
+    guidedFilters,
+    quickParams,
+    matchTargets,
     prepareReview,
     attachAnalysis,
     needsAnalysis,
     approvedMatches,
     categoryIntent,
     printIntent,
-    printTotals,
+    matchTotals,
     categorySelection,
     conversationScope,
     panelPosition,
@@ -178,9 +182,57 @@ test('Remo print review keeps AI suggestions opt-in and blocks non-printable pro
     review.rows[1].selected = true;
     review.rows[2].selected = true;
     review.rows[2].override = 7;
-    assert.deepEqual(printTotals(review), [{ id: 7, path: 'XP · Polo e Felpe', count: 2 }]);
+    assert.deepEqual(matchTotals(review), [{ id: 7, path: 'XP · Polo e Felpe', count: 2 }]);
     assert.deepEqual(approvedMatches(review), [
         { product: 1, override: 0 },
         { product: 2, override: 7 },
     ]);
+});
+
+test('Guided search carries selection and filters without interpreting keywords as commands', () => {
+    const query =
+        'selection=7%2C18&missing_category=true&brand_id=12&status=published&type=variable&price_op=gte&price=1.50';
+    const form = guidedFilters(query);
+    assert.equal(form.category_id, '-1');
+    form.q = '  Perché senza categoria?  ';
+    form.category_id = '14';
+    form.print_code_id = '-1';
+    form.depleted = true;
+    const result = new URLSearchParams(guidedParams(query, form));
+    assert.equal(result.get('selection'), '7,18');
+    assert.equal(result.get('q'), 'Perché senza categoria?');
+    assert.equal(result.get('include_description'), 'true');
+    assert.equal(result.get('category_id'), '14');
+    assert.equal(result.has('missing_category'), false);
+    assert.equal(result.get('price_op'), 'gte');
+    assert.equal(result.get('depleted'), 'true');
+    assert.equal(result.get('print_code_id'), '-1');
+    const cleared = new URLSearchParams(guidedParams(query, guidedFilters('')));
+    assert.deepEqual([...cleared], [['selection', '7,18']]);
+    assert.equal(quickParams('id=31', 'depleted'), 'id=31&depleted=true');
+    assert.equal(quickParams('brand_id=5', 'status'), 'brand_id=5&status=draft');
+    assert.equal(quickParams('selection=13', 'print_code_id'), 'selection=13&print_code_id=-1');
+});
+test('Category filters and totals include both paths of a dual assignment until overridden', () => {
+    const review = prepareReview({
+        token: 'a',
+        next: 0,
+        leaves: [
+            { id: 2, path: 'Lei' },
+            { id: 4, path: 'Lui' },
+        ],
+        rows: [
+            { id: 10, categories: [2, 4] },
+            { id: 15, categories: [4] },
+        ],
+    });
+    assert.deepEqual(matchTargets(review.rows[0]), [2, 4]);
+    assert.deepEqual(
+        matchTotals(review).map((v) => v.count),
+        [1, 2],
+    );
+    review.rows[0].override = 4;
+    review.rows[1].selected = false;
+    assert.deepEqual(matchTargets(review.rows[0]), [4]);
+    assert.deepEqual(matchTotals(review), [{ id: 4, path: 'Lui', count: 1 }]);
 });

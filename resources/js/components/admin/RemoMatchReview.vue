@@ -4,7 +4,8 @@ import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import {
     needsAnalysis,
     approvedMatches,
-    printTotals,
+    matchTotals,
+    matchTargets,
     type MatchReview,
     type MatchDecision,
 } from '../../types/adminRemo';
@@ -23,7 +24,7 @@ const emit = defineEmits<{
 }>();
 const tr = useInterfaceLanguage({});
 const filter = ref<'all' | 'review' | 'selected' | 'ai'>('all');
-const codeFilter = ref(0);
+const targetFilter = ref(0);
 const editLabel = computed(() =>
     review.value.printing
         ? tr('Modifica codice stampa', 'Change print code')
@@ -43,11 +44,11 @@ const visible = computed(() => {
     return source.filter(
         (row) =>
             (filter.value !== 'selected' || row.selected) &&
-            (!codeFilter.value || codeFilter.value === (row.override || row.analysis?.choice || row.targets[0])) &&
+            (!targetFilter.value || matchTargets(row).includes(targetFilter.value)) &&
             (row.name + ' ' + row.model).toLowerCase().includes(search),
     );
 });
-const totals = computed(() => printTotals(review.value));
+const totals = computed(() => matchTotals(review.value));
 function deselectHidden() {
     const shown = new Set(visible.value.map((row) => row.id));
     for (const row of review.value.rows) if (!shown.has(row.id)) row.selected = false;
@@ -121,7 +122,7 @@ function choose(row: MatchReview['rows'][number], value: number) {
                 }}
             </p>
             <ul
-                v-if="review.printing"
+                v-if="totals.length"
                 class="max-h-48 divide-y divide-zinc-100 overflow-y-auto rounded-xl border border-zinc-200 px-3 text-xs"
             >
                 <li v-for="total in totals" :key="total.id" class="flex justify-between gap-3 py-1.5">
@@ -196,7 +197,7 @@ function choose(row: MatchReview['rows'][number], value: number) {
                         @click="
                             filter = 'ai';
                             term = '';
-                            codeFilter = 0;
+                            targetFilter = 0;
                         "
                     >
                         {{ tr('Esiti AI', 'AI results') }} · {{ analysed.length }}
@@ -229,12 +230,17 @@ function choose(row: MatchReview['rows'][number], value: number) {
                     </option>
                 </select>
                 <select
-                    v-if="review.printing"
-                    v-model="codeFilter"
+                    v-model="targetFilter"
                     class="max-w-44 rounded-lg border border-zinc-200 p-1.5"
-                    :aria-label="tr('Filtra per codice stampa', 'Filter by print code')"
+                    :aria-label="
+                        review.printing
+                            ? tr('Filtra per codice stampa', 'Filter by print code')
+                            : tr('Filtra per categoria', 'Filter by category')
+                    "
                 >
-                    <option :value="0">{{ tr('Tutti i codici', 'All codes') }}</option>
+                    <option :value="0">
+                        {{ review.printing ? tr('Tutti i codici', 'All codes') : tr('Tutte', 'All') }}
+                    </option>
                     <option v-for="option in review.options" :key="option.id" :value="option.id">
                         {{ option.path }}
                     </option>
@@ -260,7 +266,7 @@ function choose(row: MatchReview['rows'][number], value: number) {
                 </button>
             </div>
             <div
-                v-if="review.printing && hiddenSelected > 0"
+                v-if="hiddenSelected > 0"
                 class="flex flex-wrap items-center justify-between gap-1 rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-900"
             >
                 <span>{{

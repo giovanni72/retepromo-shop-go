@@ -1,12 +1,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { panelPosition } from '../types/adminRemo';
 
-type Mode = 'closed' | 'bar' | 'talk' | 'expanded' | 'mini';
+type Mode = 'closed' | 'talk' | 'expanded' | 'mini';
 
 export function useRemoWindow() {
     const trigger = useTemplateRef<HTMLButtonElement>('trigger');
     const panel = useTemplateRef<HTMLElement>('panel');
-    const input = useTemplateRef<HTMLTextAreaElement>('input');
     const mode = ref<Mode>('closed');
     const conversation = computed(() => mode.value === 'talk' || mode.value === 'expanded');
     let anchor: { x: number; y: number } | undefined;
@@ -65,7 +64,7 @@ export function useRemoWindow() {
                 return;
             }
             fit();
-            if (focus) input.value?.focus({ preventScroll: true });
+            if (focus) panel.value?.focus({ preventScroll: true });
             else if (inside && document.activeElement === document.body) panel.value?.focus({ preventScroll: true });
         });
     }
@@ -87,7 +86,7 @@ export function useRemoWindow() {
             if (target.closest('select')) return;
             e.preventDefault();
             if (inside) target.blur();
-            change(conversation.value && input.value ? 'bar' : 'closed');
+            change(conversation.value ? 'mini' : 'closed');
             if (inside) trigger.value.focus({ preventScroll: true });
         }
     }

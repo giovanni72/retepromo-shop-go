@@ -142,14 +142,85 @@ export function approvedMatches(review: MatchReview) {
         .map((row) => ({ product: row.id, override: row.override || row.analysis?.choice || 0 }));
 }
 
-export function printTotals(review: MatchReview) {
-    if (!review.printing) return [];
+export function matchTargets(row: ReviewRow) {
+    const override = row.override || row.analysis?.choice;
+    return override ? [override] : row.targets;
+}
+export function matchTotals(review: MatchReview) {
     const counts = new Map<number, number>();
     for (const row of review.rows) {
-        const code = row.override || row.analysis?.choice || row.targets[0];
-        if (row.selected && !row.blocked && code) counts.set(code, (counts.get(code) ?? 0) + 1);
+        if (!row.selected || row.blocked) continue;
+        for (const target of matchTargets(row)) counts.set(target, (counts.get(target) ?? 0) + 1);
     }
     return (review.options ?? [])
         .filter((opt) => counts.has(opt.id))
         .map((opt) => ({ ...opt, count: counts.get(opt.id) }));
+}
+
+export type RemoOverview = {
+    counts: {
+        total: number;
+        uncategorized: number;
+        unprinted?: number;
+        drafts: number;
+        unpictured: number;
+        depleted: number;
+    };
+    match_print: boolean;
+    match_categories: boolean;
+};
+
+export type GuidedFilters = ReturnType<typeof guidedFilters>;
+
+export function guidedFilters(source: string) {
+    const query = new URLSearchParams(source);
+    const get = (key: string) => query.get(key) || '';
+    return {
+        q: get('q'),
+        brand_id: get('brand_id'),
+        status: get('status'),
+        type: get('type'),
+        category_id: get('missing_category') === 'true' ? '-1' : get('category_id'),
+        print_code_id: get('print_code_id'),
+        missing_image: get('missing_image') === 'true',
+        depleted: get('depleted') === 'true',
+        price: get('price'),
+        price_op: get('price_op'),
+        stock: get('stock'),
+        stock_op: get('stock_op'),
+        include_description: !get('q') || get('include_description') === 'true',
+        model: get('model'),
+        modified_date: get('modified_date'),
+    };
+}
+
+export function guidedParams(source: string, form: GuidedFilters) {
+    const params = new URLSearchParams(source);
+    params.delete('missing_category');
+    for (const [key, value] of Object.entries(form)) {
+        const input = String(value).trim();
+        if (
+            !value ||
+            !input ||
+            (key === 'include_description' && !form.q.trim()) ||
+            (key === 'stock_op' && !form.stock) ||
+            (key === 'price_op' && !form.price)
+        )
+            params.delete(key);
+        else params.set(key, input);
+    }
+    if (form.category_id === '-1') {
+        params.delete('category_id');
+        params.set('missing_category', 'true');
+    }
+    return params.toString();
+}
+
+export function quickParams(
+    source: string,
+    key: 'missing_category' | 'missing_image' | 'depleted' | 'status' | 'print_code_id',
+) {
+    const params = new URLSearchParams(source);
+    params.set(key, key === 'status' ? 'draft' : key === 'print_code_id' ? '-1' : 'true');
+    return params.toString();
 }

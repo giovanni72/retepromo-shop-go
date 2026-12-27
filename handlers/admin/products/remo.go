@@ -28,7 +28,7 @@ type RemoSettings struct {
 	Model   string `json:"model"`
 }
 
-var remoTools = []string{"search_products", "analyze_products", "explain_categories", "help"}
+var remoTools = []string{"guided_search", "search_products", "analyze_products", "explain_categories", "help"}
 
 func RequireRemo(r *web.Request, next web.Next) *web.Response {
 	svc := services.From(r)
@@ -153,7 +153,7 @@ func (Remo) Store(r *web.Request) *web.Response {
 				m.Answer += " Con «Abbina codici stampa» propongo i codici di questo catalogo per i prodotti che ne sono privi."
 			}
 		}
-	case "search_products", "analyze_products", "explain_categories":
+	case "guided_search", "search_products", "analyze_products", "explain_categories":
 		f, err := r.Query[filters]()
 		if err != nil {
 			return web.Fail(err)
@@ -217,20 +217,15 @@ func (Remo) Store(r *web.Request) *web.Response {
 }
 
 func (m *message) analyze(r *web.Request, f filters) error {
-	query, err := filteredProducts(r, f)
-	if err != nil {
-		return err
-	}
-	counts, err := query.SelectRaw("count(*) AS total").
-		SelectRaw("count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM catalog_product_categories c WHERE c.product_id=p.id)) AS uncategorized").
-		SelectRaw("count(*) FILTER (WHERE " + missingImage + ") AS unpictured").
-		SelectRaw("count(*) FILTER (WHERE p.manage_stock AND coalesce((" + stock + "),0) <= 0) AS depleted").
-		First[struct{ Total, Uncategorized, Unpictured, Depleted int64 }](r)
+	counts, err := overview(r, f, services.From(r).ConfiguratorReady(r))
 	if err != nil {
 		return err
 	}
 	m.Answer = fmt.Sprintf("Schede verificate · %d\nSenza categoria · %d\nSenza immagine · %d\nEsauriti · %d",
 		counts.Total, counts.Uncategorized, counts.Unpictured, counts.Depleted)
+	if counts.Unprinted != nil {
+		m.Answer += fmt.Sprintf("\nSenza codice stampa · %d", *counts.Unprinted)
+	}
 	if counts.Uncategorized > 0 {
 		f.MissingCategory = true
 		m.Answer += "\nL’elenco mostra i prodotti senza categoria."
@@ -322,7 +317,7 @@ func (f *filters) applyPlan(r *web.Request, p shopmodules.ProductPlan) error {
 		}
 		f.CategoryID = ids[0]
 	}
-	if f.CategoryID > 0 && f.MissingCategory || (f.Status != "" && f.Status != "draft" && f.Status != "published") || (f.Type != "" && f.Type != "simple" && f.Type != "variable") {
+	if f.ID < 0 || f.CategoryID < 0 || f.BrandID < 0 || f.PrintCodeID < -1 || f.CategoryID > 0 && f.MissingCategory || (f.Status != "" && f.Status != "draft" && f.Status != "published") || (f.Type != "" && f.Type != "simple" && f.Type != "variable") {
 		return errFilter
 	}
 	if f.Sort == "" {
@@ -357,6 +352,12 @@ func (f filters) link() string {
 	}
 	if f.MissingImage {
 		v.Set("missing_image", "true")
+	}
+	if f.Depleted {
+		v.Set("depleted", "true")
+	}
+	if f.IncludeDescription && f.Search != "" {
+		v.Set("include_description", "true")
 	}
 	return "/admin/catalog/products?" + v.Encode()
 }

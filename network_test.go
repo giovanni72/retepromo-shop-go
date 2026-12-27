@@ -541,6 +541,16 @@ func TestShopNetwork(t *testing.T) {
 			const matchPath = "/admin/remo/category-matches"
 			request(host, "/admin/catalog/references/categories", map[string]any{"name": "Taccuini aziendali", "slug": "taccuini-remo"}, 302)
 			request(host, "/admin/catalog/products", map[string]any{"name": "Taccuini aziendali A5", "slug": "taccuini-remo", "model": "TEST-REMO", "price": "1,00", "stock": 1, "status": "draft", "minimum_quantity": 1, "packs": 1}, 302)
+			var overview struct {
+				Counts struct{ Total, Drafts, Uncategorized int }
+				Match  bool `json:"match_categories"`
+			}
+			check(json.Unmarshal([]byte(request(host, "/admin/remo/overview?model=TEST-REMO", nil, 200)), &overview))
+			if overview.Counts.Total != 1 || overview.Counts.Drafts != 1 || overview.Counts.Uncategorized != 1 || !overview.Match {
+				t.Fatal(host, overview)
+			}
+			request(host, "/admin/remo/references", nil, 200)
+			request(host, "/admin/remo/count?model=TEST-REMO", nil, 200)
 			var review struct {
 				Token string
 				Rows  []struct {
