@@ -2,25 +2,18 @@
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
-import { onMounted, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import Button from '../Button.vue';
 
 const tr = useInterfaceLanguage(messagesIT);
-withDefaults(
-    defineProps<{
-        resetHref?: string;
-        count?: number;
-        dirty?: boolean;
-        processing?: boolean;
-        only?: string[];
-        preserveState?: boolean;
-    }>(),
-    { dirty: true },
-);
+defineProps<{
+    resetHref?: string;
+    count?: number;
+    processing?: boolean;
+    only?: string[];
+    preserveState?: boolean;
+}>();
 const advancedOpen = defineModel<boolean>();
-const enhanced = ref(false);
-onMounted(() => (enhanced.value = true));
 </script>
 
 <template>
@@ -36,12 +29,7 @@ onMounted(() => (enhanced.value = true));
         >
             {{ tr('More filters') }}{{ count ? ` (${count})` : '' }}
         </Button>
-        <Button
-            type="submit"
-            class="min-h-9! py-1!"
-            :disabled="enhanced && (!dirty || processing)"
-            :aria-busy="processing"
-        >
+        <Button type="submit" class="min-h-9! py-1!" :disabled="processing" :aria-busy="processing">
             {{ processing ? tr('Update…') : tr('Apply') }}
         </Button>
         <Link

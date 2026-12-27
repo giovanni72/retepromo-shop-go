@@ -3,7 +3,7 @@ import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
-import { computed, onMounted, ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import FilterActions from './FilterActions.vue';
 import Button from '../Button.vue';
@@ -19,7 +19,7 @@ const busy = ref(false);
 const more = ref(false);
 const error = ref('');
 const loaded = ref(false);
-const changed = computed(() => domain.value.trim().toLowerCase() !== filter.value);
+
 async function load(append = false) {
     if (busy.value) return;
     if (!append) {
@@ -53,14 +53,14 @@ onMounted(() => load());
         icon="list"
         class="text-sm"
     >
-        <form class="flex flex-wrap items-center gap-2" role="search" @submit.prevent="(changed || !loaded) && load()">
+        <form class="flex flex-wrap items-center gap-2" role="search" @submit.prevent="load()">
             <input
                 v-model="domain"
                 class="form-field sm:max-w-sm"
                 :aria-label="tr('Exact domain')"
                 :placeholder="tr('All domains')"
             />
-            <FilterActions :dirty="changed || !loaded" :processing="busy">
+            <FilterActions :processing="busy">
                 <button
                     type="button"
                     class="text-sm font-semibold text-mare-800 hover:underline"

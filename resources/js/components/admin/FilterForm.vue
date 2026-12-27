@@ -10,7 +10,7 @@ const props = defineProps<{
     preserveState?: boolean;
 }>();
 const form = useTemplateRef('form');
-const { dirty, processing, remember, inspect, apply } = useAdminFilters(props);
+const { processing, remember, apply } = useAdminFilters(props);
 onMounted(() => remember(read()));
 watch(
     () => props.results,
@@ -26,8 +26,6 @@ function change(event: Event) {
     const target = event.target;
     if (target instanceof HTMLSelectElement && target.name === 'per_page') {
         apply(read(), true);
-    } else {
-        inspect(read());
     }
 }
 </script>
@@ -40,10 +38,9 @@ function change(event: Event) {
         :action="action"
         :aria-busy="processing"
         :inert="processing"
-        @input="inspect(read())"
         @change="change"
         @submit.prevent="apply(read())"
     >
-        <slot v-bind="{ dirty, processing, resetHref: resetHref ?? action, only, preserveState }" />
+        <slot v-bind="{ processing, resetHref: resetHref ?? action, only, preserveState }" />
     </form>
 </template>

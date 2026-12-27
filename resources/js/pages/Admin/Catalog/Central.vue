@@ -52,9 +52,6 @@ const brand = ref(props.brand);
 const guide = computed(
     () => page.props.firstSteps && new URL(page.url, 'http://localhost').searchParams.get('guide') === 'product',
 );
-const changed = computed(
-    () => query.value.trim() !== props.search || brand.value !== props.brand || size.value !== props.perPage,
-);
 const listProps = [
     'items',
     'more',
@@ -267,7 +264,7 @@ async function submit() {
                 :action="path"
                 :aria-busy="busy"
                 class="grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
-                @submit.prevent="changed && visit(0, importStatus, true)"
+                @submit.prevent="visit(0, importStatus, true)"
             >
                 <input type="hidden" name="status" :value="importStatus" />
                 <input v-if="guide" type="hidden" name="guide" value="product" />
@@ -309,7 +306,7 @@ async function submit() {
                         <option v-for="n in pageSizes" :key="n" :value="n">{{ n }}</option>
                     </select>
                 </label>
-                <FilterActions :dirty="changed" :processing="busy">
+                <FilterActions :processing="busy">
                     <Link
                         :href="resetHref"
                         :only="listProps"

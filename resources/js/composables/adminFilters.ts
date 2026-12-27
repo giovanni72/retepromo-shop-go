@@ -10,25 +10,16 @@ function filterQuery(fields: FormData) {
 }
 
 export function useAdminFilters(options: { action: string; only: string[]; preserveState?: boolean }) {
-    // Keep the native submit button usable until hydration.
-    const dirty = ref(true);
     const processing = ref(false);
     let applied = '';
 
     function remember(fields: FormData) {
         applied = filterQuery(fields);
-        dirty.value = false;
-    }
-
-    function inspect(fields: FormData) {
-        dirty.value = filterQuery(fields) !== applied;
     }
 
     function apply(fields: FormData, resize = false) {
         if (processing.value) return;
-        const draft = filterQuery(fields);
-        dirty.value = draft !== applied;
-        let query = draft;
+        let query: string;
         if (resize) {
             // A page-size change must not submit an unfinished search or an invalid price.
             const size = fields.get('per_page');
@@ -36,8 +27,9 @@ export function useAdminFilters(options: { action: string; only: string[]; prese
             const next = new URLSearchParams(applied);
             next.set('per_page', size);
             query = next.toString();
+        } else {
+            query = filterQuery(fields);
         }
-        if (query === applied) return;
         router.get(
             options.action + (query ? '?' + query : ''),
             {},
@@ -48,12 +40,11 @@ export function useAdminFilters(options: { action: string; only: string[]; prese
                 onStart: () => (processing.value = true),
                 onSuccess: () => {
                     applied = query;
-                    dirty.value = draft !== applied;
                 },
                 onFinish: () => (processing.value = false),
             },
         );
     }
 
-    return { dirty, processing, remember, inspect, apply };
+    return { processing, remember, apply };
 }

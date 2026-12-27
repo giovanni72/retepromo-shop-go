@@ -57,13 +57,6 @@ const filters = reactive({
     sort: props.initialFilter?.sort || 'newest',
 });
 const appliedFilters = ref({ ...filters });
-const changed = computed(
-    () =>
-        filters.q.trim() !== appliedFilters.value.q ||
-        filters.format !== appliedFilters.value.format ||
-        filters.usage !== appliedFilters.value.usage ||
-        filters.sort !== appliedFilters.value.sort,
-);
 const filtering = computed(() =>
     Boolean(appliedFilters.value.q || appliedFilters.value.format || appliedFilters.value.usage),
 );
@@ -447,7 +440,7 @@ const canWrite = () => props.personal || allowed('media.write');
             class="grid min-w-0 grid-cols-2 items-end gap-3 rounded-xl border border-sabbia-700/30 bg-white p-3 lg:grid-cols-[minmax(0,1.3fr)_repeat(3,minmax(0,1fr))_auto]"
             role="search"
             :aria-label="picker ? tr('Search images') : tr('Search the library')"
-            @submit.prevent="!busy && !loading && (changed || !files) && find()"
+            @submit.prevent="!busy && !loading && find()"
         >
             <div class="col-span-2 lg:col-span-1">
                 <FormInput
@@ -462,7 +455,7 @@ const canWrite = () => props.personal || allowed('media.write');
             <FormSelect :id="`${uid}-format`" v-model="filters.format" :label="tr('Format')" :options="formats" />
             <FormSelect :id="`${uid}-usage`" v-model="filters.usage" :label="tr('Usage')" :options="usages" />
             <FormSelect :id="`${uid}-sort`" v-model="filters.sort" :label="tr('Sort by')" :options="sortOptions" />
-            <FilterActions :dirty="!busy && (changed || !files)" :processing="loading">
+            <FilterActions :processing="busy || loading">
                 <button
                     type="button"
                     class="text-sm font-semibold text-mare-800 hover:underline"

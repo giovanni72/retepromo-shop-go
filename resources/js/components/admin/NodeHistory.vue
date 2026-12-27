@@ -3,7 +3,7 @@ import { useRegionalFormat } from '../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
-import { ref, watch } from 'vue';
+import { ref, shallowRef, triggerRef, watch } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import FilterActions from './FilterActions.vue';
 import Alert from '../Alert.vue';
@@ -16,7 +16,7 @@ type Sample = { at: string } & Record<Metric, number | null>;
 const metrics: Metric[] = ['cpu', 'ram', 'disk'];
 const colors = { cpu: 'bg-sky-600', ram: 'bg-violet-600', disk: 'bg-emerald-600' };
 const opened = ref(false),
-    hours = ref(24),
+    hours = shallowRef(24),
     periodDraft = ref(24),
     loading = ref(false),
     samples = ref<Sample[]>([]),
@@ -29,6 +29,11 @@ const date = (s: string) =>
     });
 const percent = (value: number | null) =>
     value === null ? '—' : value.toLocaleString(formats.locale.value, { maximumFractionDigits: 1 }) + '%';
+function applyPeriod(period: number) {
+    if (loading.value) return;
+    if (period === hours.value) triggerRef(hours);
+    else hours.value = period;
+}
 watch([opened, hours, () => props.node], ([show, period, node], _, cleanup) => {
     samples.value = [];
     error.value = '';
@@ -72,7 +77,7 @@ watch([opened, hours, () => props.node], ([show, period, node], _, cleanup) => {
     <details class="mt-2" @toggle="opened = ($event.target as HTMLDetailsElement).open">
         <summary class="cursor-pointer">{{ tr('Historical resources') }}</summary>
         <div v-if="opened" class="mt-2 grid gap-3 rounded-lg border p-3 text-xs">
-            <form role="search" class="flex flex-wrap items-center gap-3" @submit.prevent="hours = periodDraft">
+            <form role="search" class="flex flex-wrap items-center gap-3" @submit.prevent="applyPeriod(periodDraft)">
                 <label
                     >{{ tr('Period') }}
                     <select v-model.number="periodDraft" class="rounded border p-1">
@@ -80,12 +85,12 @@ watch([opened, hours, () => props.node], ([show, period, node], _, cleanup) => {
                         <option :value="168">{{ tr('7 days') }}</option>
                     </select></label
                 >
-                <FilterActions :dirty="periodDraft !== hours" :processing="loading">
+                <FilterActions :processing="loading">
                     <button
                         type="button"
                         class="text-sm font-semibold text-mare-800 hover:underline"
                         :disabled="loading"
-                        @click="hours = periodDraft = 24"
+                        @click="applyPeriod(24)"
                     >
                         {{ tr('Reset') }}
                     </button>
