@@ -107,9 +107,10 @@ async function load(e: Event) {
         <button type="button" @click="download" class="mr-4 underline">
             {{ tr('Esporta registro', 'Export registry') }}
         </button>
-        <label
-            >{{ tr('Importa registro', 'Import registry') }} <input type="file" accept=".json" @change="load"
-        /></label>
+        <label class="inline-flex max-w-full flex-wrap items-center gap-2">
+            {{ tr('Importa registro', 'Import registry') }}
+            <input class="min-w-0 max-w-full" type="file" accept=".json" @change="load" />
+        </label>
         <p role="alert" class="text-red-700">{{ error || form.errors.definitions }}</p>
     </details>
 </template>

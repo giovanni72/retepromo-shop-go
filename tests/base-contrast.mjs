@@ -75,6 +75,46 @@ try {
             ['a', kind],
         ]);
     }
+    const registry = readFileSync('resources/js/components/LanguageRegistry.vue', 'utf8');
+    const field = registry.match(/<label[^>]*>\s*{{ tr\('Importa registro'.*?}}[\s\S]*?<\/label>/);
+    assert.ok(field, 'Registro lingue');
+    for (const width of [320, 360, 390, 1440]) {
+        await page.setViewportSize({ width, height: 800 });
+        for (const text of ['Importa registro', 'Import registry']) {
+            const fits = await page.evaluate(
+                (html) => {
+                    document.body.innerHTML = '<main class="admin-content p-8 text-sm">' + html + '</main>';
+                    const input = document.querySelector('input[type=file]');
+                    const box = input.getBoundingClientRect();
+                    return box.width > 0 && box.right <= document.querySelector('main').clientWidth - 32;
+                },
+                field[0].replace(/{{.*?}}/, text),
+            );
+            assert.ok(fits, text + ' a ' + width + 'px');
+        }
+        for (const label of ['Completa pagamento', 'Visualizza coordinate bancarie']) {
+            await page.evaluate(
+                ({ classes, label }) => {
+                    document.body.innerHTML =
+                        '<main class="store-shell p-8" data-palette="retepromo" data-theme="default"><div class="flex flex-wrap"></div></main>';
+                    const link = document.createElement('a');
+                    link.className = classes;
+                    link.textContent = label;
+                    document.querySelector('main div').append(link);
+                },
+                { classes: payment, label },
+            );
+            assert.ok(
+                await page
+                    .locator('a')
+                    .evaluate(
+                        (link) =>
+                            link.scrollWidth <= link.clientWidth &&
+                            link.getBoundingClientRect().right <= innerWidth - 32 - (innerWidth < 640 ? 80 : 0),
+                    ),
+            );
+        }
+    }
 } finally {
     await browser.close();
 }

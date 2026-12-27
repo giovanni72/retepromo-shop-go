@@ -187,7 +187,7 @@ function printReceipt() {
             <a
                 v-if="payable || (unpaid && method.bank) || (unpaid && onlinePayment?.state === 'expired')"
                 href="#payment"
-                class="rounded-lg bg-brand-700 px-4 py-3 font-semibold text-white"
+                class="rounded-lg bg-brand-700 px-4 py-3 font-semibold text-white max-sm:mr-20"
                 >{{ method.bank ? tr('View bank details') : tr('Complete payment') }}</a
             >
             <a
