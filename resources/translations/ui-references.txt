@@ -6425,6 +6425,9 @@
   "Next operation": [
     "resources/js/pages/Admin/Orders/Show.vue"
   ],
+  "Next photo": [
+    "resources/js/pages/Shop/Products/Show.vue"
+  ],
   "No A3 format": [
     "modules/product-configurator/ui/PrintDirectory.vue"
   ],
@@ -7704,6 +7707,9 @@
   "Phone ": [
     "resources/js/components/orders/OrderParties.vue"
   ],
+  "Photo :value0 of :value1": [
+    "resources/js/pages/Shop/Products/Show.vue"
+  ],
   "Photo check pending": [
     "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
@@ -7907,6 +7913,9 @@
   ],
   "Previous operations": [
     "resources/js/components/admin/NetworkActivity.vue"
+  ],
+  "Previous photo": [
+    "resources/js/pages/Shop/Products/Show.vue"
   ],
   "Previous result": [
     "resources/js/components/dashboard/PurchaseStatus.vue"

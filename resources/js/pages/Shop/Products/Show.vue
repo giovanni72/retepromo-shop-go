@@ -249,6 +249,17 @@ const photo = computed(
         choicePhoto.value ||
         basePhoto.value,
 );
+const photoIndex = computed(() => photos.value.indexOf(photo.value));
+const adjacentPhotos = computed(() => {
+    const urls = photos.value;
+    const index = photoIndex.value;
+    if (urls.length < 2 || index < 0) return;
+
+    return {
+        previous: urls.at(index - 1)!,
+        next: urls[(index + 1) % urls.length]!,
+    };
+});
 const thumbnailTrack = shallowRef<HTMLElement>();
 const thumbnailList = shallowRef<HTMLElement>();
 const thumbnailOverflow = shallowRef(false);
@@ -506,6 +517,23 @@ function choosePhoto(event: MouseEvent, url: string) {
                     :range="!!axes.length && !variant && product.sale_range"
                     detail
                 />
+                <template v-if="adjacentPhotos">
+                    <a
+                        v-for="(url, direction) in adjacentPhotos"
+                        :key="direction"
+                        :href="viewUrl(photoSelection(url))"
+                        :aria-label="direction === 'previous' ? tr('Previous photo') : tr('Next photo')"
+                        class="absolute top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full border border-zinc-200 bg-white/95 text-zinc-700 shadow-sm transition-colors hover:border-mare-600 hover:bg-white hover:text-mare-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mare-600 sm:size-11"
+                        :class="direction === 'previous' ? 'left-2 sm:left-4' : 'right-2 sm:right-4'"
+                        @click="choosePhoto($event, url)"
+                    >
+                        <Icon name="chevron-down" :class="direction === 'previous' ? 'rotate-90' : '-rotate-90'" />
+                    </a>
+                    <span role="status" class="sr-only">
+                        {{ tr('Photo :value0 of :value1', { value0: photoIndex + 1, value1: photos.length }) }}
+                        {{ colorNames.get(photo) }}
+                    </span>
+                </template>
             </div>
             <nav
                 v-if="photos.length > 1"
