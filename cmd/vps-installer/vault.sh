@@ -1,7 +1,7 @@
 mkdir -p vault
 if test ! -f vault/password;then openssl rand -hex 48 >vault/password;fi
 cat >vault/settings <<ENV
-SHOPS_RESTIC_REPOSITORY=sftp:rp-vault:/repo/data
+SHOPS_RESTIC_REPOSITORY=sftp:rp-vault:${vault_base}data
 SHOPS_RESTIC_PASSWORD_FILE=$PWD/vault/password
 SHOPS_BACKUP_NODE=$backup_node
 SHOPS_BACKUP_INITIAL_FULL=true
