@@ -418,6 +418,8 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 				case <-n.vaultReady:
 				}
 			}
+			n.tasks.Go(func() { n.monitorCritical("registry") })
+			n.tasks.Go(func() { n.monitorCritical("database") })
 			n.monitorVault(n.currentVault(), initial)
 		})
 	}

@@ -13,11 +13,14 @@ func (v Repository) Disconnected() bool { return v.URL == disconnectedURL }
 func (m Manager) disconnect(ctx context.Context, p *Profile) AccountStatus {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	lock, e := m.repo(p).Lock(ctx)
-	if e != nil {
-		return AccountStatus{Error: "busy"}
+	for _, v := range m.repo(p).Repositories() {
+		lock, e := v.Lock(ctx)
+		if e != nil {
+			return AccountStatus{Error: "busy"}
+		}
+		defer lock.Close()
 	}
-	defer lock.Close()
+	var e error
 	if replaceFile(m.dir("settings"), []byte("SHOPS_BOX_DISCONNECTED="+p.ID+"\n")) != nil {
 		return AccountStatus{Error: "profile"}
 	}

@@ -28,11 +28,13 @@ type Repository struct {
 	URL, PasswordFile, Node string
 	Scratch, SSHConfig      string
 	Bandwidth               int
+	Split                   bool
 }
 
 func FromSettings(get func(string) string) Repository {
 	return Repository{
 		URL:          get("SHOPS_RESTIC_REPOSITORY"),
+		Split:        get("SHOPS_BOX_LAYOUT") == SplitLayout,
 		PasswordFile: get("SHOPS_RESTIC_PASSWORD_FILE"),
 		Node:         get("SHOPS_BACKUP_NODE"),
 		Scratch:      get("SHOPS_RESTIC_TMPDIR"),
@@ -327,7 +329,7 @@ func (v Repository) Lock(ctx context.Context) (*os.File, error) {
 	if !v.Valid() {
 		return nil, ErrBackup
 	}
-	f, e := os.Open(v.PasswordFile)
+	f, e := v.lockFile()
 	if e != nil {
 		return nil, e
 	}

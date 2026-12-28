@@ -105,8 +105,9 @@ func (n *Network) prepareCopy(ctx context.Context, v vault, s Store, kind string
 	}
 	n.management.RLock()
 	defer n.management.RUnlock()
-	defer n.lockDomain(s.Domain)()
-	live, conn, err := n.managed(ctx, s.Domain, s.Reference)
+	// Concurrent exports are readers. Mutations still take both exclusive locks.
+	defer n.domainAccess(s.Domain, true)()
+	live, conn, err := n.accessManaged(ctx, s.Domain, s.Reference, false, true)
 	if err != nil {
 		return "", 0, err
 	}
@@ -145,7 +146,7 @@ func (n *Network) vaultJob(v vault, s Store, kind string, interval time.Duration
 	if err != nil {
 		return err
 	}
-	id, size, err := n.prepareCopy(ctx, v, s, kind)
+	id, size, err := n.prepareCopy(ctx, v.For(kind), s, kind)
 	action := "Backup verificato"
 	if err != nil {
 		action = "Backup non verificato"
@@ -203,6 +204,51 @@ func orderFullBackups(stores []Store, reports []BackupReport) {
 		return cmp.Or(x.Started.Compare(y.Started), strings.Compare(a.Domain, b.Domain))
 	})
 }
+
+// Independent timers keep running during a full upload, readback or maintenance.
+func (n *Network) monitorCritical(kind string) {
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	for {
+		n.runCritical(kind)
+		select {
+		case <-n.life.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+func (n *Network) runCritical(kind string) {
+	v := n.currentVault()
+	if !v.Split || !v.Valid() {
+		return
+	}
+	p, e := n.BackupPolicy()
+	if e != nil {
+		return
+	}
+	original := v
+	v.Bandwidth = p.Bandwidth
+	run := func(s Store, minutes int) {
+		if n.life.Err() != nil || n.currentVault() != original {
+			return
+		}
+		if err := n.vaultJob(v, s, kind, time.Duration(minutes)*time.Minute); err != nil {
+			slog.Error("Backup automatico fallito", "domain", s.Domain, "kind", kind, "reason", storagebox.Diagnostic(err))
+		}
+	}
+	if kind == "registry" {
+		run(Store{Domain: "@registry"}, p.Registry)
+		return
+	}
+	run(Store{Domain: "@central"}, p.Database)
+	for _, s := range n.Panel() {
+		if s.Status != "unavailable" && s.Removal == "" {
+			run(s, p.Database)
+		}
+	}
+}
+
 func (n *Network) monitorVault(v vault, initial bool) {
 	if !v.Disconnected() && !v.Valid() {
 		slog.Error("Configurazione backup di rete non valida")
@@ -265,7 +311,7 @@ func (n *Network) monitorVault(v vault, initial bool) {
 			stores = slices.DeleteFunc(stores, func(s Store) bool { return s.Status == "unavailable" || s.Removal != "" })
 			var checked time.Time
 			priority := func() {
-				if time.Since(checked) < time.Minute {
+				if v.Split || time.Since(checked) < time.Minute {
 					return
 				}
 				checked = time.Now()

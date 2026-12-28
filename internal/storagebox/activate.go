@@ -78,6 +78,12 @@ func (m Manager) seal(ctx context.Context, p *Profile) error {
 			return ErrBackup
 		}
 	}
+	if p.DatabaseID != "" {
+		layout, err := json.Marshal(map[string]string{"data": p.RepositoryID, "database": p.DatabaseID, "registry": p.RegistryID})
+		if err != nil || AddBytes(archive, "vault/repositories.json", layout) != nil {
+			return ErrBackup
+		}
+	}
 	if archive.Close() != nil {
 		return ErrBackup
 	}
@@ -101,20 +107,22 @@ func (m Manager) activate(ctx context.Context, p, active *Profile) string {
 		return "profile"
 	}
 	// Never reinitialise a replacement or switch away from existing restore points.
-	config, e := v.Command(ctx, "cat", "config").Output()
-	if e != nil && active == nil {
-		if v.Command(ctx, "init").Run() != nil {
-			return "repository"
-		}
-		config, e = v.Command(ctx, "cat", "config").Output()
+	if active != nil {
+		p.RepositoryID, p.DatabaseID, p.RegistryID = active.RepositoryID, active.DatabaseID, active.RegistryID
 	}
-	var repo struct {
-		ID string `json:"id"`
-	}
-	if e != nil || json.Unmarshal(config, &repo) != nil || !ID.MatchString(repo.ID) || active != nil && active.RepositoryID != repo.ID {
+	var e error
+	if p.RepositoryID, e = v.openRepository(ctx, p.RepositoryID); e != nil {
 		return "repository"
 	}
-	p.RepositoryID = repo.ID
+	if active == nil || active.DatabaseID != "" {
+		v.Split = true
+		if p.DatabaseID, e = v.For("database").openRepository(ctx, p.DatabaseID); e != nil {
+			return "repository"
+		}
+		if p.RegistryID, e = v.For("registry").openRepository(ctx, p.RegistryID); e != nil || p.DatabaseID == p.RegistryID || p.RepositoryID == p.DatabaseID || p.RepositoryID == p.RegistryID {
+			return "repository"
+		}
+	}
 	if m.seal(ctx, p) != nil {
 		return "receipt"
 	}
@@ -146,6 +154,9 @@ SHOPS_BACKUP_NODE=%s
 SHOPS_BACKUP_HOME=%s
 SHOPS_BACKUP_INITIAL_FULL=true
 `, p.ID, v.URL, v.SSHConfig, v.PasswordFile, v.Scratch, v.Node, m.Home)
+	if v.Split {
+		settings += "SHOPS_BOX_LAYOUT=" + SplitLayout + "\n"
+	}
 	if replaceFile(m.dir("settings"), []byte(settings)) != nil {
 		return "profile"
 	}

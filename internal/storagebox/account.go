@@ -80,6 +80,8 @@ type Profile struct {
 	Tested       *time.Time `json:"tested,omitempty"`
 	Activated    *time.Time `json:"activated,omitempty"`
 	Snapshot     string     `json:"snapshot,omitempty"`
+	DatabaseID   string     `json:"databaseID,omitempty"`
+	RegistryID   string     `json:"registryID,omitempty"`
 	RepositoryID string     `json:"repositoryID,omitempty"`
 	Receipt      string     `json:"receipt,omitempty"`
 }
@@ -101,7 +103,7 @@ func (m Manager) valid() bool {
 	return alias.MatchString(m.Node) && safePath.MatchString(m.Home) && filepath.Clean(m.Home) == m.Home && m.Home != "/"
 }
 func (m Manager) repo(p *Profile) Repository {
-	return Repository{URL: "sftp:rp-vault:" + p.Folder + "/data", PasswordFile: m.dir("password"), Node: m.Node, Scratch: Scratch, SSHConfig: m.dir(p.ID, "ssh.conf")}
+	return Repository{Split: p.DatabaseID != "", URL: "sftp:rp-vault:" + p.Folder + "/data", PasswordFile: m.dir("password"), Node: m.Node, Scratch: Scratch, SSHConfig: m.dir(p.ID, "ssh.conf")}
 }
 func ValidPublicKey(public string) bool {
 	key, _, _, rest, err := ssh.ParseAuthorizedKey([]byte(public))
@@ -115,6 +117,9 @@ func (m Manager) profile(id string) (*Profile, error) {
 	var p Profile
 	raw, err := os.ReadFile(m.dir(id, "profile.json"))
 	if err != nil || json.Unmarshal(raw, &p) != nil || p.ID != id || !p.Account.Valid() || !ValidPublicKey(p.PublicKey) {
+		return nil, ErrBackup
+	}
+	if (p.DatabaseID != "" || p.RegistryID != "") && (!ID.MatchString(p.DatabaseID) || !ID.MatchString(p.RegistryID) || p.DatabaseID == p.RegistryID || p.DatabaseID == p.RepositoryID || p.RegistryID == p.RepositoryID) {
 		return nil, ErrBackup
 	}
 	tail, ok := strings.CutPrefix(p.Folder, "rp-"+m.Node+"-")

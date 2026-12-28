@@ -19,6 +19,9 @@ func (n *Network) managed(ctx context.Context, domain, reference string) (Store,
 }
 
 func (n *Network) lockManaged(ctx context.Context, domain, reference string, recoverContract bool) (Store, *pgx.Conn, error) {
+	return n.accessManaged(ctx, domain, reference, recoverContract, false)
+}
+func (n *Network) accessManaged(ctx context.Context, domain, reference string, recoverContract, shared bool) (Store, *pgx.Conn, error) {
 	n.mu.RLock()
 	s, ok := n.stores[domain]
 	n.mu.RUnlock()
@@ -35,10 +38,10 @@ func (n *Network) lockManaged(ctx context.Context, domain, reference string, rec
 	}
 	var matched bool
 	var version int64
-	err = conn.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtextextended('shop:'||domain,0)),
+	err = conn.QueryRow(ctx, `SELECT CASE WHEN $8 THEN pg_try_advisory_lock_shared(hashtextextended('shop:'||domain,0)) ELSE pg_try_advisory_lock(hashtextextended('shop:'||domain,0)) END,
  coalesce((contract->>'version')::bigint,0) FROM public.managed_shops
  WHERE domain=$1 AND id=$2 AND ((modules=$3 AND module_revision=$5) OR ($7 AND module_revision=$5+1))
- AND removal=$4 AND node_id='local' AND hold='' AND assignment_generation=$6`, domain, s.ID, s.Modules, s.Removal, s.Revision, s.Generation, s.contractPending).Scan(&matched, &version)
+ AND removal=$4 AND node_id='local' AND hold='' AND assignment_generation=$6`, domain, s.ID, s.Modules, s.Removal, s.Revision, s.Generation, s.contractPending, shared).Scan(&matched, &version)
 	if err != nil || !matched {
 		conn.Close(context.Background())
 		return Store{}, nil, ErrDomain

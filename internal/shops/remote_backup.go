@@ -89,6 +89,14 @@ func (n *Network) eraseRemote(ctx context.Context, id string) error {
 	if !identifier.MatchString(id) {
 		return ErrBackup
 	}
+	for _, part := range v.Repositories() {
+		if err := eraseSnapshots(ctx, part, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+func eraseSnapshots(ctx context.Context, v vault, id string) error {
 	lock, e := v.Acquire(ctx)
 	if e != nil {
 		return e

@@ -29,7 +29,7 @@ func (n *Network) recoverSelection(ctx context.Context, b ManualBackup, actor in
 		return ErrBackup
 	}
 	kind, id := pair[1], pair[2]
-	v := n.destination()
+	v := n.destination().For(kind)
 	lock, e := v.Acquire(ctx)
 	if e != nil {
 		return e

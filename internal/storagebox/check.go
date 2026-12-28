@@ -25,10 +25,13 @@ func (m Manager) Check(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Hour)
 	defer cancel()
-	lock, e := v.Acquire(ctx)
-	if e == nil {
-		defer lock.Close()
-		e = v.Command(ctx, "check", "--read-data").Run()
+	for _, part := range v.Repositories() {
+		lock, err := part.Acquire(ctx)
+		if err == nil {
+			err = part.Command(ctx, "check", "--read-data").Run()
+			lock.Close()
+		}
+		e = errors.Join(e, err)
 	}
 	report := Integrity{At: time.Now().UTC(), Status: "ok"}
 	if e != nil {

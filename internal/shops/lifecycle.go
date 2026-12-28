@@ -13,11 +13,14 @@ import (
 
 // One lock per domain; remove it only after the last waiter has left.
 type domainLock struct {
-	sync.Mutex
+	sync.RWMutex
 	users int
 }
 
 func (n *Network) lockDomain(host string) func() {
+	return n.domainAccess(host, false)
+}
+func (n *Network) domainAccess(host string, shared bool) func() {
 	n.mu.Lock()
 	if n.locks == nil {
 		n.locks = make(map[string]*domainLock)
@@ -29,9 +32,17 @@ func (n *Network) lockDomain(host string) func() {
 	}
 	l.users++
 	n.mu.Unlock()
-	l.Lock()
+	if shared {
+		l.RLock()
+	} else {
+		l.Lock()
+	}
 	return func() {
-		l.Unlock()
+		if shared {
+			l.RUnlock()
+		} else {
+			l.Unlock()
+		}
 		n.mu.Lock()
 		l.users--
 		if l.users == 0 {

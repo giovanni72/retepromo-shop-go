@@ -22,6 +22,7 @@ import (
 
 func restoreBox(ctx context.Context, args []string) error {
 	f := flag.NewFlagSet("box", flag.ContinueOnError)
+	kind := f.String("repository", "data", "data, database o registry")
 	verify := f.Bool("verify", false, "Verifica senza scrivere")
 	id := f.String("snapshot", "", "ID completo verificato")
 	name := f.String("source", "", "database.dump, files.tar o complete.rp")
@@ -32,12 +33,21 @@ func restoreBox(ctx context.Context, args []string) error {
 	if e := f.Parse(args); e != nil {
 		return e
 	}
-	v := storagebox.FromSettings(os.Getenv)
-	if !v.Valid() || !storagebox.ID.MatchString(*id) || f.NArg() != 0 || *timeout <= 0 || (!*verify && (*out == "") == (*env == "")) || (*verify && (*out != "" || *env != "")) || (*file != "" && (*out == "" || !fs.ValidPath(*file))) || !slices.Contains([]string{storagebox.Bundle, storagebox.Database, storagebox.Media}, *name) {
+	repo := storagebox.FromSettings(os.Getenv)
+	if *kind != "data" && (!repo.Split || (*kind != "database" && *kind != "registry")) {
+		return errors.New(usage)
+	}
+	repo = repo.For(*kind)
+	if !repo.Valid() || !storagebox.ID.MatchString(*id) || f.NArg() != 0 || *timeout <= 0 || (!*verify && (*out == "") == (*env == "")) || (*verify && (*out != "" || *env != "")) || (*file != "" && (*out == "" || !fs.ValidPath(*file))) || !slices.Contains([]string{storagebox.Bundle, storagebox.Database, storagebox.Media}, *name) {
 		return errors.New(usage)
 	}
 	ctx, cancel := context.WithTimeout(ctx, *timeout)
 	defer cancel()
+	v, e := repo.Acquire(ctx)
+	if e != nil {
+		return e
+	}
+	defer v.Close()
 	raw, e := v.Command(ctx, "snapshots", "--json", *id).Output()
 	var points []struct {
 		ID, Hostname string
@@ -120,7 +130,7 @@ func restoreBox(ctx context.Context, args []string) error {
 	})
 }
 
-func extractBox(ctx context.Context, v storagebox.Repository, id, name, out, file string) error {
+func extractBox(ctx context.Context, v *storagebox.Access, id, name, out, file string) error {
 	dst, e := canonicalPath(out)
 	if e != nil || !absent(dst) {
 		return storagebox.ErrBackup

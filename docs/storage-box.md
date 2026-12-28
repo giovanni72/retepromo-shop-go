@@ -190,9 +190,26 @@ Test con bash scripts/test-storage-box.sh bash scripts/test-box-postgres.sh go t
 
 ## 3. Strategia distribuita
 
+### Depositi separati per le nuove attivazioni
+
+Il centrale e l’installer usano lo stesso profilo gestito. Con `SHOPS_BOX_LAYOUT=split-v1` il subaccount della VPS contiene tre repository Restic fratelli. Tutti usano la password del nodo e la stessa connessione SFTP autenticata. La ricevuta age include `vault/repositories.json` con le identità da controllare durante il recupero.
+
+| Directory | Contenuto | Avvio |
+| --- | --- | --- |
+| `registry` | Registro SaaS | Timer autonomo |
+| `database` | Dump periodici del centrale e dei negozi | Timer autonomo |
+| `data` | Copie complete, media, kit e copie di servizio | Ciclo delle copie pesanti |
+
+I timer verificano le scadenze ogni minuto. I dump dello stesso deposito rimangono in sequenza. Un trasferimento lungo su `data` lascia disponibili gli altri due depositi. I backup possono condividere il blocco del negozio, mentre le modifiche amministrative restano esclusive. Il limite di banda vale per processo. I tempi dipendono anche dal collegamento e dal numero di negozi.
+
+Per il ripristino da CLI esportare le impostazioni del profilo e usare `shop-recovery box --repository database` oppure `--repository registry` con i consueti parametri. Il valore predefinito è `data`. Per i profili precedenti resta valido il deposito singolo. Il cambio di credenziali conserva lo schema e confronta le identità. Il servizio non sposta gli archivi esistenti e non inizializza nuovamente un deposito atteso assente. I controlli di integrità, la rotazione e la cancellazione esplicita coprono i diversi depositi.
+
+La prova `TestStorageBoxCriticalDuringFull` tiene aperta una copia completa e richiede due dump verificati prima di sbloccarla. Parte con `bash scripts/test-storage-box.sh bash scripts/test-box-postgres.sh bash scripts/storage-box/test-streams.sh`.
+
+
 Il centrale trasmette la strategia al satellite sul canale di gestione durante status. Ogni nodo conserva l'ultima configurazione valida in SHOPS_ROOT/backup-policy.json, sostituita atomicamente. In assenza di file valgono 30 minuti per il registro, 60 per i database (anche centrale), 30 per i media dei negozi inclusi i caricamenti e 240 per il catalogo centrale. Frequenze da 5 a 1440 minuti. Priorità ai database, poi ai completi meno recenti tra le 02 e le 06 UTC, poi ai media. Con SHOPS_BACKUP_INITIAL_FULL il primo completo parte anche fuori finestra fino alla verifica. Retry dopo 5 minuti per tentativi conclusi con errore. Un ciclo lungo può ritardare i successivi.
 
-Limite di banda in KiB/s per direzione (0 libero), partenza sfalsata per alias e un solo produttore per file password tramite lock di sistema. Il lock è locale. Anche le letture di ripristino attendono il turno sullo stesso deposito. Il salvataggio mantiene l’esclusiva fino alla conferma `verified`, inclusa la rilettura. Il recupero selettivo la conserva fra verifica ed estrazione. Il comando di verifica da shell cede il lock a `shop-recovery` durante la lettura. Il test `TestStorageBoxReadDuringPromotion` simula la collisione e la cancellazione di una lettura in attesa. Nel dimensionare i nodi riservare capacità sul box per ripristini e manutenzione, compreso il limite di due connessioni per la pulizia Restic. Test con go test ./internal/shops ./internal/storagebox, inclusi finestra a cavallo della mezzanotte, persistenza, dati invalidi e lock.
+Limite di banda in KiB/s per direzione (0 libero), partenza sfalsata per alias e un solo produttore per deposito tramite lock di sistema. Il lock è locale. Anche le letture di ripristino attendono il turno sullo stesso deposito. Il salvataggio mantiene l’esclusiva fino alla conferma `verified`, inclusa la rilettura. Il recupero selettivo la conserva fra verifica ed estrazione. Il comando di verifica da shell cede il lock a `shop-recovery` durante la lettura. Il test `TestStorageBoxReadDuringPromotion` simula la collisione e la cancellazione di una lettura in attesa. Nel dimensionare i nodi riservare capacità sul box per ripristini e manutenzione, compreso il limite di due connessioni per la pulizia Restic. Test con go test ./internal/shops ./internal/storagebox, inclusi finestra a cavallo della mezzanotte, persistenza, dati invalidi e lock.
 
 ## 4. Operazioni critiche
 
