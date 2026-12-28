@@ -1,10 +1,40 @@
 package shops
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"runtime"
 	"testing"
 	"time"
+
+	"app/internal/storagebox"
 )
+
+func TestStorageAccountInNodeProps(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		account *storagebox.AccountStatus
+		want    string
+	}{
+		{"unmanaged", nil, ""},
+		{"first setup", &storagebox.AccountStatus{}, "{}"},
+		{"missing mount", &storagebox.AccountStatus{Error: "scratch"}, `{"error":"scratch"}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			data, err := json.Marshal(NodeResources{Account: tt.account})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var props map[string]jsontext.Value
+			if err := json.Unmarshal(data, &props); err != nil {
+				t.Fatal(err)
+			}
+			if got := string(props["account"]); got != tt.want {
+				t.Fatalf("resources.account = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
 
 func TestResourceSamples(t *testing.T) {
 	var m cpuMonitor

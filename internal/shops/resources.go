@@ -12,7 +12,8 @@ import (
 )
 
 type NodeResources struct {
-	Account      *storagebox.AccountStatus `json:"account,omitempty"`
+	// Inertia must keep {} for first setup. Only nil means the node is unmanaged.
+	Account      *storagebox.AccountStatus `json:"account,omitzero"`
 	WAL          *WALStatus                `json:"wal,omitempty"`
 	Box          *BoxStatus                `json:"box,omitempty"`
 	CPU          *float64                  `json:"cpu"`
