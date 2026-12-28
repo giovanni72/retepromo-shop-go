@@ -43,6 +43,8 @@ export type NodeInfo = {
         account?: AccountStatus;
         wal?: { enabled: boolean; error: boolean; archived: string | null };
         box?: {
+            databaseTarget?: boolean;
+            mediaTarget?: boolean;
             state: string;
             checked: string;
             totalKiB: number;

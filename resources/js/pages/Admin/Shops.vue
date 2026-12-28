@@ -1049,7 +1049,12 @@ async function submit() {
                             :policy="backupPolicy"
                             :invalid="policyInvalid"
                         />
-                        <NetworkBackup v-show="backupTab === 'restore'" :stores="stores" :preferred="backupReference" />
+                        <NetworkBackup
+                            :node="nodes?.find((n) => n.id === 'local')"
+                            v-show="backupTab === 'restore'"
+                            :stores="stores"
+                            :preferred="backupReference"
+                        />
                         <div v-show="backupTab === 'monitor'" class="grid gap-4">
                             <BackupReports
                                 :local="stores.map((s) => s.domain)"

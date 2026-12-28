@@ -10,6 +10,8 @@ func (n *Network) backupHealth(resources *NodeResources, reports []BackupReport,
 		return
 	}
 	status := *resources.Box
+	status.DatabaseTarget = n.recoveryDSN != ""
+	status.MediaTarget = n.recoveryRoot != ""
 	resources.Box = &status
 	if n.account.Node != "" {
 		status.Integrity = n.account.Integrity(time.Now())

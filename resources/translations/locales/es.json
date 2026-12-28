@@ -1,4 +1,8 @@
 {
+    "Central node recovery point": "Punto de recuperación del nodo central",
+    "Configure an isolated recovery destination on the node.": "Configura un destino de recuperación aislado en el nodo.",
+    "Isolated restore": "Restauración aislada",
+    "The database or media will be recovered separately. The store will stay online.": "La base de datos o los archivos se recuperarán por separado. La tienda seguirá en línea.",
     "Late or missing backups": "Copias atrasadas o ausentes",
     "A manual backup or restore is already running.": "Ya hay una copia de seguridad o restauración manual en curso.",
     "Prepare retry": "Preparar otro intento",

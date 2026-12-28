@@ -1,4 +1,8 @@
 {
+    "Central node recovery point": "Punto di recupero del nodo centrale",
+    "Configure an isolated recovery destination on the node.": "Configura sul nodo una destinazione isolata per il recupero.",
+    "Isolated restore": "Ripristino isolato",
+    "The database or media will be recovered separately. The store will stay online.": "Il database o i media saranno recuperati separatamente. Il negozio rimarrà attivo.",
     "Late or missing backups": "Copie in ritardo o mancanti",
     "Status unavailable, retrying.": "Stato non disponibile, nuovo tentativo in corso.",
     "You can close this page.": "Puoi chiudere questa pagina.",

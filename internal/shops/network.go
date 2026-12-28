@@ -190,6 +190,7 @@ type Network struct {
 	provision                            *url.URL
 	root, key, moduleRoot                string
 	centralDSN, centralMedia, backupHome string
+	recoveryDSN, recoveryRoot            string
 	repository                           vault
 	managedVault                         atomic.Pointer[vault]
 	account                              storagebox.Manager
@@ -304,7 +305,8 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 		remotePlansDisabled: env.Bool("SHOPS_DISABLE_REMOTE_PLANS", false),
 		paymentsDisabled:    env.Bool("SHOPS_DISABLE_OWNER_PAYMENTS", false),
 		paypalSandboxTunnel: env.String("SHOPS_PAYPAL_SANDBOX_TUNNEL"),
-		backupHome:          env.String("SHOPS_BACKUP_HOME"), centralDSN: centralDB.String(), centralMedia: env.String("CATALOG_MEDIA_ROOT"),
+		recoveryDSN:         env.String("SHOPS_RECOVERY_DATABASE_URL"), recoveryRoot: env.String("SHOPS_RECOVERY_MEDIA_ROOT"),
+		backupHome: env.String("SHOPS_BACKUP_HOME"), centralDSN: centralDB.String(), centralMedia: env.String("CATALOG_MEDIA_ROOT"),
 		central: origin, settings: settings, limits: limits,
 		ssrURL:         env.String("INERTIA_SSR_URL", "http://127.0.0.1:13714"),
 		centralTraffic: newTraffic(limit),

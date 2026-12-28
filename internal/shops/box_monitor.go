@@ -11,13 +11,15 @@ import (
 )
 
 type BoxStatus struct {
-	PolicyChecked bool                  `json:"policyChecked,omitempty"`
-	Late          []string              `json:"late,omitempty"`
-	Integrity     *storagebox.Integrity `json:"integrity,omitempty"`
-	State         string                `json:"state"`
-	Checked       time.Time             `json:"checked"`
-	Total         uint64                `json:"totalKiB"`
-	Free          uint64                `json:"freeKiB"`
+	DatabaseTarget bool                  `json:"databaseTarget,omitempty"`
+	MediaTarget    bool                  `json:"mediaTarget,omitempty"`
+	PolicyChecked  bool                  `json:"policyChecked,omitempty"`
+	Late           []string              `json:"late,omitempty"`
+	Integrity      *storagebox.Integrity `json:"integrity,omitempty"`
+	State          string                `json:"state"`
+	Checked        time.Time             `json:"checked"`
+	Total          uint64                `json:"totalKiB"`
+	Free           uint64                `json:"freeKiB"`
 }
 
 var boxHost = regexp.MustCompile(`^sftp:([a-zA-Z0-9][a-zA-Z0-9_.-]*):`)

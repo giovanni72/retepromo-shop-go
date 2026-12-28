@@ -6,13 +6,14 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { logLine } from '../../composables/shopConsole';
 import { jsonRequest } from '../../types/requests';
 import type { Store } from '../../composables/shopProvisioning';
+import type { NodeInfo } from './NetworkNodes.vue';
 import Icon from '../Icon.vue';
 import Button from '../Button.vue';
 import Card from '../Card.vue';
 import { router } from '@inertiajs/vue3';
 
 const tr = useInterfaceLanguage(messagesIT);
-const props = defineProps<{ stores: Store[]; preferred?: string }>();
+const props = defineProps<{ stores: Store[]; preferred?: string; node?: NodeInfo }>();
 const available = computed(() => props.stores.filter((s) => !s.removal && s.status !== 'unavailable'));
 const reference = ref<string>();
 const store = computed(() => available.value.find((s) => s.reference === reference.value));
@@ -20,6 +21,21 @@ const domain = ref('');
 const archive = ref('');
 const password = ref('');
 const restore = ref(false);
+const chosen = ref('');
+const options = computed(() =>
+    (props.node?.backups ?? []).filter(
+        (b) => b.verified && ['database', 'media'].includes(b.kind) && /^[a-f0-9]{64}$/.test(b.snapshot),
+    ),
+);
+const point = computed(() => options.value.find((b) => chosen.value === b.kind + ':' + b.snapshot));
+const ready = computed(
+    () =>
+        !chosen.value ||
+        (!!point.value &&
+            (point.value.kind === 'database'
+                ? props.node?.resources.box?.databaseTarget
+                : props.node?.resources.box?.mediaTarget)),
+);
 const busy = ref(false);
 const notice = ref('');
 watch(
@@ -59,7 +75,9 @@ async function refresh() {
         if (finished) {
             logLine(
                 result.state === 'done' ? 'ok' : 'error',
-                result.restore && result.state === 'done' ? tr('Store restored.') : result.stage,
+                result.restore && result.state === 'done' && !result.archive.includes(':')
+                    ? tr('Store restored.')
+                    : result.stage,
             );
             if (result.restore && result.state === 'done') router.reload();
         }
@@ -92,21 +110,22 @@ function repeat() {
     if (!b) return;
     restore.value = b.restore;
     domain.value = b.domain;
-    archive.value = b.archive;
+    chosen.value = /^(media|database):/.test(b.archive) ? b.archive : '';
+    archive.value = chosen.value ? '' : b.archive;
     reference.value = available.value.find((s) => s.domain === b.domain)?.reference;
     password.value = '';
 }
 async function save() {
-    if (busy.value || running.value || (!restore.value && !store.value)) return;
+    if (busy.value || running.value || (restore.value && !ready.value) || (!restore.value && !store.value)) return;
     busy.value = true;
     notice.value = '';
     try {
         clearTimeout(timer);
         job.value = await jsonRequest<Backup>(path, 'post', {
             restore: restore.value,
-            domain: restore.value ? domain.value : store.value?.domain,
+            domain: restore.value ? (point.value?.domain ?? domain.value) : store.value?.domain,
             reference: restore.value ? undefined : store.value?.reference,
-            archive: restore.value ? archive.value.split('/').pop() : undefined,
+            archive: restore.value ? chosen.value || archive.value.split('/').pop() : undefined,
             password: password.value,
         });
         schedule();
@@ -171,19 +190,37 @@ async function save() {
                 <div class="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
                     <div class="grid min-w-0 gap-4 sm:grid-cols-2">
                         <template v-if="restore">
-                            <label class="grid min-w-0 gap-1.5 font-medium"
-                                >{{ tr('Original domain')
-                                }}<input
-                                    v-model.trim="domain"
-                                    required
-                                    class="form-field font-normal"
-                                    :placeholder="tr('shop.example.it')"
-                            /></label>
-                            <label class="grid min-w-0 gap-1.5 font-medium"
-                                >{{ tr('Full archive name in deleted-backups') + ' / Storage Box'
-                                }}<input v-model.trim="archive" required class="form-field font-normal"
-                            /></label>
-                        </template>
+                            <label class="grid min-w-0 gap-1.5 font-medium sm:col-span-2"
+                                >{{ tr('Punto di recupero del nodo centrale', 'Central node recovery point') }}
+                                <select v-model="chosen" class="form-field min-w-0 font-normal" @change="password = ''">
+                                    <option value="">{{ tr('Full backup') }}</option>
+                                    <option v-for="b in options" :key="b.snapshot" :value="b.kind + ':' + b.snapshot">
+                                        {{ b.domain }} · {{ b.kind }} · {{ new Date(b.verified!).toLocaleString() }}
+                                    </option>
+                                </select></label
+                            >
+                            <p v-if="chosen && !ready" class="text-amber-900 sm:col-span-2">
+                                {{
+                                    tr(
+                                        'Configura sul nodo una destinazione isolata per il recupero.',
+                                        'Configure an isolated recovery destination on the node.',
+                                    )
+                                }}
+                            </p>
+                            <template v-if="!chosen">
+                                <label class="grid min-w-0 gap-1.5 font-medium"
+                                    >{{ tr('Original domain')
+                                    }}<input
+                                        v-model.trim="domain"
+                                        required
+                                        class="form-field font-normal"
+                                        :placeholder="tr('shop.example.it')"
+                                /></label>
+                                <label class="grid min-w-0 gap-1.5 font-medium"
+                                    >{{ tr('Full archive name in deleted-backups') + ' / Storage Box'
+                                    }}<input v-model.trim="archive" required class="form-field font-normal"
+                                /></label> </template
+                        ></template>
                         <label v-else class="grid min-w-0 gap-1.5 font-medium"
                             >{{ tr('Store') }}
                             <select
@@ -215,25 +252,40 @@ async function save() {
                         <Icon name="warning" class="mt-0.5 shrink-0 text-amber-700" />
                         <div>
                             <strong class="font-semibold">{{
-                                restore ? tr('The store will be back online') : tr('Short service interruption')
+                                restore && chosen
+                                    ? tr('Ripristino isolato', 'Isolated restore')
+                                    : restore
+                                      ? tr('The store will be back online')
+                                      : tr('Short service interruption')
                             }}</strong>
                             <p class="mt-1 text-xs leading-5">
                                 {{
-                                    restore
+                                    restore && chosen
                                         ? tr(
-                                              'The original domain must be free. Check orders, payments and transactions in the queue at the date of the copy.',
+                                              'Il database o i media saranno recuperati separatamente. Il negozio rimarrà attivo.',
+                                              'The database or media will be recovered separately. The store will stay online.',
                                           )
-                                        : tr(
-                                              'The selected store will be offline during the copy. You will find the name of the archive in the historical activity.',
-                                          )
+                                        : restore
+                                          ? tr(
+                                                'The original domain must be free. Check orders, payments and transactions in the queue at the date of the copy.',
+                                            )
+                                          : tr(
+                                                'The selected store will be offline during the copy. You will find the name of the archive in the historical activity.',
+                                            )
                                 }}
                             </p>
                         </div>
                     </aside>
                 </div>
                 <div class="flex flex-wrap items-center gap-3 border-t border-zinc-100 pt-4">
-                    <Button type="submit" :disabled="!restore && !store">{{
-                        busy ? tr('Working…') : restore ? tr('Restore store') : tr('Create backup')
+                    <Button type="submit" :disabled="restore ? !ready : !store">{{
+                        busy
+                            ? tr('Working…')
+                            : restore && chosen
+                              ? tr('Ripristino isolato', 'Isolated restore')
+                              : restore
+                                ? tr('Restore store')
+                                : tr('Create backup')
                     }}</Button>
                 </div>
             </fieldset>

@@ -63,7 +63,11 @@ func (n *Network) CancelBackup(actor int64, id string) bool {
 
 func (n *Network) StartBackup(ctx context.Context, actor int64, domain, ref, archive string, restore bool) (ManualBackup, error) {
 	host, e := Domain(domain)
-	if e != nil || host != domain || actor <= 0 || (restore && archive == "") || (!restore && ref == "") {
+	centralSelection := domain == "@central" && restore && selection.MatchString(archive)
+	if !centralSelection && (e != nil || host != domain) {
+		return ManualBackup{}, ErrDomain
+	}
+	if actor <= 0 || (restore && archive == "") || (!restore && ref == "") {
 		return ManualBackup{}, ErrDomain
 	}
 	if !restore {
@@ -102,7 +106,12 @@ func (n *Network) runManual(ctx context.Context, b ManualBackup, ref string, act
 	var err error
 	if b.Restore {
 		b.Stage = "Ripristino completato"
-		err = n.Restore(ctx, b.Domain, b.Archive, actor)
+		if selection.MatchString(b.Archive) {
+			err = n.recoverSelection(ctx, b, actor)
+			b.Stage = "Ripristino isolato completato"
+		} else {
+			err = n.Restore(ctx, b.Domain, b.Archive, actor)
+		}
 	} else {
 		b.Stage = "Copia completata"
 		b.Archive, err = n.Snapshot(ctx, b.Domain, ref, actor)
@@ -113,6 +122,9 @@ func (n *Network) runManual(ctx context.Context, b ManualBackup, ref string, act
 		b.Stage = storagebox.Diagnostic(errors.Join(err, ctx.Err()))
 		if errors.Is(ctx.Err(), context.Canceled) {
 			b.State = "interrupted"
+		}
+		if errors.Is(err, errTarget) {
+			b.Stage = errTarget.Error()
 		}
 		if errors.Is(err, ErrRestart) {
 			b.Stage = "Riavvio del negozio fallito"
