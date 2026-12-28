@@ -308,6 +308,10 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	if err := env.Err(); err != nil {
 		return nil, err
 	}
+	n.repository = vault{URL: env.String("SHOPS_RESTIC_REPOSITORY"), PasswordFile: env.String("SHOPS_RESTIC_PASSWORD_FILE"), Node: env.String("SHOPS_BACKUP_NODE")}
+	if n.repository.URL == "" && (n.repository.PasswordFile != "" || n.repository.Node != "") {
+		return nil, ErrBackup
+	}
 	n.life, n.cancel = context.WithCancel(ctx)
 	n.lost = make(chan struct{})
 	n.openings = make(chan struct{}, 3)
@@ -378,7 +382,6 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	}
 	boot := func() { n.startStores(snapshot) }
 	started = true
-	n.repository = vault{URL: env.String("SHOPS_RESTIC_REPOSITORY"), PasswordFile: env.String("SHOPS_RESTIC_PASSWORD_FILE"), Node: env.String("SHOPS_BACKUP_NODE")}
 	if n.repository.URL != "" && async {
 		n.tasks.Go(func() { n.monitorVault(n.repository, env.Bool("SHOPS_BACKUP_INITIAL_FULL")) })
 	}
@@ -441,6 +444,9 @@ func (n *Network) initializeWithPolicy(ctx context.Context, s *Store, first bool
 	env, renderer, err := OpenRenderer(n.environment(*s).With(map[string]string{"SHOP_PAYMENT_BRIDGE": bridge, "SHOP_DECRYPT_KEYS": previous}))
 	if err != nil {
 		return nil, err
+	}
+	if n.repository.URL != "" {
+		ctx = context.WithValue(ctx, upgradeDestination{}, n.destination())
 	}
 	site, err := n.openSafely(ctx, env, first, &s.Database)
 	if site == nil {
@@ -705,7 +711,7 @@ func (n *Network) environment(s Store) *config.Env {
 	if n.ssrTimeout != "" {
 		values["SHOPS_SSR_TIMEOUT_MS"] = n.ssrTimeout
 	}
-	if !n.skipBackup {
+	if !n.skipBackup || n.repository.URL != "" {
 		values["SHOP_DATABASE_BACKUPS"] = filepath.Join(n.root, s.ID, "backups")
 	}
 	if len(s.Modules) > 0 {

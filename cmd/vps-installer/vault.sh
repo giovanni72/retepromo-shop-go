@@ -16,6 +16,8 @@ restic cat config >/dev/null
 unit=$HOME/.config/systemd/user
 mkdir -p "$unit/rp-shop-web.service.d"
 printf '[Service]\nEnvironmentFile=%s/vault/settings\n' "$PWD" >"$unit/rp-shop-web.service.d/vault.conf"
+mkdir -p "$unit/rp-shop-supervisor.service.d"
+cp "$unit/rp-shop-web.service.d/vault.conf" "$unit/rp-shop-supervisor.service.d/vault.conf"
 cat >vault/check <<'SCRIPT'
 #!/bin/bash
 set -euo pipefail

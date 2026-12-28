@@ -85,7 +85,7 @@ func (n *Network) Snapshot(ctx context.Context, domain, ref string, actor int64)
 	} else if !stopped {
 		return "", ErrDomain
 	}
-	name, err := n.archive(ctx, s, "full")
+	name, err := n.eventBackup(ctx, s, "full", "manual")
 	restartErr := n.resume(s)
 	if err == nil {
 		n.Record(domain, actor, "Backup completo", name)

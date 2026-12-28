@@ -32,6 +32,13 @@ func (n LocalNode) Export(ctx context.Context, domain, op string) (Ticket, error
 	if !n.diskReady() {
 		return Ticket{}, ErrCapacity
 	}
+	if n.repository.URL != "" {
+		ref, e := n.eventBackup(ctx, s, "full", "pre-transfer")
+		if e != nil {
+			return Ticket{}, e
+		}
+		n.Record(domain, 0, "Backup prima del trasferimento", ref)
+	}
 	name, err := n.writeArchiveAt(ctx, s, "full", &Network{key: key}, filepath.Join(n.root, transferDir))
 	if err != nil {
 		return Ticket{}, err

@@ -57,9 +57,15 @@ func (n *Network) Remove(ctx context.Context, domain, reference, mode string) (s
 		if filepath.Base(s.Removal) != s.Removal || !strings.HasPrefix(s.Removal, s.ID+"-") {
 			return "", ErrPending
 		}
-		digest, e := archiveDigest(ctx, filepath.Join(n.root, "deleted-backups", s.Removal))
-		if e != nil || !strings.HasSuffix(s.Removal, "-"+digest) {
-			return "", ErrDamagedArchive
+		if remoteName.MatchString(s.Removal) {
+			if n.verifyRemote(ctx, s.Removal) != nil {
+				return "", ErrDamagedArchive
+			}
+		} else {
+			digest, e := archiveDigest(ctx, filepath.Join(n.root, "deleted-backups", s.Removal))
+			if e != nil || !strings.HasSuffix(s.Removal, "-"+digest) {
+				return "", ErrDamagedArchive
+			}
 		}
 	}
 	if s.Removal == "" {
@@ -70,7 +76,7 @@ func (n *Network) Remove(ctx context.Context, domain, reference, mode string) (s
 		}
 		s.Removal = "purge"
 		if mode != "none" {
-			s.Removal, err = n.archive(ctx, s, mode)
+			s.Removal, err = n.eventBackup(ctx, s, mode, "pre-delete-"+mode)
 			if err != nil {
 				if live {
 					n.resume(original)
@@ -122,6 +128,9 @@ func (n *Network) Remove(ctx context.Context, domain, reference, mode string) (s
 	}
 	if s.Removal == "none" || s.Removal == "purge" {
 		return "", nil
+	}
+	if remoteName.MatchString(s.Removal) {
+		return "storage-box/" + s.Removal, nil
 	}
 	return "deleted-backups/" + s.Removal, nil
 }

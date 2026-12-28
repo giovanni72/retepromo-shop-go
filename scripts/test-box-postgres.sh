@@ -11,5 +11,5 @@ for i in {1..50}; do
  if docker exec "$pg" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
  sleep .2
 done
-docker exec "$pg" psql -U postgres -v ON_ERROR_STOP=1 -c 'CREATE TABLE lab AS SELECT generate_series(1,10000) AS id'
+docker exec "$pg" psql -U postgres -v ON_ERROR_STOP=1 -c 'CREATE TABLE lab AS SELECT generate_series(1,10000) AS id; CREATE TABLE migrations AS SELECT 1 AS id; CREATE TABLE media_files(storage_key text, purging boolean)'
 "$@"

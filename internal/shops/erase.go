@@ -107,6 +107,9 @@ func (n *Network) eraseCopies(ctx context.Context, c *pgx.Conn, domain, id strin
 	if err != nil {
 		return err
 	}
+	if err = n.eraseRemote(ctx, id); err != nil {
+		return err
+	}
 	for _, name := range copies {
 		if err := purgeRetained(ctx, c, n.root, name); err != nil {
 			return err

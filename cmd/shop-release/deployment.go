@@ -238,7 +238,26 @@ func (request activation) upgrade(ctx context.Context, state releasecontrol.Stat
 	if err := request.run(ctx, target, spec, log, appFile, "deployment-check", "plan"); err != nil {
 		return fmt.Errorf("controllo preliminare fallito: %w", err)
 	}
-	if request.skipLocalBackup {
+	v, err := spec.repository(request.root)
+	if err != nil {
+		return err
+	}
+	if v.URL != "" {
+		id, e := spec.saveRemote(ctx, v)
+		if e != nil {
+			return fmt.Errorf("backup remoto fallito: %w", e)
+		}
+		if _, e = fmt.Fprintln(log, "Storage Box", id); e != nil {
+			return e
+		}
+		if e = log.Sync(); e != nil {
+			return e
+		}
+		state.Pending.Phase = releasecontrol.BackedUp
+		if e = releasecontrol.Save(request.root, state); e != nil {
+			return e
+		}
+	} else if request.skipLocalBackup {
 		fmt.Fprintln(log, "Preview locale con dati di sviluppo: backup omesso su richiesta.")
 	} else {
 		snapshot, err := spec.snapshot(backups)
