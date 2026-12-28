@@ -1,23 +1,24 @@
 package shops
 
 import (
+	"app/internal/storagebox"
+	"archive/tar"
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
-	"io/fs"
+	"io"
 	"log/slog"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+
 	"time"
 
 	"github.com/jackc/pgx/v5"
 )
 
-type vault struct{ repo, passwordFile, node string }
+type vault = storagebox.Repository
 type BackupReport struct {
 	Domain   string     `json:"domain"`
 	Kind     string     `json:"kind"`
@@ -36,104 +37,79 @@ func (n *Network) backupReports(ctx context.Context) ([]BackupReport, error) {
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[BackupReport])
 }
 
-func (v vault) command(ctx context.Context, dir string, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "restic", append([]string{"--no-cache"}, args...)...)
-	cmd.Dir = dir
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "RESTIC_REPOSITORY=" + v.repo, "RESTIC_PASSWORD_FILE=" + v.passwordFile}
-	return cmd
-}
-func (v vault) valid() bool {
-	info, err := os.Stat(v.passwordFile)
-	return err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0077 == 0 && filepath.IsAbs(v.passwordFile) && nodeAlias.MatchString(v.node) && (filepath.IsAbs(v.repo) || strings.HasPrefix(v.repo, "sftp:"))
-}
-
-func (v vault) store(ctx context.Context, dir, domain, kind string) (string, int64, error) {
-	if !v.valid() {
-		return "", 0, ErrBackup
-	}
-	digest, err := archiveDigest(ctx, dir)
-	if err != nil {
-		return "", 0, err
-	}
-	var size int64
-	if err = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, e error) error {
-		if e != nil {
-			return e
+func (n *Network) streamShop(ctx context.Context, v vault, s Store, kind, name string, done func()) (string, int64, error) {
+	dsn := n.environment(s).String("DATABASE_URL")
+	return v.Save(ctx, s.ID, kind, name, func(w io.Writer) error {
+		if done != nil {
+			defer done()
 		}
-		if !d.IsDir() {
-			i, e := d.Info()
-			if e != nil {
+		if name != storagebox.Database {
+			t := tar.NewWriter(w)
+			if name == storagebox.Bundle {
+				data, e := n.snapshotMetadata(ctx, s, storagebox.Database, nil)
+				if e != nil {
+					return e
+				}
+				if e = storagebox.AddBytes(t, "shop.json", data); e != nil {
+					return e
+				}
+			}
+			add := func(path string) error {
+				return storagebox.AddTree(ctx, t, filepath.Join(n.root, path), filepath.ToSlash(path))
+			}
+			if e := storagebox.AddTree(ctx, t, filepath.Join(n.root, s.ID, "media"), "media"); e != nil {
 				return e
 			}
-			size += i.Size()
+			if e := n.sharedPaths(ctx, dsn, add); e != nil {
+				return e
+			}
+			if e := t.Close(); e != nil {
+				return e
+			}
 		}
-		return ctx.Err()
-	}); err != nil {
-		return "", 0, err
-	}
-	raw, err := v.command(ctx, dir, "backup", "--json", "--quiet", "--host", v.node, "--tag", domain, "--tag", kind, ".").Output()
-	if err != nil {
-		return "", 0, ErrBackup
-	}
-	var id string
-	for _, line := range strings.Split(string(raw), "\n") {
-		var summary struct {
-			Snapshot string `json:"snapshot_id"`
+		if name == storagebox.Media {
+			return nil
 		}
-		if json.Unmarshal([]byte(line), &summary) == nil && digestPattern.MatchString(summary.Snapshot) {
-			id = summary.Snapshot
-		}
-	}
-	if id == "" {
-		return "", 0, ErrBackup
-	}
-	target, err := os.MkdirTemp(filepath.Dir(dir), ".verify-")
-	if err != nil {
-		return id, size, err
-	}
-	defer os.RemoveAll(target)
-	if v.command(ctx, dir, "restore", id, "--target", target, "--verify").Run() != nil {
-		return id, size, ErrBackup
-	}
-	restored, err := archiveDigest(ctx, target)
-	if err != nil || restored != digest {
-		return id, size, ErrBackup
-	}
-	return id, size, nil
+		return storagebox.Dump(ctx, dsn, false, w)
+	})
 }
 
-func (n *Network) prepareCopy(ctx context.Context, s Store, kind, dir string) error {
+func (n *Network) prepareCopy(ctx context.Context, v vault, s Store, kind string) (string, int64, error) {
 	if kind == "registry" {
-		_, err := databaseCopy(ctx, n.provision.String(), dir, true)
-		return err
+		return v.Save(ctx, s.Domain, kind, storagebox.Database, func(w io.Writer) error { return storagebox.Dump(ctx, n.provision.String(), true, w) })
 	}
 	n.management.RLock()
 	defer n.management.RUnlock()
 	defer n.lockDomain(s.Domain)()
 	live, conn, err := n.managed(ctx, s.Domain, s.Reference)
 	if err != nil {
-		return err
+		return "", 0, err
 	}
 	defer conn.Close(context.Background())
-	if live.Generation != s.Generation || live.Removal != "" || !n.diskReady() {
-		return ErrDomain
+	if live.Generation != s.Generation || live.Removal != "" || live.hold != "" {
+		return "", 0, ErrDomain
 	}
 	if kind == "database" {
-		_, err = BackupDatabase(ctx, n.environment(live).String("DATABASE_URL"), dir)
-		return err
+		return n.streamShop(ctx, v, live, kind, storagebox.Database, nil)
+	}
+	if kind == "media" {
+		return n.streamShop(ctx, v, live, kind, storagebox.Media, nil)
 	}
 	if kind != "full" {
-		return ErrDomain
+		return "", 0, ErrDomain
 	}
 	if stopped, e := n.stopStore(ctx, s.Domain); e != nil {
-		return e
+		return "", 0, e
 	} else if !stopped {
-		return ErrDomain
+		return "", 0, ErrDomain
 	}
-	_, err = n.writeArchiveAt(ctx, live, "full", nil, dir)
-	// Keep shipping a valid snapshot even if reopening needs a retry.
-	_ = n.resume(live)
-	return err
+	resume := sync.OnceFunc(func() {
+		if n.resume(live) != nil {
+			slog.Error("Riavvio dopo backup fallito", "domain", s.Domain)
+		}
+	})
+	defer resume()
+	return n.streamShop(ctx, v, live, kind, storagebox.Bundle, resume)
 }
 func (n *Network) vaultJob(v vault, s Store, kind string, interval time.Duration) error {
 	ctx, cancel := context.WithTimeout(n.life, 2*time.Hour)
@@ -151,15 +127,7 @@ func (n *Network) vaultJob(v vault, s Store, kind string, interval time.Duration
 	if err != nil {
 		return err
 	}
-	dir, err := os.MkdirTemp(n.root, ".vault-")
-	var id string
-	var size int64
-	if err == nil {
-		defer os.RemoveAll(dir)
-		if err = n.prepareCopy(ctx, s, kind, dir); err == nil {
-			id, size, err = v.store(ctx, dir, s.Domain, kind)
-		}
-	}
+	id, size, err := n.prepareCopy(ctx, v, s, kind)
 	action := "Backup verificato"
 	if err != nil {
 		action = "Backup non verificato"
@@ -206,7 +174,7 @@ func orderFullBackups(stores []Store, reports []BackupReport) {
 	})
 }
 func (n *Network) monitorVault(v vault, initial bool) {
-	if !v.valid() {
+	if !v.Valid() {
 		slog.Error("Configurazione backup di rete non valida")
 		return
 	}
@@ -218,7 +186,7 @@ func (n *Network) monitorVault(v vault, initial bool) {
 			return
 		case now := <-ticker.C:
 			ctx, cancel := context.WithTimeout(n.life, 30*time.Second)
-			err := v.command(ctx, n.root, "cat", "config").Run()
+			err := v.Command(ctx, "cat", "config").Run()
 			cancel()
 			if err != nil {
 				if n.life.Err() != nil {

@@ -376,7 +376,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	boot := func() { n.startStores(snapshot) }
 	started = true
 	if repo := env.String("SHOPS_RESTIC_REPOSITORY"); repo != "" && async {
-		cfg := vault{repo, env.String("SHOPS_RESTIC_PASSWORD_FILE"), env.String("SHOPS_BACKUP_NODE")}
+		cfg := vault{URL: repo, PasswordFile: env.String("SHOPS_RESTIC_PASSWORD_FILE"), Node: env.String("SHOPS_BACKUP_NODE")}
 		n.tasks.Go(func() { n.monitorVault(cfg, env.Bool("SHOPS_BACKUP_INITIAL_FULL")) })
 	}
 	n.tasks.Go(n.monitorCPU)

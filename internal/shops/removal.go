@@ -213,24 +213,7 @@ func (n *Network) writeArchiveAt(ctx context.Context, s Store, mode string, tran
 		if err = n.copyStorage(ctx, s, dsn, tmp); err != nil {
 			return "", err
 		}
-		versions, err := n.packages(s.Modules)
-		if err != nil {
-			return "", err
-		}
-		if transport != nil {
-			if err := n.rewrap(&s, transport, true); err != nil {
-				return "", err
-			}
-		}
-		history, err := n.contractRecords(ctx, s.ID)
-		if err != nil {
-			return "", err
-		}
-		var binding AISettings
-		if err = n.registry.QueryRow(ctx, "SELECT ai_model,ai_version,ai_policy FROM public.managed_shops WHERE id=$1 AND domain=$2", s.ID, s.Domain).Scan(&binding.Model, &binding.Version, &binding.Policy); err != nil {
-			return "", err
-		}
-		data, err := json.MarshalIndent(snapshot{AI: binding, SSRMode: s.SSRMode, History: history, Revision: s.Revision, Hold: s.hold, Generation: s.Generation, Contract: s.Contract, CreatedAt: s.CreatedAt, DeliveredAt: s.DeliveredAt, Storefront: s.Storefront, ID: s.ID, Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules, Owner: s.AssistedOwnerID, Release: n.release, Database: dump, Stripe: s.stripe, PayPal: s.paypal, Previous: s.previousKeys, Initial: s.assistedSecret, Packages: versions, Schema: s.Database.Applied}, "", "  ")
+		data, err := n.snapshotMetadata(ctx, s, dump, transport)
 		if err != nil {
 			return "", err
 		}
@@ -272,6 +255,9 @@ func (n *Network) copyStorage(ctx context.Context, s Store, dsn, tmp string) err
 	if err := copyTree(ctx, filepath.Join(n.root, s.ID, "media"), filepath.Join(tmp, "media")); err != nil {
 		return err
 	}
+	return n.sharedPaths(ctx, dsn, func(path string) error { return copyTree(ctx, filepath.Join(n.root, path), filepath.Join(tmp, path)) })
+}
+func (n *Network) sharedPaths(ctx context.Context, dsn string, visit func(string) error) error {
 	db, err := pgx.Connect(ctx, dsn)
 	if err != nil {
 		return err
@@ -298,7 +284,7 @@ func (n *Network) copyStorage(ctx context.Context, s Store, dsn, tmp string) err
 		if info, e := os.Lstat(filepath.Join(n.root, path, "original")); e != nil || !info.Mode().IsRegular() {
 			return ErrBackup
 		}
-		if err = copyTree(ctx, filepath.Join(n.root, path), filepath.Join(tmp, path)); err != nil {
+		if err = visit(path); err != nil {
 			return err
 		}
 	}
@@ -386,4 +372,29 @@ func archiveDigest(ctx context.Context, dir string) (string, error) {
 		return nil
 	})
 	return hex.EncodeToString(sum.Sum(nil)), err
+}
+
+func (n *Network) snapshotMetadata(ctx context.Context, s Store, dump string, transport *Network) ([]byte, error) {
+	versions, err := n.packages(s.Modules)
+	if err != nil {
+		return nil, err
+	}
+	if transport != nil {
+		if err := n.rewrap(&s, transport, true); err != nil {
+			return nil, err
+		}
+	}
+	history, err := n.contractRecords(ctx, s.ID)
+	if err != nil {
+		return nil, err
+	}
+	var binding AISettings
+	if err = n.registry.QueryRow(ctx, "SELECT ai_model,ai_version,ai_policy FROM public.managed_shops WHERE id=$1 AND domain=$2", s.ID, s.Domain).Scan(&binding.Model, &binding.Version, &binding.Policy); err != nil {
+		return nil, err
+	}
+	data, err := json.MarshalIndent(snapshot{AI: binding, SSRMode: s.SSRMode, History: history, Revision: s.Revision, Hold: s.hold, Generation: s.Generation, Contract: s.Contract, CreatedAt: s.CreatedAt, DeliveredAt: s.DeliveredAt, Storefront: s.Storefront, ID: s.ID, Domain: s.Domain, Name: s.Name, Email: s.Email, Modules: s.Modules, Owner: s.AssistedOwnerID, Release: n.release, Database: dump, Stripe: s.stripe, PayPal: s.paypal, Previous: s.previousKeys, Initial: s.assistedSecret, Packages: versions, Schema: s.Database.Applied}, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
 }

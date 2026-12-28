@@ -1,0 +1,217 @@
+// Package storagebox streams backups through Restic without staging the payload.
+package storagebox
+
+import (
+	"archive/tar"
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"app/internal/deploymentdb"
+)
+
+type Repository struct{ URL, PasswordFile, Node string }
+
+var ID = regexp.MustCompile("^[0-9a-f]{64}$")
+var alias = regexp.MustCompile("^[a-z][a-z0-9-]{0,47}$")
+var ErrBackup = errors.New("copia remota non verificata")
+
+func (v Repository) Valid() bool {
+	info, e := os.Lstat(v.PasswordFile)
+	return e == nil && info.Mode().IsRegular() && info.Mode().Perm()&0077 == 0 && filepath.IsAbs(v.PasswordFile) && alias.MatchString(v.Node) && (filepath.IsAbs(v.URL) || strings.HasPrefix(v.URL, "sftp:"))
+}
+func (v Repository) Command(ctx context.Context, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "restic", append([]string{"--no-cache", "-o", "sftp.connections=1"}, args...)...)
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "RESTIC_REPOSITORY=" + v.URL, "RESTIC_PASSWORD_FILE=" + v.PasswordFile}
+	return cmd
+}
+func (v Repository) Read(ctx context.Context, id, name string, consume func(io.Reader) error) error {
+	if !ID.MatchString(id) || !v.Valid() {
+		return ErrBackup
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	cmd := v.Command(ctx, "dump", id, "/"+name)
+	r, e := cmd.StdoutPipe()
+	if e != nil {
+		return e
+	}
+	if e = cmd.Start(); e != nil {
+		return e
+	}
+	e = consume(r)
+	if e != nil {
+		cancel()
+	}
+	_ = r.Close()
+	return errors.Join(e, cmd.Wait())
+}
+
+const Database = "database.dump"
+const Bundle = "complete.rp"
+const Media = "files.tar"
+
+func Dump(ctx context.Context, dsn string, registry bool, w io.Writer) error {
+	addr, e := deploymentdb.Address(dsn, "rp-storage")
+	if e != nil {
+		return e
+	}
+	args := []string{"--format=custom", "--quote-all-identifiers", "--no-password"}
+	if registry {
+		args = append(args, "--table=public.managed_*")
+	}
+	return deploymentdb.PostgresCommand(ctx, addr, nil, w, "pg_dump", args...)
+}
+
+// A bundle is a POSIX tar ending in two zero blocks followed by a custom pg_dump.
+func Verify(ctx context.Context, name string, r io.Reader) error {
+	if name == Bundle || name == Media {
+		t := tar.NewReader(r)
+		for {
+			_, e := t.Next()
+			if e == io.EOF {
+				break
+			}
+			if e != nil {
+				return e
+			}
+			if _, e = io.Copy(io.Discard, t); e != nil {
+				return e
+			}
+		}
+	}
+	if name == Bundle || name == Database {
+		if e := deploymentdb.PostgresCommand(ctx, nil, r, nil, "pg_restore", "--file="+os.DevNull); e != nil {
+			return e
+		}
+	}
+	_, e := io.Copy(io.Discard, r)
+	return e
+}
+
+func (v Repository) Save(ctx context.Context, scope, kind, name string, produce func(io.Writer) error) (string, int64, error) {
+	if !v.Valid() {
+		return "", 0, ErrBackup
+	}
+	cmd := v.Command(ctx, "backup", "--json", "--quiet", "--host", v.Node, "--tag", scope, "--tag", kind, "--tag", "pending", "--stdin", "--stdin-filename", name)
+	var output bytes.Buffer
+	cmd.Stdout = &output
+	w, e := cmd.StdinPipe()
+	if e != nil {
+		return "", 0, e
+	}
+	if e = cmd.Start(); e != nil {
+		return "", 0, e
+	}
+	sum := sha256.New()
+	e = produce(io.MultiWriter(w, sum))
+	// Let Restic release the repository lock even on a failed producer.
+	// A partial snapshot can only retain the pending tag.
+	e = errors.Join(e, w.Close(), cmd.Wait())
+	if e != nil {
+		return "", 0, e
+	}
+	var result struct {
+		ID   string `json:"snapshot_id"`
+		Size int64  `json:"total_bytes_processed"`
+	}
+	if json.Unmarshal(output.Bytes(), &result) != nil || !ID.MatchString(result.ID) || result.Size <= 0 {
+		return "", 0, ErrBackup
+	}
+	check := sha256.New()
+	e = v.Read(ctx, result.ID, name, func(r io.Reader) error { return Verify(ctx, name, io.TeeReader(r, check)) })
+	if e != nil || !bytes.Equal(sum.Sum(nil), check.Sum(nil)) {
+		return "", 0, errors.Join(ErrBackup, e)
+	}
+	// Only promote after producer success and an authenticated, byte-for-byte read.
+	raw, e := v.Command(ctx, "tag", "--json", "--remove", "pending", "--add", "verified", result.ID).Output()
+	if e != nil {
+		return "", 0, e
+	}
+	var change struct {
+		Old string `json:"old_snapshot_id"`
+		New string `json:"new_snapshot_id"`
+	}
+	if json.NewDecoder(bytes.NewReader(raw)).Decode(&change) != nil || change.Old != result.ID || !ID.MatchString(change.New) {
+		// Older releases do not emit the changed record. Resolve the exact predecessor.
+		raw, e = v.Command(ctx, "snapshots", "--json", "--host", v.Node, "--tag", "verified").Output()
+		var list []struct{ ID, Original string }
+		if e == nil && json.Unmarshal(raw, &list) == nil {
+			for _, item := range list {
+				if item.Original == result.ID && ID.MatchString(item.ID) {
+					return item.ID, result.Size, nil
+				}
+			}
+		}
+		return "", 0, ErrBackup
+	}
+	return change.New, result.Size, nil
+}
+
+func AddBytes(t *tar.Writer, name string, b []byte) error {
+	if e := t.WriteHeader(&tar.Header{Name: name, Mode: 0600, Size: int64(len(b))}); e != nil {
+		return e
+	}
+	_, e := t.Write(b)
+	return e
+}
+
+func AddTree(ctx context.Context, t *tar.Writer, dir, prefix string) error {
+	root, e := os.OpenRoot(dir)
+	if e != nil {
+		return e
+	}
+	defer root.Close()
+	return fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, e error) error {
+		if e != nil {
+			return e
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		name := prefix
+		if path != "." {
+			name += "/" + path
+		}
+		if d.IsDir() {
+			return t.WriteHeader(&tar.Header{Name: name + "/", Typeflag: tar.TypeDir, Mode: 0700})
+		}
+		if !d.Type().IsRegular() {
+			return ErrBackup
+		}
+		f, e := root.Open(path)
+		if e != nil {
+			return e
+		}
+		defer f.Close()
+		info, e := f.Stat()
+		if e != nil || !info.Mode().IsRegular() {
+			return ErrBackup
+		}
+		if e = t.WriteHeader(&tar.Header{Name: name, Size: info.Size(), Mode: 0600}); e != nil {
+			return e
+		}
+		sum := sha256.New()
+		if _, e = io.Copy(io.MultiWriter(t, sum), f); e != nil {
+			return e
+		}
+		if strings.HasPrefix(prefix, "shared-catalog/") && path == "original" && hex.EncodeToString(sum.Sum(nil)) != filepath.Base(prefix) {
+			return ErrBackup
+		}
+		after, e := f.Stat()
+		if e != nil || after.Size() != info.Size() || !after.ModTime().Equal(info.ModTime()) {
+			return ErrBackup
+		}
+		return nil
+	})
+}

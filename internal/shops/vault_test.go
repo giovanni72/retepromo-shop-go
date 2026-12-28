@@ -5,6 +5,7 @@ import (
 	"context"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"io"
 	"net/url"
 	"os"
 	"os/exec"
@@ -18,26 +19,26 @@ func TestVaultRestore(t *testing.T) {
 		t.Skip("restic assente")
 	}
 	root := t.TempDir()
-	v := vault{filepath.Join(root, "repo"), filepath.Join(root, "password"), "node"}
+	v := vault{URL: filepath.Join(root, "repo"), PasswordFile: filepath.Join(root, "password"), Node: "node"}
 	check := func(e error) {
 		t.Helper()
 		if e != nil {
 			t.Fatal(e)
 		}
 	}
-	check(os.WriteFile(v.passwordFile, []byte("only-test-fixture"), 0600))
+	check(os.WriteFile(v.PasswordFile, []byte("only-test-fixture"), 0600))
 	ctx := context.Background()
-	check(v.command(ctx, root, "init").Run())
+	check(v.Command(ctx, "init").Run())
 	dir := filepath.Join(root, "input")
 	check(os.Mkdir(dir, 0700))
 	check(os.WriteFile(filepath.Join(dir, "fixture"), []byte("test"), 0600))
-	id, size, err := v.store(ctx, dir, "shop.test", "full")
+	id, size, err := v.Save(ctx, "shop.test", "full", "fixture", func(w io.Writer) error { _, e := io.WriteString(w, "test"); return e })
 	check(err)
 	if len(id) != 64 || size != 4 {
 		t.Fatal(id, size)
 	}
-	check(os.Chmod(v.passwordFile, 0644))
-	if v.valid() {
+	check(os.Chmod(v.PasswordFile, 0644))
+	if v.Valid() {
 		t.Fatal("password leggibile")
 	}
 }
@@ -68,9 +69,9 @@ func TestRegistryVault(t *testing.T) {
 	defer pool.Close()
 	root := t.TempDir()
 	n := Network{life: ctx, registry: pool, provision: u, root: root}
-	v := vault{filepath.Join(root, "repo"), filepath.Join(root, "password"), "node"}
-	check(os.WriteFile(v.passwordFile, []byte("only-test-fixture"), 0600))
-	check(v.command(ctx, root, "init").Run())
+	v := vault{URL: filepath.Join(root, "repo"), PasswordFile: filepath.Join(root, "password"), Node: "node"}
+	check(os.WriteFile(v.PasswordFile, []byte("only-test-fixture"), 0600))
+	check(v.Command(ctx, "init").Run())
 	for range 2 {
 		check(n.vaultJob(v, Store{Domain: "@registry"}, "registry", time.Hour))
 	}
@@ -80,7 +81,7 @@ func TestRegistryVault(t *testing.T) {
 		t.Fatal(rows)
 	}
 	restoreDir := t.TempDir()
-	check(v.command(ctx, root, "restore", rows[0].Snapshot, "--target", restoreDir, "--verify").Run())
+	check(v.Command(ctx, "restore", rows[0].Snapshot, "--target", restoreDir, "--verify").Run())
 	dumps, err := filepath.Glob(filepath.Join(restoreDir, "*.dump"))
 	check(err)
 	if len(dumps) != 1 {
