@@ -18,7 +18,9 @@ for u in node1 node2; do
   ssh-keygen -q -N '' -t ed25519 -f "$work/$u"
   openssl rand -hex 48 > "$work/$u.pass"
 done
-box=$(docker run --rm -d -p 127.0.0.1::23 --entrypoint sh rp-storage-lab:local -ec '
+box=$(docker run --rm -d -p 127.0.0.1::23 \
+  --add-host node1.box.test:127.0.0.1 --add-host node2.box.test:127.0.0.1 \
+  --entrypoint sh rp-storage-lab:local -ec '
 ssh-keygen -A >/dev/null
 mkdir /auth
 for u in node1 node2; do

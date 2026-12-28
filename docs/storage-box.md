@@ -2,9 +2,28 @@
 
 ## 1. Profilo e laboratorio
 
-L'installer legge da VPS_VAULTS/storage-box.conf una riga con host, porta (23 su Hetzner), ssh-ed25519, chiave pubblica host base64 verificata fuori banda e destinatario age. Per ciascun ID predisporre ID.target con il solo nome subaccount e ID.key privata, in directory privata esterna al repository. Ogni subaccount deve avere directory esclusiva scrivibile, con repository relativo data e ricevute recovery-*.age. Conservare la chiave privata age separatamente. Nessuna credenziale amministrativa del box sulle VPS. Senza file globale resta valido il precedente formato a cinque campi e /repo/data su porta 22.
+### Un hostname per nodo
 
-Collaudo con bash scripts/test-storage-box.sh su Docker OrbStack. Il server temporaneo espone solo loopback, due chroot e autenticazione a chiave. Il test inizializza due repository, verifica le configurazioni e rifiuta chiave SSH e password Restic incrociate. È possibile passare un comando di test come argomento. Container e credenziali vengono rimossi al termine. Non simula quote o snapshot ZFS del provider.
+Prima della fase servizi impostare `VPS_VAULTS` sul percorso di una directory privata esterna al repository. Salvare i file direttamente in questa directory, sostituendo `ID` con l'identificativo assegnato dall'installer alla VPS. Su Hetzner destinare a ogni subaccount una cartella scrivibile separata, ad esempio `Rete Promo SaaS/nodo-001-centrale` e `Rete Promo SaaS/laboratorio`. Abilitare il supporto SSH per la porta 23. Usare il [dominio e l'utente del subaccount](https://docs.hetzner.com/storage/storage-box/access/access-overview/) indicati in console.
+
+| File | Contenuto su una sola riga, esclusa la chiave privata |
+| --- | --- |
+| `storage-box.conf` | `host-predefinito 23 ssh-ed25519 CHIAVE_HOST_BASE64 DESTINATARIO_AGE` |
+| `ID.target` del primo nodo | `u123456-sub1.your-storagebox.de u123456-sub1` |
+| `ID.target` del secondo nodo | `u123456-sub2.your-storagebox.de u123456-sub2` |
+| `ID.key` di ciascun nodo | Chiave privata SSH dedicata al rispettivo subaccount |
+
+Gli esempi sono fittizi. Verificare [l'impronta del server](https://docs.hetzner.com/storage/storage-box/general/#ssh-host-keys) per ciascun nome attraverso un canale indipendente. Nel profilo globale inserire il materiale pubblico base64 della chiave host verificata. Associare invece la parte pubblica di `ID.key` al subaccount. Conservare la chiave privata age separatamente. Nessuna credenziale amministrativa del box sulle VPS.
+
+Con il profilo globale `ID.target` ammette `hostname utente` oppure il solo `utente` per mantenere l'host predefinito. Il nome esplicito sostituisce quello globale sia in `HostName` sia in `vault.hosts` per l'alias SSH `rp-vault`. Porta, chiave host Ed25519 e destinatario age restano comuni. Se il server presenta una chiave diversa la connessione si interrompe. Il repository Restic è relativo alla home del subaccount (`data`), così come le ricevute `recovery-*.age`. Senza file globale resta valido il formato storico `host utente ssh-ed25519 CHIAVE_HOST_BASE64 DESTINATARIO_AGE` con porta 22 e percorso `/repo/data`.
+
+L'installer applica i file durante la configurazione dei servizi. Modificare `ID.target` da solo non aggiorna i nodi già installati e non sposta gli archivi esistenti. Per pgBackRest impostare separatamente lo stesso hostname e utente del nodo nel profilo descritto nella sezione 7.
+
+### Collaudo su OrbStack
+
+Lo script `bash scripts/test-storage-box.sh` avvia un server SFTP temporaneo con accesso solo su loopback, due chroot e autenticazione a chiave. Il test inizializza due repository, verifica le configurazioni e rifiuta chiave SSH e password Restic incrociate. È possibile passare un comando di test come argomento. Container e credenziali vengono rimossi al termine. Non simula quote o snapshot ZFS del provider.
+
+Per provare i profili generati dall'installer eseguire `bash scripts/test-storage-box.sh go test -count=1 -v ./cmd/vps-installer -run TestStorageBox`. Due client temporanei risolvono `node1.box.test` e `node2.box.test` sullo stesso deposito. Il nome predefinito è volutamente irraggiungibile. Ogni client scrive e rilegge un file via SFTP, apre il proprio repository Restic e verifica il rifiuto di una chiave host diversa.
 
 ## 2. Streaming e verifica
 

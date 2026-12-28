@@ -1,16 +1,18 @@
 package main
 
 import (
-	"app/internal/vps"
 	"bytes"
 	_ "embed"
 	"errors"
-	"golang.org/x/crypto/ssh"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"app/internal/vps"
+	"golang.org/x/crypto/ssh"
 )
 
 //go:embed escrow.sh
@@ -51,15 +53,7 @@ func configureVault(c *ssh.Client, j vps.Job) error {
 	if _, err = ssh.ParsePrivateKey(key); err != nil {
 		return err
 	}
-	conf := "mkdir -p ~/.ssh\ncat >~/.ssh/vault\n" + config + ` IdentityFile ~/.ssh/vault
- BatchMode yes
- IdentitiesOnly yes
- IdentityAgent none
- StrictHostKeyChecking yes
- UserKnownHostsFile ~/.ssh/vault.hosts
- GlobalKnownHostsFile /dev/null
-CONFIG
-vault_base=` + base + "\nbackup_node=" + j.ID + "\n"
+	conf := config + "vault_base=" + base + "\nbackup_node=" + j.ID + "\n"
 	sealed, err := run(c, j.User, asService(conf+"{\n"+vaultScript+"\n} >&2\nrecipient="+recipient+"\n"+escrowScript), bytes.NewReader(key))
 	if err != nil || !strings.HasPrefix(sealed, "-----BEGIN AGE ENCRYPTED FILE-----") {
 		return errors.New("vault escrow")
@@ -70,14 +64,17 @@ vault_base=` + base + "\nbackup_node=" + j.ID + "\n"
 	return os.Rename(profile(j)+".age.tmp", profile(j)+".age")
 }
 
-// A global profile pins the endpoint once. Only the sub-account varies by node.
+// The subaccount may have its own DNS name on the same pinned Storage Box.
 func vaultTarget(global, node string) (string, string, error) {
 	invalid := errors.New("vault target")
+	if strings.ContainsAny(strings.TrimSpace(node), "\r\n") || strings.ContainsAny(strings.TrimSpace(global), "\r\n") {
+		return "", "", invalid
+	}
 	fields := strings.Fields(node)
 	port := 22
 	if global != "" {
 		g := strings.Fields(global)
-		if len(g) != 5 || len(fields) != 1 {
+		if len(g) != 5 || !validVaultHost(g[0]) {
 			return "", "", invalid
 		}
 		var err error
@@ -85,18 +82,61 @@ func vaultTarget(global, node string) (string, string, error) {
 		if err != nil || port < 1 || port > 65535 {
 			return "", "", invalid
 		}
-		fields = []string{g[0], fields[0], g[2], g[3], g[4]}
+		if len(fields) == 1 {
+			fields = []string{g[0], fields[0]}
+		}
+		fields = append(fields, g[2:]...)
 	}
-	if len(fields) != 5 || !regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9.-]*$`).MatchString(fields[0]) || !regexp.MustCompile(`^[a-z][a-z0-9_-]*$`).MatchString(fields[1]) || fields[2] != "ssh-ed25519" || !regexp.MustCompile(`^age1[a-z0-9]{58}$`).MatchString(fields[4]) {
+	if len(fields) != 5 || fields[2] != ssh.KeyAlgoED25519 {
+		return "", "", invalid
+	}
+	hostname, username, recipient := fields[0], fields[1], fields[4]
+	if !validVaultHost(hostname) || !vaultUser.MatchString(username) || !vaultRecipient.MatchString(recipient) {
 		return "", "", invalid
 	}
 	host, _, _, _, err := ssh.ParseAuthorizedKey([]byte(strings.Join(fields[2:4], " ")))
-	if err != nil {
+	if err != nil || host.Type() != ssh.KeyAlgoED25519 {
 		return "", "", invalid
 	}
-	addr := fields[0]
+	addr := hostname
 	if port != 22 {
-		addr = "[" + addr + "]:" + strconv.Itoa(port)
+		addr = fmt.Sprintf("[%s]:%d", hostname, port)
 	}
-	return "echo '" + addr + " " + strings.TrimSpace(string(ssh.MarshalAuthorizedKey(host))) + "' >~/.ssh/vault.hosts\ncat >~/.ssh/config <<'CONFIG'\nHost rp-vault\n HostName " + fields[0] + "\n Port " + strconv.Itoa(port) + "\n User " + fields[1] + "\n", fields[4], nil
+	config := fmt.Sprintf(`mkdir -p ~/.ssh
+cat >~/.ssh/vault
+echo '%s %s' >~/.ssh/vault.hosts
+cat >~/.ssh/config <<'CONFIG'
+Host rp-vault
+ HostName %s
+ Port %d
+ User %s
+ IdentityFile ~/.ssh/vault
+ BatchMode yes
+ IdentitiesOnly yes
+ IdentityAgent none
+ StrictHostKeyChecking yes
+ UserKnownHostsFile ~/.ssh/vault.hosts
+ GlobalKnownHostsFile /dev/null
+CONFIG
+`, addr, strings.TrimSpace(string(ssh.MarshalAuthorizedKey(host))), hostname, port, username)
+	return config, recipient, nil
+}
+
+var (
+	vaultHostLabel = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
+	vaultUser      = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
+	vaultRecipient = regexp.MustCompile(`^age1[a-z0-9]{58}$`)
+)
+
+func validVaultHost(host string) bool {
+	host = strings.TrimSuffix(host, ".")
+	if len(host) > 253 {
+		return false
+	}
+	for label := range strings.SplitSeq(host, ".") {
+		if !vaultHostLabel.MatchString(label) {
+			return false
+		}
+	}
+	return true
 }
