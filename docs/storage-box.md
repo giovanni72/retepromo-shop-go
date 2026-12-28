@@ -328,3 +328,20 @@ Per PostgreSQL fisico configurare il profilo separato della sezione 7 e copiare 
 In emergenza isolare l'origine, ricostruire sistema, major PostgreSQL e strumenti su macchina vuota, recuperare kit e credenziali fuori nodo. Preparare la directory dati vuota e il profilo recuperato. Eseguire come postgres `sh scripts/storage-box/pitr.sh recover time "2026-12-28 15:00:00+00"` sostituendo l'istante UTC oppure `recover name NOME`. Avviare in isolamento, attendere pg_is_in_recovery() falso, verificare gli ordini e ripristinare i media. Controllare account, moduli, indirizzi, code e stato dei pagamenti prima di riaprire il traffico. L'archiviazione viene esclusa sul clone. Ricreare protezione e prova di recupero prima di promuoverlo.
 
 TestStorageBoxSelective recupera 10.000 righe su un secondo cluster e i media in una radice di prova. Verifica isolamento, rifiuto della destinazione occupata e assenza di sovrascrittura. `bash scripts/test-storage-box.sh bash scripts/storage-box/test-pitr.sh` verifica sia il punto nominato sia il timestamp dopo rimozione dell'origine.
+
+## 13. Prove periodiche e criteri per la produzione
+
+Il workflow SaaS esegue le integrazioni SFTP, PostgreSQL, trasferimento del registro, PITR, monitor e simulazione dello snapshot del provider. In Chromium la console copre selezione, stato dopo ricarica, interruzione e nuovo tentativo a 375 e 1440 px. La schedulazione giornaliera e l'avvio manuale comprendono 3 GiB. La disponibilità delle esecuzioni dipende da GitHub Actions e dal branch predefinito. I push di sviluppo con skip ci non costituiscono un'attestazione di CI.
+
+```sh
+bash scripts/test-storage-box.sh bash scripts/storage-box/test-snapshots.sh
+RP_LAB_LARGE=3GiB bash scripts/test-storage-box.sh bash scripts/storage-box/test-size.sh
+bash scripts/test-network-recovery.sh
+bash scripts/test-transfer.sh
+```
+
+La simulazione copia un piccolo repository fuori dal chroot, ne verifica l'inaccessibilità all'utente SFTP e recupera in un nuovo percorso dopo la perdita di accesso all'originale. In produzione configurare gli [snapshot automatici dello Storage Box](https://docs.hetzner.com/storage/storage-box/snapshots/) con un account amministrativo esterno alle VPS. Verificare quota, date e recupero su copia separata. Il ripristino globale può eliminare modifiche successive su tutto il Box. Mantenere anche una copia indipendente con credenziali di cancellazione non disponibili al nodo. Una simulazione non abilita queste protezioni presso il provider.
+
+Prova del 28 dicembre 2026 su VM OrbStack Debian 13 vuota, SFTP in container separato, Restic 0.18.0, area temporanea privata di 128 MiB. Il flusso di 96 file sintetici da 32 MiB ha terminato l'invio in 17,62 s e la verifica in 35,64 s complessivi. Ripristino in 17,16 s e confronto SHA-256 riuscito per 96 su 96. Prova separata del negozio in radice vuota su altro cluster PostgreSQL 17 in 1,83 s fino alla readiness, con ordine precedente incluso e quello successivo escluso. Il test di interruzione su Restic 0.16.4 ha recuperato il lock abbandonato. Non estrapolare i tempi alla rete reale o alla ricostruzione dell'intera VPS.
+
+Obiettivi iniziali da misurare su infrastruttura equivalente alla produzione. Perdita massima di cinque minuti per gli ordini con WAL, un'ora per i media, negozio disponibile entro un'ora e nodo entro quattro ore. Il predefinito del catalogo centrale di quattro ore deve essere ridotto per perseguire l'ora sui media. Verificare periodicamente il recupero con dati rappresentativi, cronometrando dal fermo fino a verifica di ordini, allegati, servizi, code, pagamenti, TLS e accesso dei clienti. Ripetere dopo modifiche a chiavi, schema o destinazione.

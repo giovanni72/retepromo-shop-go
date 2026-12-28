@@ -2925,10 +2925,29 @@ func TestStorageBoxShop(t *testing.T) {
 	check(e)
 	file := filepath.Join(root, s.ID, "media", "fixture")
 	check(os.WriteFile(file, []byte("prova"), 0600))
+	tenant := func(dsn string) *pgx.Conn {
+		addr, err := url.Parse(dsn)
+		check(err)
+		addr.Path = "/" + s.ID
+		c, err := pgx.Connect(ctx, addr.String())
+		check(err)
+		_, err = c.Exec(ctx, "SET ROLE "+pgx.Identifier{s.ID}.Sanitize())
+		check(err)
+		return c
+	}
+	source := os.Getenv("RP_LAB_DSN")
+	orderDB := tenant(source)
+	_, e = orderDB.Exec(ctx, "CREATE TABLE rp_dr_orders(id integer PRIMARY KEY); INSERT INTO rp_dr_orders VALUES(1)")
+	check(e)
+	check(orderDB.Close(ctx))
 	reopened := false
 	probe := storagebox.WithProgress(ctx, func(stage string) {
 		if strings.HasPrefix(stage, "Negozio riaperto") {
 			reopened = readiness(n, s.Domain) == 200
+			later := tenant(source)
+			_, err := later.Exec(ctx, "INSERT INTO rp_dr_orders VALUES(2)")
+			check(err)
+			check(later.Close(ctx))
 			check(os.WriteFile(filepath.Join(filepath.Dir(file), "later"), []byte("next"), 0600))
 		}
 	})
@@ -2968,9 +2987,19 @@ func TestStorageBoxShop(t *testing.T) {
 		n, e = shops.New(ctx, env.With(map[string]string{"SHOPS_ROOT": dest, "DATABASE_URL": target, "SHOPS_PROVISION_URL": addr.String()}), openShop)
 		check(e)
 		defer n.Close()
+		source = target
 		file = filepath.Join(dest, s.ID, "media", "fixture")
 	}
+	startRecovery := time.Now()
 	check(n.Restore(ctx, s.Domain, ref, 1))
+	recovered := tenant(source)
+	var orders []int32
+	check(recovered.QueryRow(ctx, "SELECT array_agg(id ORDER BY id) FROM rp_dr_orders").Scan(&orders))
+	check(recovered.Close(ctx))
+	if len(orders) != 1 || orders[0] != 1 || readiness(n, s.Domain) != 200 {
+		t.Fatal("punto PostgreSQL o readiness errati", orders)
+	}
+	t.Logf("Negozio ripristinato e online in %s, ordine 1 presente, ordine 2 escluso", time.Since(startRecovery))
 	data, e := os.ReadFile(file)
 	check(e)
 	if _, err := os.Stat(filepath.Join(filepath.Dir(file), "later")); !os.IsNotExist(err) {

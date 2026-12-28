@@ -124,12 +124,46 @@ try {
         const account = {};
         data.props.nodes[0].resources.account = account;
         let installed = null;
+        let manual = {};
+        const selectedID = 'b'.repeat(64);
+        data.props.nodes[0].backups = [
+            {
+                domain: 'demo.test',
+                kind: 'database',
+                verified: '2026-12-21T02:00:00Z',
+                started: '2026-12-21T01:58:00Z',
+                snapshot: selectedID,
+                bytes: 1024,
+            },
+        ];
+        data.props.nodes[0].resources.box = { state: 'online', databaseTarget: true };
         await page.route('**/*', (route) => {
             const req = route.request();
             const url = new URL(req.url());
             if (url.origin !== 'https://shop.test') return route.abort();
             if (url.pathname.startsWith('/build/assets/')) return route.fulfill({ path: 'public' + url.pathname });
             if (req.method() !== 'GET') posts.push([url.pathname, req.postDataJSON()]);
+            if (url.pathname === '/admin/shops/backups') {
+                if (req.method() === 'POST') {
+                    const input = req.postDataJSON();
+                    assert.equal(input.archive, 'database:' + selectedID);
+                    assert.equal(input.domain, 'demo.test');
+                    manual = {
+                        id: 'manual-test',
+                        domain: input.domain,
+                        restore: true,
+                        archive: input.archive,
+                        stage: 'Recupero database isolato',
+                        state: 'running',
+                        started: new Date().toISOString(),
+                    };
+                }
+                if (req.method() === 'DELETE') {
+                    assert.equal(req.postDataJSON().id, manual.id);
+                    manual = { ...manual, stage: 'Interrotto', state: 'interrupted' };
+                }
+                return route.fulfill({ json: manual });
+            }
             if (url.pathname === '/admin/shops/storage-authorizations') {
                 const payload = req.postDataJSON();
                 assert.equal(payload.publicKey, publicKey);
@@ -499,6 +533,23 @@ try {
         assert.ok(!posts.some(([url]) => url === '/admin/shops/deletions'));
         await page.goto('https://shop.test/admin/shops?tab=backup');
         const button = (name) => page.getByRole('button', { name, exact: true });
+        await button('Backup e ripristino').click();
+        await page.getByText('Ripristino', { exact: true }).click();
+        await page.getByLabel('Punto di recupero del nodo centrale').selectOption('database:' + selectedID);
+        await page.getByLabel('Password amministratore centrale').filter({ visible: true }).fill('test-owner');
+        await button('Ripristino isolato').click();
+        await page.getByText('Recupero database isolato').waitFor();
+        await fits();
+        await page.reload();
+        await button('Backup e ripristino').click();
+        await button('Interrompi').click();
+        await page.getByText('Interrotto', { exact: true }).waitFor();
+        await button('Prepara nuovo tentativo').click();
+        assert.equal(
+            await page.getByLabel('Password amministratore centrale').filter({ visible: true }).inputValue(),
+            '',
+        );
+        await button('Storage Box').click();
         await button('Configura').first().click();
         await page.getByLabel('Subaccount SFTP Hetzner').fill('u123-sub1');
         await page.getByLabel('Password del subaccount Hetzner').fill('auto-fixture');

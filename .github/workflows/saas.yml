@@ -10,7 +10,7 @@ permissions:
 jobs:
     integration:
         runs-on: ubuntu-24.04
-        timeout-minutes: 25
+        timeout-minutes: 50
         env:
             APP_URL: http://localhost:8000
         steps:
@@ -46,6 +46,19 @@ jobs:
             - run: bash scripts/test-central-module.sh
             - run: bash scripts/test-network-plan.sh
             - run: bash scripts/test-network-recovery.sh
+            - name: Test di ripristino su depositi SFTP e cluster isolati
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y restic openssh-client
+                  export PATH="/usr/lib/postgresql/17/bin:$PATH"
+                  python3 -B -m unittest discover -s scripts -p test_monitor_fleet.py
+                  bash scripts/test-storage-box.sh bash scripts/test-box-postgres.sh bash scripts/storage-box/test-streams.sh
+                  bash scripts/test-storage-box.sh bash scripts/storage-box/test-pitr.sh
+                  bash scripts/test-storage-box.sh bash scripts/storage-box/test-snapshots.sh
+                  bash scripts/test-transfer.sh
+            - name: Ripristino periodico di 3 GiB sintetici
+              if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+              run: RP_LAB_LARGE=3GiB bash scripts/test-storage-box.sh bash scripts/storage-box/test-size.sh
             - run: bash scripts/test-database-retries.sh
     configurator:
         runs-on: ubuntu-24.04
@@ -75,6 +88,7 @@ jobs:
               run: |
                   npm run build
                   node tests/base-contrast.mjs
+                  node tests/shop-console.mjs
                   npm run build:configurator
                   export CONFIGURATOR_UI_DIR="$(mktemp -d)"
                   go test -count=1 -run '^TestConfiguratorUnavailableProtectsShopAndAdmin$' ./tests/feature
