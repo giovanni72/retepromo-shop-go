@@ -40,8 +40,12 @@ cp tests/feature/configurator_migration_test.go "$w/old/tests/feature/"
     go build -trimpath -o "$w/oldbin/" . ./cmd/shop-module
 )
 if ! "$forward_only"; then
-    # Preview 326 supports migration 160. Recheck this pin after schema changes.
-    previous=88a305dc730b7acc27ea79defafbef3c373e9f1d
+    # Last independently tested rollback with schema 174.
+    previous=21372bdb647ce16053f384cd200d86a8355a8676
+    if ! git diff --quiet "$previous" -- database/migrations/migrations.go; then
+        echo 'Registro migrazioni cambiato. Rivalutare la revisione di rientro del configuratore.' >&2
+        exit 1
+    fi
     mkdir "$w/previous"
     git archive "$previous" | tar -xf - -C "$w/previous"
     cp tests/feature/configurator_migration_test.go "$w/previous/tests/feature/"
