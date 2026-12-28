@@ -12,15 +12,71 @@ import (
 )
 
 // One lock per domain; remove it only after the last waiter has left.
+// Only periodic dumps can join a copy while a mutation is waiting.
+// The next heavy copy must leave the mutation a turn.
 type domainLock struct {
-	sync.RWMutex
-	users int
+	mu             sync.Mutex
+	free           sync.Cond
+	readers        int
+	writing        bool
+	waitingWriters int
+	users          int
+}
+
+func (l *domainLock) acquire(shared, wait bool) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !shared {
+		l.waitingWriters++
+		for l.writing || l.readers > 0 {
+			l.free.Wait()
+		}
+		l.waitingWriters--
+		l.writing = true
+		return true
+	}
+	if !wait {
+		if l.writing || (l.waitingWriters > 0 && l.readers == 0) {
+			return false
+		}
+	} else {
+		for l.writing || l.waitingWriters > 0 {
+			l.free.Wait()
+		}
+	}
+	l.readers++
+	return true
+}
+
+func (l *domainLock) release(shared bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if shared {
+		l.readers--
+		if l.readers > 0 {
+			return
+		}
+	} else {
+		l.writing = false
+	}
+	l.free.Broadcast()
 }
 
 func (n *Network) lockDomain(host string) func() {
 	return n.domainAccess(host, false)
 }
+
 func (n *Network) domainAccess(host string, shared bool) func() {
+	release, _ := n.enterDomain(host, shared, true)
+	return release
+}
+
+// tryReadDomain never waits for a mutation or preempts it after the last reader.
+func (n *Network) tryReadDomain(host string) (func(), bool) {
+	return n.enterDomain(host, true, false)
+}
+
+func (n *Network) enterDomain(host string, shared, wait bool) (func(), bool) {
 	n.mu.Lock()
 	if n.locks == nil {
 		n.locks = make(map[string]*domainLock)
@@ -28,21 +84,12 @@ func (n *Network) domainAccess(host string, shared bool) func() {
 	l := n.locks[host]
 	if l == nil {
 		l = &domainLock{}
+		l.free.L = &l.mu
 		n.locks[host] = l
 	}
 	l.users++
 	n.mu.Unlock()
-	if shared {
-		l.RLock()
-	} else {
-		l.Lock()
-	}
-	return func() {
-		if shared {
-			l.RUnlock()
-		} else {
-			l.Unlock()
-		}
+	leave := func() {
 		n.mu.Lock()
 		l.users--
 		if l.users == 0 {
@@ -50,6 +97,14 @@ func (n *Network) domainAccess(host string, shared bool) func() {
 		}
 		n.mu.Unlock()
 	}
+	if !l.acquire(shared, wait) {
+		leave()
+		return nil, false
+	}
+	return func() {
+		l.release(shared)
+		leave()
+	}, true
 }
 
 const primaryLock = "retepromo:saaS:web"

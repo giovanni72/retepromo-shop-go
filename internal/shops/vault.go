@@ -119,10 +119,6 @@ func (n *Network) prepareCopy(ctx context.Context, v vault, s Store, kind string
 	if kind == "registry" {
 		return v.Save(ctx, s.Domain, kind, storagebox.Database, func(w io.Writer) error { return storagebox.Dump(ctx, n.provision.String(), true, w) })
 	}
-	n.management.RLock()
-	defer n.management.RUnlock()
-	// Concurrent exports are readers. Mutations still take both exclusive locks.
-	defer n.domainAccess(s.Domain, true)()
 	live, conn, err := n.accessManaged(ctx, s.Domain, s.Reference, false, true)
 	if err != nil {
 		return "", 0, err
@@ -159,6 +155,19 @@ func (n *Network) vaultJob(v vault, s Store, kind string, interval time.Duration
 		}
 		defer lease.Close()
 	}
+	shop := s.Domain != "@central" && kind != "registry"
+	if shop {
+		n.management.RLock()
+		defer n.management.RUnlock()
+		if kind == "database" {
+			// Skip a busy shop before claiming the job so the next tick can retry.
+			release, ok := n.tryReadDomain(s.Domain)
+			if !ok {
+				return nil
+			}
+			defer release()
+		}
+	}
 	var started time.Time
 	err := n.registry.QueryRow(ctx, `INSERT INTO managed_backups(domain,kind,started_at)
  SELECT $1,$2,now() WHERE $1='@central' OR $2='registry' OR EXISTS(SELECT FROM managed_shops WHERE domain=$1 AND id=$4 AND assignment_generation=$5 AND hold='' AND removal='')
@@ -171,6 +180,10 @@ func (n *Network) vaultJob(v vault, s Store, kind string, interval time.Duration
 	}
 	if err != nil {
 		return err
+	}
+	if shop && kind != "database" {
+		// Only queue a heavy reader when a copy is due.
+		defer n.domainAccess(s.Domain, true)()
 	}
 	id, size, err := n.prepareCopy(ctx, v.For(kind), s, kind)
 	action := "Backup verificato"
@@ -300,7 +313,7 @@ func (n *Network) monitorVault(v vault, initial bool) {
 				continue
 			}
 			ctx, cancel := context.WithTimeout(n.life, 30*time.Second)
-			err := v.Command(ctx, "cat", "config").Run()
+			err := v.Probe(ctx)
 			n.probeBox(ctx, v, err == nil)
 			cancel()
 			if err != nil {

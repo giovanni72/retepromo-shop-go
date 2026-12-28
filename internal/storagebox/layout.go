@@ -48,16 +48,27 @@ func (v Repository) lockFile() (*os.File, error) {
 	return os.Open(v.PasswordFile)
 }
 
+// Reading the configuration needs no Restic lock. Taking one would fail during
+// an exclusive check and could reject the promotion of a finished copy.
+func (v Repository) config(ctx context.Context) ([]byte, error) {
+	return v.Command(ctx, "cat", "config", "--no-lock").Output()
+}
+
+func (v Repository) Probe(ctx context.Context) error {
+	_, e := v.config(ctx)
+	return e
+}
+
 func (v Repository) openRepository(ctx context.Context, expected string) (string, error) {
 	if !v.Valid() {
 		return "", ErrBackup
 	}
-	config, e := v.Command(ctx, "cat", "config").Output()
+	config, e := v.config(ctx)
 	if e != nil && expected == "" {
 		if e = v.Command(ctx, "init").Run(); e != nil {
 			return "", e
 		}
-		config, e = v.Command(ctx, "cat", "config").Output()
+		config, e = v.config(ctx)
 	}
 	var repo struct{ ID string }
 	if e != nil || json.Unmarshal(config, &repo) != nil || !ID.MatchString(repo.ID) || expected != "" && expected != repo.ID {
