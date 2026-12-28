@@ -11,7 +11,7 @@ export type Profile = Account & {
     snapshot?: string;
     receipt?: string;
 };
-export type AccountStatus = { active?: Profile; pending?: Profile; error?: string };
+export type AccountStatus = { disconnected?: Profile; active?: Profile; pending?: Profile; error?: string };
 const tr = useInterfaceLanguage(messages);
 const account = defineModel<Account>({ required: true });
 defineProps<{ lockedRecipient?: boolean }>();

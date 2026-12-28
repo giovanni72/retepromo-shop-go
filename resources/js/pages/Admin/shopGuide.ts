@@ -331,9 +331,9 @@ export const chapters: Chapter[] = [
                 id: 'restic',
                 title: 'Configurare e controllare i backup programmati con Restic',
                 steps: [
-                    'In Negozi → Backup → Storage Box scegli Configura sulla VPS, inclusa la centrale. Inserisci il subaccount Hetzner e la chiave pubblica age. Conserva la chiave privata age separatamente.',
-                    'Salva e genera la chiave SSH. Autorizza la chiave pubblica sul subaccount con cartella dedicata e porta 23. Per una nuova VPS puoi farlo anche durante la pausa dell’installer.',
-                    'Esegui Test SFTP e scegli Attiva backup entro 30 minuti. Il nodo verifica la copia cifrata di recupero e il primo backup della configurazione. Frequenze e finestra UTC si impostano in Strategia globale.',
+                    'In Negozi → Backup → Storage Box scegli Configura sulla VPS. Inserisci utente e password del subaccount Hetzner dedicato con accesso SSH sulla porta 23.',
+                    'La prima volta scarica il kit di recupero, selezionalo per verificarlo sul dispositivo e conservalo offline. Il centrale e l’installer riutilizzano la chiave pubblica per le altre VPS.',
+                    'Conferma una volta come proprietario e scegli Collega Storage Box. Il nodo verifica SFTP, ricevuta cifrata e primo backup della configurazione. Imposta gli intervalli in Strategia globale.',
                     'In Monitoraggio controlla la prima copia di registro, database e file per ogni nodo. Prova il ripristino su un sistema isolato. Per PostgreSQL e WAL segui la procedura di manutenzione separata.',
                 ],
                 example: 'u123456-sub1 · u123456-sub1.your-storagebox.de · SFTP 23',

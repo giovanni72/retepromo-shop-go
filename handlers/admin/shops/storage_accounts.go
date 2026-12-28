@@ -34,6 +34,18 @@ func (StorageAccounts) Store(r *web.Request) *web.Response {
 		return web.Abort(409)
 	}
 	defer storageOperations.Delete(in.Node)
+	if in.Action.Operation == "replace" {
+		return web.Abort(422)
+	}
+	if in.Action.Operation == "prepare" {
+		if !lockStorage(installerStorageLock) {
+			return web.Abort(409)
+		}
+		defer storageOperations.Delete(installerStorageLock)
+		if code := checkStorageTarget(r, n, in.Node, in.Action.Account, false, ""); code != "" {
+			return web.JSON(storagebox.AccountStatus{Error: code}).WithHeader("Cache-Control", "no-store")
+		}
+	}
 	s, e := n.StorageAccount(r, in.Node, in.Action, user.ID)
 	if e != nil {
 		return web.Abort(409)

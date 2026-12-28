@@ -51,7 +51,7 @@ func (n *Network) probeBox(ctx context.Context, v vault, ok bool) {
 	n.box.Store(sample)
 }
 func (n *Network) boxStatus() *BoxStatus {
-	if n.currentVault().URL == "" {
+	if n.currentVault().URL == "" || n.currentVault().Disconnected() {
 		return &BoxStatus{State: "off"}
 	}
 	if !n.currentVault().Valid() {

@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"app/internal/storagebox"
 	"app/internal/vps"
 	"golang.org/x/crypto/ssh"
 )
@@ -137,6 +138,9 @@ printf '%s · %s · %s CPU · %s MiB RAM · %s GiB' "$PRETTY_NAME" "$(dpkg --pri
 `
 
 func handle(r vps.Request) vps.Result {
+	if r.StoragePassword != "" && (r.Action != "install" || r.Storage == nil || r.Confirm != "" || !storagebox.ValidPassword(r.StoragePassword)) {
+		return vps.Result{Error: "storage"}
+	}
 	if r.Action == "lost" || r.Action == "cancel" {
 		return jobs.abandon(r)
 	}

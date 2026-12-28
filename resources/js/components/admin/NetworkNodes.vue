@@ -65,6 +65,8 @@ export type Move = {
 const emit = defineEmits<{ membership: [] }>();
 const nodeName = ref('');
 const props = defineProps<{
+    recipient?: string;
+    invalid?: boolean;
     candidates: Record<string, string>;
     nodes: NodeInfo[];
     moves: Move[];
@@ -227,7 +229,9 @@ function refresh(metricsOnly = false) {
     refreshing.value = true;
     const submitted = pending.value;
     router.reload({
-        only: metricsOnly ? ['nodes'] : ['nodes', 'moves', 'stores', 'fleet', 'nodeCandidates'],
+        only: metricsOnly
+            ? ['nodes']
+            : ['storageRecipient', 'storageRecipientInvalid', 'nodes', 'moves', 'stores', 'fleet', 'nodeCandidates'],
         onSuccess: () => {
             if (submitted) pending.value = false;
         },
@@ -327,7 +331,10 @@ async function submit() {
 <template>
     <Card :title="tr('Nodes and transfers')" icon="layers" class="text-sm">
         <VpsInstaller
-            :recipient="props.nodes.find((node) => node.id === 'local')?.resources.account?.active?.recipient"
+            :invalid="invalid"
+            :recipient="
+                recipient || props.nodes.find((node) => node.id === 'local')?.resources.account?.active?.recipient
+            "
             @changed="refresh()"
         />
         <div class="flex flex-wrap items-center justify-between gap-2">

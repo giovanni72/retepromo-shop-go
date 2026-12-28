@@ -71,7 +71,7 @@ func (v Repository) Command(ctx context.Context, args ...string) *exec.Cmd {
 		args = append([]string{"-o", "sftp.command=ssh -F " + v.SSHConfig + " -s rp-vault sftp"}, args...)
 	}
 	cmd := exec.CommandContext(ctx, "restic", append([]string{"--no-cache", "-o", connections}, args...)...)
-	if !v.validSSH() {
+	if v.Disconnected() || !v.validSSH() {
 		cmd.Err = ErrBackup
 	}
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "RESTIC_REPOSITORY=" + v.URL, "RESTIC_PASSWORD_FILE=" + v.PasswordFile}

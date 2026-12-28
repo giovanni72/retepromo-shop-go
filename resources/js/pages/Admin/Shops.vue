@@ -46,6 +46,8 @@ const props = defineProps<{
     backupPolicy: Policy;
     policyInvalid: boolean;
     nodeCandidates: Record<string, string>;
+    storageRecipient?: string;
+    storageRecipientInvalid?: boolean;
     nodes: NodeInfo[];
     moves: Move[];
     fleet: boolean;
@@ -1007,6 +1009,8 @@ async function submit() {
 
                     <div v-show="view === 'infrastruttura'" class="p-4">
                         <NetworkNodes
+                            :recipient="storageRecipient"
+                            :invalid="storageRecipientInvalid"
                             ref="infrastructure"
                             :candidates="nodeCandidates"
                             @membership="show('infrastruttura')"
@@ -1034,7 +1038,12 @@ async function submit() {
                                 >{{ label }}</Button
                             >
                         </div>
-                        <StorageAccounts v-show="backupTab === 'storage'" :nodes="nodes ?? []" />
+                        <StorageAccounts
+                            :recipient="storageRecipient"
+                            :invalid="storageRecipientInvalid"
+                            v-show="backupTab === 'storage'"
+                            :nodes="nodes ?? []"
+                        />
                         <StoragePolicy
                             v-show="backupTab === 'policy'"
                             :policy="backupPolicy"

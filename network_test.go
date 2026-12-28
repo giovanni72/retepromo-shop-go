@@ -338,6 +338,17 @@ func TestShopNetwork(t *testing.T) {
 		action["operation"] = "shell"
 		post("local", password, 422)
 	})
+	t.Run("automatic storage connection", func(t *testing.T) {
+		data := map[string]any{"node": "local", "password": "lab-only-secret", "current_password": "wrong", "user": "u1-sub1", "recipient": "age1" + strings.Repeat("a", 58)}
+		for _, code := range []int{422, 200} {
+			body := request("central.test", "/admin/shops/storage-connections", data, code)
+			if strings.Contains(body, "lab-only-secret") || code == 200 && !strings.Contains(body, "unavailable") {
+				t.Fatal("unexpected response", code)
+			}
+			data["current_password"] = password
+		}
+		request("central.test", "/admin/shops/installations", map[string]any{"approval": "invalid", "request": map[string]string{"action": "install"}}, 409)
+	})
 	t.Run("storage key authorization", func(t *testing.T) {
 		const path = "/admin/shops/storage-authorizations"
 		data := map[string]any{"node": "local", "user": "u1-sub1", "publicKey": storagebox.HetznerHostKey, "current_password": "wrong", "password": "lab-only-secret"}

@@ -1498,6 +1498,7 @@
     "resources/js/components/admin/PaymentConnections.vue",
     "resources/js/components/admin/ShopManagement.vue",
     "resources/js/components/admin/ShopOffer.vue",
+    "resources/js/components/admin/StorageAccounts.vue",
     "resources/js/components/admin/SupplierBatchControls.vue",
     "resources/js/components/media/MediaBrowser.vue",
     "resources/js/components/orders/AfterSales.vue",

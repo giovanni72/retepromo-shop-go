@@ -1,6 +1,7 @@
 package shops
 
 import (
+	"app/internal/storagebox"
 	"app/internal/vps"
 	"app/models"
 	"app/services"
@@ -12,13 +13,24 @@ type Installations struct{}
 
 func (Installations) Store(r *web.Request) *web.Response {
 	in, err := r.Bind[struct {
+		Approval string      `json:"approval"`
+		Box      string      `json:"current_password"`
 		Password string      `json:"password"`
 		Request  vps.Request `json:"request"`
 	}]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err = adminaccess.ConfirmOwner(r, models.CurrentUser(r), in.Password); err != nil {
+	owner := models.CurrentUser(r)
+	scope := scopeFor(owner.ID, r.Session().ID(), in.Request)
+	if in.Request.StoragePassword != "" || in.Box != "" && (in.Request.Action != "install" || in.Request.Confirm != "" || in.Request.Storage == nil || !storagebox.ValidPassword(in.Box)) {
+		return web.Abort(422)
+	}
+	if in.Approval != "" {
+		if in.Request.Confirm != "" || !consumeApproval(in.Approval, scope) {
+			return web.Abort(409)
+		}
+	} else if err = adminaccess.ConfirmOwner(r, owner, in.Password); err != nil {
 		return web.Fail(err)
 	}
 	n := services.From(r).Network
@@ -28,6 +40,15 @@ func (Installations) Store(r *web.Request) *web.Response {
 			return web.Abort(409)
 		}
 		defer storageOperations.Delete(installerStorageLock)
+	}
+	if action == "install" && in.Request.Storage != nil {
+		if id != "" || n == nil || !n.ControlsBackups() {
+			return web.Abort(422)
+		}
+		if code := checkStorageTarget(r, n, "", *in.Request.Storage, in.Box != "", ""); code != "" {
+			return web.JSON(vps.Result{Error: code}).WithHeader("Cache-Control", "no-store")
+		}
+		in.Request.StoragePassword = in.Box
 	}
 	if action == "reconnect" {
 		result := vps.Result{Error: "attached"}
@@ -47,6 +68,17 @@ func (Installations) Store(r *web.Request) *web.Response {
 		return web.JSON(vps.Result{Error: "attached"}).WithHeader("Cache-Control", "no-store")
 	}
 	result := vps.Call(r, in.Request)
+	if result.Error == "" && id == "" {
+		switch action {
+		case "identify":
+			scope.action = "inspect"
+			scope.fingerprint = result.Fingerprint
+			result.Approval = issueApproval(scope)
+		case "inspect":
+			scope.action = "install"
+			result.Approval = issueApproval(scope)
+		}
+	}
 	if result.Error == "" && (action == "cancel" || action == "lost" || in.Request.Action == "install" || in.Request.Action == "retire") {
 		n.Record(result.Info, models.CurrentUser(r).ID, "VPS", in.Request.Action)
 	}

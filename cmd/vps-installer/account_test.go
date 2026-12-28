@@ -1,7 +1,11 @@
 package main
 
 import (
+	"context"
 	"errors"
+	"golang.org/x/crypto/ssh"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -10,6 +14,40 @@ import (
 	"app/internal/vps"
 )
 
+func TestInstallerAutomaticStorage(t *testing.T) {
+	for _, success := range []bool{false, true} {
+		var q queue
+		if err := q.load(t.TempDir()); err != nil {
+			t.Fatal(err)
+		}
+		a := storagebox.Account{User: "u123-sub1"}
+		j := vps.Job{ID: "test", Storage: &a, State: "running"}
+		plan := []step{{"Systemd", func(_ *ssh.Client, j vps.Job) error {
+			if j.StorageKey == "" {
+				return awaitingKey{storagebox.HetznerHostKey}
+			}
+			if !success {
+				t.Fatal("continued after failed authorization")
+			}
+			return nil
+		}}}
+		calls := 0
+		q.runPlan(nil, j, plan, "fixture-secret", func(_ context.Context, account storagebox.Account, key, pw string) error {
+			calls++
+			if account != a || key != storagebox.HetznerHostKey || pw != "fixture-secret" {
+				t.Fatal("wrong credentials")
+			}
+			if !success {
+				return errors.New("fixture-secret")
+			}
+			return nil
+		})
+		b, err := os.ReadFile(filepath.Join(q.dir, "jobs.json"))
+		if err != nil || calls != 1 || strings.Contains(string(b), "fixture-secret") || success != (q.jobs[j.ID].State == "done") || !success && q.jobs[j.ID].State != "paused" {
+			t.Fatal("unsafe installer state")
+		}
+	}
+}
 func TestInstallerStorageResume(t *testing.T) {
 	a := storagebox.Account{Host: "u12-sub1.your-storagebox.de", User: "u12-sub1", Recipient: "age1" + strings.Repeat("a", 58)}
 	job := vps.Job{ID: "vps-test", Storage: &a, Done: 4}

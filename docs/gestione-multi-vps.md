@@ -54,7 +54,7 @@ di sessioni di assistenza sui negozi della preview.
 ## 3. Copie indipendenti e verifica
 
 La migrazione 21 aggiunge managed_backups e il riepilogo delle sonde.
-Per la prima VPS e per i nodi registrati usare **Negozi → Backup → Storage Box**. Seguire la [configurazione del subaccount](storage-box.md#configurazione-dal-centrale). La tabella riassume i profili storici gestiti tramite variabili di ambiente.
+Per la prima VPS e per i nodi registrati usare **Negozi → Backup → Storage Box**. Seguire la [configurazione del subaccount](storage-box.md#configurazione-dal-centrale). Per un profilo attivo scegliere [Cambia subaccount o Scollega subaccount](storage-box.md#cambiare-o-scollegare-il-subaccount) nella stessa schermata. La tabella riassume i profili storici gestiti tramite variabili di ambiente.
 
 | Variabile | Valore |
 | --- | --- |

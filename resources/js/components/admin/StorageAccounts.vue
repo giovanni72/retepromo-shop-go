@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messages from '../../../translations/ui/adminPanel.json';
@@ -8,10 +8,13 @@ import type { NodeInfo } from './NetworkNodes.vue';
 import StorageFields, { type Account, type AccountStatus } from './StorageFields.vue';
 import Alert from '../Alert.vue';
 import Card from '../Card.vue';
+import StorageKit from './StorageKit.vue';
 import StorageAuthorization from './StorageAuthorization.vue';
 import Button from '../Button.vue';
 const tr = useInterfaceLanguage(messages);
-const props = defineProps<{ nodes: NodeInfo[] }>();
+const props = defineProps<{ recipient?: string; invalid?: boolean; nodes: NodeInfo[] }>();
+const advanced = ref(false),
+    boxPassword = ref('');
 const authorizing = ref(false);
 function verified(status: AccountStatus) {
     current.value = status;
@@ -20,7 +23,7 @@ function verified(status: AccountStatus) {
         'Scrittura, lettura e rimozione del file di prova riuscite.',
         'Probe file written, read and removed.',
     );
-    router.reload({ only: ['nodes'] });
+    router.reload({ only: ['nodes', 'storageRecipient', 'storageRecipientInvalid'] });
 }
 const selected = ref(''),
     password = ref(''),
@@ -31,6 +34,18 @@ const account = ref<Account>({ user: '', host: '', recipient: '' });
 const current = ref<AccountStatus>({});
 const profiles = useTemplateRef<HTMLFormElement[]>('profiles');
 const failures: Record<string, string> = {
+    duplicate: tr(
+        'Questo subaccount è già assegnato a un’altra VPS.',
+        'This subaccount is already assigned to another VPS.',
+    ),
+    recipient: tr(
+        'Controlla il kit di recupero e usa HTTPS o localhost.',
+        'Check the recovery kit and use HTTPS or localhost.',
+    ),
+    authorization: tr(
+        'Controlla password del subaccount, accesso SSH sulla porta 23 e permessi di scrittura.',
+        'Check the subaccount password, SSH access on port 23 and write permissions.',
+    ),
     scratch: tr(
         'Verifica il mount privato /run/rpbackup sulla VPS.',
         'Check the private /run/rpbackup mount on this VPS.',
@@ -52,18 +67,79 @@ const failures: Record<string, string> = {
     verify: tr('Verifica del primo backup fallita.', 'First backup verification failed.'),
     busy: tr('Operazione in corso. Riprova tra poco.', 'Operation in progress. Try again shortly.'),
 };
+const disconnecting = ref(false);
+const recovery = computed(
+    () => current.value.active?.recipient || current.value.disconnected?.recipient || props.recipient,
+);
+function changeAccount() {
+    toggle();
+    if (!advanced.value) {
+        account.value.user = '';
+        account.value.host = '';
+    } else if (current.value.active) {
+        const { user, host, recipient } = current.value.active;
+        account.value = { user, host, recipient };
+    }
+}
 function edit(n: NodeInfo) {
+    disconnecting.value = false;
     authorizing.value = false;
     selected.value = selected.value === n.id ? '' : n.id;
     current.value = n.resources.account ?? {};
-    const a = current.value.active;
+    advanced.value =
+        !!current.value.active || (!!current.value.pending && current.value.pending.recipient !== recovery.value);
+    boxPassword.value = '';
+    const a = current.value.active ?? current.value.pending;
     account.value = {
         user: a?.user ?? '',
         host: a?.host ?? '',
         recipient:
-            a?.recipient ?? props.nodes.find((node) => node.id === 'local')?.resources.account?.active?.recipient ?? '',
+            a?.recipient ??
+            (recovery.value ||
+                props.nodes.find((node) => node.id === 'local')?.resources.account?.active?.recipient ||
+                ''),
     };
     password.value = message.value = error.value = '';
+}
+function toggle() {
+    advanced.value = !advanced.value;
+    account.value.recipient = recovery.value || '';
+    if (current.value.pending) account.value.user = current.value.pending.user;
+    password.value = boxPassword.value = error.value = message.value = '';
+}
+async function connect() {
+    const a = account.value;
+    if (busy.value || !a.recipient || !boxPassword.value || !password.value || props.invalid || !window.isSecureContext)
+        return;
+    busy.value = true;
+    error.value = message.value = '';
+    try {
+        const pending = jsonRequest<AccountStatus>('/admin/shops/storage-connections', 'post', {
+            node: selected.value,
+            replace: current.value.active?.id,
+            user: a.user,
+            recipient: a.recipient,
+            password: boxPassword.value,
+            current_password: password.value,
+        });
+        password.value = boxPassword.value = '';
+        const s = await pending;
+        if (s.error || !s.active) {
+            error.value = failures[s.error ?? ''] ?? tr('Unconfirmed operation.');
+            return;
+        }
+        current.value = s;
+        advanced.value = true;
+        message.value = tr(
+            'Backup attivi. Prima copia verificata e strategia globale applicata.',
+            'Backups active. First copy verified and global policy applied.',
+        );
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : tr('Unconfirmed operation.');
+    } finally {
+        busy.value = false;
+        router.reload({ only: ['nodes', 'storageRecipient', 'storageRecipientInvalid'] });
+    }
 }
 async function copy(key: string) {
     try {
@@ -94,7 +170,13 @@ async function submit(operation: string) {
         if (s.active) {
             account.value = { user: s.active.user, host: s.active.host, recipient: s.active.recipient };
         }
+        if (operation === 'disconnect') {
+            disconnecting.value = false;
+            advanced.value = false;
+            account.value = { user: '', host: '', recipient: s.disconnected?.recipient || '' };
+        }
         const notices: Record<string, string> = {
+            disconnect: tr('Backup sospesi', 'Backups suspended'),
             prepare: tr(
                 'Profilo salvato sulla VPS. Autorizza la chiave pubblica.',
                 'Profile saved on the VPS. Authorise the public key.',
@@ -109,8 +191,12 @@ async function submit(operation: string) {
             ),
             discard: tr('Configurazione in attesa annullata.', 'Pending configuration cancelled.'),
         };
+        if (operation === 'discard') {
+            advanced.value = !!s.active;
+            account.value.recipient = recovery.value || '';
+        }
         message.value = notices[operation];
-        router.reload({ only: ['nodes'] });
+        router.reload({ only: ['nodes', 'storageRecipient', 'storageRecipientInvalid'] });
     } catch (e) {
         error.value = e instanceof Error ? e.message : tr('Unconfirmed operation.');
     } finally {
@@ -158,13 +244,15 @@ async function submit(operation: string) {
                                       ? tr('Verifica VPS', 'Check VPS')
                                       : n.resources.account?.pending
                                         ? tr('In configurazione', 'Setup pending')
-                                        : n.resources.box?.state === 'error'
-                                          ? tr('Unreachable')
-                                          : n.resources.account?.active
-                                            ? tr('Attivo', 'Active')
-                                            : n.resources.box?.state === 'online'
-                                              ? tr('Profilo esterno', 'External profile')
-                                              : tr('Non configurato', 'Not configured')
+                                        : n.resources.account?.disconnected
+                                          ? tr('Backup sospesi', 'Backups suspended')
+                                          : n.resources.box?.state === 'error'
+                                            ? tr('Unreachable')
+                                            : n.resources.account?.active
+                                              ? tr('Attivo', 'Active')
+                                              : n.resources.box?.state === 'online'
+                                                ? tr('Profilo esterno', 'External profile')
+                                                : tr('Non configurato', 'Not configured')
                             }}
                         </span>
                         <Button
@@ -190,115 +278,229 @@ async function submit(operation: string) {
                         {{ failures[current.error] ?? tr('Unconfirmed operation.') }}
                     </Alert>
                     <template v-else>
-                        <fieldset :disabled="busy" class="grid gap-4">
-                            <div
-                                v-if="current.active"
-                                class="grid gap-1 break-all rounded-lg bg-emerald-50 p-3 text-emerald-950"
-                            >
-                                <strong
-                                    >{{ tr('Profilo attivo', 'Active profile') }} · {{ current.active.user }}</strong
-                                >
-                                <code>{{ current.active.folder }}/data</code>
-                                <p>
-                                    {{ tr('Prima copia verificata', 'First verified backup') }} ·
-                                    {{ current.active.snapshot?.slice(0, 12) }}
-                                </p>
-                                <details>
-                                    <summary>{{ tr('Chiave pubblica e recupero', 'Public key and recovery') }}</summary>
-                                    <p class="select-all font-mono text-xs">{{ current.active.publicKey }}</p>
-                                    <p>{{ current.active.receipt }}</p>
-                                </details>
-                            </div>
-                            <div v-if="current.pending" class="grid gap-3">
-                                <strong>{{ current.pending.host }} · {{ current.pending.user }}</strong>
-                                <p>
-                                    {{
-                                        tr(
-                                            'Usa il pulsante qui sotto o aggiungi la chiave manualmente su Hetzner. Dopo il test SFTP attiva entro 30 minuti.',
-                                            'Use the button below or add this key manually on Hetzner. After the SFTP test, activate within 30 minutes.',
-                                        )
-                                    }}
-                                </p>
-                                <code class="select-all break-all rounded bg-zinc-100 p-3">{{
-                                    current.pending.publicKey
-                                }}</code>
+                        <fieldset :disabled="busy" class="grid min-w-0 gap-4">
+                            <div v-if="current.active && !current.pending" class="flex flex-wrap gap-2">
                                 <Button
-                                    class="justify-self-start"
+                                    v-if="!disconnecting"
+                                    type="button"
                                     variant="secondary"
-                                    size="sm"
-                                    @click="copy(current.pending.publicKey)"
-                                    >{{ tr('Copia chiave pubblica', 'Copy public key') }}</Button
+                                    @click="changeAccount"
+                                    >{{
+                                        advanced ? tr('Cambia subaccount', 'Change subaccount') : tr('Cancel')
+                                    }}</Button
                                 >
-                                <StorageAuthorization
-                                    :key="current.pending.id"
-                                    :node="n.id"
-                                    :user="current.pending.user"
-                                    :public-key="current.pending.publicKey"
-                                    v-model:busy="busy"
-                                    v-model:open="authorizing"
-                                    @verified="verified"
-                                    @update:open="password = message = error = ''"
-                                />
-                                <p v-if="current.pending.tested">
-                                    {{ tr('Ultimo test riuscito', 'Last successful test') }} ·
-                                    {{ new Date(current.pending.tested).toLocaleString() }}
-                                </p>
+                                <Button
+                                    v-if="advanced"
+                                    type="button"
+                                    variant="secondary"
+                                    @click="
+                                        disconnecting = !disconnecting;
+                                        password = message = error = '';
+                                    "
+                                    >{{
+                                        disconnecting
+                                            ? tr('Cancel')
+                                            : tr('Scollega subaccount', 'Disconnect subaccount')
+                                    }}</Button
+                                >
                             </div>
-                            <template v-else>
-                                <p v-if="current.active">
+                            <p v-if="current.disconnected || (current.active && !advanced)" class="break-all">
+                                {{
+                                    current.disconnected
+                                        ? tr('Backup sospesi', 'Backups suspended')
+                                        : current.active?.user
+                                }}
+                                · {{ (current.active ?? current.disconnected)?.folder }}/data ·
+                                {{
+                                    tr(
+                                        'Il nuovo subaccount deve accedere allo stesso archivio Restic. Una cartella vuota verrà rifiutata.',
+                                        'The new subaccount must have access to the same Restic repository. An empty folder will be rejected.',
+                                    )
+                                }}
+                            </p>
+                            <label
+                                v-if="!current.active && (!current.pending || current.pending.recipient === recovery)"
+                                class="justify-self-start"
+                                ><input type="checkbox" :checked="advanced" @change="toggle" />
+                                {{ tr('Impostazioni avanzate', 'Advanced settings') }}</label
+                            >
+                            <form v-if="disconnecting" class="grid gap-3" @submit.prevent="submit('disconnect')">
+                                <p class="break-all text-red-800">
+                                    {{ current.active?.user }} ·
                                     {{
                                         tr(
-                                            'Per sostituire la chiave, mantieni accessibile lo stesso archivio. Revoca la vecchia chiave su Hetzner solo a verifica completata.',
-                                            'To replace the key, keep the same repository accessible. Revoke the old key on Hetzner only after successful verification.',
+                                            'I backup di questa VPS si fermeranno. Gli archivi resteranno su Hetzner. Revoca separatamente la vecchia chiave SSH su Hetzner.',
+                                            'Backups will stop on this VPS. Remote archives stay on Hetzner. Revoke the old SSH key separately on Hetzner.',
                                         )
                                     }}
                                 </p>
-                                <!-- Keep the recovery key out of the login form used by password managers. -->
-                                <form ref="profiles" autocomplete="off" @submit.prevent="submit('prepare')">
-                                    <StorageFields v-model="account" :locked-recipient="!!current.active" />
-                                </form>
-                            </template>
-                            <form
-                                v-if="!authorizing"
-                                class="flex flex-wrap items-end gap-3"
-                                @submit.prevent="submit(current.pending ? 'test' : 'prepare')"
-                            >
-                                <label class="grid gap-1"
+                                <code class="break-all">{{ current.active?.publicKey }}</code>
+                                <label
                                     >{{ tr("Owner's password")
                                     }}<input
-                                        v-model="password"
                                         class="form-field"
+                                        v-model="password"
                                         type="password"
                                         required
-                                        autocomplete="current-password"
+                                        autocomplete="off"
                                 /></label>
-                                <Button v-if="!current.pending" type="submit">{{
-                                    current.active
-                                        ? tr('Prepara nuova chiave', 'Prepare new key')
-                                        : tr('Salva e genera chiave', 'Save and generate key')
+                                <Button type="submit" class="justify-self-start" :disabled="!password">{{
+                                    tr('Conferma scollegamento', 'Confirm disconnection')
                                 }}</Button>
+                            </form>
+                            <form
+                                v-else-if="!advanced"
+                                class="grid min-w-0 gap-4"
+                                autocomplete="off"
+                                @submit.prevent="connect"
+                            >
+                                <StorageKit
+                                    v-model="account"
+                                    v-model:password="boxPassword"
+                                    :recipient="recovery"
+                                    :invalid="invalid"
+                                />
+                                <label
+                                    >{{ tr("Owner's password")
+                                    }}<input
+                                        class="form-field"
+                                        v-model="password"
+                                        type="password"
+                                        required
+                                        autocomplete="off"
+                                /></label>
                                 <Button
-                                    v-if="current.pending || current.active"
-                                    :disabled="!password"
-                                    variant="secondary"
-                                    @click="submit('test')"
-                                    >{{ tr('Test SFTP', 'Test SFTP') }}</Button
-                                >
-                                <Button
-                                    v-if="current.pending"
-                                    :disabled="!current.pending.tested || !password"
-                                    @click="submit('activate')"
-                                    >{{ tr('Attiva backup', 'Activate backups') }}</Button
-                                >
-                                <Button
-                                    v-if="current.pending"
-                                    :disabled="!password"
-                                    variant="secondary"
-                                    @click="submit('discard')"
-                                    >{{ tr('Annulla configurazione', 'Cancel setup') }}</Button
+                                    type="submit"
+                                    class="justify-self-start"
+                                    :disabled="
+                                        !account.recipient ||
+                                        !boxPassword ||
+                                        !password ||
+                                        invalid ||
+                                        account.user === current.active?.user
+                                    "
+                                    >{{
+                                        current.active
+                                            ? tr('Cambia subaccount', 'Change subaccount')
+                                            : tr('Collega Storage Box', 'Connect Storage Box')
+                                    }}</Button
                                 >
                             </form>
-                            <Alert v-if="busy || message" :tone="busy ? 'info' : 'success'">
+                            <template v-else>
+                                <div
+                                    v-if="current.active"
+                                    class="grid gap-1 break-all rounded-lg bg-emerald-50 p-3 text-emerald-950"
+                                >
+                                    <strong
+                                        >{{ tr('Profilo attivo', 'Active profile') }} ·
+                                        {{ current.active.user }}</strong
+                                    >
+                                    <code>{{ current.active.folder }}/data</code>
+                                    <p>
+                                        {{ tr('Prima copia verificata', 'First verified backup') }} ·
+                                        {{ current.active.snapshot?.slice(0, 12) }}
+                                    </p>
+                                    <details>
+                                        <summary>
+                                            {{ tr('Chiave pubblica e recupero', 'Public key and recovery') }}
+                                        </summary>
+                                        <p class="select-all font-mono text-xs">{{ current.active.publicKey }}</p>
+                                        <p>{{ current.active.receipt }}</p>
+                                    </details>
+                                </div>
+                                <div v-if="current.pending" class="grid gap-3">
+                                    <strong>{{ current.pending.host }} · {{ current.pending.user }}</strong>
+                                    <p>
+                                        {{
+                                            tr(
+                                                'Usa il pulsante qui sotto o aggiungi la chiave manualmente su Hetzner. Dopo il test SFTP attiva entro 30 minuti.',
+                                                'Use the button below or add this key manually on Hetzner. After the SFTP test, activate within 30 minutes.',
+                                            )
+                                        }}
+                                    </p>
+                                    <code class="select-all break-all rounded bg-zinc-100 p-3">{{
+                                        current.pending.publicKey
+                                    }}</code>
+                                    <Button
+                                        class="justify-self-start"
+                                        variant="secondary"
+                                        size="sm"
+                                        @click="copy(current.pending.publicKey)"
+                                        >{{ tr('Copia chiave pubblica', 'Copy public key') }}</Button
+                                    >
+                                    <StorageAuthorization
+                                        :key="current.pending.id"
+                                        :node="n.id"
+                                        :user="current.pending.user"
+                                        :public-key="current.pending.publicKey"
+                                        v-model:busy="busy"
+                                        v-model:open="authorizing"
+                                        @verified="verified"
+                                        @update:open="password = message = error = ''"
+                                    />
+                                    <p v-if="current.pending.tested">
+                                        {{ tr('Ultimo test riuscito', 'Last successful test') }} ·
+                                        {{ new Date(current.pending.tested).toLocaleString() }}
+                                    </p>
+                                </div>
+                                <template v-else>
+                                    <p v-if="current.active">
+                                        {{
+                                            tr(
+                                                'Per sostituire la chiave, mantieni accessibile lo stesso archivio. Revoca la vecchia chiave su Hetzner solo a verifica completata.',
+                                                'To replace the key, keep the same repository accessible. Revoke the old key on Hetzner only after successful verification.',
+                                            )
+                                        }}
+                                    </p>
+                                    <!-- Keep the recovery key out of the login form used by password managers. -->
+                                    <form ref="profiles" autocomplete="off" @submit.prevent="submit('prepare')">
+                                        <StorageFields
+                                            v-model="account"
+                                            :locked-recipient="!!current.active || !!current.disconnected"
+                                        />
+                                    </form>
+                                </template>
+                                <form
+                                    v-if="!authorizing"
+                                    class="flex flex-wrap items-end gap-3"
+                                    @submit.prevent="submit(current.pending ? 'test' : 'prepare')"
+                                >
+                                    <label class="grid gap-1"
+                                        >{{ tr("Owner's password")
+                                        }}<input
+                                            v-model="password"
+                                            class="form-field"
+                                            type="password"
+                                            required
+                                            autocomplete="current-password"
+                                    /></label>
+                                    <Button v-if="!current.pending" type="submit">{{
+                                        current.active
+                                            ? tr('Prepara nuova chiave', 'Prepare new key')
+                                            : tr('Salva e genera chiave', 'Save and generate key')
+                                    }}</Button>
+                                    <Button
+                                        v-if="current.pending || current.active"
+                                        :disabled="!password"
+                                        variant="secondary"
+                                        @click="submit('test')"
+                                        >{{ tr('Test SFTP', 'Test SFTP') }}</Button
+                                    >
+                                    <Button
+                                        v-if="current.pending"
+                                        :disabled="!current.pending.tested || !password"
+                                        @click="submit('activate')"
+                                        >{{ tr('Attiva backup', 'Activate backups') }}</Button
+                                    >
+                                    <Button
+                                        v-if="current.pending"
+                                        :disabled="!password"
+                                        variant="secondary"
+                                        @click="submit('discard')"
+                                        >{{ tr('Annulla configurazione', 'Cancel setup') }}</Button
+                                    >
+                                </form> </template
+                            ><Alert v-if="busy || message" :tone="busy ? 'info' : 'success'">
                                 {{ busy ? tr('Elaborazione in corso…', 'Working…') : message }}
                             </Alert>
                             <Alert v-if="error" tone="error">{{ error }}</Alert>

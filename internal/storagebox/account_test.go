@@ -1,14 +1,50 @@
 package storagebox
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/crypto/ssh"
 )
 
+func TestDisconnectedStorage(t *testing.T) {
+	m := Manager{t.TempDir(), "local"}
+	now := time.Now()
+	p := &Profile{ID: randomID(), Folder: "rp-local-" + randomID(), RepositoryID: strings.Repeat("a", 64), Activated: &now, PublicKey: HetznerHostKey, Account: Account{"u1-sub1", "u1-sub1.your-storagebox.de", "age1" + strings.Repeat("a", 58)}}
+	if os.MkdirAll(m.dir(p.ID), 0700) != nil || m.save(p) != nil {
+		t.Fatal("profile")
+	}
+	for _, name := range []string{"password", p.ID + "/identity", p.ID + "/ssh.conf"} {
+		if replaceFile(m.dir(name), []byte("test")) != nil {
+			t.Fatal("file")
+		}
+	}
+	lock, e := m.repo(p).Lock(t.Context())
+	if e != nil {
+		t.Fatal(e)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if m.disconnect(ctx, p).Error != "busy" {
+		t.Fatal("disconnected busy repository")
+	}
+	lock.Close()
+	m.disconnect(t.Context(), p)
+	active, v, e := m.Active()
+	if active != nil || e != nil || !v.Disconnected() || v.URL == "" || v.Valid() || v.Command(t.Context(), "check").Err == nil {
+		t.Fatal("unsafe fallback")
+	}
+	if _, err := os.Stat(m.dir(p.ID, "identity")); !os.IsNotExist(err) {
+		t.Fatal("retained identity")
+	}
+	if m.Status().Disconnected.ID != p.ID {
+		t.Fatal("lost reference")
+	}
+}
 func TestAccountBoundaries(t *testing.T) {
 	a := Account{"u123-sub4", "u123-sub4.your-storagebox.de", "age1" + strings.Repeat("a", 58)}
 	if !(Action{Operation: "prepare", Account: a}).Valid() {

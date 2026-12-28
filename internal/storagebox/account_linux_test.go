@@ -167,4 +167,38 @@ func TestHetznerAccountRoundTrip(t *testing.T) {
 	}
 	apply("test", active.ID)
 	t.Log("restore, escrow and failed rotation isolation OK")
+	if m.Apply(ctx, Action{Operation: "disconnect", ID: next.ID}).Error != "stale" {
+		t.Fatal("stale disconnect")
+	}
+	detached := apply("disconnect", active.ID)
+	if detached.Active != nil || detached.Disconnected == nil || detached.Disconnected.ID != active.ID {
+		t.Fatal("disconnect")
+	}
+	if _, err := os.Stat(m.dir(active.ID, "identity")); !os.IsNotExist(err) {
+		t.Fatal("identity retained")
+	}
+	if p, v, e := m.Active(); e != nil || p != nil || !v.Disconnected() || v.Valid() || v.URL == "" {
+		t.Fatal("local fallback")
+	}
+	retry := apply("prepare", "").Pending
+	if retry.Folder != active.Folder {
+		t.Fatal("lost repository")
+	}
+	if os.Getenv("RP_ACCOUNT_LAB_IDENTITY") == "" {
+		return
+	}
+	key, err := os.ReadFile(os.Getenv("RP_ACCOUNT_LAB_IDENTITY"))
+	if err != nil || replaceFile(m.dir(retry.ID, "identity"), key) != nil {
+		t.Fatal("lab identity")
+	}
+	apply("test", retry.ID)
+	connected := apply("activate", retry.ID)
+	if connected.Active == nil || connected.Active.RepositoryID != active.RepositoryID || connected.Disconnected != nil {
+		t.Fatal("repository changed")
+	}
+	_, again, e := m.Active()
+	if e != nil || again.Command(ctx, "cat", "snapshot", active.Snapshot).Run() != nil {
+		t.Fatal("original snapshot missing")
+	}
+	t.Log("disconnect, reconnect and original snapshot OK")
 }

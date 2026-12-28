@@ -11,14 +11,15 @@ import (
 )
 
 type Request struct {
-	Storage     *storagebox.Account `json:"storage,omitempty"`
-	Confirm     string              `json:"confirm"`
-	Action      string              `json:"action"`
-	IP          string              `json:"ip"`
-	Port        int                 `json:"port"`
-	User        string              `json:"user"`
-	Fingerprint string              `json:"fingerprint"`
-	Secret      string              `json:"secret"`
+	StoragePassword string              `json:"storage_password,omitempty"`
+	Storage         *storagebox.Account `json:"storage,omitempty"`
+	Confirm         string              `json:"confirm"`
+	Action          string              `json:"action"`
+	IP              string              `json:"ip"`
+	Port            int                 `json:"port"`
+	User            string              `json:"user"`
+	Fingerprint     string              `json:"fingerprint"`
+	Secret          string              `json:"secret"`
 }
 type Job struct {
 	Storage                                        *storagebox.Account `json:",omitempty"`
@@ -36,6 +37,7 @@ type Health struct {
 	Internal, Expires, Registry *time.Time
 }
 type Result struct {
+	Approval    string            `json:"approval,omitempty"`
 	Health      map[string]Health `json:"health,omitempty"`
 	Jobs        map[string]Job    `json:"jobs"`
 	Error       string            `json:"error,omitempty"`

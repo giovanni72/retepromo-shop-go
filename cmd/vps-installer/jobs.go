@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"app/internal/diskatomic"
+	"app/internal/storagebox"
 	"app/internal/vps"
 	"golang.org/x/crypto/ssh"
 )
@@ -149,11 +151,14 @@ func (q *queue) start(c *ssh.Client, r vps.Request) vps.Result {
 	}
 	q.pause = false
 	q.running = id
-	go q.execute(c, j, plan)
+	go q.execute(c, j, plan, r.StoragePassword)
 	return vps.Result{Info: id}
 }
-func (q *queue) execute(c *ssh.Client, j vps.Job, plan []step) {
+func (q *queue) execute(c *ssh.Client, j vps.Job, plan []step, password string) {
 	defer c.Close()
+	q.runPlan(c, j, plan, password, storagebox.Authorize)
+}
+func (q *queue) runPlan(c *ssh.Client, j vps.Job, plan []step, password string, authorize func(context.Context, storagebox.Account, string, string) error) {
 	defer func() {
 		q.Lock()
 		defer q.Unlock()
@@ -189,6 +194,19 @@ func (q *queue) execute(c *ssh.Client, j vps.Job, plan []step) {
 			if errors.As(err, &pending) {
 				j.StorageKey = pending.public
 				j.Step = "Storage Box"
+				if password != "" && j.Storage != nil {
+					q.Lock()
+					saved := q.save(j)
+					q.Unlock()
+					if saved != nil {
+						return
+					}
+					err = authorize(context.Background(), *j.Storage, j.StorageKey, password)
+					password = ""
+					if err == nil {
+						continue
+					}
+				}
 				j.History = append(j.History, "⏸ Storage Box · SFTP")
 				return
 			}

@@ -2,13 +2,14 @@
 import { ref, onUnmounted, watch } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import StorageFields, { type Account } from './StorageFields.vue';
+import StorageKit from './StorageKit.vue';
 import StorageAuthorization from './StorageAuthorization.vue';
 import Button from '../Button.vue';
 import Alert from '../Alert.vue';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messages from '../../../translations/ui/adminPanel.json';
 const tr = useInterfaceLanguage(messages);
-const props = defineProps<{ recipient?: string }>();
+const props = defineProps<{ invalid?: boolean; recipient?: string }>();
 type Job = {
     Storage?: Account;
     StorageKey?: string;
@@ -36,6 +37,7 @@ type Health = {
     Registry: string | null;
 };
 type Result = {
+    approval?: string;
     health?: Record<string, Health>;
     jobs?: Record<string, Job>;
     error?: string;
@@ -48,6 +50,13 @@ const open = ref(false),
     password = ref(''),
     secret = ref(''),
     confirmed = ref(false);
+const boxPassword = ref(''),
+    advanced = ref(false),
+    approval = ref('');
+function clearBox() {
+    boxPassword.value = '';
+    storage.value.recipient = props.recipient || '';
+}
 const withStorage = ref(false);
 const storage = ref<Account>({ user: '', host: '', recipient: '' });
 const target = ref({ ip: '', user: 'root', port: 22 });
@@ -112,7 +121,8 @@ function resume(j: Job) {
 }
 function reset() {
     resuming.value = undefined;
-    withStorage.value = false;
+    withStorage.value = advanced.value = false;
+    boxPassword.value = approval.value = '';
     storage.value = { user: '', host: '', recipient: props.recipient ?? '' };
     operation.value = '';
     selected.value = undefined;
@@ -140,10 +150,14 @@ async function submit() {
                 : fingerprint.value
                   ? 'inspect'
                   : 'identify');
+    const auto = action === 'install' && withStorage.value && !advanced.value;
+    if (auto && (!boxPassword.value || !storage.value.recipient || props.invalid || !window.isSecureContext)) return;
     busy.value = true;
     error.value = '';
     try {
-        const result = await jsonRequest<Result>('/admin/shops/installations', 'post', {
+        const pending = jsonRequest<Result>('/admin/shops/installations', 'post', {
+            approval: approval.value,
+            current_password: auto ? boxPassword.value : undefined,
             password: password.value,
             request: {
                 action,
@@ -154,8 +168,19 @@ async function submit() {
                 storage: action === 'install' && withStorage.value ? storage.value : undefined,
             },
         });
+        approval.value = password.value = boxPassword.value = '';
+        const result = await pending;
+        approval.value = result.approval ?? '';
         if (result.error) {
             const failures: Record<string, string> = {
+                duplicate: tr(
+                    'Questo subaccount è già assegnato a un’altra VPS.',
+                    'This subaccount is already assigned to another VPS.',
+                ),
+                recipient: tr(
+                    'Controlla il kit di recupero e usa HTTPS o localhost.',
+                    'Check the recovery kit and use HTTPS or localhost.',
+                ),
                 storage: tr(
                     'Controlla il profilo SFTP e la configurazione VPS_VAULTS.',
                     'Check the SFTP profile and VPS_VAULTS configuration.',
@@ -390,10 +415,23 @@ async function submit() {
             /></label>
             <div v-if="info && !resuming && !retire" class="grid gap-3 rounded-lg border border-zinc-200 p-3">
                 <label
-                    ><input v-model="withStorage" type="checkbox" :disabled="busy" />
+                    ><input v-model="withStorage" @change="clearBox" type="checkbox" :disabled="busy" />
                     {{ tr('Configura lo Storage Box per questa VPS', 'Set up Storage Box for this VPS') }}</label
                 >
-                <StorageFields v-if="withStorage" v-model="storage" />
+                <fieldset v-if="withStorage" :disabled="busy" class="grid min-w-0 gap-3">
+                    <label
+                        ><input type="checkbox" v-model="advanced" @change="clearBox" />
+                        {{ tr('Impostazioni avanzate', 'Advanced settings') }}</label
+                    >
+                    <StorageFields v-if="advanced" v-model="storage" />
+                    <StorageKit
+                        v-else
+                        v-model="storage"
+                        v-model:password="boxPassword"
+                        :recipient="recipient"
+                        :invalid="invalid"
+                    />
+                </fieldset>
                 <p v-else class="text-sm">
                     {{
                         tr(
@@ -404,12 +442,16 @@ async function submit() {
                 </p>
             </div>
             <p v-if="info" role="status">{{ info }}</p>
-            <label
+            <label v-if="!approval"
                 >{{ tr("Owner's password")
                 }}<input class="form-field" type="password" v-model="password" autocomplete="off" required
             /></label>
             <Alert v-if="error" tone="error">{{ error }}</Alert>
-            <button type="submit" class="justify-self-start rounded bg-mare-800 px-3 py-2 text-white" :disabled="busy">
+            <button
+                type="submit"
+                class="justify-self-start rounded bg-mare-800 px-3 py-2 text-white"
+                :disabled="busy || (withStorage && !advanced && (!storage.recipient || !boxPassword || invalid))"
+            >
                 {{
                     operation
                         ? operation === 'reconnect'

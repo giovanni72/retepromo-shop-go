@@ -23,6 +23,13 @@ func (n *Network) configureStorage(ctx context.Context, a storagebox.Action) *st
 	}
 	defer n.accountMu.Unlock()
 	status := n.account.Apply(ctx, a)
+	if a.Operation == "disconnect" {
+		_, v, e := n.account.Active()
+		if e == nil && v.Disconnected() {
+			n.managedVault.Store(&v)
+			n.box.Store(nil)
+		}
+	}
 	if a.Operation == "activate" {
 		p, v, e := n.account.Active()
 		if e != nil || p == nil || p.ID != a.ID {

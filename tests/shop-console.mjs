@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
@@ -119,6 +120,7 @@ try {
         const posts = [];
         const recipient = 'age1' + 'a'.repeat(58);
         const publicKey = 'ssh-ed25519 fixture';
+        delete data.props.storageRecipient;
         const account = {};
         data.props.nodes[0].resources.account = account;
         let installed = null;
@@ -140,10 +142,42 @@ try {
                 account.pending.tested = new Date().toISOString();
                 return route.fulfill({ json: { result: 'ok', status: account } });
             }
+            if (url.pathname === '/admin/shops/storage-connections') {
+                const payload = req.postDataJSON();
+                if (payload.replace) {
+                    assert.equal(payload.replace, account.active.id);
+                    assert.equal(payload.current_password, 'fixture');
+                    assert.equal(payload.recipient, recipient);
+                    assert.equal(payload.user, 'u123-sub3');
+                    account.active = {
+                        ...account.active,
+                        id: 'c'.repeat(24),
+                        user: payload.user,
+                        host: payload.user + '.your-storagebox.de',
+                    };
+                    return route.fulfill({ json: account });
+                }
+                assert.deepEqual(Object.keys(payload).sort(), [
+                    'current_password',
+                    'node',
+                    'password',
+                    'recipient',
+                    'user',
+                ]);
+                assert.equal(payload.current_password, 'fixture');
+                assert.equal(payload.password, 'auto-fixture');
+                assert.match(payload.recipient, /^age1[a-z0-9]{58}$/);
+                return route.fulfill({ json: { error: 'authorization' } });
+            }
             if (url.pathname === '/admin/shops/storage-accounts') {
                 const { action, node } = req.postDataJSON();
                 assert.equal(node, 'local');
-                if (action.operation === 'prepare') {
+                if (action.operation === 'disconnect') {
+                    assert.equal(action.id, account.active.id);
+                    assert.equal(req.postDataJSON().password, 'fixture');
+                    account.disconnected = account.active;
+                    delete account.active;
+                } else if (action.operation === 'prepare') {
                     assert.equal(action.account.host, 'u123-sub1.your-storagebox.de');
                     assert.equal(action.account.recipient, recipient);
                     account.pending = { ...action.account, id: 'a'.repeat(24), publicKey };
@@ -162,8 +196,10 @@ try {
                 if (req.method() === 'GET')
                     return route.fulfill({ json: { jobs: installed ? { node: installed } : {} } });
                 const { request } = req.postDataJSON();
-                if (request.action === 'identify') return route.fulfill({ json: { fingerprint: 'SHA256:fixture' } });
-                if (request.action === 'inspect') return route.fulfill({ json: { info: 'Ubuntu 24.04' } });
+                if (request.action === 'identify')
+                    return route.fulfill({ json: { fingerprint: 'SHA256:fixture', approval: 'grant1' } });
+                if (request.action === 'inspect')
+                    return route.fulfill({ json: { info: 'Ubuntu 24.04', approval: 'grant2' } });
                 if (request.action === 'install')
                     installed = {
                         State: 'paused',
@@ -465,6 +501,30 @@ try {
         const button = (name) => page.getByRole('button', { name, exact: true });
         await button('Configura').first().click();
         await page.getByLabel('Subaccount SFTP Hetzner').fill('u123-sub1');
+        await page.getByLabel('Password del subaccount Hetzner').fill('auto-fixture');
+        const downloaded = page.waitForEvent('download', { timeout: 6000 });
+        await button('Scarica kit di recupero').click();
+        const path = await (await downloaded).path();
+        const kit = page.locator('input[type=file]:visible');
+        await kit.setInputFiles({ name: 'invalid.agekey', mimeType: 'text/plain', buffer: Buffer.from('bad') });
+        await page.getByText(/Controlla il kit di recupero/).waitFor();
+        assert.ok(await button('Collega Storage Box').isDisabled());
+        await kit.setInputFiles(path);
+        await page.getByText('Kit di recupero verificato').waitFor();
+        await page.getByLabel('Password del proprietario', { exact: true }).filter({ visible: true }).fill('fixture');
+        await fits();
+        await button('Collega Storage Box').click();
+        await page.getByText(/Controlla password del subaccount/).waitFor();
+        const sent = posts.find(([url]) => url.endsWith('storage-connections'))[1];
+        assert.ok((await readFile(path, 'utf8')).includes(sent.recipient));
+        if (process.env.CHECK_AGE === '1') {
+            const encrypted = execFileSync('age', ['-r', sent.recipient], { input: 'recovery-test' });
+            assert.equal(execFileSync('age', ['-d', '-i', path], { input: encrypted }).toString(), 'recovery-test');
+        }
+        assert.ok(!JSON.stringify(posts).includes('AGE-SECRET-KEY'));
+        assert.equal(await page.getByLabel('Password del subaccount Hetzner').inputValue(), '');
+        await page.getByLabel('Impostazioni avanzate').check();
+        await page.getByLabel('Subaccount SFTP Hetzner').fill('u123-sub1');
         assert.equal(await page.getByLabel('Hostname SFTP · porta 23').inputValue(), 'u123-sub1.your-storagebox.de');
         const recoveryKey = page.getByLabel('Chiave pubblica age per il recupero');
         assert.equal(
@@ -504,6 +564,20 @@ try {
         await confirm();
         await button('Attiva backup').click();
         await page.getByText(/Prima copia verificata ·/).waitFor();
+        await button('Cambia subaccount').click();
+        await page.getByLabel('Subaccount SFTP Hetzner').fill('u123-sub3');
+        await page.getByLabel('Password del subaccount Hetzner').fill('auto-fixture');
+        await confirm();
+        await button('Cambia subaccount').click();
+        await page.getByText('Profilo attivo · u123-sub3').waitFor();
+        await button('Scollega subaccount').click();
+        assert.ok(await button('Conferma scollegamento').isDisabled());
+        await confirm();
+        await button('Conferma scollegamento').click();
+        await button('Collega Storage Box').waitFor();
+        assert.equal(account.disconnected.user, 'u123-sub3');
+        assert.equal(await button('Scarica kit di recupero').count(), 0);
+        data.props.storageRecipient = recipient;
         await fits();
         for (const tab of ['Strategia globale', 'Backup e ripristino', 'Monitoraggio']) await button(tab).click();
         await page.goto('https://shop.test/admin/shops?tab=infrastruttura');
@@ -513,15 +587,24 @@ try {
         await button('Leggi impronta SSH').click();
         await page.getByLabel(/Ho verificato l’impronta/).check();
         await page.getByLabel('Password SSH o chiave privata').fill('test');
-        await confirm();
         await button('Verifica VPS').click();
         await page.getByLabel('Configura lo Storage Box per questa VPS').check();
         await page.getByLabel('Subaccount SFTP Hetzner').fill('u123-sub2');
-        assert.equal(await page.getByLabel('Chiave pubblica age per il recupero').inputValue(), recipient);
-        await confirm();
+        await page.getByLabel('Password del subaccount Hetzner').fill('fixture-box');
         await button('Avvia installazione').click();
         await page.getByText(publicKey).waitFor();
         assert.equal(installed.Storage.host, 'u123-sub2.your-storagebox.de');
+        assert.equal(installed.Storage.recipient, recipient);
+        const installation = posts.filter(([url]) => url.endsWith('installations')).map(([, p]) => p);
+        assert.deepEqual(
+            installation.map((p) => p.approval),
+            ['', 'grant1', 'grant2'],
+        );
+        assert.deepEqual(
+            installation.map((p) => p.password),
+            ['fixture', '', ''],
+        );
+        assert.equal(installation[2].current_password, 'fixture-box');
         await button('Autorizza SSH su Hetzner').click();
         await authorize('lab-box');
         await page.getByText(/Chiave verificata. Riprendi/).waitFor();

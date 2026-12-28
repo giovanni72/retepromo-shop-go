@@ -39,8 +39,10 @@ type Account struct {
 	Recipient string `json:"recipient"`
 }
 
+func ValidRecipient(s string) bool { return recipient.MatchString(s) }
+
 func (a Account) Valid() bool {
-	return subaccount.MatchString(a.User) && a.Host == a.User+".your-storagebox.de" && recipient.MatchString(a.Recipient)
+	return subaccount.MatchString(a.User) && a.Host == a.User+".your-storagebox.de" && ValidRecipient(a.Recipient)
 }
 
 func (a Account) CheckRecipient(ctx context.Context) bool {
@@ -62,7 +64,9 @@ func (a Action) Valid() bool {
 	switch a.Operation {
 	case "prepare":
 		return a.Account.Valid() && a.ID == ""
-	case "test", "activate", "discard":
+	case "replace":
+		return a.Account.Valid() && profileID.MatchString(a.ID)
+	case "test", "activate", "discard", "disconnect":
 		return profileID.MatchString(a.ID) && a.Account == (Account{})
 	}
 	return false
@@ -81,9 +85,10 @@ type Profile struct {
 }
 
 type AccountStatus struct {
-	Active  *Profile `json:"active,omitempty"`
-	Pending *Profile `json:"pending,omitempty"`
-	Error   string   `json:"error,omitempty"`
+	Disconnected *Profile `json:"disconnected,omitempty"`
+	Active       *Profile `json:"active,omitempty"`
+	Pending      *Profile `json:"pending,omitempty"`
+	Error        string   `json:"error,omitempty"`
 }
 
 // Only the service environment supplies the home and node ID.
@@ -137,6 +142,14 @@ func (m Manager) Active() (*Profile, Repository, error) {
 	if err != nil {
 		return nil, Repository{}, err
 	}
+	if id := values["SHOPS_BOX_DISCONNECTED"]; id != "" {
+		p, e := m.profile(id)
+		if len(values) != 1 || e != nil || p.Activated == nil || !ID.MatchString(p.RepositoryID) {
+			return nil, Repository{}, ErrBackup
+		}
+		// An empty URL enables local backups. Keep a non-routable destination until reconnection.
+		return nil, Repository{URL: disconnectedURL, Node: m.Node}, nil
+	}
 	p, err := m.profile(values["SHOPS_BOX_PROFILE"])
 	if err != nil || p.Activated == nil || !ID.MatchString(p.RepositoryID) {
 		return nil, Repository{}, ErrBackup
@@ -149,11 +162,21 @@ func (m Manager) Active() (*Profile, Repository, error) {
 }
 
 func (m Manager) Status() AccountStatus {
-	active, _, err := m.Active()
+	active, v, err := m.Active()
 	if err != nil {
 		return AccountStatus{Error: "profile"}
 	}
 	state := AccountStatus{Active: active}
+	if v.Disconnected() {
+		values, err := godotenv.Read(m.dir("settings"))
+		if err != nil {
+			return AccountStatus{Error: "profile"}
+		}
+		state.Disconnected, err = m.profile(values["SHOPS_BOX_DISCONNECTED"])
+		if err != nil {
+			return AccountStatus{Error: "profile"}
+		}
+	}
 	id, e := os.ReadFile(m.dir("pending"))
 	if e == nil && (active == nil || active.ID != string(id)) {
 		state.Pending, e = m.profile(string(id))
@@ -284,15 +307,27 @@ func (m Manager) Apply(ctx context.Context, action Action) AccountStatus {
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Minute)
 	defer cancel()
 	p := s.Pending
+	base := s.Active
+	if base == nil {
+		base = s.Disconnected
+	}
 	switch action.Operation {
-	case "prepare":
+	case "disconnect":
+		if s.Active == nil || s.Active.ID != action.ID || p != nil {
+			return fail("stale")
+		}
+		return m.disconnect(ctx, s.Active)
+	case "prepare", "replace":
+		if action.Operation == "replace" && (s.Active == nil || s.Active.ID != action.ID || s.Active.User == action.Account.User) {
+			return fail("stale")
+		}
 		if p != nil {
 			if p.Account == action.Account {
 				return s
 			}
 			return fail("stale")
 		}
-		s.Pending, e = m.prepare(ctx, action.Account, s.Active)
+		s.Pending, e = m.prepare(ctx, action.Account, base)
 		if e != nil {
 			return fail("invalid")
 		}
@@ -329,7 +364,7 @@ func (m Manager) Apply(ctx context.Context, action Action) AccountStatus {
 	if p.Tested == nil || p.Tested.After(time.Now()) || time.Since(*p.Tested) > 30*time.Minute {
 		return fail("expired")
 	}
-	if code := m.activate(ctx, p, s.Active); code != "" {
+	if code := m.activate(ctx, p, base); code != "" {
 		return fail(code)
 	}
 	return m.Status()

@@ -16,9 +16,13 @@ import (
 
 var errAuthorization = errors.New("storage box authorization failed")
 
+func ValidPassword(password string) bool {
+	return password != "" && len(password) <= 1024 && !strings.ContainsAny(password, "\x00\r\n")
+}
+
 // The caller resolves the profile from the node or installer, never from form fields.
 func Authorize(ctx context.Context, a Account, public, password string) error {
-	if !a.Valid() || !ValidPublicKey(public) || password == "" || len(password) > 1024 || strings.ContainsAny(password, "\x00\r\n") {
+	if !a.Valid() || !ValidPublicKey(public) || !ValidPassword(password) {
 		return errAuthorization
 	}
 	host, _, _, _, err := ssh.ParseAuthorizedKey([]byte(HetznerHostKey))
