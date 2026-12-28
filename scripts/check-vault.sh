@@ -51,7 +51,10 @@ if len(paths)!=1: sys.exit("Archivio legacy senza dump univoco")
 print(paths[0])')
         vault_restic dump "$id" "$path" | pg_restore --file=/dev/null
     else
+        # The recovery command acquires the same lock on its own descriptor.
+        if [[ -n ${SHOPS_RESTIC_TMPDIR:-} ]]; then flock -u 8; fi
         control/current/bin/shop-recovery box --snapshot "$id" --source "$source" --verify
+        if [[ -n ${SHOPS_RESTIC_TMPDIR:-} ]]; then flock -w 3600 8; fi
     fi
     echo "Verificato ${id:0:12}"
 done < "$work/latest"

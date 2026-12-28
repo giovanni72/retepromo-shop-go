@@ -91,8 +91,23 @@ func (v Repository) Read(ctx context.Context, id, name string, consume func(io.R
 	if !ID.MatchString(id) || !v.Valid() {
 		return ErrBackup
 	}
+	access, err := v.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer access.Close()
+	return access.Read(ctx, id, name, consume)
+}
+
+func (v *Access) Read(ctx context.Context, id, name string, consume func(io.Reader) error) error {
+	if v.file == nil || !ID.MatchString(id) || !v.Valid() {
+		return ErrBackup
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	if _, err := v.file.Stat(); err != nil {
+		return err
+	}
 	cmd := v.Command(ctx, "dump", id, "/"+name)
 	r, e := cmd.StdoutPipe()
 	if e != nil {
@@ -202,7 +217,7 @@ func (v Repository) Save(ctx context.Context, scope, kind, name string, produce 
 	stage = "rilettura e integrità"
 	Progress(ctx, stage)
 	check := sha256.New()
-	e = v.Read(ctx, result.ID, name, func(r io.Reader) error { return Verify(ctx, name, io.TeeReader(r, check)) })
+	e = lock.Read(ctx, result.ID, name, func(r io.Reader) error { return Verify(ctx, name, io.TeeReader(r, check)) })
 	if e != nil || !bytes.Equal(sum.Sum(nil), check.Sum(nil)) {
 		return "", 0, errors.Join(ErrBackup, e)
 	}

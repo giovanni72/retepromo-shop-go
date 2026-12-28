@@ -14,9 +14,17 @@ import (
 
 var ErrBusy = errors.New("repository occupato o lock da controllare")
 
-// Acquire serializes local writers. A different host, a reused PID or an
+// Access owns the local lock across multiple operations on one repository.
+type Access struct {
+	Repository
+	file *os.File
+}
+
+func (a *Access) Close() error { return a.file.Close() }
+
+// Acquire serializes local readers and writers. A different host, a reused PID or an
 // unrecognized lock must never trigger automatic removal.
-func (v Repository) Acquire(ctx context.Context) (*os.File, error) {
+func (v Repository) Acquire(ctx context.Context) (*Access, error) {
 	f, err := v.Lock(ctx)
 	if err != nil {
 		return nil, err
@@ -25,7 +33,7 @@ func (v Repository) Acquire(ctx context.Context) (*os.File, error) {
 		f.Close()
 		return nil, err
 	}
-	return f, nil
+	return &Access{Repository: v, file: f}, nil
 }
 
 func (v Repository) recoverLocks(ctx context.Context) error {

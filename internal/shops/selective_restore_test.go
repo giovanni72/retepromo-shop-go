@@ -44,12 +44,14 @@ func TestStorageBoxSelective(t *testing.T) {
 	n := Network{centralDSN: source, recoveryDSN: b.String()}
 	id, _, e := v.Save(ctx, "@central", "database", storagebox.Database, func(w io.Writer) error { return storagebox.Dump(ctx, source, false, w) })
 	must(e)
-	must(verifySelection(ctx, v, id, "@central", "database", storagebox.Database))
-	if verifySelection(ctx, v, id, "another", "database", storagebox.Database) == nil {
+	lock, e := v.Acquire(ctx)
+	must(e)
+	must(verifySelection(ctx, lock, id, "@central", "database", storagebox.Database))
+	if verifySelection(ctx, lock, id, "another", "database", storagebox.Database) == nil {
 		t.Fatal("wrong scope")
 	}
-	must(n.recoverDatabase(ctx, v, id))
-	if !errors.Is(n.recoverDatabase(ctx, v, id), errTarget) {
+	must(n.recoverDatabase(ctx, lock, id))
+	if !errors.Is(n.recoverDatabase(ctx, lock, id), errTarget) {
 		t.Fatal("non-empty target")
 	}
 	restored, e := pgx.Connect(ctx, b.String())
@@ -60,6 +62,7 @@ func TestStorageBoxSelective(t *testing.T) {
 	if rows != 10000 {
 		t.Fatal(rows)
 	}
+	must(lock.Close())
 	id, _, e = v.Save(ctx, "@central", "media", storagebox.Media, func(w io.Writer) error {
 		t := tar.NewWriter(w)
 		if e := storagebox.AddBytes(t, "media/photo", []byte("original")); e != nil {
@@ -72,8 +75,11 @@ func TestStorageBoxSelective(t *testing.T) {
 	if separateVolume(dir, dir) {
 		t.Fatal("same disk")
 	}
-	must(recoverMedia(ctx, v, id, dir))
-	if recoverMedia(ctx, v, id, dir) == nil {
+	lock, e = v.Acquire(ctx)
+	must(e)
+	defer lock.Close()
+	must(recoverMedia(ctx, lock, id, dir))
+	if recoverMedia(ctx, lock, id, dir) == nil {
 		t.Fatal("overwrite")
 	}
 	raw, e := os.ReadFile(filepath.Join(dir, id, "media/photo"))

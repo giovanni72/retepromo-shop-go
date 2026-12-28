@@ -47,18 +47,18 @@ func (n *Network) recoverSelection(ctx context.Context, b ManualBackup, actor in
 	if kind == "media" {
 		source = storagebox.Media
 	}
-	if e = verifySelection(ctx, v, id, scope, kind, source); e != nil {
+	if e = verifySelection(ctx, lock, id, scope, kind, source); e != nil {
 		return e
 	}
 	if kind == "database" {
 		storagebox.Progress(ctx, "Recupero database isolato")
-		e = n.recoverDatabase(ctx, v, id)
+		e = n.recoverDatabase(ctx, lock, id)
 	} else {
 		storagebox.Progress(ctx, "Recupero media sul volume esterno")
 		if !separateVolume(n.recoveryRoot, n.root) {
 			return errTarget
 		}
-		e = recoverMedia(ctx, v, id, n.recoveryRoot)
+		e = recoverMedia(ctx, lock, id, n.recoveryRoot)
 	}
 	if e == nil {
 		n.Record(b.Domain, actor, "Ripristino isolato", b.Archive)
@@ -66,7 +66,7 @@ func (n *Network) recoverSelection(ctx context.Context, b ManualBackup, actor in
 	return e
 }
 
-func verifySelection(ctx context.Context, v vault, id, scope, kind, source string) error {
+func verifySelection(ctx context.Context, v *storagebox.Access, id, scope, kind, source string) error {
 	var points []struct {
 		ID, Hostname string
 		Tags         []string
@@ -83,7 +83,7 @@ func verifySelection(ctx context.Context, v vault, id, scope, kind, source strin
 	return v.Read(ctx, id, source, func(r io.Reader) error { return storagebox.Verify(ctx, source, r) })
 }
 
-func (n *Network) recoverDatabase(ctx context.Context, v vault, id string) error {
+func (n *Network) recoverDatabase(ctx context.Context, v *storagebox.Access, id string) error {
 	addr, e := deploymentdb.Address(n.recoveryDSN, "rp-isolated")
 	if e != nil || !recoveryName.MatchString(addr.Path) {
 		return errTarget
@@ -127,7 +127,7 @@ func separateVolume(dir, root string) bool {
 	return true
 }
 
-func recoverMedia(ctx context.Context, v vault, id, dir string) error {
+func recoverMedia(ctx context.Context, v *storagebox.Access, id, dir string) error {
 	stage, e := os.MkdirTemp(dir, ".partial-")
 	if e != nil {
 		return errTarget

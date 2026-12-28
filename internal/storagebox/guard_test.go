@@ -64,3 +64,57 @@ func TestDiagnosticPrivacy(t *testing.T) {
 		t.Fatal("diagnosi")
 	}
 }
+
+func TestStorageBoxReadDuringPromotion(t *testing.T) {
+	if os.Getenv("RP_LAB_BOX") == "" {
+		t.Skip("scripts/test-storage-box.sh")
+	}
+	ctx, stop := context.WithTimeout(t.Context(), time.Minute)
+	defer stop()
+	v := Repository{URL: os.Getenv("RESTIC_REPOSITORY"), PasswordFile: os.Getenv("RESTIC_PASSWORD_FILE"), Node: "node1"}
+	save := func(c context.Context) (string, error) {
+		id, _, e := v.Save(c, "shop_test", "media", Media, func(w io.Writer) error {
+			ar := tar.NewWriter(w)
+			if e := AddBytes(ar, "media/image", make([]byte, 1<<20)); e != nil {
+				return e
+			}
+			return ar.Close()
+		})
+		return id, e
+	}
+	first, e := save(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	read := func(c context.Context) error {
+		return v.Read(c, first, Media, func(r io.Reader) error { return Verify(c, Media, r) })
+	}
+	done := make(chan error, 1)
+	second, e := save(WithProgress(ctx, func(stage string) {
+		if stage != "conferma snapshot" {
+			return
+		}
+		short, cancel := context.WithTimeout(ctx, 150*time.Millisecond)
+		defer cancel()
+		if err := read(short); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("expected lock wait, got %v", err)
+		}
+		go func() { done <- read(ctx) }()
+		select {
+		case err := <-done:
+			t.Fatalf("read entered during promotion: %v", err)
+		case <-time.After(300 * time.Millisecond):
+		}
+	}))
+	if e != nil || !ID.MatchString(second) {
+		t.Fatal(second, e)
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+}
