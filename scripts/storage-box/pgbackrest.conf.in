@@ -22,6 +22,9 @@ log-level-file=off
 log-level-console=warn
 lock-path=/var/lib/postgresql/rp-box/lock
 
+[global:backup]
+repo1-bundle=y
+
 [rp]
 pg1-path=@PGDATA@
 pg1-socket-path=@SOCKET@

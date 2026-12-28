@@ -32,7 +32,7 @@ func restoreBox(ctx context.Context, args []string) error {
 	if e := f.Parse(args); e != nil {
 		return e
 	}
-	v := storagebox.Repository{URL: os.Getenv("SHOPS_RESTIC_REPOSITORY"), PasswordFile: os.Getenv("SHOPS_RESTIC_PASSWORD_FILE"), Node: os.Getenv("SHOPS_BACKUP_NODE")}
+	v := storagebox.FromSettings(os.Getenv)
 	if !v.Valid() || !storagebox.ID.MatchString(*id) || f.NArg() != 0 || *timeout <= 0 || (!*verify && (*out == "") == (*env == "")) || (*verify && (*out != "" || *env != "")) || (*file != "" && (*out == "" || !fs.ValidPath(*file))) || !slices.Contains([]string{storagebox.Bundle, storagebox.Database, storagebox.Media}, *name) {
 		return errors.New(usage)
 	}

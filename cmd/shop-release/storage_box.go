@@ -29,8 +29,8 @@ func (spec deploymentEnv) repository(root string) (storagebox.Repository, error)
 		}
 		return os.Getenv(key)
 	}
-	v := storagebox.Repository{URL: get("SHOPS_RESTIC_REPOSITORY"), PasswordFile: get("SHOPS_RESTIC_PASSWORD_FILE"), Node: get("SHOPS_BACKUP_NODE")}
-	if (v.URL != "" || v.PasswordFile != "" || v.Node != "") && !v.Valid() {
+	v := storagebox.FromSettings(get)
+	if (v.URL != "" || v.PasswordFile != "" || v.Node != "" || v.Scratch != "") && !v.Valid() {
 		return v, storagebox.ErrBackup
 	}
 	return v, nil

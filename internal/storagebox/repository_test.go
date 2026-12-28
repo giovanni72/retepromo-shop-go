@@ -9,14 +9,35 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
+
+func TestResticConnectionLimits(t *testing.T) {
+	v := Repository{URL: "sftp:lab:data", Bandwidth: 1024}
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"backup", "--stdin"}, "sftp.connections=1"},
+		{[]string{"dump", "latest", "/files.tar"}, "sftp.connections=1"},
+		{[]string{"check"}, "sftp.connections=1"},
+		{[]string{"forget", "--host", "node1"}, "sftp.connections=1"},
+		{[]string{"forget", "--host", "node1", "--prune"}, "sftp.connections=2"},
+		{[]string{"prune", "--dry-run"}, "sftp.connections=2"},
+	} {
+		args := v.Command(t.Context(), tc.args...).Args
+		if !slices.Contains(args, tc.want) || !slices.Contains(args, "--limit-upload") {
+			t.Errorf("unexpected Restic options for %v: %v", tc.args, args)
+		}
+	}
+}
 
 func TestStorageBoxStream(t *testing.T) {
 	if os.Getenv("RP_LAB_BOX") == "" {
 		t.Skip("scripts/test-storage-box.sh")
 	}
-	v := Repository{os.Getenv("RESTIC_REPOSITORY"), os.Getenv("RESTIC_PASSWORD_FILE"), "node1", 0}
+	v := Repository{URL: os.Getenv("RESTIC_REPOSITORY"), PasswordFile: os.Getenv("RESTIC_PASSWORD_FILE"), Node: "node1"}
 	dir := t.TempDir()
 	if e := os.WriteFile(filepath.Join(dir, "image"), make([]byte, 1024*1024), 0600); e != nil {
 		t.Fatal(e)
@@ -61,7 +82,7 @@ func TestStorageBoxBundle(t *testing.T) {
 	if os.Getenv("RP_LAB_DSN") == "" {
 		t.Skip("scripts/test-box-postgres.sh")
 	}
-	v := Repository{os.Getenv("RESTIC_REPOSITORY"), os.Getenv("RESTIC_PASSWORD_FILE"), "node1", 0}
+	v := Repository{URL: os.Getenv("RESTIC_REPOSITORY"), PasswordFile: os.Getenv("RESTIC_PASSWORD_FILE"), Node: "node1"}
 	ctx := t.Context()
 	id, n, e := v.Save(ctx, "shop_test", "full", Bundle, func(w io.Writer) error {
 		a := tar.NewWriter(w)
@@ -156,5 +177,20 @@ func TestStorageBoxSpace(t *testing.T) {
 	}
 	if list, e := os.ReadDir(cache); e != nil || len(list) != 0 {
 		t.Fatal("temporanei residui", len(list))
+	}
+}
+
+func TestResticScratchFailsClosed(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	for _, path := range []string{"relative", t.TempDir(), filepath.Join(t.TempDir(), "missing")} {
+		v := Repository{Scratch: path}
+		cmd := v.Command(t.Context(), "backup", "--stdin")
+		if cmd.Err == nil || !slices.Contains(cmd.Env, "TMPDIR="+path) || !slices.Contains(cmd.Args, "--no-cache") || !slices.Contains(cmd.Args, "--pack-size") || !slices.Contains(cmd.Args, "4") {
+			t.Fatal("unexpected Restic profile", cmd.Args, cmd.Err)
+		}
+	}
+	cmd := (Repository{}).Command(t.Context(), "check")
+	if !slices.Contains(cmd.Env, "TMPDIR="+os.Getenv("TMPDIR")) || slices.Contains(cmd.Args, "--pack-size") {
+		t.Fatal("legacy configuration changed")
 	}
 }

@@ -17,7 +17,34 @@ Gli esempi sono fittizi. Verificare [l'impronta del server](https://docs.hetzner
 
 Con il profilo globale `ID.target` ammette `hostname utente` oppure il solo `utente` per mantenere l'host predefinito. Il nome esplicito sostituisce quello globale sia in `HostName` sia in `vault.hosts` per l'alias SSH `rp-vault`. Porta, chiave host Ed25519 e destinatario age restano comuni. Se il server presenta una chiave diversa la connessione si interrompe. Il repository Restic è relativo alla home del subaccount (`data`), così come le ricevute `recovery-*.age`. Senza file globale resta valido il formato storico `host utente ssh-ed25519 CHIAVE_HOST_BASE64 DESTINATARIO_AGE` con porta 22 e percorso `/repo/data`.
 
-L'installer applica i file durante la configurazione dei servizi. Modificare `ID.target` da solo non aggiorna i nodi già installati e non sposta gli archivi esistenti. Per pgBackRest impostare separatamente lo stesso hostname e utente del nodo nel profilo descritto nella sezione 7.
+L'installer applica i file durante la configurazione dei servizi. Modificare `ID.target` da solo non aggiorna i nodi già installati e non sposta gli archivi esistenti. Per pgBackRest impostare lo stesso hostname e utente del nodo nel profilo descritto nella sezione 7.
+
+### Temporanei in RAM nelle nuove installazioni
+
+Con `VPS_VAULTS` attivo, la fase Systemd crea e avvia `run-rpbackup.mount` e lo abilita al riavvio. Il mount `tmpfs` privato su `/run/rpbackup` appartiene a `retepromo`, con modo 0700 e opzioni `nodev,nosuid,noexec`. Il limite riguarda i file temporanei condivisi dai processi Restic. Il consumo di memoria dei processi si aggiunge a questo valore. La dismissione del nodo ferma e disabilita il mount gestito.
+
+| Variabile del processo installer | Valore predefinito | Effetto |
+|---|---|---|
+| `VPS_VAULT_TMP_MIB` | `128` | Limite da 64 a 1024 MiB. Il filesystem cresce a richiesta. |
+| `VPS_VAULT_ALLOW_SWAP` | `false` | Richiede `noswap`. Con `true` ammette che il kernel sposti pagine del tmpfs nello swap. |
+
+Il kernel deve accettare [l'opzione noswap di tmpfs](https://man7.org/linux/man-pages/man5/tmpfs.5.html). Il laboratorio Ubuntu isolato su OrbStack ha richiesto `VPS_VAULT_ALLOW_SWAP=true`. Impostarlo esplicitamente solo se si accetta lo swap. Se il montaggio fallisce l'installer si ferma. Verificare `journalctl -u run-rpbackup.mount` e la compatibilità del kernel prima di riprovare. Una configurazione systemd preesistente diversa blocca la procedura. Per cambiare la quota di un nodo in uso pianificare una finestra senza processi Restic e allineare l'unità prima di riapplicare il profilo.
+
+L'installer scrive `SHOPS_RESTIC_TMPDIR=/run/rpbackup` in `vault/settings`. Web, supervisore, comandi di recupero e controlli usano pacchetti Restic con obiettivo 4 MiB, cache disattivata e temporanei sul mount. Il limite di 4 MiB riguarda la dimensione obiettivo dei pacchetti. Il processo può mantenerne diversi contemporaneamente. L'applicazione lascia invariato il `TMPDIR` generale. In assenza del mount privato le operazioni falliscono. I vecchi profili senza `SHOPS_RESTIC_TMPDIR` mantengono il comportamento precedente. Aggiornare anche i binari applicativi quando si adotta il nuovo profilo.
+
+Controlli sul nodo come `retepromo` dopo l'installazione e dopo un riavvio
+
+```sh
+systemctl is-active run-rpbackup.mount
+findmnt -M /run/rpbackup
+df -h /run/rpbackup
+systemctl --user is-active rp-check.timer
+cd ~/.local/share/rp-shop
+. ./vault/env
+vault_restic cat config >/dev/null
+```
+
+Il controllo quotidiano e `scripts/check-vault.sh` sul nuovo profilo attendono fino a un'ora il lock del produttore. Alla saturazione del tmpfs verificare i processi attivi, gli eventuali residui e i log prima di riprovare. Non cancellare temporanei in uso. Conservare spazio separato per i dati ripristinati e per i WAL di PostgreSQL.
 
 ### Collaudo su OrbStack
 
@@ -25,9 +52,45 @@ Lo script `bash scripts/test-storage-box.sh` avvia un server SFTP temporaneo con
 
 Per provare i profili generati dall'installer eseguire `bash scripts/test-storage-box.sh go test -count=1 -v ./cmd/vps-installer -run TestStorageBox`. Due client temporanei risolvono `node1.box.test` e `node2.box.test` sullo stesso deposito. Il nome predefinito è volutamente irraggiungibile. Ogni client scrive e rilegge un file via SFTP, apre il proprio repository Restic e verifica il rifiuto di una chiave host diversa.
 
+### Collaudo dimensionale su SFTP reale
+
+`TestLargeMediaRestore` viene eseguito solo su Linux con abilitazione esplicita. Genera i file casuali durante l'invio, verifica la rilettura dell'archivio e usa `shop-recovery` per ricostruire i file in una nuova directory. Confronta dimensione e SHA-256 per ogni file. Al termine Go rimuove l'estrazione locale. Gli snapshot restano nel repository di prova.
+
+Usare una VM o un container dedicato, un subaccount di laboratorio, un alias `rp-vault` con verifica rigorosa, un nuovo repository Restic inizializzato nel percorso di prova e una password privata esterna al progetto. Il mount privato da 128 MiB è per Restic. Il volume vuoto `/restore` per l'estrazione deve avere almeno 4 GiB liberi. Installare il binario `shop-recovery` della stessa revisione nel `PATH`. Esempio nella macchina Linux con sorgenti e Go disponibili
+
+```sh
+export SHOPS_RESTIC_REPOSITORY="sftp:rp-vault:rp-size-${RUN_ID:?}/media"
+export SHOPS_RESTIC_PASSWORD_FILE="${LAB_PASSWORD_FILE:?}"
+export SHOPS_RESTIC_TMPDIR=/run/rpbackup SHOPS_BACKUP_NODE=size-lab
+export TMPDIR=/restore
+RP_LAB_LARGE=32MiB go test -count=1 -v -timeout 10m ./internal/storagebox -run '^TestLargeMediaRestore$'
+RP_LAB_LARGE=3GiB go test -count=1 -v -timeout 90m ./internal/storagebox -run '^TestLargeMediaRestore$'
+TMPDIR="$SHOPS_RESTIC_TMPDIR" RESTIC_REPOSITORY="$SHOPS_RESTIC_REPOSITORY" \
+  RESTIC_PASSWORD_FILE="$SHOPS_RESTIC_PASSWORD_FILE" restic --no-cache -o sftp.connections=1 --pack-size 4 check --read-data
+```
+
+Il test da 3 GiB genera 96 file da 32 MiB. Prevedere circa tre riletture del contenuto se si esegue anche il controllo integrale del deposito. In un container senza sorgenti compilare il test Linux con `go test -c` e passare al binario `-test.v -test.run '^TestLargeMediaRestore$' -test.timeout=90m`.
+
+### Misure del 28 dicembre 2026
+
+Prova su OrbStack con subaccount Hetzner dedicato, dati sintetici e repository nuovi. I tempi dipendono da rete, concorrenza, CPU e comprimibilità dei dati.
+
+| Prova | Risultato osservato |
+|---|---|
+| Media, Restic 0.18.1 | 3 GiB casuali in 96 file. Il produttore ha terminato in 5 min 46 s. Backup verificato in 15 min 52 s complessivi, inclusa la rilettura remota. |
+| Recupero selezionando lo snapshot verificato | 9 min 58 s per estrarre l'intero archivio con `shop-recovery`. Controllati dimensione e SHA-256 di tutti i 96 file. |
+| Controllo indipendente | `restic check --read-data` ha riletto 622 pacchetti su 622 senza errori. |
+| Temporanei di Restic | Campionamento ogni 100 ms circa sul tmpfs da 128 MiB. Picco di 18.192 KiB (17,77 MiB), residuo zero. |
+| Ubuntu 24.04, Restic 0.16.4 | Mount e timer operativi dopo il riavvio. Con solo 1 MiB libero sul tmpfs, tentativo da 32 MiB fallito senza nuovi snapshot. A spazio liberato, nuovo backup e recupero riusciti. |
+| PostgreSQL 17, pgBackRest 2.58.0 | Database da 1.486.730.931 byte. Backup fisico in 107,4 s, verifica in 164 s. Rimossa la sorgente, recuperate su un nuovo cluster tutte le 180.000 righe, incluse 5.000 cancellate dopo il punto scelto. SHA-256 aggregato identico. |
+
+Il container dei media aveva la radice in sola lettura. Il contatore `memory.peak` dell'intero container ha raggiunto circa 470 MiB prima del ripristino e 3,03 GiB dopo estrazione e confronto. Include anche la cache dei file. Dimensionare separatamente il tmpfs, la memoria dei processi e lo spazio necessario per ospitare il ripristino.
+
+Il caricamento iniziale del database ha preceduto l'attivazione dei WAL. Il comando di ripristino fisico ha richiesto 14,45 s e l'avvio del database altri 4,84 s. Il tempo di provisioning e la verifica finale si aggiungono a questi valori. Il backup fisico di 280,7 MB riflette la compressione dei dati sintetici.
+
 ## 2. Streaming e verifica
 
-Il monitor usa Restic senza cache e con una connessione SFTP per processo. Verificato con Restic 0.19.1. Richiedere CLI con snapshot_id completo, dump e tag JSON. database.dump è pg_dump custom. files.tar contiene alberi ordinati senza link e complete.rp contiene un tar (shop.json, media e solo immagini condivise autorizzate) seguito direttamente dal dump custom. Leggere con archive/tar fino a EOF, poi passare lo stesso reader a pg_restore. I blocchi vengono deduplicati da Restic, il produttore rilegge comunque i file. Il completo sospende il negozio durante la produzione, lo riapre prima della rilettura.
+Il monitor usa Restic senza cache. Backup e rilettura hanno un limite di una connessione SFTP per processo. Verificato con Restic 0.19.1. Richiedere CLI con snapshot_id completo, dump e tag JSON. database.dump è pg_dump custom. files.tar contiene alberi ordinati senza link e complete.rp contiene un tar (shop.json, media e solo immagini condivise autorizzate) seguito direttamente dal dump custom. Leggere con archive/tar fino a EOF, poi passare lo stesso reader a pg_restore. I blocchi vengono deduplicati da Restic, il produttore rilegge comunque i file. Il completo sospende il negozio durante la produzione, lo riapre prima della rilettura.
 
 Nessun archivio temporaneo integrale. Restano buffer del processo, file privato effimero per PostgreSQL e temporanei interni della CLI. Per i nuovi flussi considerare soltanto snapshot verified. Un esito positivo richiede produttore e Restic riusciti, rilettura remota con SHA-256 corrispondente e pg_restore su destinazione nulla per i dump. Un errore può lasciare pending, mai utilizzabile come punto valido. Il controllo non equivale a una prova di avvio.
 
@@ -37,7 +100,7 @@ Test con bash scripts/test-storage-box.sh bash scripts/test-box-postgres.sh go t
 
 Il centrale trasmette la strategia al satellite sul canale di gestione durante status. Ogni nodo conserva l'ultima configurazione valida in SHOPS_ROOT/backup-policy.json, sostituita atomicamente. In assenza di file valgono 30 minuti per il registro, 60 per i database (anche centrale), 30 per i media dei negozi inclusi i caricamenti e 240 per il catalogo centrale. Frequenze da 5 a 1440 minuti. Priorità ai database, poi ai completi meno recenti tra le 02 e le 06 UTC, poi ai media. Con SHOPS_BACKUP_INITIAL_FULL il primo completo parte anche fuori finestra fino alla verifica. Retry dopo 5 minuti per tentativi conclusi con errore. Un ciclo lungo può ritardare i successivi.
 
-Limite di banda in KiB/s per direzione (0 libero), partenza sfalsata per alias e un solo produttore per file password tramite lock di sistema. Una connessione SFTP per processo Restic. Il lock è locale, non una quota distribuita. Dimensionare i nodi per il limite del box, riservare connessioni a manutenzione e ripristini. Se necessario assegnare TMPDIR su filesystem con quota per i temporanei della CLI. Test con go test ./internal/shops ./internal/storagebox, inclusi finestra a cavallo della mezzanotte, persistenza, dati invalidi e lock.
+Limite di banda in KiB/s per direzione (0 libero), partenza sfalsata per alias e un solo produttore per file password tramite lock di sistema. Il lock è locale. Nel dimensionare i nodi riservare capacità sul box per ripristini e manutenzione, compreso il limite di due connessioni per la pulizia Restic. Test con go test ./internal/shops ./internal/storagebox, inclusi finestra a cavallo della mezzanotte, persistenza, dati invalidi e lock.
 
 ## 4. Operazioni critiche
 
@@ -55,13 +118,15 @@ In Negozi → Backup il titolare del centrale conferma con password la strategia
 
 Confermare la rotazione solo dopo aver verificato accesso e recupero. Di default è disabilitata. Ogni giorno nell'ora successiva alla finestra, lock, restic check, forget con prune solo su snapshot rp-v1 e verified dello stesso host. Raggruppamento per host e tag (ID, tipo). Mantiene l'ultima copia, le ultime 24 ore, i periodi configurati e il tag protected. Snapshot senza questi tag, legacy, pending e snapshot del provider sono fuori rotazione. I periodi Restic sono riferiti alla copia più recente di ogni gruppo. Non gestisce le quote Hetzner né i suoi snapshot dal pannello.
 
+Restic richiede un limite SFTP di almeno due connessioni per `prune`. Il monitor imposta `sftp.connections=2` per `forget --prune` e `prune`. Se il vecchio limite ha interrotto la pulizia, la rimozione dei riferimenti scaduti può essere già riuscita. Controllare i punti rimasti e il repository. A scrittori fermi, sul solo deposito interessato, completare la pulizia con `restic --no-cache -o sftp.connections=2 prune` e verificare con `restic --no-cache check --read-data`. Un nuovo `forget --prune` senza copie da rimuovere può saltare la pulizia. Il test di rotazione usa due date distanti per provocare una scadenza effettiva.
+
 Controlli con npm run check, npm run types:check, npm run build, node --test tests/shop-network.test.mjs, scripts/test-shop-network.sh e bash scripts/test-storage-box.sh go test -count=1 ./internal/shops -run StorageBox.
 
 ## 6. Ripristino su destinazione vuota
 
 Conservare fuori dal nodo le chiavi e i riferimenti firmati. In Negozi → Backup usare dominio originale e nome boxfull dello storico attività o della cancellazione. Ripristinare con la stessa identità SHOPS_KEY, accesso al repository originario, pacchetti compatibili e dominio libero. Non sostituire la chiave di un altro nodo popolato. Il primo passaggio controlla il flusso remoto, il secondo scrive media e dump direttamente nelle risorse nuove. Le immagini condivise sono verificate per digest e installate una alla volta. Riutilizzare un file esistente solo se l'originale coincide. Le sessioni vengono invalidate.
 
-Sulla macchina di recupero isolata esportare SHOPS_RESTIC_REPOSITORY, SHOPS_RESTIC_PASSWORD_FILE e SHOPS_BACKUP_NODE del nodo perso. Usare l'ID esadecimale completo dello snapshot verified. Esempi con shop-recovery della release aggiornata:
+Sulla macchina di recupero isolata esportare SHOPS_RESTIC_REPOSITORY, SHOPS_RESTIC_PASSWORD_FILE e SHOPS_BACKUP_NODE del nodo perso. Per il profilo a basso consumo predisporre anche il mount privato ed esportare SHOPS_RESTIC_TMPDIR. Usare l'ID esadecimale completo dello snapshot verified. Eseguire i comandi con shop-recovery della release aggiornata.
 
 ```sh
 shop-recovery box --snapshot "$MEDIA" --source files.tar --file media/example/original --output /restore/selected
@@ -91,8 +156,12 @@ La prima prova include archivi cifrati, deduplicazione, controllo integrale del 
 
 ### Predisposizione di un nodo dedicato
 
+Durante il collaudo su Hetzner, OpenSSH ha usato Ed25519 e pgBackRest 2.58.0 con libssh2 ha negoziato ECDSA. La chiave privata del subaccount è rimasta Ed25519. L'installer prepara `/var/lib/postgresql/rp-box/known_hosts` come `postgres` con l'indirizzo effettivo del nodo. Aggiunge le chiavi pubbliche ECDSA e RSA del provider solo per host sotto `.your-storagebox.de`, porta 23 e impronta Ed25519 ufficiale. Per gli altri server usa solo la chiave dichiarata. Un file esistente diverso interrompe l'installazione. Verificare eventuali rotazioni con la [lista ufficiale Hetzner](https://docs.hetzner.com/storage/storage-box/general/#ssh-host-keys) e mantenere il [controllo strict di pgBackRest](https://pgbackrest.org/configuration.html#section-repository). Il test `TestStorageBoxPinnedPostgresHosts` confronta tutte le impronte.
+
+Il percorso assoluto si ricava con `pwd` in SFTP, ad esempio `/home/pg` se la home esposta è `/home`. Il generatore usa `repo1-bundle=y` in `[global:backup]` per raggruppare i file piccoli. La preparazione delle chiavi host lascia separati identità del client, passphrase, configurazione del cluster, abilitazione dei WAL e timer fisico.
+
 1. Prima di attivare il servizio verificare su una destinazione di collaudo la versione di pgBackRest con libssh2, i permessi SFTP, il percorso assoluto esposto al subaccount e il numero di connessioni disponibili. Usare una directory distinta per cluster. Verificare chiavi host e impronte con il provider. Conservare separatamente chiavi e configurazioni di recupero cifrate.
-2. Come postgres predisporre /var/lib/postgresql/rp-box privata con identity, identity.pub e known_hosts (host tra parentesi quadre e porta per SSH non standard). Generare il profilo una volta sola. Il generatore rifiuta sovrascritture. Per il recupero conservare **la stessa passphrase** e il profilo originale fuori dalla VPS e dallo Storage Box.
+2. Come postgres predisporre /var/lib/postgresql/rp-box privata con identity e identity.pub. Controllare known_hosts generato dall'installer o predisporlo se assente (host tra parentesi quadre e porta per SSH non standard). Generare il profilo una volta sola. Il generatore rifiuta sovrascritture. Per il recupero conservare **la stessa passphrase** e il profilo originale fuori dalla VPS e dallo Storage Box.
 3. I comandi seguenti sono un esempio da adattare a sistema e subaccount. Su Ubuntu verificare i percorsi effettivi con SHOW data_directory, SHOW unix_socket_directories e SHOW port. Aggiungere le impostazioni di scripts/storage-box/postgresql.conf al cluster dedicato durante manutenzione autorizzata. Richiede riavvio di PostgreSQL. Evitare di sostituire un archive_command preesistente senza migrazione controllata.
 
 ```sh

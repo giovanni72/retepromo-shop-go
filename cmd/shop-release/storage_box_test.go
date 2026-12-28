@@ -3,8 +3,30 @@ package main
 import (
 	"app/internal/storagebox"
 	"os"
+	"path/filepath"
 	"testing"
 )
+
+func TestDeploymentResticScratch(t *testing.T) {
+	dir := t.TempDir()
+	settings := filepath.Join(dir, "vault")
+	if err := os.Mkdir(settings, 0700); err != nil {
+		t.Fatal(err)
+	}
+	pass := filepath.Join(settings, "password")
+	if err := os.WriteFile(pass, []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	data := "SHOPS_RESTIC_REPOSITORY=sftp:lab:data\nSHOPS_RESTIC_PASSWORD_FILE=" + pass + "\nSHOPS_BACKUP_NODE=node1\nSHOPS_RESTIC_TMPDIR=/missing/mount\n"
+	if err := os.WriteFile(filepath.Join(settings, "settings"), []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SHOPS_RESTIC_TMPDIR", "/other")
+	v, err := (deploymentEnv{}).repository(filepath.Join(dir, "control"))
+	if err != nil || v.Scratch != "/missing/mount" || v.Command(t.Context(), "backup").Err == nil {
+		t.Fatal("profilo di backup ignorato", err)
+	}
+}
 
 func TestRemoteDeployment(t *testing.T) {
 	if os.Getenv("RP_LAB_DSN") == "" {

@@ -32,6 +32,7 @@ import (
 	"app/internal/releaseagent"
 	"app/internal/releaseproxy"
 	"app/internal/shopmodules"
+	"app/internal/storagebox"
 	"app/support/shoplocale"
 )
 
@@ -310,8 +311,8 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	if err := env.Err(); err != nil {
 		return nil, err
 	}
-	n.repository = vault{URL: env.String("SHOPS_RESTIC_REPOSITORY"), PasswordFile: env.String("SHOPS_RESTIC_PASSWORD_FILE"), Node: env.String("SHOPS_BACKUP_NODE")}
-	if n.repository.URL == "" && (n.repository.PasswordFile != "" || n.repository.Node != "") {
+	n.repository = storagebox.FromSettings(func(key string) string { return env.String(key) })
+	if n.repository.URL == "" && (n.repository.PasswordFile != "" || n.repository.Node != "" || n.repository.Scratch != "") {
 		return nil, ErrBackup
 	}
 	n.life, n.cancel = context.WithCancel(ctx)

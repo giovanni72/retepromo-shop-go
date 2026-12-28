@@ -1,8 +1,10 @@
 package shops
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -49,7 +51,7 @@ func TestStorageBoxRotation(t *testing.T) {
 	if os.Getenv("RP_LAB_BOX") == "" {
 		t.Skip("scripts/test-storage-box.sh")
 	}
-	v := vault{URL: os.Getenv("RESTIC_REPOSITORY"), PasswordFile: os.Getenv("RESTIC_PASSWORD_FILE"), Node: "node1"}
+	v := vault{URL: os.Getenv("RESTIC_REPOSITORY"), PasswordFile: os.Getenv("RESTIC_PASSWORD_FILE"), Node: "rotation-test"}
 	n := Network{repository: v}
 	n.probeBox(t.Context(), v, true)
 	if n.boxStatus().Total == 0 {
@@ -59,9 +61,23 @@ func TestStorageBoxRotation(t *testing.T) {
 	if rotateBox(t.Context(), v, p) == nil {
 		t.Fatal("attivazione esplicita")
 	}
+	// forget --prune only runs the repack step if a snapshot actually expires.
+	for _, day := range []string{"2023-01-01", "2024-01-01"} {
+		cmd := v.Command(t.Context(), "backup", "--host", v.Node, "--tag", "rp-v1,verified", "--time", day+" 12:00:00", "--stdin")
+		cmd.Stdin = strings.NewReader(day)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("fixture: %v %s", err, out)
+		}
+	}
 	p.Rotate = true
+	p.Hourly, p.Daily, p.Weekly, p.Monthly = 1, 1, 1, 1
 	if e := rotateBox(t.Context(), v, p); e != nil {
 		t.Fatal(e)
+	}
+	raw, err := v.Command(t.Context(), "snapshots", "--json", "--host", v.Node).Output()
+	var snapshots []struct{ Time time.Time }
+	if err != nil || json.Unmarshal(raw, &snapshots) != nil || len(snapshots) != 1 || snapshots[0].Time.Year() != 2024 {
+		t.Fatal("rotazione errata", err, snapshots)
 	}
 }
 func TestWALFailureAlert(t *testing.T) {

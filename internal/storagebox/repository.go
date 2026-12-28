@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -25,7 +26,17 @@ import (
 
 type Repository struct {
 	URL, PasswordFile, Node string
+	Scratch                 string
 	Bandwidth               int
+}
+
+func FromSettings(get func(string) string) Repository {
+	return Repository{
+		URL:          get("SHOPS_RESTIC_REPOSITORY"),
+		PasswordFile: get("SHOPS_RESTIC_PASSWORD_FILE"),
+		Node:         get("SHOPS_BACKUP_NODE"),
+		Scratch:      get("SHOPS_RESTIC_TMPDIR"),
+	}
 }
 
 var ID = regexp.MustCompile("^[0-9a-f]{64}$")
@@ -37,12 +48,25 @@ func (v Repository) Valid() bool {
 	return e == nil && info.Mode().IsRegular() && info.Mode().Perm()&0077 == 0 && filepath.IsAbs(v.PasswordFile) && alias.MatchString(v.Node) && (filepath.IsAbs(v.URL) || strings.HasPrefix(v.URL, "sftp:"))
 }
 func (v Repository) Command(ctx context.Context, args ...string) *exec.Cmd {
+	connections := "sftp.connections=1"
+	// Restic requires two backend slots to repack data when pruning.
+	if len(args) > 0 && (args[0] == "prune" || (args[0] == "forget" && slices.Contains(args[1:], "--prune"))) {
+		connections = "sftp.connections=2"
+	}
 	if v.Bandwidth > 0 {
 		args = append([]string{"--limit-upload", strconv.Itoa(v.Bandwidth), "--limit-download", strconv.Itoa(v.Bandwidth)}, args...)
 	}
-	cmd := exec.CommandContext(ctx, "restic", append([]string{"--no-cache", "-o", "sftp.connections=1"}, args...)...)
+	if v.Scratch != "" {
+		args = append([]string{"--pack-size", "4"}, args...)
+	}
+	cmd := exec.CommandContext(ctx, "restic", append([]string{"--no-cache", "-o", connections}, args...)...)
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "RESTIC_REPOSITORY=" + v.URL, "RESTIC_PASSWORD_FILE=" + v.PasswordFile}
-	if tmp := os.Getenv("TMPDIR"); filepath.IsAbs(tmp) {
+	if v.Scratch != "" {
+		if !privateTmpfs(v.Scratch) {
+			cmd.Err = errors.New("area temporanea Restic non disponibile")
+		}
+		cmd.Env = append(cmd.Env, "TMPDIR="+v.Scratch)
+	} else if tmp := os.Getenv("TMPDIR"); filepath.IsAbs(tmp) {
 		cmd.Env = append(cmd.Env, "TMPDIR="+tmp)
 	}
 	return cmd

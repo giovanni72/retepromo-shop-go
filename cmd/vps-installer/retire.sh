@@ -16,3 +16,6 @@ if test -f "$HOME/.ssh/authorized_keys"; then
     sed -i '\|command="/home/retepromo/.local/share/rp-shop/bin/shop-node /home/retepromo/.local/share/rp-shop/shops/control.sock"|d' "$HOME/.ssh/authorized_keys"
 fi
 USER
+if grep -qx 'Description=RetePromo Restic tmpfs' /etc/systemd/system/run-rpbackup.mount 2>/dev/null; then
+    systemctl disable --now run-rpbackup.mount
+fi

@@ -6,10 +6,18 @@ export PATH="$PWD/pg-client/bin:/usr/lib/postgresql/17/bin:$PATH"
 source vault/settings
 export SHOPS_RESTIC_REPOSITORY SHOPS_RESTIC_PASSWORD_FILE SHOPS_BACKUP_NODE
 export RESTIC_REPOSITORY=$SHOPS_RESTIC_REPOSITORY RESTIC_PASSWORD_FILE=$SHOPS_RESTIC_PASSWORD_FILE
+if [[ -n ${SHOPS_RESTIC_TMPDIR:-} ]]; then
+    findmnt -rn -M "$SHOPS_RESTIC_TMPDIR" -t tmpfs >/dev/null
+    test "$(stat -c '%u:%a' "$SHOPS_RESTIC_TMPDIR")" = "$(id -u):700"
+    export SHOPS_RESTIC_TMPDIR TMPDIR=$SHOPS_RESTIC_TMPDIR RESTIC_PACK_SIZE=4
+    exec 8<"$RESTIC_PASSWORD_FILE"
+    flock -w 3600 8
+fi
+vault_restic(){ restic --no-cache -o sftp.connections=1 "$@"; }
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-restic --no-cache check --read-data
-restic --no-cache snapshots --host "$SHOPS_BACKUP_NODE" --json > "$work/list"
+vault_restic check --read-data
+vault_restic snapshots --host "$SHOPS_BACKUP_NODE" --json > "$work/list"
 python3 - "$work/list" > "$work/latest" <<'PY'
 import json, sys
 latest = {}
@@ -31,12 +39,12 @@ for key, item in latest.items():
 PY
 while read -r id source; do
     if [[ "$source" == legacy ]]; then
-        path=$(restic --no-cache ls --json "$id" | python3 -c '
+        path=$(vault_restic ls --json "$id" | python3 -c '
 import sys,json
 paths=[o["path"] for o in map(json.loads,sys.stdin) if o.get("type")=="file" and o["path"].endswith(".dump")]
 if len(paths)!=1: sys.exit("Archivio legacy senza dump univoco")
 print(paths[0])')
-        restic --no-cache dump "$id" "$path" | pg_restore --file=/dev/null
+        vault_restic dump "$id" "$path" | pg_restore --file=/dev/null
     else
         control/current/bin/shop-recovery box --snapshot "$id" --source "$source" --verify
     fi
