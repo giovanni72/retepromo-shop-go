@@ -89,7 +89,7 @@ func (n *Network) eraseRemote(ctx context.Context, id string) error {
 	if !identifier.MatchString(id) {
 		return ErrBackup
 	}
-	lock, e := v.Lock(ctx)
+	lock, e := v.Acquire(ctx)
 	if e != nil {
 		return e
 	}

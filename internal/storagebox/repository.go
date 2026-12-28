@@ -71,6 +71,8 @@ func (v Repository) Command(ctx context.Context, args ...string) *exec.Cmd {
 		args = append([]string{"-o", "sftp.command=ssh -F " + v.SSHConfig + " -s rp-vault sftp"}, args...)
 	}
 	cmd := exec.CommandContext(ctx, "restic", append([]string{"--no-cache", "-o", connections}, args...)...)
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = 15 * time.Second
 	if v.Disconnected() || !v.validSSH() {
 		cmd.Err = ErrBackup
 	}
@@ -149,15 +151,22 @@ func Verify(ctx context.Context, name string, r io.Reader) error {
 	return e
 }
 
-func (v Repository) Save(ctx context.Context, scope, kind, name string, produce func(io.Writer) error) (string, int64, error) {
+func (v Repository) Save(ctx context.Context, scope, kind, name string, produce func(io.Writer) error) (point string, size int64, err error) {
+	stage := "accesso"
+	defer func() {
+		if err != nil {
+			err = failure{stage, errors.Join(err, ctx.Err())}
+		}
+	}()
 	if !v.Valid() {
 		return "", 0, ErrBackup
 	}
-	lock, e := v.Lock(ctx)
+	lock, e := v.Acquire(ctx)
 	if e != nil {
 		return "", 0, e
 	}
 	defer lock.Close()
+	stage = "scrittura Restic"
 	cmd := v.Command(ctx, "backup", "--json", "--quiet", "--host", v.Node, "--tag", scope, "--tag", kind, "--tag", "rp-v1", "--tag", "pending", "--stdin", "--stdin-filename", name)
 	var output bytes.Buffer
 	cmd.Stdout = &output
@@ -183,12 +192,14 @@ func (v Repository) Save(ctx context.Context, scope, kind, name string, produce 
 	if json.Unmarshal(output.Bytes(), &result) != nil || !ID.MatchString(result.ID) || result.Size <= 0 {
 		return "", 0, ErrBackup
 	}
+	stage = "rilettura e integrità"
 	check := sha256.New()
 	e = v.Read(ctx, result.ID, name, func(r io.Reader) error { return Verify(ctx, name, io.TeeReader(r, check)) })
 	if e != nil || !bytes.Equal(sum.Sum(nil), check.Sum(nil)) {
 		return "", 0, errors.Join(ErrBackup, e)
 	}
 	// Only promote after producer success and an authenticated, byte-for-byte read.
+	stage = "conferma snapshot"
 	raw, e := v.Command(ctx, "tag", "--json", "--remove", "pending", "--add", "verified", result.ID).Output()
 	if e != nil {
 		return "", 0, e

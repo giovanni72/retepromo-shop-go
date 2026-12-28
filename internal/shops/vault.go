@@ -158,9 +158,17 @@ func (n *Network) vaultJob(v vault, s Store, kind string, interval time.Duration
 	if err != nil {
 		action = "Backup non verificato"
 	}
-	tag, e := n.registry.Exec(ctx, `UPDATE managed_backups SET finished_at=now(),verified_at=CASE WHEN $3 THEN now() ELSE verified_at END,bytes=CASE WHEN $3 THEN $4 ELSE bytes END,snapshot=CASE WHEN $3 THEN $5 ELSE snapshot END WHERE domain=$1 AND kind=$2 AND started_at=$6`, s.Domain, kind, err == nil, size, id, started)
+	if ctx.Err() != nil {
+		err = errors.Join(err, ctx.Err())
+	}
+	finish, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer stop()
+	tag, e := n.registry.Exec(finish, `UPDATE managed_backups SET finished_at=now(),verified_at=CASE WHEN $3 THEN now() ELSE verified_at END,bytes=CASE WHEN $3 THEN $4 ELSE bytes END,snapshot=CASE WHEN $3 THEN $5 ELSE snapshot END WHERE domain=$1 AND kind=$2 AND started_at=$6`, s.Domain, kind, err == nil, size, id, started)
 	if e == nil && tag.RowsAffected() == 1 {
 		reference := id
+		if err != nil {
+			reference = storagebox.Diagnostic(err)
+		}
 		if err == nil && kind == "full" {
 			reference = n.remoteReference(s.ID, "full", id)
 		}
@@ -246,8 +254,11 @@ func (n *Network) monitorVault(v vault, initial bool) {
 					return
 				}
 				dest.Bandwidth = v.Bandwidth
-				if n.vaultJob(dest, s, kind, d) != nil {
-					slog.Error("Backup automatico fallito", "domain", s.Domain, "kind", kind)
+				if n.life.Err() != nil {
+					return
+				}
+				if err := n.vaultJob(dest, s, kind, d); err != nil {
+					slog.Error("Backup automatico fallito", "domain", s.Domain, "kind", kind, "reason", storagebox.Diagnostic(err))
 				}
 			}
 			p, e := n.BackupPolicy()

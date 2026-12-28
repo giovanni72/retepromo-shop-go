@@ -67,7 +67,7 @@ func rotateBox(ctx context.Context, v vault, p BackupPolicy) error {
 	if !p.Valid() || !p.Rotate {
 		return ErrBackup
 	}
-	lock, e := v.Lock(ctx)
+	lock, e := v.Acquire(ctx)
 	if e != nil {
 		return e
 	}

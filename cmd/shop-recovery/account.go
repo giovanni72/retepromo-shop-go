@@ -27,7 +27,7 @@ func account(ctx context.Context, args []string) error {
 		}
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Hour)
 		defer cancel()
-		lock, e := v.Lock(ctx)
+		lock, e := v.Acquire(ctx)
 		if e != nil {
 			return e
 		}
