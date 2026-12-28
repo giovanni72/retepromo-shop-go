@@ -222,7 +222,7 @@ temporanei e sovrascrive gli asset di build del checkout. Con
 | Binario | Schema di prova | Risultato richiesto |
 |---|---|---|
 | 819d043 con motore integrato | 114 migrazioni | Acquisto iniziale con stampa |
-| Candidato con modulo firmato | 174 migrazioni al 28 dicembre 2026 | Impronte conservate e due acquisti ulteriori |
+| Candidato con modulo firmato | 179 migrazioni, ultima `000174_remo_vision` | Impronte conservate e due acquisti ulteriori |
 | 819d043 | Schema aggiornato | Rifiuto del piano prima dell’apertura al traffico |
 | 21372bdb con il modulo installato | Schema aggiornato | Rientro con i tre ordini recenti e quarto acquisto |
 

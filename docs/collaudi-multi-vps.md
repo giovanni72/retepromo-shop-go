@@ -5,6 +5,16 @@ automatici. Per le istruzioni di esercizio consulta la [guida operativa](rete-op
 Nessun VPS Aruba è stato acquistato. I risultati locali non dimensionano
 un VPS commerciale.
 
+## Preview 420 sulla porta 8000 · 28 dicembre 2026
+
+Il pacchetto Linux ARM64 firmato e l’installer sono stati compilati dalla revisione pulita `fce19d92`. La verifica del pacchetto e dell’eseguibile attivo ha confermato la corrispondenza delle impronte. L’aggiornamento dalla 419 ha creato e verificato una copia locale di sicurezza da circa 2,9 GiB. Nel registro figurano 179 migrazioni, l’ultima con progressivo 000174.
+
+Tutti i 13 servizi applicativi precedenti sono tornati attivi. Dopo un 502 durante il riavvio, tre verifiche consecutive di localhost, del centrale e del negozio registrato hanno restituito HTTP 200 e `ready`. L’attivazione risulta conclusa, senza blocco o operazione in sospeso.
+
+Sulla 8000 lo Storage Box resta `off`, senza profilo, cartella `vault` o registrazioni di backup automatico. Il timer di integrità è predisposto e richiede un profilo attivo. Il monitor locale esegue la sonda HTTP e usa `"vault":false` per lo staging scollegato. Nessun recapito esterno è configurato in laboratorio. Per la produzione impostare il canale di notifica e abilitare la sorveglianza del deposito.
+
+Prove separate su SFTP simulato con credenziali effimere. Superati il ripristino di 3 GiB con 96 impronte corrispondenti, la ricostruzione da snapshot esterno al chroot e il recupero PostgreSQL su cluster nuovi sia per punto nominato sia per istante UTC. Dopo un’interruzione SFTP indotta è ripartita anche l’archiviazione WAL. I risultati riguardano il laboratorio OrbStack.
+
 ## Preview 215 e 216 sulla porta 8000
 
 - Centrale ubuntu e agente rp-node2, PostgreSQL 17 separati. Risolto un
