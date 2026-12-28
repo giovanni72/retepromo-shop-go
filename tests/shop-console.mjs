@@ -133,6 +133,7 @@ try {
                 assert.equal(node, 'local');
                 if (action.operation === 'prepare') {
                     assert.equal(action.account.host, 'u123-sub1.your-storagebox.de');
+                    assert.equal(action.account.recipient, recipient);
                     account.pending = { ...action.account, id: 'a'.repeat(24), publicKey };
                 } else {
                     assert.equal(action.id, account.pending.id);
@@ -453,10 +454,19 @@ try {
         await button('Configura').first().click();
         await page.getByLabel('Subaccount SFTP Hetzner').fill('u123-sub1');
         assert.equal(await page.getByLabel('Hostname SFTP · porta 23').inputValue(), 'u123-sub1.your-storagebox.de');
-        await page.getByLabel('Chiave pubblica age per il recupero').fill(recipient);
+        const recoveryKey = page.getByLabel('Chiave pubblica age per il recupero');
+        assert.equal(
+            await recoveryKey.evaluate((field) => field.form.querySelectorAll('input[type=password]').length),
+            0,
+        );
         const confirm = () =>
             page.getByLabel('Password del proprietario', { exact: true }).filter({ visible: true }).fill('fixture');
         await confirm();
+        await recoveryKey.fill('owner@example.test');
+        await button('Salva e genera chiave').click();
+        assert.ok(await recoveryKey.evaluate((field) => field.matches(':invalid') && field === document.activeElement));
+        assert.ok(!posts.some(([url]) => url === '/admin/shops/storage-accounts'));
+        await recoveryKey.fill(recipient);
         await fits();
         await shot('storage');
         await button('Salva e genera chiave').click();

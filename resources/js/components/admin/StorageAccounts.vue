@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, useTemplateRef } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messages from '../../../translations/ui/adminPanel.json';
@@ -18,6 +18,7 @@ const selected = ref(''),
     error = ref('');
 const account = ref<Account>({ user: '', host: '', recipient: '' });
 const current = ref<AccountStatus>({});
+const profiles = useTemplateRef<HTMLFormElement[]>('profiles');
 const failures: Record<string, string> = {
     scratch: tr(
         'Verifica il mount privato /run/rpbackup sulla VPS.',
@@ -62,6 +63,7 @@ async function copy(key: string) {
 }
 async function submit(operation: string) {
     if (busy.value || !password.value) return;
+    if (operation === 'prepare' && !profiles.value?.[0]?.reportValidity()) return;
     const p = current.value.pending ?? current.value.active;
     busy.value = true;
     error.value = message.value = '';
@@ -175,7 +177,7 @@ async function submit(operation: string) {
                     <Alert v-else-if="current.error" tone="error">
                         {{ failures[current.error] ?? tr('Unconfirmed operation.') }}
                     </Alert>
-                    <form v-else @submit.prevent="submit(current.pending ? 'test' : 'prepare')">
+                    <template v-else>
                         <fieldset :disabled="busy" class="grid gap-4">
                             <div
                                 v-if="current.active"
@@ -229,9 +231,15 @@ async function submit(operation: string) {
                                         )
                                     }}
                                 </p>
-                                <StorageFields v-model="account" :locked-recipient="!!current.active" />
+                                <!-- Keep the recovery key out of the login form used by password managers. -->
+                                <form ref="profiles" autocomplete="off" @submit.prevent="submit('prepare')">
+                                    <StorageFields v-model="account" :locked-recipient="!!current.active" />
+                                </form>
                             </template>
-                            <div class="flex flex-wrap items-end gap-3">
+                            <form
+                                class="flex flex-wrap items-end gap-3"
+                                @submit.prevent="submit(current.pending ? 'test' : 'prepare')"
+                            >
                                 <label class="grid gap-1"
                                     >{{ tr("Owner's password")
                                     }}<input
@@ -266,13 +274,13 @@ async function submit(operation: string) {
                                     @click="submit('discard')"
                                     >{{ tr('Annulla configurazione', 'Cancel setup') }}</Button
                                 >
-                            </div>
+                            </form>
                             <Alert v-if="busy || message" :tone="busy ? 'info' : 'success'">
                                 {{ busy ? tr('Elaborazione in corso…', 'Working…') : message }}
                             </Alert>
                             <Alert v-if="error" tone="error">{{ error }}</Alert>
                         </fieldset>
-                    </form>
+                    </template>
                 </div>
             </section>
         </div>
