@@ -12,7 +12,7 @@ import (
 )
 
 const usage = `Uso:
-  shop-recovery account status|apply|check NODE
+  shop-recovery account status|apply|check|scheduled-check NODE
   shop-recovery box --snapshot ID --source files.tar|complete.rp|database.dump --verify
   shop-recovery box --snapshot ID --source files.tar|complete.rp --output NEW_DIR [--file PATH]
   shop-recovery box --snapshot ID --source database.dump|complete.rp --env FILE

@@ -73,8 +73,15 @@ func rotateBox(ctx context.Context, v vault, p BackupPolicy) error {
 	if !p.Valid() || !p.Rotate {
 		return ErrBackup
 	}
-	for _, part := range v.Repositories() {
-		if err := rotateRepository(ctx, part, p); err != nil {
+	for i, part := range v.Repositories() {
+		budget := 3 * time.Minute
+		if v.Split && i == 0 {
+			budget = 90 * time.Minute
+		}
+		bounded, cancel := context.WithTimeout(ctx, budget)
+		err := rotateRepository(bounded, part, p)
+		cancel()
+		if err != nil {
 			return err
 		}
 	}

@@ -149,6 +149,16 @@ func (n *Network) vaultJob(v vault, s Store, kind string, interval time.Duration
 	}
 	ctx, cancel := context.WithTimeout(n.life, budget)
 	defer cancel()
+	if kind == "rotation" {
+		lease, e := v.Maintenance()
+		if errors.Is(e, storagebox.ErrBusy) {
+			return nil
+		}
+		if e != nil {
+			return e
+		}
+		defer lease.Close()
+	}
 	var started time.Time
 	err := n.registry.QueryRow(ctx, `INSERT INTO managed_backups(domain,kind,started_at)
  SELECT $1,$2,now() WHERE $1='@central' OR $2='registry' OR EXISTS(SELECT FROM managed_shops WHERE domain=$1 AND id=$4 AND assignment_generation=$5 AND hold='' AND removal='')

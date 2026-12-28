@@ -32,12 +32,12 @@ umask 077
 cd ~/.local/share/rp-shop
 . ./vault/env
 exec 8<"$RESTIC_PASSWORD_FILE"
-flock -w 3600 8
+flock -w 5 8
 vault_restic check
 SCRIPT
 chmod 700 vault/check
-printf '[Service]\nType=oneshot\nExecStart=%s/vault/check\n' "$PWD" >"$unit/rp-check.service"
-printf '[Timer]\nOnCalendar=*-*-* 03:10:00\nPersistent=true\n[Install]\nWantedBy=timers.target\n' >"$unit/rp-check.timer"
+printf '[Service]\nType=oneshot\nTimeoutStartSec=10min\nExecStart=%s/vault/check\n' "$PWD" >"$unit/rp-check.service"
+printf '[Timer]\nOnCalendar=*-*-* 08:10:00 UTC\nPersistent=true\n[Install]\nWantedBy=timers.target\n' >"$unit/rp-check.timer"
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 systemctl --user daemon-reload
 systemctl --user enable --now rp-check.timer

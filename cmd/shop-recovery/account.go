@@ -19,6 +19,8 @@ func account(ctx context.Context, args []string) error {
 	}
 	m := storagebox.Manager{Node: args[1], Home: home}
 	switch args[0] {
+	case "scheduled-check":
+		return m.ScheduledCheck(ctx)
 	case "check":
 		return m.Check(ctx)
 	case "status":

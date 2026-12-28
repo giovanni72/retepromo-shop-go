@@ -8,10 +8,12 @@ cat >"$unit/rp-check.service" <<UNIT
 ConditionPathExists=$PWD/vault/settings
 [Service]
 Type=oneshot
-TimeoutStartSec=13h
+TimeoutStartSec=25min
+ExecCondition=/usr/bin/grep -q ^SHOPS_BOX_PROFILE= $PWD/vault/settings
 WorkingDirectory=$PWD
-ExecStart=$PWD/control/current/bin/shop-recovery account check $node
+ExecStart=$PWD/control/current/bin/shop-recovery account scheduled-check $node
 UNIT
-printf '[Timer]\nOnCalendar=*-*-* 03:10:00\nPersistent=true\n[Install]\nWantedBy=timers.target\n' >"$unit/rp-check.timer"
+printf '[Timer]\nOnCalendar=*-*-* *:10,40:00 UTC\nPersistent=true\n[Install]\nWantedBy=timers.target\n' >"$unit/rp-check.timer"
 systemctl --user daemon-reload
-systemctl --user enable --now rp-check.timer
+systemctl --user enable rp-check.timer
+systemctl --user restart rp-check.timer
