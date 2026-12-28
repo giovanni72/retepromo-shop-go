@@ -8,9 +8,20 @@ import type { NodeInfo } from './NetworkNodes.vue';
 import StorageFields, { type Account, type AccountStatus } from './StorageFields.vue';
 import Alert from '../Alert.vue';
 import Card from '../Card.vue';
+import StorageAuthorization from './StorageAuthorization.vue';
 import Button from '../Button.vue';
 const tr = useInterfaceLanguage(messages);
 const props = defineProps<{ nodes: NodeInfo[] }>();
+const authorizing = ref(false);
+function verified(status: AccountStatus) {
+    current.value = status;
+    error.value = password.value = '';
+    message.value = tr(
+        'Scrittura, lettura e rimozione del file di prova riuscite.',
+        'Probe file written, read and removed.',
+    );
+    router.reload({ only: ['nodes'] });
+}
 const selected = ref(''),
     password = ref(''),
     busy = ref(false),
@@ -42,6 +53,7 @@ const failures: Record<string, string> = {
     busy: tr('Operazione in corso. Riprova tra poco.', 'Operation in progress. Try again shortly.'),
 };
 function edit(n: NodeInfo) {
+    authorizing.value = false;
     selected.value = selected.value === n.id ? '' : n.id;
     current.value = n.resources.account ?? {};
     const a = current.value.active;
@@ -202,8 +214,8 @@ async function submit(operation: string) {
                                 <p>
                                     {{
                                         tr(
-                                            'Aggiungi questa chiave pubblica al subaccount su Hetzner. Poi esegui il test e attiva entro 30 minuti.',
-                                            'Add this public key to the Hetzner subaccount. Then test and activate within 30 minutes.',
+                                            'Usa il pulsante qui sotto o aggiungi la chiave manualmente su Hetzner. Dopo il test SFTP attiva entro 30 minuti.',
+                                            'Use the button below or add this key manually on Hetzner. After the SFTP test, activate within 30 minutes.',
                                         )
                                     }}
                                 </p>
@@ -217,6 +229,16 @@ async function submit(operation: string) {
                                     @click="copy(current.pending.publicKey)"
                                     >{{ tr('Copia chiave pubblica', 'Copy public key') }}</Button
                                 >
+                                <StorageAuthorization
+                                    :key="current.pending.id"
+                                    :node="n.id"
+                                    :user="current.pending.user"
+                                    :public-key="current.pending.publicKey"
+                                    v-model:busy="busy"
+                                    v-model:open="authorizing"
+                                    @verified="verified"
+                                    @update:open="password = message = error = ''"
+                                />
                                 <p v-if="current.pending.tested">
                                     {{ tr('Ultimo test riuscito', 'Last successful test') }} ·
                                     {{ new Date(current.pending.tested).toLocaleString() }}
@@ -237,6 +259,7 @@ async function submit(operation: string) {
                                 </form>
                             </template>
                             <form
+                                v-if="!authorizing"
                                 class="flex flex-wrap items-end gap-3"
                                 @submit.prevent="submit(current.pending ? 'test' : 'prepare')"
                             >

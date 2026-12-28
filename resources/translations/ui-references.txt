@@ -2182,6 +2182,7 @@
     "resources/js/components/admin/ShopDatabaseHistory.vue",
     "resources/js/components/admin/ShopWelcome.vue",
     "resources/js/components/admin/StorageAccounts.vue",
+    "resources/js/components/admin/StorageAuthorization.vue",
     "resources/js/components/admin/VpsInstaller.vue",
     "resources/js/components/catalog/CommercialAssistant.vue",
     "resources/js/components/catalog/ProductPhotoViewer.vue",
@@ -11772,6 +11773,7 @@
     "resources/js/components/admin/NetworkNodes.vue",
     "resources/js/components/admin/RemoteShop.vue",
     "resources/js/components/admin/StorageAccounts.vue",
+    "resources/js/components/admin/StorageAuthorization.vue",
     "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Under review": [
@@ -12624,6 +12626,7 @@
     "resources/js/components/admin/RemoMatchReview.vue",
     "resources/js/components/admin/ShopManagement.vue",
     "resources/js/components/admin/StorageAccounts.vue",
+    "resources/js/components/admin/StorageAuthorization.vue",
     "resources/js/components/media/MediaBrowser.vue"
   ],
   "Would you like it plain or personalised?": [

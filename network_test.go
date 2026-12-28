@@ -40,6 +40,7 @@ import (
 	"app/internal/deploymentdb"
 	"app/internal/shopmodules"
 	"app/internal/shops"
+	"app/internal/storagebox"
 	"app/mails"
 	"app/models"
 	"app/services"
@@ -336,6 +337,24 @@ func TestShopNetwork(t *testing.T) {
 		}
 		action["operation"] = "shell"
 		post("local", password, 422)
+	})
+	t.Run("storage key authorization", func(t *testing.T) {
+		const path = "/admin/shops/storage-authorizations"
+		data := map[string]any{"node": "local", "user": "u1-sub1", "publicKey": storagebox.HetznerHostKey, "current_password": "wrong", "password": "lab-only-secret"}
+		post := func(code int) {
+			t.Helper()
+			body := request("central.test", path, data, code)
+			if strings.Contains(body, "lab-only-secret") {
+				t.Fatal("password returned")
+			}
+		}
+		post(422)
+		data["current_password"] = password
+		post(409)
+		data["installer"] = true
+		post(409)
+		data["publicKey"] = "invalid"
+		post(422)
 	})
 	t.Run("backup policy", func(t *testing.T) {
 		const path = "/admin/shops/backup-policy"

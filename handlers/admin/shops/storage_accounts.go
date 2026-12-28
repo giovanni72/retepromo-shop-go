@@ -30,6 +30,10 @@ func (StorageAccounts) Store(r *web.Request) *web.Response {
 	if e = adminaccess.ConfirmOwner(r, user, in.Password); e != nil {
 		return web.Fail(e)
 	}
+	if !lockStorage(in.Node) {
+		return web.Abort(409)
+	}
+	defer storageOperations.Delete(in.Node)
 	s, e := n.StorageAccount(r, in.Node, in.Action, user.ID)
 	if e != nil {
 		return web.Abort(409)

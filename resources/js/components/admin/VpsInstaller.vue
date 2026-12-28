@@ -2,6 +2,7 @@
 import { ref, onUnmounted, watch } from 'vue';
 import { jsonRequest } from '../../types/requests';
 import StorageFields, { type Account } from './StorageFields.vue';
+import StorageAuthorization from './StorageAuthorization.vue';
 import Button from '../Button.vue';
 import Alert from '../Alert.vue';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
@@ -260,12 +261,20 @@ async function submit() {
                         <p>
                             {{
                                 tr(
-                                    'Autorizza questa chiave pubblica sul subaccount Hetzner, poi riprendi l’installazione. La VPS verificherà SFTP e il primo backup prima di avviare i servizi.',
-                                    'Authorise this public key on the Hetzner subaccount, then resume installation. The VPS will verify SFTP and the first backup before starting services.',
+                                    'Autorizza la chiave qui o manualmente su Hetzner. Riprendi l’installazione per verificare SFTP e il primo backup.',
+                                    'Authorize the key here or manually on Hetzner. Resume installation to verify SFTP and the first backup.',
                                 )
                             }}
                         </p>
                         <code class="select-all break-all">{{ j.StorageKey }}</code>
+                        <StorageAuthorization
+                            :key="j.StorageKey"
+                            installer
+                            :node="j.ID"
+                            :user="j.Storage.user"
+                            :public-key="j.StorageKey"
+                            v-model:busy="busy"
+                        />
                     </template>
                 </div>
                 <details v-if="j.History?.length">

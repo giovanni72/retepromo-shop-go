@@ -153,6 +153,7 @@ func AdminEndpoints(route *routing.Router) {
 				route.Put("/shops/ssr", shops.Rendering{}.Update).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-ssr"))
 				route.Put("/shops/storefront", shops.Storefront{}.Update).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-storefront"))
 				route.Post("/shops/health", shops.Health{}.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("central-health"))
+				route.Post("/shops/storage-authorizations", shops.StorageAuthorizations{}.Store).Limits(web.Limits{Body: 8 << 10}).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-storage-authorizations"))
 				route.Post("/shops/storage-accounts", shops.StorageAccounts{}.Store).Limits(web.Limits{Body: 8 << 10}).Middleware(middleware.ThrottlePerMinute(12).WithBucket("central-storage-accounts"))
 				route.Put("/shops/backup-policy", shops.BackupPolicies{}.Update).Limits(web.Limits{Body: 8 << 10}).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-backup-policy"))
 				route.Post("/shops/backups", shops.Backups{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-backup"))

@@ -1,6 +1,7 @@
 package storagebox
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -15,7 +16,7 @@ import (
 )
 
 // Opt-in only. Run in an isolated Linux lab with synthetic files and a dedicated
-// preauthorised identity. No credentials or existing repositories are modified.
+// preauthorised identity. RP_ACCOUNT_LAB_INSTALL explicitly enables real key enrollment.
 func TestHetznerAccountRoundTrip(t *testing.T) {
 	user := os.Getenv("RP_ACCOUNT_LAB_USER")
 	if user == "" {
@@ -62,21 +63,59 @@ func TestHetznerAccountRoundTrip(t *testing.T) {
 	if s := m.Apply(ctx, Action{Operation: "test", ID: p.ID}); s.Error != "sftp" {
 		t.Fatal("unapproved identity")
 	}
-	// Substitute the dedicated authorised laboratory key only in this test fixture.
-	key, err := os.ReadFile(os.Getenv("RP_ACCOUNT_LAB_IDENTITY"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	signer, err := ssh.ParsePrivateKey(key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if replaceFile(m.dir(p.ID, "identity"), key) != nil {
-		t.Fatal("identity")
-	}
-	p.PublicKey = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey())))
-	if err = m.save(p); err != nil {
-		t.Fatal(err)
+	if mode := os.Getenv("RP_ACCOUNT_LAB_INSTALL"); mode != "" {
+		host, _, _, _, err := ssh.ParseAuthorizedKey([]byte(HetznerHostKey))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Log("temporary public key", p.PublicKey)
+		var auth ssh.AuthMethod
+		switch mode {
+		case "key":
+			raw, err := os.ReadFile(os.Getenv("RP_ACCOUNT_LAB_IDENTITY"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			signer, err := ssh.ParsePrivateKey(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			auth = ssh.PublicKeys(signer)
+		case "password":
+			secret, err := bufio.NewReader(os.Stdin).ReadString('\n')
+			if err != nil {
+				t.Fatal("missing password on stdin")
+			}
+			if Authorize(ctx, a, p.PublicKey, strings.TrimSuffix(secret, "\n")) != nil {
+				t.Fatal("password authorization")
+			}
+		default:
+			t.Fatal("unknown lab enrollment mode")
+		}
+		if auth != nil {
+			for range 2 {
+				if installKey(ctx, a.Host+":23", a.User, p.PublicKey, host, auth) != nil {
+					t.Fatal("install-ssh-key")
+				}
+			}
+		}
+		t.Log("authorization OK")
+	} else {
+		key, err := os.ReadFile(os.Getenv("RP_ACCOUNT_LAB_IDENTITY"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		signer, err := ssh.ParsePrivateKey(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if replaceFile(m.dir(p.ID, "identity"), key) != nil {
+			t.Fatal("identity")
+		}
+		p.PublicKey = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey())))
+		if err = m.save(p); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if apply("test", p.ID).Pending.Tested == nil {
 		t.Fatal("SFTP")

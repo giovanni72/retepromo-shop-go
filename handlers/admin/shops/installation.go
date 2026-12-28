@@ -23,6 +23,12 @@ func (Installations) Store(r *web.Request) *web.Response {
 	}
 	n := services.From(r).Network
 	action, id := in.Request.Action, in.Request.Confirm
+	if action == "install" || action == "cancel" {
+		if !lockStorage(installerStorageLock) {
+			return web.Abort(409)
+		}
+		defer storageOperations.Delete(installerStorageLock)
+	}
 	if action == "reconnect" {
 		result := vps.Result{Error: "attached"}
 		if j, ok := vps.Call(r, vps.Request{Action: "status"}).Jobs[id]; ok && j.State == "done" && n.ReconnectInstalled(r, id) {

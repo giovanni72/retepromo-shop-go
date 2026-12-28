@@ -128,6 +128,18 @@ try {
             if (url.origin !== 'https://shop.test') return route.abort();
             if (url.pathname.startsWith('/build/assets/')) return route.fulfill({ path: 'public' + url.pathname });
             if (req.method() !== 'GET') posts.push([url.pathname, req.postDataJSON()]);
+            if (url.pathname === '/admin/shops/storage-authorizations') {
+                const payload = req.postDataJSON();
+                assert.equal(payload.publicKey, publicKey);
+                assert.equal(payload.current_password, 'fixture');
+                assert.equal(payload.node, payload.installer ? 'node' : 'local');
+                assert.equal(payload.user, payload.installer ? 'u123-sub2' : 'u123-sub1');
+                if (payload.password === 'bad') return route.fulfill({ json: { result: 'authorization' } });
+                assert.equal(payload.password, 'lab-box');
+                if (payload.installer) return route.fulfill({ json: { result: 'ok' } });
+                account.pending.tested = new Date().toISOString();
+                return route.fulfill({ json: { result: 'ok', status: account } });
+            }
             if (url.pathname === '/admin/shops/storage-accounts') {
                 const { action, node } = req.postDataJSON();
                 assert.equal(node, 'local');
@@ -473,6 +485,20 @@ try {
         await page.getByText(publicKey).waitFor();
         await confirm();
         assert.ok(await button('Attiva backup').isDisabled());
+        const authorize = async (pw) => {
+            const secret = page.getByLabel('Password del subaccount Hetzner');
+            const form = page.locator('form').filter({ has: secret });
+            await secret.fill(pw);
+            await form.getByLabel('Password del proprietario', { exact: true }).fill('fixture');
+            await button('Aggiungi e verifica chiave').click();
+        };
+        await button('Autorizza SSH su Hetzner').click();
+        await authorize('bad');
+        await page.getByText(/Controlla password del subaccount/).waitFor();
+        assert.equal(await page.getByLabel('Password del subaccount Hetzner').inputValue(), '');
+        await authorize('lab-box');
+        await page.getByText(/Ultimo test riuscito/).waitFor();
+        await confirm();
         await button('Test SFTP').click();
         await page.getByText(/Ultimo test riuscito/).waitFor();
         await confirm();
@@ -496,6 +522,16 @@ try {
         await button('Avvia installazione').click();
         await page.getByText(publicKey).waitFor();
         assert.equal(installed.Storage.host, 'u123-sub2.your-storagebox.de');
+        await button('Autorizza SSH su Hetzner').click();
+        await authorize('lab-box');
+        await page.getByText(/Chiave verificata. Riprendi/).waitFor();
+        assert.ok(
+            !posts.some(
+                ([url, data]) =>
+                    url !== '/admin/shops/storage-authorizations' && JSON.stringify(data).includes('lab-box'),
+            ),
+        );
+        await fits();
         assert.deepEqual(errors, []);
         await page.close();
         console.log('Shop console OK', width);
