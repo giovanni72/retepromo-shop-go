@@ -323,6 +323,19 @@ func TestShopNetwork(t *testing.T) {
 	code, err := adminsetup.IssueCode(admin.Context(ctx))
 	check(err)
 	setup("central.test", code, "admin@central.test")
+	t.Run("backup policy", func(t *testing.T) {
+		const path = "/admin/shops/backup-policy"
+		p := shops.DefaultBackupPolicy()
+		p.Database = 45
+		perform("PUT", "central.test", path, map[string]any{"password": "wrong", "policy": p}, 422)
+		result := perform("PUT", "central.test", path, map[string]any{"password": password, "policy": p}, 200)
+		var saved shops.BackupPolicy
+		if json.Unmarshal([]byte(result), &saved) != nil || saved != p {
+			t.Fatal(result)
+		}
+		p.Window = 0
+		perform("PUT", "central.test", path, map[string]any{"password": password, "policy": p}, 422)
+	})
 	t.Run("subscription plans", func(t *testing.T) {
 		const path = "/admin/plans"
 		request("central.test", path, nil, 200)

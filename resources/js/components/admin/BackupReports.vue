@@ -28,6 +28,13 @@ const kinds: Record<string, string> = {
     database: 'Database',
     registry: tr('Registro SaaS', 'SaaS registry'),
 };
+const states: Record<string, string> = {
+    off: tr('Non configurato', 'Not configured'),
+    invalid: tr('Configurazione non valida', 'Invalid configuration'),
+    waiting: tr('In attesa di verifica', 'Awaiting verification'),
+    online: tr('Reachable'),
+    error: tr('Unreachable'),
+};
 const outcomes = {
     ok: { label: tr('Verified'), class: 'bg-emerald-50 text-emerald-800' },
     running: { label: tr('In progress or interrupted'), class: 'bg-amber-50 text-amber-800' },
@@ -56,6 +63,20 @@ const when = (value: string) =>
                 >{{ node.online ? tr('Reachable') : tr('Unreachable') }}</span
             >
         </template>
+        <div v-if="node.resources?.box" class="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-zinc-50 p-3">
+            <strong :class="node.resources.box.state === 'online' ? 'text-emerald-800' : 'text-red-700'"
+                >Storage Box · {{ states[node.resources.box.state] }}</strong
+            >
+            <span v-if="node.resources.box.totalKiB"
+                >{{ decimal.format(node.resources.box.freeKiB / 1048576) }} /
+                {{ decimal.format(node.resources.box.totalKiB / 1048576) }} GiB ·
+                {{ tr('Spazio libero', 'Free space') }}</span
+            >
+            <span v-else>{{ tr('Quota non disponibile', 'Quota unavailable') }}</span>
+            <span v-if="node.resources.box.checked && !node.resources.box.checked.startsWith('0001')">{{
+                when(node.resources.box.checked)
+            }}</span>
+        </div>
         <p v-if="overdue[node.id]?.length" class="mb-3 rounded-lg bg-amber-50 p-3 text-amber-900">
             {{ tr('No complete backups verified in the last 26 hours for') }} {{ overdue[node.id].join(', ') }}.
         </p>
@@ -91,7 +112,7 @@ const when = (value: string) =>
                         <dd class="mt-1 font-medium">{{ b.finished ? when(b.finished) : '—' }}</dd>
                     </div>
                     <div>
-                        <dt class="text-xs text-zinc-600">{{ tr('Test Restore') }}</dt>
+                        <dt class="text-xs text-zinc-600">{{ tr('Verified') }}</dt>
                         <dd class="mt-1 font-medium">{{ b.verified ? when(b.verified) : '—' }}</dd>
                     </div>
                     <div>

@@ -24,6 +24,7 @@ import {
 import { Head, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref, toRef, watch } from 'vue';
 import NetworkMediaSpace from '../../components/admin/NetworkMediaSpace.vue';
+import StoragePolicy, { type Policy } from '../../components/admin/StoragePolicy.vue';
 import NetworkBackup from '../../components/admin/NetworkBackup.vue';
 import NetworkActivity from '../../components/admin/NetworkActivity.vue';
 import BackupReports from '../../components/admin/BackupReports.vue';
@@ -41,6 +42,8 @@ import { jsonRequest } from '../../types/requests';
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
+    backupPolicy: Policy;
+    policyInvalid: boolean;
     nodeCandidates: Record<string, string>;
     nodes: NodeInfo[];
     moves: Move[];
@@ -1011,6 +1014,7 @@ async function submit() {
                     </div>
 
                     <div v-if="visited.has('backup')" v-show="view === 'backup'" class="grid gap-4 p-4">
+                        <StoragePolicy :policy="backupPolicy" :invalid="policyInvalid" />
                         <NetworkBackup :stores="stores" :preferred="backupReference" />
                         <BackupReports
                             :local="stores.map((s) => s.domain)"

@@ -45,7 +45,9 @@ async function save() {
         });
         notice.value = restore.value
             ? tr('Store restored.')
-            : tr('Copia completata in deleted-backups/', 'Copy completed in deleted-backups/') + result.archive;
+            : result.archive.includes('-boxfull-')
+              ? 'Storage Box · ' + result.archive
+              : tr('Copia completata in deleted-backups/', 'Copy completed in deleted-backups/') + result.archive;
         logLine('ok', notice.value);
         if (restore.value) router.visit(window.location.pathname + window.location.search);
     } catch (e) {
@@ -93,7 +95,7 @@ async function save() {
                                     :placeholder="tr('shop.example.it')"
                             /></label>
                             <label class="grid min-w-0 gap-1.5 font-medium"
-                                >{{ tr('Full archive name in deleted-backups')
+                                >{{ tr('Full archive name in deleted-backups') + ' / Storage Box'
                                 }}<input v-model.trim="archive" required class="form-field font-normal"
                             /></label>
                         </template>

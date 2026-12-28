@@ -262,7 +262,7 @@ export function groupByNode(entries: ShopEntry[], nodes: { id: string; name: str
 }
 
 export function overdueFullBackups(domains: string[], reports: (Backup & { domain: string })[], now = Date.now()) {
-    if (!reports?.length) return [];
+    if (!reports?.length) return [...(domains ?? [])];
     const current = new Set(
         reports
             .filter((b) => b.kind === 'full' && b.verified && Date.parse(b.verified) >= now - 26 * 3600000)

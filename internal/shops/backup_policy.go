@@ -10,21 +10,22 @@ import (
 )
 
 type BackupPolicy struct {
-	Registry     int `json:"registry"`
-	Database     int `json:"database"`
-	Media        int `json:"media"`
-	CentralMedia int `json:"centralMedia"`
-	StartUTC     int `json:"startUTC"`
-	Window       int `json:"window"`
-	Bandwidth    int `json:"bandwidth"`
-	Hourly       int `json:"hourly"`
-	Daily        int `json:"daily"`
-	Weekly       int `json:"weekly"`
-	Monthly      int `json:"monthly"`
+	Rotate       bool `json:"rotate"`
+	Registry     int  `json:"registry"`
+	Database     int  `json:"database"`
+	Media        int  `json:"media"`
+	CentralMedia int  `json:"centralMedia"`
+	StartUTC     int  `json:"startUTC"`
+	Window       int  `json:"window"`
+	Bandwidth    int  `json:"bandwidth"`
+	Hourly       int  `json:"hourly"`
+	Daily        int  `json:"daily"`
+	Weekly       int  `json:"weekly"`
+	Monthly      int  `json:"monthly"`
 }
 
 func DefaultBackupPolicy() BackupPolicy {
-	return BackupPolicy{30, 60, 30, 240, 2, 4, 0, 48, 30, 12, 12}
+	return BackupPolicy{false, 30, 60, 30, 240, 2, 4, 0, 48, 30, 12, 12}
 }
 func (p BackupPolicy) Valid() bool {
 	for _, v := range []int{p.Registry, p.Database, p.Media, p.CentralMedia} {
@@ -72,3 +73,4 @@ func (n *Network) SetBackupPolicy(p BackupPolicy) error {
 	}
 	return diskatomic.SyncDir(n.root)
 }
+func (n *Network) ControlsBackups() bool { return !n.satellite }

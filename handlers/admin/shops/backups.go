@@ -45,3 +45,31 @@ func (Backups) Store(r *web.Request) *web.Response {
 	}
 	return web.JSON(map[string]string{"archive": name}).WithHeader("Cache-Control", "no-store")
 }
+
+type BackupPolicies struct{}
+
+func (BackupPolicies) Update(r *web.Request) *web.Response {
+	input, e := r.Bind[struct {
+		Password string             `json:"password"`
+		Policy   shops.BackupPolicy `json:"policy"`
+	}]()
+	if e != nil {
+		return web.Fail(e)
+	}
+	n := services.From(r).Network
+	if n == nil || !n.ControlsBackups() {
+		return web.Abort(404)
+	}
+	if !input.Policy.Valid() || len(input.Password) > 1024 {
+		return web.Abort(422)
+	}
+	user := models.CurrentUser(r)
+	if e = adminaccess.ConfirmOwner(r, user, input.Password); e != nil {
+		return web.Fail(e)
+	}
+	if e = n.SetBackupPolicy(input.Policy); e != nil {
+		return web.Fail(e)
+	}
+	n.Record("@central", user.ID, "Strategia backup aggiornata", fmt.Sprintf("%+v", input.Policy))
+	return web.JSON(input.Policy).WithHeader("Cache-Control", "no-store")
+}

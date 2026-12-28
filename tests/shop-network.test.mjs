@@ -193,7 +193,7 @@ test('L’ultimo backup considera solo le copie verificate del negozio', () => {
 test('Segnala completi mancanti o oltre 26 ore anche con database recente', () => {
     const now = Date.parse('2026-12-22T12:00:00Z');
     const domains = ['a.test', 'b.test', 'c.test'];
-    assert.deepEqual(overdueFullBackups(domains, [], now), []);
+    assert.deepEqual(overdueFullBackups(domains, [], now), domains);
     assert.deepEqual(
         overdueFullBackups(
             domains,

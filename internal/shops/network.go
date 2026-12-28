@@ -137,6 +137,7 @@ type Instance struct {
 type Factory func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error)
 
 type Network struct {
+	box                 atomic.Pointer[BoxStatus]
 	catalogModel        string
 	CatalogConfigurator func(context.Context) bool
 	searchCache         searchCache

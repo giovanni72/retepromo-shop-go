@@ -77,6 +77,13 @@ func (n *Network) streamShop(ctx context.Context, v vault, s Store, kind, name s
 
 func (n *Network) prepareCopy(ctx context.Context, v vault, s Store, kind string) (string, int64, error) {
 	if s.Domain == "@central" {
+		if kind == "rotation" {
+			p, e := n.BackupPolicy()
+			if e != nil {
+				return "", 0, e
+			}
+			return "", 0, rotateBox(ctx, v, p)
+		}
 		if kind == "database" {
 			return v.Save(ctx, s.Domain, kind, storagebox.Database, func(w io.Writer) error { return storagebox.Dump(ctx, n.centralDSN, false, w) })
 		}
@@ -211,6 +218,7 @@ func (n *Network) monitorVault(v vault, initial bool) {
 		case now := <-ticker.C:
 			ctx, cancel := context.WithTimeout(n.life, 30*time.Second)
 			err := v.Command(ctx, "cat", "config").Run()
+			n.probeBox(ctx, v, err == nil)
 			cancel()
 			if err != nil {
 				if n.life.Err() != nil {
@@ -252,6 +260,9 @@ func (n *Network) monitorVault(v vault, initial bool) {
 			run(central, "media", minute(p.CentralMedia))
 			for _, s := range stores {
 				run(s, "media", minute(p.Media))
+			}
+			if p.Rotate && now.UTC().Hour() == (p.StartUTC+p.Window)%24 {
+				run(central, "rotation", 23*time.Hour)
 			}
 		}
 	}

@@ -52,7 +52,8 @@ Host $u
 SSH
 done
 printf '#!/bin/sh\nexec /usr/bin/ssh -F %s/config "$@"\n' "$work" >"$work/ssh"
-chmod 700 "$work/ssh"
+printf '#!/bin/sh\nexec /usr/bin/sftp -F %s/config "$@"\n' "$work" >"$work/sftp"
+chmod 700 "$work/ssh" "$work/sftp"
 export PATH="$work:/opt/homebrew/opt/libpq/bin:$PATH"
 for u in node2 node1; do
   export RESTIC_REPOSITORY="sftp:$u:data" RESTIC_PASSWORD_FILE="$work/$u.pass"
@@ -60,7 +61,7 @@ for u in node2 node1; do
   restic --no-cache cat config >/dev/null
 done
 if RESTIC_PASSWORD_FILE="$work/node2.pass" restic --no-cache cat config >/dev/null 2>&1; then exit 1; fi
-if sftp -F "$work/config" -b /dev/null node2@node1 2>/dev/null; then exit 1; fi
+if /usr/bin/sftp -F "$work/config" -b /dev/null node2@node1 2>/dev/null; then exit 1; fi
 docker exec "$box" test -f /box/node2/repo/data/config
 docker exec "$box" test -f /box/node1/repo/data/config
 echo "Due repository SFTP distinti verificati"

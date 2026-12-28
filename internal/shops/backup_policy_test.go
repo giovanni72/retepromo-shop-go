@@ -35,3 +35,32 @@ func TestBackupPolicy(t *testing.T) {
 		t.Fatal("profilo danneggiato")
 	}
 }
+func TestStorageBoxCapacity(t *testing.T) {
+	b := BoxStatus{}
+	b.capacity("sftp> df .\n1K-blocks Used Available (root) Capacity\n 10000 9000 1000 850 90%\n")
+	if b.Total != 10000 || b.Free != 850 {
+		t.Fatal(b)
+	}
+	if len((thresholds{85, 85, 85, 90}).alerts(Node{Online: true, Resources: NodeResources{Box: &b}})) < 2 {
+		t.Fatal("quota")
+	}
+}
+func TestStorageBoxRotation(t *testing.T) {
+	if os.Getenv("RP_LAB_BOX") == "" {
+		t.Skip("scripts/test-storage-box.sh")
+	}
+	v := vault{URL: os.Getenv("RESTIC_REPOSITORY"), PasswordFile: os.Getenv("RESTIC_PASSWORD_FILE"), Node: "node1"}
+	n := Network{repository: v}
+	n.probeBox(t.Context(), v, true)
+	if n.boxStatus().Total == 0 {
+		t.Fatal("capacità SFTP assente")
+	}
+	p := DefaultBackupPolicy()
+	if rotateBox(t.Context(), v, p) == nil {
+		t.Fatal("attivazione esplicita")
+	}
+	p.Rotate = true
+	if e := rotateBox(t.Context(), v, p); e != nil {
+		t.Fatal(e)
+	}
+}

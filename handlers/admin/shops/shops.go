@@ -163,7 +163,12 @@ func Index(r *web.Request) *web.Response {
 			availablePlans = append(availablePlans, p)
 		}
 	}
+	policy, policyErr := svc.Network.BackupPolicy()
+	if policyErr != nil {
+		policy = shops.DefaultBackupPolicy()
+	}
 	return inertia.Render("Admin/Shops", inertia.Props{
+		"backupPolicy": policy, "policyInvalid": policyErr != nil,
 		"subscriptions": availablePlans, "customTerms": shops.CustomTerms(), "defaultPlan": settings.DefaultPlan, "today": time.Now().UTC().Format(time.DateOnly),
 		"stripeAvailable": svc.Network.StripeAvailable(),
 		"paypalAvailable": svc.Network.PayPalAvailable(),

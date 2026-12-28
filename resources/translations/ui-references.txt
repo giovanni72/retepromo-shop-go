@@ -6803,6 +6803,7 @@
     "resources/js/components/admin/NetworkMediaSpace.vue"
   ],
   "Not configured": [
+    "resources/js/components/admin/BackupReports.vue",
     "resources/js/components/admin/PaymentConnections.vue",
     "resources/js/components/admin/ShopAI.vue"
   ],
@@ -7528,7 +7529,8 @@
     "resources/js/pages/Shop/Auth/Login.vue"
   ],
   "Password central administrator": [
-    "resources/js/components/admin/NetworkBackup.vue"
+    "resources/js/components/admin/NetworkBackup.vue",
+    "resources/js/components/admin/StoragePolicy.vue"
   ],
   "Password of the central owner": [
     "resources/js/components/admin/ShopManagement.vue"
@@ -9316,7 +9318,8 @@
     "resources/js/pages/Admin/ShopGuide.vue"
   ],
   "SaaS registry": [
-    "resources/js/components/admin/BackupReports.vue"
+    "resources/js/components/admin/BackupReports.vue",
+    "resources/js/components/admin/StoragePolicy.vue"
   ],
   "Sales": [
     "resources/js/layouts/AdminLayout.vue",
@@ -10861,9 +10864,6 @@
   "Tentatives (": [
     "resources/js/pages/Admin/Settings/Email.vue"
   ],
-  "Test Restore": [
-    "resources/js/components/admin/BackupReports.vue"
-  ],
   "Test accepted for the current configuration": [
     "resources/js/components/admin/PurchaseChecks.vue"
   ],
@@ -11147,6 +11147,7 @@
     "resources/js/components/admin/ShopAI.vue",
     "resources/js/components/admin/ShopManagement.vue",
     "resources/js/components/admin/ShopRendering.vue",
+    "resources/js/components/admin/StoragePolicy.vue",
     "resources/js/components/admin/StorefrontState.vue",
     "resources/js/components/media/MediaBrowser.vue",
     "resources/js/components/media/MediaMaintenance.vue",

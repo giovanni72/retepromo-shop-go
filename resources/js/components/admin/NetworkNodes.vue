@@ -38,7 +38,13 @@ export type NodeInfo = {
     release: string;
     domains: string[];
     freeMiB: number;
-    resources: { cpu: number | null; totalRAM: number; availableRAM: number; diskMiB: number };
+    resources: {
+        box?: { state: string; checked: string; totalKiB: number; freeKiB: number };
+        cpu: number | null;
+        totalRAM: number;
+        availableRAM: number;
+        diskMiB: number;
+    };
 };
 export type Move = {
     id: string;

@@ -117,7 +117,7 @@ func (v Repository) Save(ctx context.Context, scope, kind, name string, produce 
 		return "", 0, e
 	}
 	defer lock.Close()
-	cmd := v.Command(ctx, "backup", "--json", "--quiet", "--host", v.Node, "--tag", scope, "--tag", kind, "--tag", "pending", "--stdin", "--stdin-filename", name)
+	cmd := v.Command(ctx, "backup", "--json", "--quiet", "--host", v.Node, "--tag", scope, "--tag", kind, "--tag", "rp-v1", "--tag", "pending", "--stdin", "--stdin-filename", name)
 	var output bytes.Buffer
 	cmd.Stdout = &output
 	w, e := cmd.StdinPipe()

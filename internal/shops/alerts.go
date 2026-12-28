@@ -31,6 +31,18 @@ func (limits thresholds) alerts(n Node) []string {
 		}
 	}
 	r := n.Resources
+	if b := r.Box; b != nil {
+		if b.State != "online" && b.State != "waiting" {
+			alerts = append(alerts, "Storage Box · "+b.State)
+		}
+		check("Storage Box", occupied(b.Total, b.Free), 85)
+		for _, x := range n.Backups {
+			if x.Kind == "repository" || x.Finished != nil && (x.Verified == nil || x.Verified.Before(x.Started)) {
+				alerts = append(alerts, "Backup VPS")
+				break
+			}
+		}
+	}
 	check("CPU", r.CPU, limits.cpu)
 	check("RAM", occupied(r.TotalRAM, r.AvailableRAM), limits.ram)
 	check("Disco", occupied(r.DiskMiB, uint64(n.FreeMiB)), limits.disk)

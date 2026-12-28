@@ -386,10 +386,12 @@ async function submit() {
                             ? tr('The final cancellation includes previous backups and copies on all nodes.')
                             : store.removal === 'none'
                               ? tr('Elimination already started without backup.')
-                              : tr(
-                                    'Backup già creato in SHOPS_ROOT/deleted-backups/',
-                                    'Backup already created in SHOPS_ROOT/deleted-backups/',
-                                ) + store.removal
+                              : store.removal.includes('-box')
+                                ? 'Storage Box · ' + store.removal
+                                : tr(
+                                      'Backup già creato in SHOPS_ROOT/deleted-backups/',
+                                      'Backup already created in SHOPS_ROOT/deleted-backups/',
+                                  ) + store.removal
                     }}
                 </p>
                 <fieldset v-else class="grid gap-2" :disabled="busy">

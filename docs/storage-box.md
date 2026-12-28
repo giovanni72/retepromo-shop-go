@@ -29,3 +29,11 @@ Con Nessun backup la cancellazione esplicita rimuove i punti Restic con tag ID d
 shop-release cerca vault/settings accanto a control, oppure le variabili del processo. Prima di migrare salva configuration.env, media e dump in complete.rp e sincronizza il riferimento nel log di attivazione. Controlla lock, assenza di altri client, registro migrazioni e originali. Senza profilo resta il comportamento storico. Per i nodi esistenti verificare configurazione dei servizi web e supervisore prima dell'attivazione. I vecchi backup non vengono spostati o eliminati.
 
 Collaudo con bash scripts/test-storage-box.sh bash scripts/test-box-postgres.sh go test -p 1 -count=1 ./cmd/shop-release ./internal/shops -run 'RemoteDeployment|MigrationRemote|RemoteReference|LocalPreview' e test-transfer.sh per la compatibilità.
+
+## 5. Pannello, allarmi e rotazione
+
+In Negozi → Backup il titolare del centrale conferma con password la strategia. La propagazione avviene al prossimo status. Il pannello separa stato del nodo e deposito, data della sonda e spazio libero/totale comunicato da SFTP df in blocchi da 1 KiB. Non sommare dati di subaccount sullo stesso deposito. Un server senza statvfs può non rendere disponibile la quota. Il box di laboratorio mostra lo spazio del filesystem Docker. Soglia locale 85%, monitor HTTPS VPS_ALERT_URL per i nodi installati anche sotto il 10% libero e in caso di errori. Il pannello segnala completi mancanti oltre 26 ore anche con zero report.
+
+Confermare la rotazione solo dopo aver verificato accesso e recupero. Di default è disabilitata. Ogni giorno nell'ora successiva alla finestra, lock, restic check, forget con prune solo su snapshot rp-v1 e verified dello stesso host. Raggruppamento per host e tag (ID, tipo). Mantiene l'ultima copia, le ultime 24 ore, i periodi configurati e il tag protected. Snapshot senza questi tag, legacy, pending e snapshot del provider sono fuori rotazione. I periodi Restic sono riferiti alla copia più recente di ogni gruppo. Non gestisce le quote Hetzner né i suoi snapshot dal pannello.
+
+Controlli con npm run check, npm run types:check, npm run build, node --test tests/shop-network.test.mjs, scripts/test-shop-network.sh e bash scripts/test-storage-box.sh go test -count=1 ./internal/shops -run StorageBox.
