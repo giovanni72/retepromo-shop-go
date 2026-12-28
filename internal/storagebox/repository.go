@@ -42,6 +42,9 @@ func (v Repository) Command(ctx context.Context, args ...string) *exec.Cmd {
 	}
 	cmd := exec.CommandContext(ctx, "restic", append([]string{"--no-cache", "-o", "sftp.connections=1"}, args...)...)
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "RESTIC_REPOSITORY=" + v.URL, "RESTIC_PASSWORD_FILE=" + v.PasswordFile}
+	if tmp := os.Getenv("TMPDIR"); filepath.IsAbs(tmp) {
+		cmd.Env = append(cmd.Env, "TMPDIR="+tmp)
+	}
 	return cmd
 }
 func (v Repository) Read(ctx context.Context, id, name string, consume func(io.Reader) error) error {
@@ -181,6 +184,10 @@ func AddBytes(t *tar.Writer, name string, b []byte) error {
 }
 
 func AddTree(ctx context.Context, t *tar.Writer, dir, prefix string) error {
+	info, e := os.Lstat(dir)
+	if e != nil || !info.IsDir() {
+		return ErrBackup
+	}
 	root, e := os.OpenRoot(dir)
 	if e != nil {
 		return e

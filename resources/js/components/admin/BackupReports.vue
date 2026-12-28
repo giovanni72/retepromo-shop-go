@@ -77,6 +77,22 @@ const when = (value: string) =>
                 when(node.resources.box.checked)
             }}</span>
         </div>
+        <p
+            v-if="node.resources?.wal"
+            class="mb-3 text-xs"
+            :class="node.resources.wal.error ? 'text-red-700' : 'text-zinc-600'"
+        >
+            PostgreSQL WAL ·
+            {{
+                node.resources.wal.error
+                    ? tr('Error')
+                    : !node.resources.wal.enabled
+                      ? tr('Non configurato', 'Not configured')
+                      : node.resources.wal.archived
+                        ? when(node.resources.wal.archived)
+                        : tr('In attesa di verifica', 'Awaiting verification')
+            }}
+        </p>
         <p v-if="overdue[node.id]?.length" class="mb-3 rounded-lg bg-amber-50 p-3 text-amber-900">
             {{ tr('No complete backups verified in the last 26 hours for') }} {{ overdue[node.id].join(', ') }}.
         </p>

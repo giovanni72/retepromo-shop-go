@@ -73,3 +73,21 @@ func rotateBox(ctx context.Context, v vault, p BackupPolicy) error {
 	}
 	return v.Command(ctx, "forget", "--host", v.Node, "--tag", "rp-v1,verified", "--group-by", "host,tags", "--keep-tag", "protected", "--keep-last", "1", "--keep-within", "24h", "--keep-hourly", strconv.Itoa(p.Hourly), "--keep-daily", strconv.Itoa(p.Daily), "--keep-weekly", strconv.Itoa(p.Weekly), "--keep-monthly", strconv.Itoa(p.Monthly), "--prune").Run()
 }
+
+type WALStatus struct {
+	Enabled  bool       `json:"enabled"`
+	Archived *time.Time `json:"archived"`
+	Error    bool       `json:"error"`
+}
+
+func (n *Network) sampleWAL(ctx context.Context) {
+	var s WALStatus
+	err := n.registry.QueryRow(ctx, `SELECT current_setting('archive_mode') <> 'off', last_archived_time,
+ current_setting('archive_mode') <> 'off' AND last_failed_time IS NOT NULL AND
+ (last_archived_time IS NULL OR last_failed_time > last_archived_time)
+ FROM pg_catalog.pg_stat_archiver`).Scan(&s.Enabled, &s.Archived, &s.Error)
+	if err != nil {
+		s.Error = true
+	}
+	n.wal.Store(&s)
+}

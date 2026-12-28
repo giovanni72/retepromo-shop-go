@@ -22,6 +22,7 @@ import (
 
 func restoreBox(ctx context.Context, args []string) error {
 	f := flag.NewFlagSet("box", flag.ContinueOnError)
+	verify := f.Bool("verify", false, "Verifica senza scrivere")
 	id := f.String("snapshot", "", "ID completo verificato")
 	name := f.String("source", "", "database.dump, files.tar o complete.rp")
 	env := f.String("env", "", "configurazione di destinazione vuota")
@@ -32,7 +33,7 @@ func restoreBox(ctx context.Context, args []string) error {
 		return e
 	}
 	v := storagebox.Repository{URL: os.Getenv("SHOPS_RESTIC_REPOSITORY"), PasswordFile: os.Getenv("SHOPS_RESTIC_PASSWORD_FILE"), Node: os.Getenv("SHOPS_BACKUP_NODE")}
-	if !v.Valid() || !storagebox.ID.MatchString(*id) || f.NArg() != 0 || *timeout <= 0 || (*out == "") == (*env == "") || (*file != "" && (*out == "" || !fs.ValidPath(*file))) || !slices.Contains([]string{storagebox.Bundle, storagebox.Database, storagebox.Media}, *name) {
+	if !v.Valid() || !storagebox.ID.MatchString(*id) || f.NArg() != 0 || *timeout <= 0 || (!*verify && (*out == "") == (*env == "")) || (*verify && (*out != "" || *env != "")) || (*file != "" && (*out == "" || !fs.ValidPath(*file))) || !slices.Contains([]string{storagebox.Bundle, storagebox.Database, storagebox.Media}, *name) {
 		return errors.New(usage)
 	}
 	ctx, cancel := context.WithTimeout(ctx, *timeout)
@@ -44,6 +45,9 @@ func restoreBox(ctx context.Context, args []string) error {
 	}
 	if e != nil || json.Unmarshal(raw, &points) != nil || len(points) != 1 || points[0].ID != *id || points[0].Hostname != v.Node || !slices.Contains(points[0].Tags, "verified") || slices.Contains(points[0].Tags, "pending") {
 		return storagebox.ErrBackup
+	}
+	if *verify {
+		return v.Read(ctx, *id, *name, func(r io.Reader) error { return storagebox.Verify(ctx, *name, r) })
 	}
 	if *out != "" {
 		if *name == storagebox.Database {

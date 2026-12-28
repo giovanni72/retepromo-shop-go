@@ -357,10 +357,13 @@ Con **Completo** o **Solo database** rimangono i backup precedenti e le eventual
 copie di migrazione in `backups/`. Per tutte le modalità si conservano il
 catalogo condiviso, il registro delle attività e i marcatori tecnici che
 impediscono la riattivazione di trasferimenti tardivi. I backup generali del
-centrale e gli eventuali repository esterni Restic hanno conservazione separata.
+centrale, gli archivi WAL e gli snapshot del provider hanno conservazione separata.
+Con [Storage Box](storage-box.md) i nuovi punti dei negozi sono remoti. La scelta
+Nessun backup rimuove anche i riferimenti Restic con tag ID del negozio,
+senza cancellare i blocchi condivisi o gli snapshot esterni del provider.
 
 Il servizio web deve trovare `pg_dump` e `pg_restore` nel PATH per le due
-opzioni con backup. Il pannello mostra la directory privata sotto
+opzioni con backup. Senza repository il pannello mostra la directory privata sotto
 `SHOPS_ROOT/deleted-backups/`. Proteggi queste copie e conserva separatamente
 `SHOPS_KEY` e i pacchetti della release. Il codice applicativo è comune.
 In **Backup e ripristino** puoi anche creare una copia completa senza eliminare il negozio.

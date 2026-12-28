@@ -2897,6 +2897,25 @@ func TestStorageBoxShop(t *testing.T) {
 	if n.Restore(ctx, "other.test", ref, 1) == nil {
 		t.Fatal("dominio")
 	}
+	if target := os.Getenv("RP_RECOVERY_DSN"); target != "" {
+		addr, e := url.Parse(target)
+		check(e)
+		password, _ := addr.User.Password()
+		if addr.Hostname() != "127.0.0.1" || addr.Host == u.Host || len(password) != 48 || strings.Trim(password, "0123456789abcdef") != "" {
+			t.Fatal("destinazione di prova")
+		}
+		fresh, e := pgx.Connect(ctx, target)
+		check(e)
+		_, e = fresh.Exec(ctx, "CREATE ROLE box_provision LOGIN CREATEDB CREATEROLE PASSWORD '"+password+"'; GRANT CREATE ON SCHEMA public TO box_provision")
+		check(e)
+		check(fresh.Close(ctx))
+		addr.User = url.UserPassword("box_provision", password)
+		dest := t.TempDir() + "/replacement"
+		n, e = shops.New(ctx, env.With(map[string]string{"SHOPS_ROOT": dest, "DATABASE_URL": target, "SHOPS_PROVISION_URL": addr.String()}), openShop)
+		check(e)
+		defer n.Close()
+		file = filepath.Join(dest, s.ID, "media", "fixture")
+	}
 	check(n.Restore(ctx, s.Domain, ref, 1))
 	data, e := os.ReadFile(file)
 	check(e)

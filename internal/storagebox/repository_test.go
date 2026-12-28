@@ -3,8 +3,10 @@ package storagebox
 import (
 	"archive/tar"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"testing"
@@ -39,6 +41,13 @@ func TestStorageBoxStream(t *testing.T) {
 	}
 }
 func TestRejectStorageLink(t *testing.T) {
+	link := filepath.Join(t.TempDir(), "root")
+	if e := os.Symlink(t.TempDir(), link); e != nil {
+		t.Fatal(e)
+	}
+	if AddTree(t.Context(), tar.NewWriter(io.Discard), link, "media") == nil {
+		t.Fatal("root link")
+	}
 	d := t.TempDir()
 	if e := os.Symlink("/etc/hosts", filepath.Join(d, "link")); e != nil {
 		t.Fatal(e)
@@ -100,5 +109,52 @@ func TestSafeExtraction(t *testing.T) {
 	}
 	if Extract(root, &tar.Header{Name: "media/link", Typeflag: tar.TypeSymlink}, nil) == nil {
 		t.Fatal("link")
+	}
+}
+
+func TestStorageBoxSpace(t *testing.T) {
+	if os.Getenv("RP_LAB_BOX") == "" {
+		t.Skip("scripts/test-storage-box.sh")
+	}
+	v := Repository{URL: os.Getenv("RESTIC_REPOSITORY"), PasswordFile: os.Getenv("RESTIC_PASSWORD_FILE"), Node: "node1"}
+	ctx := t.Context()
+	cache := t.TempDir()
+	t.Setenv("TMPDIR", cache)
+	const size = 16 << 20
+	payload := make([]byte, size)
+	rand.NewChaCha8([32]byte{1}).Read(payload)
+	upload := func() {
+		_, _, e := v.Save(ctx, "shop_space", "media", Media, func(w io.Writer) error {
+			a := tar.NewWriter(w)
+			if e := AddBytes(a, "media/random", payload); e != nil {
+				return e
+			}
+			return a.Close()
+		})
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	usage := func() int64 {
+		raw, e := v.Command(ctx, "stats", "--mode", "raw-data", "--json", "--tag", "shop_space").Output()
+		var result struct {
+			Size int64 `json:"total_size"`
+		}
+		if e != nil || json.Unmarshal(raw, &result) != nil || result.Size == 0 {
+			t.Fatal("stats", e)
+		}
+		return result.Size
+	}
+	upload()
+	before := usage()
+	payload[size-1] ^= 1
+	upload()
+	added := usage() - before
+	t.Logf("16 MiB iniziali, byte aggiunti al cambio di un byte: %d", added)
+	if added < 0 || added >= size {
+		t.Fatal("nessun riuso di blocchi")
+	}
+	if list, e := os.ReadDir(cache); e != nil || len(list) != 0 {
+		t.Fatal("temporanei residui", len(list))
 	}
 }

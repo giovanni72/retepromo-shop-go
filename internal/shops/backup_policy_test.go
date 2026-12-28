@@ -64,3 +64,13 @@ func TestStorageBoxRotation(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+func TestWALFailureAlert(t *testing.T) {
+	n := Node{Online: true, Resources: NodeResources{WAL: &WALStatus{Enabled: true, Error: true}}}
+	if len((thresholds{}).alerts(n)) != 1 {
+		t.Fatal("manca notifica WAL")
+	}
+	n.Resources.WAL.Error = false
+	if len((thresholds{}).alerts(n)) != 0 {
+		t.Fatal("rientro WAL")
+	}
+}

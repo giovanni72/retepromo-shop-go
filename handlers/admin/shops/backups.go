@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"go.laravel.com/lang"
 	"go.laravel.com/web"
+	"strings"
 )
 
 type Backups struct{}
@@ -38,7 +39,11 @@ func (Backups) Store(r *web.Request) *web.Response {
 		name, err = n.Snapshot(r, input.Domain, input.Reference, user.ID)
 	}
 	if err == shops.ErrRestart {
-		return web.Invalid("archive", fmt.Sprintf(lang.Get(r, "Backup created in deleted-backups/%s. The store did not restart. Check the history."), name))
+		location := "deleted-backups/"
+		if strings.Contains(name, "-boxfull-") {
+			location = "storage-box/"
+		}
+		return web.Invalid("archive", fmt.Sprintf(lang.Get(r, "Backup created in %s. The store did not restart. Check the history."), location+name))
 	}
 	if err != nil {
 		return web.Invalid("archive", lang.Get(r, "Non-completed operation. Domain verification, free destination, archive, key and module versions."))

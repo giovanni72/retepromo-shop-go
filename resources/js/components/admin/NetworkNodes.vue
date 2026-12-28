@@ -39,6 +39,7 @@ export type NodeInfo = {
     domains: string[];
     freeMiB: number;
     resources: {
+        wal?: { enabled: boolean; error: boolean; archived: string | null };
         box?: { state: string; checked: string; totalKiB: number; freeKiB: number };
         cpu: number | null;
         totalRAM: number;

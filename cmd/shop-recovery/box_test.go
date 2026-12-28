@@ -52,6 +52,7 @@ func TestBoxRecovery(t *testing.T) {
 	})
 	check(e)
 	base := []string{"box", "--snapshot", id, "--source", storagebox.Bundle}
+	check(run(ctx, append(base, "--verify")))
 	d := t.TempDir()
 	check(run(ctx, append(base, "--output", d+"/selected", "--file", "media/example/original")))
 	if _, e = os.Stat(filepath.Join(d, "selected", "configuration.env")); !os.IsNotExist(e) {

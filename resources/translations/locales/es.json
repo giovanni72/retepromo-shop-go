@@ -1230,7 +1230,7 @@
     "Backup already created in SHOPS_ROOT/deleted-backups/": "Copia ya creada en SHOPS_ROOT/deleted-backups/",
     "Backup and restore manual": "Copia de seguridad y restauración manuales",
     "Backup before deleting": "Copia de seguridad antes de eliminar",
-    "Backup created in deleted-backups/%s. The store did not restart. Check the history.": "Copia de seguridad creada en deleted-backups/%s. La tienda no se ha reiniciado. Consulta el historial.",
+    "Backup created in %s. The store did not restart. Check the history.": "Copia de seguridad creada en %s. La tienda no se ha reiniciado. Consulta el historial.",
     "Backup missing or modified. Restore the original copy before continuing.": "Copia de seguridad que falta o modificada. Restaurar la copia original antes de continuar.",
     "Backup saved on the server in SHOPS_ROOT/": "Copia guardada en el servidor en SHOPS_ROOT/",
     "Bags": "Bolsas",

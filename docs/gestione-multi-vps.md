@@ -55,7 +55,7 @@ di sessioni di assistenza sui negozi della preview.
 
 La migrazione 21 aggiunge managed_backups e il riepilogo delle sonde.
 Configurazione facoltativa su ciascun nodo, dopo aver installato Restic
-con supporto a restore --verify e inizializzato un deposito separato.
+con supporto a dump e tag JSON e inizializzato un deposito separato.
 
 | Variabile | Valore |
 | --- | --- |
@@ -68,33 +68,13 @@ seconda copia della password separatamente dal deposito. Senza deposito
 configurato il servizio resta disattivato. La preview non invia dati fuori
 dalle VM. Il Mac ha Restic 0.19.1, rp-node2 non ha Restic installato.
 
-Il servizio web controlla ogni minuto. Intervallo minimo di un'ora per
-le tabelle managed_* del registro e sei ore per il database di ciascun
-negozio disponibile. Avvio dei completi nella finestra 02–03 UTC con
-intervallo minimo 23 ore. Pianificare un fermo per la creazione del completo.
-Il negozio riparte prima dell'invio. Prevedere spazio per copia e verifica.
-I lavori sono seriali. Un negozio non raggiunto nella finestra attende
-quella successiva. Controllare le date, compresi gli eventuali errori.
-
-Backup programmati indica avvio, esito, dimensione logica e identificativo
-dell'ultimo snapshot verificato. Ogni esecuzione estrae i file in uno spazio
-privato temporaneo e confronta l'impronta. Un deposito non raggiungibile
-ha una segnalazione dedicata. Verificare regolarmente anche il ripristino
-applicativo isolato con chiavi, configurazione, ruoli e moduli separati.
-Il dump del registro da solo non ricostruisce il VPS.
-
-Per il recupero usare restic restore ID --target DIRECTORY_NUOVA --verify
-su un host isolato. Per i completi verificare la firma del negozio con le
-chiavi originali e seguire il flusso di ripristino in una rete di prova.
-Politica proposta per un deposito dedicato, da revisionare prima di rimuovere
-qualsiasi copia. Usare le variabili standard RESTIC_REPOSITORY e
-RESTIC_PASSWORD_FILE per il client e limitare la selezione al proprio host.
-
-```sh
-restic forget --host "$SHOPS_BACKUP_NODE" --group-by host,tags --tag registry --keep-hourly 168 --dry-run
-restic forget --host "$SHOPS_BACKUP_NODE" --group-by host,tags --tag database --keep-within 7d --dry-run
-restic forget --host "$SHOPS_BACKUP_NODE" --group-by host,tags --tag full --keep-daily 14 --keep-weekly 8 --keep-monthly 6 --dry-run
-```
+La [strategia Storage Box](storage-box.md) si configura dal centrale.
+Il monitor usa un ciclo di un minuto e intervalli definiti nella strategia.
+Il completo sospende il singolo negozio durante la produzione del flusso
+e riprende il servizio prima della rilettura. Il tempo dipende anche dalla rete.
+Le copie sono controllate in streaming, senza estrazione integrale sul nodo.
+Usare solo i punti verified per i nuovi flussi. Salvare fuori dal nodo le chiavi
+e i riferimenti firmati dello storico. Il solo registro non ricostruisce la VPS.
 
 Audit. Il primo test non poteva scrivere nella cache utente. Disattivata
 la cache Restic anche in verifica. Superati recupero dei file, rifiuto

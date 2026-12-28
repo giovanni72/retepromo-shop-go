@@ -31,6 +31,9 @@ func (limits thresholds) alerts(n Node) []string {
 		}
 	}
 	r := n.Resources
+	if r.WAL != nil && r.WAL.Error {
+		alerts = append(alerts, "PostgreSQL WAL")
+	}
 	if b := r.Box; b != nil {
 		if b.State != "online" && b.State != "waiting" {
 			alerts = append(alerts, "Storage Box · "+b.State)

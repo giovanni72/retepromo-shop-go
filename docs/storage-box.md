@@ -56,3 +56,50 @@ Per --env usare file privato, database vuoto e servizi spenti. L'ultimo comando 
 SHOPS_BACKUP_HOME indica la radice standard rp-shop e abilita il kit node giornaliero. Include store.env, shops.env, registro di attivazione, release attiva, registro moduli, installazioni verificate e strategia se presente. Trattarlo come materiale segreto. Reinstallare servizi, token IPC, configurazioni esterne dei moduli e accessi SSH. Verificare firme, versioni, permessi, collegamento current e percorsi prima dell'avvio. Il kit richiede anche dati PostgreSQL e media. Non è un'immagine del sistema operativo.
 
 Test con bash scripts/test-storage-box.sh bash scripts/test-box-postgres.sh go test -p 1 -count=1 ./cmd/shop-recovery ./internal/storagebox ./internal/shops . -run 'TestBoxRecovery|TestSafeExtraction|TestStorageBoxShop|TestNodeFiles'. Comprende ripristino di 10.000 righe in un DB nuovo, un file selezionato e il ciclo creazione, copia manuale, eliminazione con copia, dominio errato e ripristino di un negozio sintetico.
+
+## 7. Protezione fisica PostgreSQL e recupero a un punto nel tempo
+
+Il laboratorio usa Docker su OrbStack. Il server SSH espone SFTP sulla 23 del container con pubblicazione solo su loopback e porta host casuale. I due subaccount hanno chroot separate. Dall'interno del container i repository sono /box/node1/repo/data e /box/node2/repo/data. Il test PITR usa /box/node2/repo/pg, indipendente dal repository Restic. Il server, i cluster e il materiale segreto temporaneo vengono eliminati al termine. Le immagini Docker restano disponibili. Non vi è alcun deposito persistente in questo laboratorio.
+
+Eseguire dalla radice con Bash, Docker OrbStack, Go, OpenSSH, Python 3, Restic e client PostgreSQL.
+
+```sh
+bash scripts/test-storage-box.sh bash scripts/test-box-postgres.sh bash scripts/storage-box/test-streams.sh
+bash scripts/test-storage-box.sh bash scripts/storage-box/test-pitr.sh
+```
+
+La prima prova include archivi cifrati, deduplicazione, controllo integrale del repository e ricostruzione di un negozio su un secondo cluster PostgreSQL con una radice vuota. La seconda usa PostgreSQL 17 e pgBackRest 2.58.0 con SFTP, chiave host verificata e cifratura AES-256-CBC. Crea un backup fisico, inserisce un ordine, fissa un punto nominato, sostituisce l'ordine e interrompe l'accesso SFTP. Controlla errore e ripresa tramite pg_stat_archiver, elimina l'intera sorgente e usa un nuovo container per il recupero. L'ordine originale deve esistere e il successivo deve essere assente.
+
+### Predisposizione di un nodo dedicato
+
+1. Prima di attivare il servizio verificare su una destinazione di collaudo la versione di pgBackRest con libssh2, i permessi SFTP, il percorso assoluto esposto al subaccount e il numero di connessioni disponibili. Usare una directory distinta per cluster. Verificare chiavi host e impronte con il provider. Conservare separatamente chiavi e configurazioni di recupero cifrate.
+2. Come postgres predisporre /var/lib/postgresql/rp-box privata con identity, identity.pub e known_hosts (host tra parentesi quadre e porta per SSH non standard). Generare il profilo una volta sola. Il generatore rifiuta sovrascritture. Per il recupero conservare **la stessa passphrase** e il profilo originale fuori dalla VPS e dallo Storage Box.
+3. I comandi seguenti sono un esempio da adattare a sistema e subaccount. Su Ubuntu verificare i percorsi effettivi con SHOW data_directory, SHOW unix_socket_directories e SHOW port. Aggiungere le impostazioni di scripts/storage-box/postgresql.conf al cluster dedicato durante manutenzione autorizzata. Richiede riavvio di PostgreSQL. Evitare di sostituire un archive_command preesistente senza migrazione controllata.
+
+```sh
+python3 scripts/storage-box/configure.py --host "$BOX_HOST" --account "$BOX_USER" \
+  --directory "$BOX_PG_PATH" --pgdata /var/lib/postgresql/17/main \
+  --socket /var/run/postgresql --output /var/lib/postgresql/rp-box/pgbackrest.conf
+# Dopo aver configurato e riavviato il cluster
+cfg=/var/lib/postgresql/rp-box/pgbackrest.conf
+pgbackrest --config="$cfg" --stanza=rp stanza-create
+pgbackrest --config="$cfg" --stanza=rp check
+pgbackrest --config="$cfg" --stanza=rp --type=full backup
+pgbackrest --config="$cfg" --stanza=rp info
+```
+
+4. Installare rp-pg-full.service e rp-pg-full.timer in /etc/systemd/system dopo aver verificato il percorso del binario. Abilitare il timer dopo daemon-reload. Backup fisico giornaliero alle 00:15 UTC con ritardo casuale massimo 30 minuti. Conservazione dei 15 completi e dei WAL necessari. Verificare gli esiti di systemd e pgBackRest info. I timer fisici richiedono privilegi di sistema, separati dal pannello dei backup logici.
+5. Il monitor campiona pg_stat_archiver ogni minuto e mostra ultimo invio o errore. Un archivio inattivo non certifica un guasto né la presenza di un backup di base. Il timeout di 180 secondi favorisce l'invio con traffico basso, senza garanzia di RPO. In mancanza di SFTP PostgreSQL conserva i segmenti in pg_wal e può riempire il disco. Sorvegliare lo spazio anche fuori dall'app, ripristinare il deposito o aumentare la capacità e, se necessario, fermare gli scrittori. Non scartare segmenti e non forzare successi fittizi.
+
+### Perdita del nodo
+
+Isolare la vecchia VPS e impedire doppie scritture. Su destinazione privata senza traffico usare stessa major PostgreSQL, architettura e percorsi compatibili, stesso profilo e directory dati vuota. Ripristinare anche configurazioni PostgreSQL esterne alla directory dati. Esempio per un punto nominato esistente nell'archivio:
+
+```sh
+pgbackrest --config="$cfg" --stanza=rp --type=name --target="$POINT" \
+  --target-action=promote --archive-mode=off restore
+```
+
+Avviare il cluster isolato, verificare timeline e dati. Per recuperare un solo negozio esportare il database interessato da questa istanza e riconciliare media e transazioni esterne. Per la sostituzione del nodo ricostruire il kit, i media e le configurazioni, verificare le firme, eseguire doctor e controllare worker e domini prima della riapertura. Riattivare l'archiviazione e creare un nuovo completo prima delle scritture. Il PITR riguarda PostgreSQL. I file e i servizi esterni hanno una cronologia distinta. Il laboratorio non certifica il recupero integrale di una VPS Hetzner né i tempi per un catalogo di produzione.
+
+Riferimenti operativi per [pgBackRest SFTP](https://pgbackrest.org/configuration.html), [recupero pgBackRest](https://pgbackrest.org/command.html) e [archiviazione continua PostgreSQL 17](https://www.postgresql.org/docs/17/continuous-archiving.html).

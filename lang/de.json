@@ -77,7 +77,7 @@
     "Attributed removed from the product.": "Attribut vom Produkt entfernt.",
     "Availability changed. Print operations that will become unavailable: %d. Reload the page and check the quantity tiers.": "Die Verfügbarkeit hat sich geändert. Künftig nicht verfügbare Druckvorgänge: %d. Laden Sie die Seite neu und prüfen Sie die Mengenstaffeln.",
     "Back to the store": "Zurück zur Website",
-    "Backup created in deleted-backups/%s. The store did not restart. Check the history.": "Sicherung unter deleted-backups/%s erstellt. Der Shop wurde nicht neu gestartet. Prüfen Sie den Verlauf.",
+    "Backup created in %s. The store did not restart. Check the history.": "Sicherung unter %s erstellt. Der Shop wurde nicht neu gestartet. Prüfen Sie den Verlauf.",
     "Backup missing or modified. Restore the original copy before continuing.": "Backup fehlt oder geändert: Wiederherstellen der Originalkopie, bevor Sie fortfahren.",
     "Banner cleared.": "Banner gelöscht.",
     "Banner saved.": "Banner gespeichert.",

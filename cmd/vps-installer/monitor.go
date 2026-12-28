@@ -65,6 +65,9 @@ func probe(parent context.Context, j vps.Job) vps.Health {
 	if h.Reachable {
 		remote := shops.Remote{Alias: j.ID, Config: profile(j) + ".ssh"}
 		if reply, e := remote.Call(ctx, shops.Command{Action: "status"}, nil, nil); e == nil {
+			if wal := reply.Resources.WAL; wal != nil && wal.Error {
+				h.RepositoryError = true
+			}
 			if box := reply.Resources.Box; box != nil && (box.State != "online" || box.Total > 0 && box.Free < box.Total/10) {
 				h.RepositoryError = true
 			}

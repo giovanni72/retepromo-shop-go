@@ -77,7 +77,7 @@
     "Attributed removed from the product.": "Attributed removed from the product.",
     "Availability changed. Print operations that will become unavailable: %d. Reload the page and check the quantity tiers.": "Availability changed. Print operations that will become unavailable: %d. Reload the page and check the quantity tiers.",
     "Back to the store": "Back to the store",
-    "Backup created in deleted-backups/%s. The store did not restart. Check the history.": "Backup created in deleted-backups/%s. The store did not restart. Check the history.",
+    "Backup created in %s. The store did not restart. Check the history.": "Backup created in %s. The store did not restart. Check the history.",
     "Backup missing or modified. Restore the original copy before continuing.": "Backup missing or modified. Restore the original copy before continuing.",
     "Banner cleared.": "Banner deleted.",
     "Banner saved.": "Banner saved.",

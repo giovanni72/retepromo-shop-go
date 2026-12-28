@@ -1,0 +1,8 @@
+[Unit]
+Description=Backup fisico giornaliero del nodo RetePromo
+[Timer]
+OnCalendar=*-*-* 00:15:00 UTC
+RandomizedDelaySec=30min
+Persistent=true
+[Install]
+WantedBy=timers.target

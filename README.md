@@ -162,6 +162,11 @@ per vedere quanti residui verrebbero eliminati e quanto spazio occupano.
 
 ## Backup e ripristino
 
+Per la rete SaaS usare la [guida Storage Box e recupero PostgreSQL](docs/storage-box.md).
+Comprende strategia distribuita, simulazione SFTP su OrbStack, verifica in streaming,
+ripristino selettivo e procedure pgBackRest. Le istruzioni locali seguenti sono
+per la modalità senza deposito e per gli archivi preesistenti.
+
 Prima di creare un nuovo backup applica la migrazione
 `2026_12_12_000107_color_function_dependency`. PostgreSQL registra così la
 dipendenza di `public.catalog_color_families` da `public.catalog_hex_family`

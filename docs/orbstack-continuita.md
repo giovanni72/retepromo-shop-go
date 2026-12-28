@@ -38,17 +38,17 @@ bash scripts/orbstack-vault.sh ubuntu /Users/giovanni/.local/share/rp-orbstack-v
 Sostituire ubuntu con l'identificativo locale. Caricare il file
 ~/.local/share/rp-shop/vault/settings tramite EnvironmentFile nell'unità
 web SaaS. SHOPS_BACKUP_INITIAL_FULL=true abilita il primo completo fuori
-orario per i domini senza tentativi precedenti. Usarlo durante la messa
+orario per i domini senza completi verificati. Usarlo durante la messa
 in servizio con fermo autorizzato, poi rimuoverlo. Il completo ferma
-brevemente il singolo negozio. Di norma resta nella finestra delle 02 UTC.
-I fallimenti con esito registrato ritentano dopo 15 minuti nella finestra
+il singolo negozio durante la produzione. La finestra è configurabile dal centrale.
+I fallimenti con esito registrato ritentano dopo 5 minuti nella finestra
 consentita. Le copie riuscite rispettano gli intervalli ordinari.
 
 Installare scripts/check-vault.sh in bin della radice rp-shop e le unità
 rp-vault-check.* tra quelle utente. Abilitare rp-vault-check.timer.
 La domenica dalle 06:15 UTC vengono letti i dati dell'intero archivio,
-estratta in directory temporanea l'ultima copia per gruppo di tag e
-decodificato ogni dump con pg_restore. Serve spazio temporaneo sufficiente.
+riletta in streaming l’ultima copia per gruppo e controllato ogni dump con pg_restore.
+Per il nuovo laboratorio SFTP vedere [Storage Box](storage-box.md).
 Per una prova applicativa su dati sintetici eseguire scripts/test-network-recovery.sh.
 
 Audit della fase 1. Restic 0.16.4 Ubuntu verificato su entrambi i nodi.

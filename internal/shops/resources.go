@@ -11,6 +11,7 @@ import (
 )
 
 type NodeResources struct {
+	WAL          *WALStatus `json:"wal,omitempty"`
 	Box          *BoxStatus `json:"box,omitempty"`
 	CPU          *float64   `json:"cpu"`
 	TotalRAM     uint64     `json:"totalRAM"`
@@ -95,7 +96,7 @@ func (n *Network) monitorCPU() {
 }
 
 func (n *Network) resources() (NodeResources, uint64, error) {
-	r := NodeResources{Box: n.boxStatus()}
+	r := NodeResources{Box: n.boxStatus(), WAL: n.wal.Load()}
 	if raw, e := os.ReadFile("/proc/stat"); e == nil {
 		r.CPU = n.cpu.sample(time.Now(), parseCPU(string(raw)))
 	}

@@ -27,6 +27,7 @@ func (n *Network) monitorResources() {
 	defer timer.Stop()
 	for {
 		ctx, cancel := context.WithTimeout(n.life, 10*time.Second)
+		n.sampleWAL(ctx)
 		err := n.saveSamples(ctx)
 		cancel()
 		if err != nil && n.life.Err() == nil {
