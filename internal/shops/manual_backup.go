@@ -115,7 +115,10 @@ func (n *Network) runManual(ctx context.Context, b ManualBackup, ref string, act
 			b.State = "interrupted"
 		}
 		if errors.Is(err, ErrRestart) {
-			b.Stage = "Copia creata, riavvio del negozio fallito"
+			b.Stage = "Riavvio del negozio fallito"
+			if b.Archive != "" {
+				b.Stage = "Copia creata, riavvio del negozio fallito"
+			}
 		}
 		n.Record(b.Domain, actor, "Operazione manuale interrotta", b.Stage)
 	}

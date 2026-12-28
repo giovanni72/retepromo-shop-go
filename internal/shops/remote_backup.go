@@ -62,7 +62,7 @@ func (n *Network) eventBackup(ctx context.Context, s Store, mode, kind string) (
 	if kind == "pre-transfer" {
 		s.hold = ""
 	}
-	id, _, e := n.streamShop(ctx, n.destination(), s, kind, name, nil)
+	id, _, e := n.streamShop(ctx, n.destination(), s, kind, name, false)
 	if e != nil {
 		return "", ErrBackup
 	}

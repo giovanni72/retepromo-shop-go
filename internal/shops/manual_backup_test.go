@@ -20,6 +20,7 @@ func TestStorageBoxManualLifecycle(t *testing.T) {
 	}
 	ctx, stop := context.WithTimeout(t.Context(), 20*time.Second)
 	defer stop()
+	cfg.MaxConns = 1
 	pool, e := pgxpool.NewWithConfig(ctx, cfg)
 	if e != nil {
 		t.Fatal(e)
@@ -28,6 +29,7 @@ func TestStorageBoxManualLifecycle(t *testing.T) {
 	if _, e = pool.Exec(ctx, manualSchema+"; CREATE TABLE managed_activity(domain text, actor bigint, action text, detail text)"); e != nil {
 		t.Fatal(e)
 	}
+	defer pool.Exec(context.Background(), "DROP TABLE managed_manual_backup,managed_activity")
 	n := Network{life: ctx, registry: pool}
 	release := n.lockDomain("demo.test")
 	req, cancel := context.WithCancel(ctx)

@@ -114,11 +114,17 @@ const Bundle = "complete.rp"
 const Media = "files.tar"
 
 func Dump(ctx context.Context, dsn string, registry bool, w io.Writer) error {
+	return DumpAt(ctx, dsn, registry, w, "")
+}
+func DumpAt(ctx context.Context, dsn string, registry bool, w io.Writer, snapshot string) error {
 	addr, e := deploymentdb.Address(dsn, "rp-storage")
 	if e != nil {
 		return e
 	}
 	args := []string{"--format=custom", "--quote-all-identifiers", "--no-password"}
+	if snapshot != "" {
+		args = append(args, "--snapshot="+snapshot)
+	}
 	if registry {
 		args = append(args, "--table=public.managed_*")
 	}
@@ -252,45 +258,53 @@ func AddTree(ctx context.Context, t *tar.Writer, dir, prefix string) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		name := prefix
-		if path != "." {
-			name += "/" + path
-		}
-		if d.IsDir() {
-			return t.WriteHeader(&tar.Header{Name: name + "/", Typeflag: tar.TypeDir, Mode: 0700})
-		}
-		if !d.Type().IsRegular() {
+		if !d.IsDir() && !d.Type().IsRegular() {
 			return ErrBackup
 		}
-		f, e := root.Open(path)
-		if e != nil {
-			return e
-		}
-		defer f.Close()
-		info, e := f.Stat()
-		if e != nil || !info.Mode().IsRegular() {
-			return ErrBackup
-		}
-		mode := int64(0600)
-		if (strings.HasPrefix(prefix, "modules/") || strings.HasPrefix(prefix, "control/releases/")) && info.Mode().Perm()&0100 != 0 {
-			mode = 0700
-		}
-		if e = t.WriteHeader(&tar.Header{Name: name, Size: info.Size(), Mode: mode}); e != nil {
-			return e
-		}
-		sum := sha256.New()
-		if _, e = io.Copy(io.MultiWriter(t, sum), f); e != nil {
-			return e
-		}
-		if strings.HasPrefix(prefix, "shared-catalog/") && path == "original" && hex.EncodeToString(sum.Sum(nil)) != filepath.Base(prefix) {
-			return ErrBackup
-		}
-		after, e := f.Stat()
-		if e != nil || after.Size() != info.Size() || !after.ModTime().Equal(info.ModTime()) {
-			return ErrBackup
-		}
-		return nil
+		return addEntry(root, t, prefix, path, d.IsDir(), nil)
 	})
+}
+
+func addEntry(root *os.Root, t *tar.Writer, prefix, path string, dir bool, original fs.FileInfo) error {
+	name := prefix
+	if path != "." {
+		name += "/" + path
+	}
+	if dir {
+		return t.WriteHeader(&tar.Header{Name: name + "/", Typeflag: tar.TypeDir, Mode: 0700})
+	}
+
+	f, e := root.Open(path)
+	if e != nil {
+		return e
+	}
+	defer f.Close()
+	info, e := f.Stat()
+	if e != nil || !info.Mode().IsRegular() {
+		return ErrBackup
+	}
+	if original != nil && (!os.SameFile(original, info) || info.Size() != original.Size() || !info.ModTime().Equal(original.ModTime())) {
+		return ErrBackup
+	}
+	mode := int64(0600)
+	if (strings.HasPrefix(prefix, "modules/") || strings.HasPrefix(prefix, "control/releases/")) && info.Mode().Perm()&0100 != 0 {
+		mode = 0700
+	}
+	if e = t.WriteHeader(&tar.Header{Name: name, Size: info.Size(), Mode: mode}); e != nil {
+		return e
+	}
+	sum := sha256.New()
+	if _, e = io.Copy(io.MultiWriter(t, sum), f); e != nil {
+		return e
+	}
+	if strings.HasPrefix(prefix, "shared-catalog/") && path == "original" && hex.EncodeToString(sum.Sum(nil)) != filepath.Base(prefix) {
+		return ErrBackup
+	}
+	after, e := f.Stat()
+	if e != nil || after.Size() != info.Size() || !after.ModTime().Equal(info.ModTime()) {
+		return ErrBackup
+	}
+	return nil
 }
 
 // The private password file is shared by the node's application and release processes.

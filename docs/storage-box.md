@@ -182,7 +182,7 @@ Il caricamento iniziale del database ha preceduto l'attivazione dei WAL. Il coma
 
 ## 2. Streaming e verifica
 
-Il monitor usa Restic senza cache. Backup e rilettura hanno un limite di una connessione SFTP per processo. Verificato con Restic 0.19.1. Richiedere CLI con snapshot_id completo, dump e tag JSON. database.dump è pg_dump custom. files.tar contiene alberi ordinati senza link e complete.rp contiene un tar (shop.json, media e solo immagini condivise autorizzate) seguito direttamente dal dump custom. Leggere con archive/tar fino a EOF, poi passare lo stesso reader a pg_restore. I blocchi vengono deduplicati da Restic, il produttore rilegge comunque i file. Il completo sospende il negozio durante la produzione, lo riapre prima della rilettura.
+Il monitor usa Restic senza cache. Backup e rilettura hanno un limite di una connessione SFTP per processo. Verificato con Restic 0.19.1. Richiedere CLI con snapshot_id completo, dump e tag JSON. database.dump è pg_dump custom. files.tar contiene alberi ordinati senza link e complete.rp contiene un tar (shop.json, media e solo immagini condivise autorizzate) seguito direttamente dal dump custom. Leggere con archive/tar fino a EOF, poi passare lo stesso reader a pg_restore. I blocchi vengono deduplicati da Restic, il produttore rilegge comunque i file. Il completo remoto manuale o automatico riapre il negozio prima del trasferimento dei contenuti. Vedere la sezione 10.
 
 Nessun archivio temporaneo integrale. Restano buffer del processo, file privato effimero per PostgreSQL e temporanei interni della CLI. Per i nuovi flussi considerare soltanto snapshot verified. Un esito positivo richiede produttore e Restic riusciti, rilettura remota con SHA-256 corrispondente e pg_restore su destinazione nulla per i dump. Un errore può lasciare pending, mai utilizzabile come punto valido. Il controllo non equivale a una prova di avvio.
 
@@ -297,3 +297,11 @@ Negozi → Backup → Backup e ripristino manuale. L'avvio richiede la conferma 
 Interrompi invia una cancellazione cooperativa legata all'identificativo e al proprietario. Un'operazione già conclusa può aver avuto effetto. Dopo il riavvio controllare storico, dominio e ultimo punto verificato. Prepara nuovo tentativo ripopola il modulo e richiede una nuova conferma. Nessuna riscrittura automatica di un negozio. Anche i tentativi automatici rimasti aperti vengono marcati terminati al riavvio per consentire il successivo tentativo.
 
 Collaudi con TestStorageBoxManualLifecycle su PostgreSQL temporaneo e `bash scripts/test-transfer.sh` per copia e ripristino effettivi dopo la cancellazione del contesto HTTP, verifica del contratto e del registro.
+
+## 10. Durata del fermo e priorità
+
+Con Storage Box, il completo automatico e quello manuale attendono il turno Restic a negozio aperto. Dopo il drenaggio si esporta uno snapshot PostgreSQL in sola lettura, si raccolgono metadati, percorsi autorizzati del catalogo e inventario dei media in memoria. Questa preparazione ha un minuto di budget, oltre al drenaggio e alla riapertura. Il trasferimento dei contenuti e pg_dump --snapshot avvengono a negozio riaperto. File sopraggiunti saranno inclusi al giro successivo. Sostituzioni, variazioni rilevate o file mancanti invalidano il tentativo. Nessuna copia integrale in locale. Monitorare il costo della transazione aperta fino al termine del dump e la memoria per inventari molto grandi.
+
+Prima di ulteriori lavori pesanti si rivalutano registro e database se è passato un minuto. I flussi in corso restano serializzati. Budget di 12 ore per completo, media e kit, due ore per le altre copie automatiche. Le frequenze sono obiettivi e il ritardo può superare l'intervallo. Per ridurre la perdita di ordini serve anche WAL. Cancellazioni, trasferimenti e modalità locale mantengono le proprie garanzie di arresto.
+
+TestStorageBoxShop su OrbStack verifica HTTP 200 prima del trasferimento e l'esclusione, al ripristino, di un file nato dopo lo snapshot. TestInventoryChanges rifiuta una modifica durante la cattura.

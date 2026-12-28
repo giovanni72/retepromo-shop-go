@@ -2610,8 +2610,8 @@
         "it": "Cambia solo la visualizzazione. I prezzi salvati e il totale da pagare restano invariati."
     },
     "The selected store will be offline during the copy. You will find the name of the archive in the historical activity.": {
-        "en": "The selected store will be offline during the copy. You will find the archive name in the activity history.",
-        "it": "Il negozio selezionato sarà offline durante la copia. Troverai il nome dell’archivio nello storico attività."
+        "en": "With Storage Box the store pauses to capture the recovery point and reopens before transfer. Local backups keep it offline during the copy.",
+        "it": "Con Storage Box il negozio si ferma per fissare il punto di recupero e riapre prima del trasferimento. Per le copie locali resta fermo durante la copia."
     },
     "The selection only updates the miniature test. The library is that of the store.": {
         "en": "The selection only updates the test thumbnail. The library is that of the store.",

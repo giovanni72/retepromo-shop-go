@@ -5186,7 +5186,7 @@
     "The selected customer is no longer active.": "Le client sélectionné n’est plus actif.",
     "The selected group is not available.": "Le groupe sélectionné n'est pas disponible.",
     "The selected operation is no longer available.": "L'opération sélectionnée n'est plus disponible.",
-    "The selected store will be offline during the copy. You will find the name of the archive in the historical activity.": "La boutique sélectionnée sera hors ligne pendant la copie. Vous trouverez le nom de l’archive dans l’historique d’activité.",
+    "The selected store will be offline during the copy. You will find the name of the archive in the historical activity.": "Avec Storage Box, la boutique rouvre avant le transfert. Elle reste arrêtée pendant une sauvegarde locale.",
     "The selection expired. Choose the products again.": "La sélection a expiré. Choisissez à nouveau les produits.",
     "The selection only updates the miniature test. The library is that of the store.": "La sélection met à jour uniquement la miniature d’essai. La bibliothèque est celle de la boutique.",
     "The service encountered a problem. Try again later.": "Le service a rencontré un problème. Réessayez plus tard.",

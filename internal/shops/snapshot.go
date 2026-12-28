@@ -5,6 +5,7 @@ import (
 	"app/internal/deploymentdb"
 	"app/internal/diskatomic"
 	"app/internal/shopmodules"
+	"app/internal/storagebox"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -82,6 +83,15 @@ func (n *Network) Snapshot(ctx context.Context, domain, ref string, actor int64)
 	defer conn.Close(context.Background())
 	if s.Removal != "" {
 		return "", ErrDomain
+	}
+	if v := n.destination(); v.URL != "" {
+		id, _, err := n.streamShop(ctx, v, s, "manual", storagebox.Bundle, true)
+		if err != nil {
+			return "", err
+		}
+		name := n.remoteReference(s.ID, "full", id)
+		n.Record(domain, actor, "Backup completo", name)
+		return name, nil
 	}
 	if stopped, e := n.stopStore(ctx, domain); e != nil {
 		return "", e

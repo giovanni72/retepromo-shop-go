@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 
 	"time"
 
@@ -38,11 +37,11 @@ func (n *Network) backupReports(ctx context.Context) ([]BackupReport, error) {
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[BackupReport])
 }
 
-func (n *Network) streamShop(ctx context.Context, v vault, s Store, kind, name string, done func()) (string, int64, error) {
+func (n *Network) streamShop(ctx context.Context, v vault, s Store, kind, name string, live bool) (string, int64, error) {
 	dsn := n.environment(s).String("DATABASE_URL")
 	return v.Save(ctx, s.ID, kind, name, func(w io.Writer) error {
-		if done != nil {
-			defer done()
+		if live {
+			return n.captureFull(ctx, s, dsn, w)
 		}
 		if name != storagebox.Database {
 			t := tar.NewWriter(w)
@@ -116,29 +115,22 @@ func (n *Network) prepareCopy(ctx context.Context, v vault, s Store, kind string
 		return "", 0, ErrDomain
 	}
 	if kind == "database" {
-		return n.streamShop(ctx, v, live, kind, storagebox.Database, nil)
+		return n.streamShop(ctx, v, live, kind, storagebox.Database, false)
 	}
 	if kind == "media" {
-		return n.streamShop(ctx, v, live, kind, storagebox.Media, nil)
+		return n.streamShop(ctx, v, live, kind, storagebox.Media, false)
 	}
 	if kind != "full" {
 		return "", 0, ErrDomain
 	}
-	if stopped, e := n.stopStore(ctx, s.Domain); e != nil {
-		return "", 0, e
-	} else if !stopped {
-		return "", 0, ErrDomain
-	}
-	resume := sync.OnceFunc(func() {
-		if n.resume(live) != nil {
-			slog.Error("Riavvio dopo backup fallito", "domain", s.Domain)
-		}
-	})
-	defer resume()
-	return n.streamShop(ctx, v, live, kind, storagebox.Bundle, resume)
+	return n.streamShop(ctx, v, live, kind, storagebox.Bundle, true)
 }
 func (n *Network) vaultJob(v vault, s Store, kind string, interval time.Duration) error {
-	ctx, cancel := context.WithTimeout(n.life, 2*time.Hour)
+	budget := 2 * time.Hour
+	if kind == "full" || kind == "media" || kind == "node" {
+		budget = 12 * time.Hour
+	}
+	ctx, cancel := context.WithTimeout(n.life, budget)
 	defer cancel()
 	var started time.Time
 	err := n.registry.QueryRow(ctx, `INSERT INTO managed_backups(domain,kind,started_at)
@@ -268,31 +260,47 @@ func (n *Network) monitorVault(v vault, initial bool) {
 			}
 			v.Bandwidth = p.Bandwidth
 			minute := func(m int) time.Duration { return time.Duration(m) * time.Minute }
-			run(Store{Domain: "@registry"}, "registry", minute(p.Registry))
 			central := Store{Domain: "@central"}
-			run(central, "database", minute(p.Database))
 			stores := n.Panel()
 			stores = slices.DeleteFunc(stores, func(s Store) bool { return s.Status == "unavailable" || s.Removal != "" })
-			for _, s := range stores {
-				run(s, "database", minute(p.Database))
+			var checked time.Time
+			priority := func() {
+				if time.Since(checked) < time.Minute {
+					return
+				}
+				checked = time.Now()
+				run(Store{Domain: "@registry"}, "registry", minute(p.Registry))
+				run(central, "database", minute(p.Database))
+				for _, s := range stores {
+					if n.life.Err() != nil {
+						return
+					}
+					run(s, "database", minute(p.Database))
+				}
+			}
+			priority()
+			heavy := func(s Store, kind string, interval time.Duration) {
+				priority()
+				run(s, kind, interval)
 			}
 			if rows, e := n.backupReports(n.life); e == nil {
 				orderFullBackups(stores, rows)
 			}
 			for _, s := range stores {
+				priority()
 				if (initial && n.missingFull(s.Domain)) || (p.fullWindow(now) && p.fullWindow(time.Now())) {
 					run(s, "full", 23*time.Hour)
 				}
 			}
 			if n.backupHome != "" {
-				run(central, "node", 24*time.Hour)
+				heavy(central, "node", 24*time.Hour)
 			}
-			run(central, "media", minute(p.CentralMedia))
+			heavy(central, "media", minute(p.CentralMedia))
 			for _, s := range stores {
-				run(s, "media", minute(p.Media))
+				heavy(s, "media", minute(p.Media))
 			}
 			if p.Rotate && now.UTC().Hour() == (p.StartUTC+p.Window)%24 {
-				run(central, "rotation", 23*time.Hour)
+				heavy(central, "rotation", 23*time.Hour)
 			}
 		}
 	}

@@ -2925,7 +2925,17 @@ func TestStorageBoxShop(t *testing.T) {
 	check(e)
 	file := filepath.Join(root, s.ID, "media", "fixture")
 	check(os.WriteFile(file, []byte("prova"), 0600))
-	ref, e := n.Snapshot(ctx, s.Domain, s.Reference, 1)
+	reopened := false
+	probe := storagebox.WithProgress(ctx, func(stage string) {
+		if strings.HasPrefix(stage, "Negozio riaperto") {
+			reopened = readiness(n, s.Domain) == 200
+			check(os.WriteFile(filepath.Join(filepath.Dir(file), "later"), []byte("next"), 0600))
+		}
+	})
+	ref, e := n.Snapshot(probe, s.Domain, s.Reference, 1)
+	if e == nil && !reopened {
+		t.Fatal("shop offline during upload")
+	}
 	check(e)
 	if !strings.Contains(ref, "-boxfull-") {
 		t.Fatal(ref)
@@ -2963,6 +2973,9 @@ func TestStorageBoxShop(t *testing.T) {
 	check(n.Restore(ctx, s.Domain, ref, 1))
 	data, e := os.ReadFile(file)
 	check(e)
+	if _, err := os.Stat(filepath.Join(filepath.Dir(file), "later")); !os.IsNotExist(err) {
+		t.Fatal("file posteriore al punto di recupero")
+	}
 	if string(data) != "prova" || len(n.Panel()) != 1 {
 		t.Fatal("ripristino")
 	}
