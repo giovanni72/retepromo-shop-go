@@ -14,7 +14,7 @@ import (
 
 // Restic already owns the writer slot. Hold the shop only to establish
 // a PostgreSQL snapshot and enumerate the corresponding media.
-func (n *Network) captureFull(ctx context.Context, s Store, dsn string, w io.Writer) error {
+func (n *Network) captureFull(ctx context.Context, s Store, dsn string, w io.Writer, catalog *catalogVersion) error {
 	db, err := pgx.Connect(ctx, dsn)
 	if err != nil {
 		return err
@@ -68,10 +68,8 @@ func (n *Network) captureFull(ctx context.Context, s Store, dsn string, w io.Wri
 	if err = files.Write(ctx, t, "media"); err != nil {
 		return err
 	}
-	for _, path := range paths {
-		if err = storagebox.AddTree(ctx, t, filepath.Join(n.root, path), filepath.ToSlash(path)); err != nil {
-			return err
-		}
+	if err = catalog.write(ctx, t, n.root, paths); err != nil {
+		return err
 	}
 	if err = t.Close(); err != nil {
 		return err

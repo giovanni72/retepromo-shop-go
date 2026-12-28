@@ -39,9 +39,23 @@ func (n *Network) backupReports(ctx context.Context) ([]BackupReport, error) {
 
 func (n *Network) streamShop(ctx context.Context, v vault, s Store, kind, name string, live bool) (string, int64, error) {
 	dsn := n.environment(s).String("DATABASE_URL")
-	return v.Save(ctx, s.ID, kind, name, func(w io.Writer) error {
+	lock, e := v.Acquire(ctx)
+	if e != nil {
+		return "", 0, e
+	}
+	defer lock.Close()
+	var catalog *catalogVersion
+	var dependency string
+	if v.Split && (kind == "full" || kind == "media") {
+		catalog, e = n.ensureCatalog(ctx, lock)
+		if e != nil {
+			return "", 0, e
+		}
+		dependency = catalog.id
+	}
+	return lock.SaveLinked(ctx, s.ID, kind, name, dependency, func(w io.Writer) error {
 		if live {
-			return n.captureFull(ctx, s, dsn, w)
+			return n.captureFull(ctx, s, dsn, w, catalog)
 		}
 		if name != storagebox.Database {
 			t := tar.NewWriter(w)
@@ -54,13 +68,15 @@ func (n *Network) streamShop(ctx context.Context, v vault, s Store, kind, name s
 					return e
 				}
 			}
-			add := func(path string) error {
-				return storagebox.AddTree(ctx, t, filepath.Join(n.root, path), filepath.ToSlash(path))
-			}
+			var paths []string
+			add := func(path string) error { paths = append(paths, path); return nil }
 			if e := storagebox.AddTree(ctx, t, filepath.Join(n.root, s.ID, "media"), "media"); e != nil {
 				return e
 			}
 			if e := n.sharedPaths(ctx, dsn, add); e != nil {
+				return e
+			}
+			if e := catalog.write(ctx, t, n.root, paths); e != nil {
 				return e
 			}
 			if e := t.Close(); e != nil {
@@ -305,6 +321,7 @@ func (n *Network) monitorVault(v vault, initial bool) {
 				continue
 			}
 			v.Bandwidth = p.Bandwidth
+			n.catalog.Store(nil)
 			minute := func(m int) time.Duration { return time.Duration(m) * time.Minute }
 			central := Store{Domain: "@central"}
 			stores := n.Panel()

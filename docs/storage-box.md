@@ -211,6 +211,14 @@ Il centrale trasmette la strategia al satellite sul canale di gestione durante s
 
 Limite di banda in KiB/s per direzione (0 libero), partenza sfalsata per alias e un solo produttore per deposito tramite lock di sistema. Il lock è locale. Anche le letture di ripristino attendono il turno sullo stesso deposito. Il salvataggio mantiene l’esclusiva fino alla conferma `verified`, inclusa la rilettura. Il recupero selettivo la conserva fra verifica ed estrazione. Il comando di verifica da shell cede il lock a `shop-recovery` durante la lettura. Il test `TestStorageBoxReadDuringPromotion` simula la collisione e la cancellazione di una lettura in attesa. Nel dimensionare i nodi riservare capacità sul box per ripristini e manutenzione, compreso il limite di due connessioni per la pulizia Restic. Test con go test ./internal/shops ./internal/storagebox, inclusi finestra a cavallo della mezzanotte, persistenza, dati invalidi e lock.
 
+### Catalogo condiviso
+
+Nel profilo separato le copie automatiche dei negozi riutilizzano in `data` una versione verificata del catalogo per VPS. La versione è determinata dall’insieme ordinato delle impronte degli originali immutabili. Una variazione genera un nuovo archivio in streaming. Le copie manuali e di trasferimento restano autonome.
+
+Ogni negozio salva in `rp-catalog.json` solo i digest autorizzati e il riferimento alla versione. Per il recupero usare il pannello o `shop-recovery box` aggiornato. Il comando Restic da solo estrae il riferimento. Il recupero legge il catalogo remoto e ricostruisce solo i percorsi richiesti verificando gli originali. Se un digest manca, la prova fallisce. Durante il recupero possono coesistere due letture SFTP. Per migrare il deposito conservare insieme le copie e le rispettive versioni del catalogo.
+
+La rotazione raggruppa le copie per negozio e tipo anche fra diverse versioni. Elimina una versione condivisa solo dopo aver verificato che nessuno snapshot la richiami. Con la rotazione spenta le versioni restano nel deposito. Il collaudo `TestStorageBoxLinkedCatalog` controlla il riuso e l’isolamento di due negozi, la lettura del dump e la rimozione dell’ultima dipendenza.
+
 ## 4. Operazioni critiche
 
 Con profilo attivo i comandi manuali, il pre-delete completo o solo database, il pre-transfer e le migrazioni usano lo stesso repository. La destinazione delle migrazioni passa al processo di gestione, mai al processo isolato del negozio. In caso di errore non si effettua una copia locale di emergenza. Il nome shop_…-boxfull-… identifica un punto remoto autenticato con SHOPS_KEY. La ripresa di una cancellazione controlla firma e rilettura. Il trasferimento conserva separatamente il proprio protocollo con staging temporaneo e sorgente trattenuta per rollback. Non dimensionare lo spazio per il solo backup durante un trasferimento.

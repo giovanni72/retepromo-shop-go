@@ -92,8 +92,15 @@ func rotateRepository(ctx context.Context, v vault, p BackupPolicy) error {
 	if e = forgetIncomplete(ctx, v, time.Now()); e != nil {
 		return e
 	}
-	if e = v.Command(ctx, "forget", "--host", v.Node, "--tag", "rp-v1,verified", "--group-by", "host,tags", "--keep-tag", "protected", "--keep-last", "1", "--keep-within", "24h", "--keep-hourly", strconv.Itoa(p.Hourly), "--keep-daily", strconv.Itoa(p.Daily), "--keep-weekly", strconv.Itoa(p.Weekly), "--keep-monthly", strconv.Itoa(p.Monthly)).Run(); e != nil {
+	retention := []string{"--keep-tag", "protected", "--keep-last", "1", "--keep-within", "24h", "--keep-hourly", strconv.Itoa(p.Hourly), "--keep-daily", strconv.Itoa(p.Daily), "--keep-weekly", strconv.Itoa(p.Weekly), "--keep-monthly", strconv.Itoa(p.Monthly)}
+	args := []string{"forget", "--host", v.Node, "--tag", "rp-v1,verified", "--group-by", "host,tags"}
+	if e = v.Command(ctx, append(args, retention...)...).Run(); e != nil {
 		return e
+	}
+	if v.Split {
+		if e = rotateCatalog(ctx, v, retention); e != nil {
+			return e
+		}
 	}
 	return v.Command(ctx, "prune").Run()
 }

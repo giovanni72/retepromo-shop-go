@@ -193,6 +193,7 @@ type Network struct {
 	recoveryDSN, recoveryRoot            string
 	repository                           vault
 	managedVault                         atomic.Pointer[vault]
+	catalog                              atomic.Pointer[catalogVersion]
 	account                              storagebox.Manager
 	accountMu                            sync.Mutex
 	vaultReady                           chan struct{}

@@ -101,7 +101,7 @@ func (v Repository) Read(ctx context.Context, id, name string, consume func(io.R
 	return access.Read(ctx, id, name, consume)
 }
 
-func (v *Access) Read(ctx context.Context, id, name string, consume func(io.Reader) error) error {
+func (v *Access) readRaw(ctx context.Context, id, name string, consume func(io.Reader) error) error {
 	if v.file == nil || !ID.MatchString(id) || !v.Valid() {
 		return ErrBackup
 	}
@@ -174,24 +174,39 @@ func Verify(ctx context.Context, name string, r io.Reader) error {
 	return e
 }
 
-func (v Repository) Save(ctx context.Context, scope, kind, name string, produce func(io.Writer) error) (point string, size int64, err error) {
+func (v Repository) Save(ctx context.Context, scope, kind, name string, produce func(io.Writer) error) (string, int64, error) {
+	lock, e := v.Acquire(ctx)
+	if e != nil {
+		return "", 0, failure{"accesso", errors.Join(e, ctx.Err())}
+	}
+	defer lock.Close()
+	return lock.SaveLinked(ctx, scope, kind, name, "", produce)
+}
+
+func (v *Access) SaveLinked(ctx context.Context, scope, kind, name, catalog string, produce func(io.Writer) error) (point string, size int64, err error) {
 	stage := "accesso"
 	defer func() {
 		if err != nil {
 			err = failure{stage, errors.Join(err, ctx.Err())}
 		}
 	}()
-	if !v.Valid() {
-		return "", 0, ErrBackup
-	}
-	lock, e := v.Acquire(ctx)
-	if e != nil {
+	if _, e := v.file.Stat(); e != nil {
 		return "", 0, e
 	}
-	defer lock.Close()
+	tags := []string{"backup", "--json", "--quiet", "--host", v.Node, "--tag", scope, "--tag", kind, "--tag", "rp-v1", "--tag", "pending"}
+	promotion := "verified"
+	if scope == "@shared-catalog" {
+		promotion = "verified,protected"
+	}
+	if catalog != "" {
+		if !ID.MatchString(catalog) {
+			return "", 0, ErrBackup
+		}
+		tags = append(tags, "--tag", "uses-"+catalog)
+	}
 	stage = "scrittura Restic"
 	Progress(ctx, stage)
-	cmd := v.Command(ctx, "backup", "--json", "--quiet", "--host", v.Node, "--tag", scope, "--tag", kind, "--tag", "rp-v1", "--tag", "pending", "--stdin", "--stdin-filename", name)
+	cmd := v.Command(ctx, append(tags, "--stdin", "--stdin-filename", name)...)
 	var output bytes.Buffer
 	cmd.Stdout = &output
 	w, e := cmd.StdinPipe()
@@ -219,14 +234,14 @@ func (v Repository) Save(ctx context.Context, scope, kind, name string, produce 
 	stage = "rilettura e integrità"
 	Progress(ctx, stage)
 	check := sha256.New()
-	e = lock.Read(ctx, result.ID, name, func(r io.Reader) error { return Verify(ctx, name, io.TeeReader(r, check)) })
+	e = v.readRaw(ctx, result.ID, name, func(r io.Reader) error { return Verify(ctx, name, io.TeeReader(r, check)) })
 	if e != nil || !bytes.Equal(sum.Sum(nil), check.Sum(nil)) {
 		return "", 0, errors.Join(ErrBackup, e)
 	}
 	// Only promote after producer success and an authenticated, byte-for-byte read.
 	stage = "conferma snapshot"
 	Progress(ctx, stage)
-	raw, e := v.Command(ctx, "tag", "--json", "--remove", "pending", "--add", "verified", result.ID).Output()
+	raw, e := v.Command(ctx, "tag", "--json", "--remove", "pending", "--add", promotion, result.ID).Output()
 	if e != nil {
 		return "", 0, e
 	}
