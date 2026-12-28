@@ -15,12 +15,18 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
+	"syscall"
+	"time"
 
 	"app/internal/deploymentdb"
 )
 
-type Repository struct{ URL, PasswordFile, Node string }
+type Repository struct {
+	URL, PasswordFile, Node string
+	Bandwidth               int
+}
 
 var ID = regexp.MustCompile("^[0-9a-f]{64}$")
 var alias = regexp.MustCompile("^[a-z][a-z0-9-]{0,47}$")
@@ -31,6 +37,9 @@ func (v Repository) Valid() bool {
 	return e == nil && info.Mode().IsRegular() && info.Mode().Perm()&0077 == 0 && filepath.IsAbs(v.PasswordFile) && alias.MatchString(v.Node) && (filepath.IsAbs(v.URL) || strings.HasPrefix(v.URL, "sftp:"))
 }
 func (v Repository) Command(ctx context.Context, args ...string) *exec.Cmd {
+	if v.Bandwidth > 0 {
+		args = append([]string{"--limit-upload", strconv.Itoa(v.Bandwidth), "--limit-download", strconv.Itoa(v.Bandwidth)}, args...)
+	}
 	cmd := exec.CommandContext(ctx, "restic", append([]string{"--no-cache", "-o", "sftp.connections=1"}, args...)...)
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "RESTIC_REPOSITORY=" + v.URL, "RESTIC_PASSWORD_FILE=" + v.PasswordFile}
 	return cmd
@@ -103,6 +112,11 @@ func (v Repository) Save(ctx context.Context, scope, kind, name string, produce 
 	if !v.Valid() {
 		return "", 0, ErrBackup
 	}
+	lock, e := v.Lock(ctx)
+	if e != nil {
+		return "", 0, e
+	}
+	defer lock.Close()
 	cmd := v.Command(ctx, "backup", "--json", "--quiet", "--host", v.Node, "--tag", scope, "--tag", kind, "--tag", "pending", "--stdin", "--stdin-filename", name)
 	var output bytes.Buffer
 	cmd.Stdout = &output
@@ -214,4 +228,31 @@ func AddTree(ctx context.Context, t *tar.Writer, dir, prefix string) error {
 		}
 		return nil
 	})
+}
+
+// The private password file is shared by the node's application and release processes.
+func (v Repository) Lock(ctx context.Context) (*os.File, error) {
+	if !v.Valid() {
+		return nil, ErrBackup
+	}
+	f, e := os.Open(v.PasswordFile)
+	if e != nil {
+		return nil, e
+	}
+	for {
+		e = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if e == nil {
+			return f, nil
+		}
+		if !errors.Is(e, syscall.EWOULDBLOCK) {
+			f.Close()
+			return nil, e
+		}
+		select {
+		case <-ctx.Done():
+			f.Close()
+			return nil, ctx.Err()
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
 }

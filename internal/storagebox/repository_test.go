@@ -14,7 +14,7 @@ func TestStorageBoxStream(t *testing.T) {
 	if os.Getenv("RP_LAB_BOX") == "" {
 		t.Skip("scripts/test-storage-box.sh")
 	}
-	v := Repository{os.Getenv("RESTIC_REPOSITORY"), os.Getenv("RESTIC_PASSWORD_FILE"), "node1"}
+	v := Repository{os.Getenv("RESTIC_REPOSITORY"), os.Getenv("RESTIC_PASSWORD_FILE"), "node1", 0}
 	dir := t.TempDir()
 	if e := os.WriteFile(filepath.Join(dir, "image"), make([]byte, 1024*1024), 0600); e != nil {
 		t.Fatal(e)
@@ -52,7 +52,7 @@ func TestStorageBoxBundle(t *testing.T) {
 	if os.Getenv("RP_LAB_DSN") == "" {
 		t.Skip("scripts/test-box-postgres.sh")
 	}
-	v := Repository{os.Getenv("RESTIC_REPOSITORY"), os.Getenv("RESTIC_PASSWORD_FILE"), "node1"}
+	v := Repository{os.Getenv("RESTIC_REPOSITORY"), os.Getenv("RESTIC_PASSWORD_FILE"), "node1", 0}
 	ctx := t.Context()
 	id, n, e := v.Save(ctx, "shop_test", "full", Bundle, func(w io.Writer) error {
 		a := tar.NewWriter(w)
@@ -69,5 +69,21 @@ func TestStorageBoxBundle(t *testing.T) {
 	}
 	if id, _, e = v.Save(ctx, "shop_test", "bad", Database, func(w io.Writer) error { _, e := w.Write([]byte("truncated")); return e }); e == nil || id != "" {
 		t.Fatal("dump non valido promosso")
+	}
+}
+func TestStorageLock(t *testing.T) {
+	v := Repository{URL: "sftp:test:data", Node: "lab", PasswordFile: filepath.Join(t.TempDir(), "file")}
+	if e := os.WriteFile(v.PasswordFile, []byte("fixture"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	f, e := v.Lock(t.Context())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer f.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, e = v.Lock(ctx); !errors.Is(e, context.Canceled) {
+		t.Fatal(e)
 	}
 }

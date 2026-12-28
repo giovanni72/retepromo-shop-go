@@ -113,6 +113,11 @@ func TestRegistryVault(t *testing.T) {
 	}
 	_, err = pool.Exec(ctx, "INSERT INTO managed_backups(domain,kind,started_at) VALUES('solo.test','full',now())")
 	check(err)
+	if !n.missingFull("solo.test") {
+		t.Fatal("primo tentativo interrotto")
+	}
+	_, err = pool.Exec(ctx, "UPDATE managed_backups SET verified_at=now() WHERE domain='solo.test'")
+	check(err)
 	if n.missingFull("solo.test") {
 		t.Fatal("secondo completo non richiesto")
 	}

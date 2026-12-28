@@ -24,6 +24,7 @@ import (
 )
 
 type Command struct {
+	Policy                               *BackupPolicy `json:",omitempty"`
 	PlanTerms                            *PlanTerms
 	PlanRelease                          string
 	Admin                                *Administration
@@ -240,6 +241,11 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 		result.Release = n.release
 		result.Stores = n.Panel()
 		if q.Action == "status" {
+			if q.Policy != nil && n.satellite {
+				if err = n.SetBackupPolicy(*q.Policy); err != nil {
+					break
+				}
+			}
 			probe, cancel := context.WithTimeout(ctx, time.Second)
 			_ = n.registry.QueryRow(probe, "SELECT count(*), current_setting('max_connections')::int FROM pg_stat_activity WHERE backend_type='client backend'").Scan(&result.Connections, &result.ConnectionLimit)
 			cancel()
@@ -477,7 +483,11 @@ func (n *Network) probe(ctx context.Context, peer Remote) error {
 	if _, ok := n.activePeers()[peer.Alias]; !ok {
 		return nil
 	}
-	r, e := peer.Call(ctx, Command{Action: "status"}, nil, nil)
+	probe := Command{Action: "status"}
+	if p, e := n.BackupPolicy(); e == nil && !n.satellite {
+		probe.Policy = &p
+	}
+	r, e := peer.Call(ctx, probe, nil, nil)
 	if e != nil {
 		return e
 	}

@@ -174,23 +174,25 @@ type Network struct {
 	centralCost                                            int
 	provisions                                             map[string]*provisionTask
 
-	management            sync.RWMutex
-	limits                poolLimits
-	ssrURL                string
-	settings              map[string]runtimeOptions
-	centralTraffic        *traffic
-	release               string
-	central               *url.URL
-	surfaces              *centralSites
-	paypalSandboxTunnel   string
-	provision             *url.URL
-	root, key, moduleRoot string
-	open                  Factory
-	mu                    sync.RWMutex
-	dueMu                 sync.Mutex
-	dueRetries            map[string]dueRetry
-	stores                map[string]Store
-	sites                 map[string]*Instance
+	management               sync.RWMutex
+	limits                   poolLimits
+	ssrURL                   string
+	settings                 map[string]runtimeOptions
+	centralTraffic           *traffic
+	release                  string
+	central                  *url.URL
+	surfaces                 *centralSites
+	paypalSandboxTunnel      string
+	provision                *url.URL
+	root, key, moduleRoot    string
+	centralDSN, centralMedia string
+	repository               vault
+	open                     Factory
+	mu                       sync.RWMutex
+	dueMu                    sync.Mutex
+	dueRetries               map[string]dueRetry
+	stores                   map[string]Store
+	sites                    map[string]*Instance
 }
 
 var suffix = regexp.MustCompile("^[a-z]{2,63}$")
@@ -294,7 +296,8 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 		remotePlansDisabled: env.Bool("SHOPS_DISABLE_REMOTE_PLANS", false),
 		paymentsDisabled:    env.Bool("SHOPS_DISABLE_OWNER_PAYMENTS", false),
 		paypalSandboxTunnel: env.String("SHOPS_PAYPAL_SANDBOX_TUNNEL"),
-		central:             origin, settings: settings, limits: limits,
+		centralDSN:          centralDB.String(), centralMedia: env.String("CATALOG_MEDIA_ROOT"),
+		central: origin, settings: settings, limits: limits,
 		ssrURL:         env.String("INERTIA_SSR_URL", "http://127.0.0.1:13714"),
 		centralTraffic: newTraffic(limit),
 		cleanupWake:    make(chan struct{}, 1),
@@ -375,9 +378,9 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	}
 	boot := func() { n.startStores(snapshot) }
 	started = true
-	if repo := env.String("SHOPS_RESTIC_REPOSITORY"); repo != "" && async {
-		cfg := vault{URL: repo, PasswordFile: env.String("SHOPS_RESTIC_PASSWORD_FILE"), Node: env.String("SHOPS_BACKUP_NODE")}
-		n.tasks.Go(func() { n.monitorVault(cfg, env.Bool("SHOPS_BACKUP_INITIAL_FULL")) })
+	n.repository = vault{URL: env.String("SHOPS_RESTIC_REPOSITORY"), PasswordFile: env.String("SHOPS_RESTIC_PASSWORD_FILE"), Node: env.String("SHOPS_BACKUP_NODE")}
+	if n.repository.URL != "" && async {
+		n.tasks.Go(func() { n.monitorVault(n.repository, env.Bool("SHOPS_BACKUP_INITIAL_FULL")) })
 	}
 	n.tasks.Go(n.monitorCPU)
 	n.tasks.Go(n.monitorResources)

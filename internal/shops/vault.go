@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"hash/fnv"
 	"io"
 	"log/slog"
 	"path/filepath"
@@ -75,6 +76,21 @@ func (n *Network) streamShop(ctx context.Context, v vault, s Store, kind, name s
 }
 
 func (n *Network) prepareCopy(ctx context.Context, v vault, s Store, kind string) (string, int64, error) {
+	if s.Domain == "@central" {
+		if kind == "database" {
+			return v.Save(ctx, s.Domain, kind, storagebox.Database, func(w io.Writer) error { return storagebox.Dump(ctx, n.centralDSN, false, w) })
+		}
+		if kind == "media" && filepath.IsAbs(n.centralMedia) {
+			return v.Save(ctx, s.Domain, kind, storagebox.Media, func(w io.Writer) error {
+				t := tar.NewWriter(w)
+				if e := storagebox.AddTree(ctx, t, n.centralMedia, "media"); e != nil {
+					return e
+				}
+				return t.Close()
+			})
+		}
+		return "", 0, ErrBackup
+	}
 	if kind == "registry" {
 		return v.Save(ctx, s.Domain, kind, storagebox.Database, func(w io.Writer) error { return storagebox.Dump(ctx, n.provision.String(), true, w) })
 	}
@@ -116,10 +132,10 @@ func (n *Network) vaultJob(v vault, s Store, kind string, interval time.Duration
 	defer cancel()
 	var started time.Time
 	err := n.registry.QueryRow(ctx, `INSERT INTO managed_backups(domain,kind,started_at)
- SELECT $1,$2,now() WHERE $2='registry' OR EXISTS(SELECT FROM managed_shops WHERE domain=$1 AND id=$4 AND assignment_generation=$5 AND hold='' AND removal='')
+ SELECT $1,$2,now() WHERE $1='@central' OR $2='registry' OR EXISTS(SELECT FROM managed_shops WHERE domain=$1 AND id=$4 AND assignment_generation=$5 AND hold='' AND removal='')
  ON CONFLICT(domain,kind) DO UPDATE SET started_at=now(),finished_at=NULL
  WHERE managed_backups.started_at<now()-$3*interval '1 second'
- OR (managed_backups.finished_at IS NOT NULL AND managed_backups.finished_at<now()-interval '15 minutes'
+ OR (managed_backups.finished_at IS NOT NULL AND managed_backups.finished_at<now()-interval '5 minutes'
  AND (managed_backups.verified_at IS NULL OR managed_backups.verified_at<managed_backups.started_at)) RETURNING started_at`, s.Domain, kind, interval.Seconds(), s.ID, s.Generation).Scan(&started)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -145,7 +161,7 @@ func (n *Network) missingFull(domain string) bool {
 	ctx, cancel := context.WithTimeout(n.life, time.Second)
 	defer cancel()
 	var missing bool
-	err := n.registry.QueryRow(ctx, "SELECT NOT EXISTS(SELECT FROM managed_backups WHERE domain=$1 AND kind='full')", domain).Scan(&missing)
+	err := n.registry.QueryRow(ctx, "SELECT NOT EXISTS(SELECT FROM managed_backups WHERE domain=$1 AND kind='full' AND verified_at IS NOT NULL)", domain).Scan(&missing)
 	return err == nil && missing
 }
 
@@ -178,6 +194,14 @@ func (n *Network) monitorVault(v vault, initial bool) {
 		slog.Error("Configurazione backup di rete non valida")
 		return
 	}
+	// Stagger probes even when the entire fleet starts together.
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(v.Node))
+	select {
+	case <-n.life.Done():
+		return
+	case <-time.After(time.Duration(h.Sum32()%60) * time.Second):
+	}
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	for {
@@ -202,24 +226,32 @@ func (n *Network) monitorVault(v vault, initial bool) {
 					slog.Error("Backup automatico fallito", "domain", s.Domain, "kind", kind)
 				}
 			}
-			run(Store{Domain: "@registry"}, "registry", time.Hour)
+			p, e := n.BackupPolicy()
+			if e != nil {
+				slog.Error("Strategia di backup non valida")
+				continue
+			}
+			v.Bandwidth = p.Bandwidth
+			minute := func(m int) time.Duration { return time.Duration(m) * time.Minute }
+			run(Store{Domain: "@registry"}, "registry", minute(p.Registry))
+			central := Store{Domain: "@central"}
+			run(central, "database", minute(p.Database))
 			stores := n.Panel()
-			if now.UTC().Hour() == 2 {
-				rows, err := n.backupReports(n.life)
-				if err == nil {
-					orderFullBackups(stores, rows)
-				} else {
-					slog.Error("Priorità dei backup non disponibile")
-				}
+			stores = slices.DeleteFunc(stores, func(s Store) bool { return s.Status == "unavailable" || s.Removal != "" })
+			for _, s := range stores {
+				run(s, "database", minute(p.Database))
+			}
+			if rows, e := n.backupReports(n.life); e == nil {
+				orderFullBackups(stores, rows)
 			}
 			for _, s := range stores {
-				if s.Status == "unavailable" || s.Removal != "" {
-					continue
-				}
-				run(s, "database", 6*time.Hour)
-				if initial && n.missingFull(s.Domain) || now.UTC().Hour() == 2 && time.Now().UTC().Hour() == 2 {
+				if (initial && n.missingFull(s.Domain)) || (p.fullWindow(now) && p.fullWindow(time.Now())) {
 					run(s, "full", 23*time.Hour)
 				}
+			}
+			run(central, "media", minute(p.CentralMedia))
+			for _, s := range stores {
+				run(s, "media", minute(p.Media))
 			}
 		}
 	}
