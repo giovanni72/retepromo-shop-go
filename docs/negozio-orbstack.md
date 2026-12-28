@@ -1,5 +1,8 @@
 # Retepromo Go SaaS su Ubuntu OrbStack
 
+Per collaudare un aggiornamento stabile usa lo [staging isolato sulla 9000](staging.md).
+Il suo registro e le sue chiavi sono indipendenti dalla preview.
+
 ## Ingressi RetePromo sul centrale
 
 La preview Go usa due VM OrbStack. La VM `ubuntu` ospita il progetto Rust.

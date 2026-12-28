@@ -38,6 +38,10 @@ il database PostgreSQL del centrale. Apri la [vetrina](http://localhost:8000/)
 o il [pannello](http://localhost:8000/admin). La [guida operativa](docs/negozio-orbstack.md)
 spiega come verificare la release attiva, i moduli e le code.
 
+Lo [staging delle release stabili sulla 9000](docs/staging.md) usa la VM
+isolata `rp-staging`, un supervisore dedicato e dati sintetici. Il push Git
+lascia invariati sia lo staging sia la preview sulla 8000.
+
 ## Demo locale con Docker Compose
 
 Avvia la demo dai sorgenti con Docker e Compose.
@@ -298,10 +302,14 @@ e PATH dell’attivazione, il controllo seguente. Se fallisce lascia il sito onl
 "$RETEPROMO_RELEASE_WORK/shop-release" check-backup --env /percorso/config/negozio.env
 ```
 
-Il supervisore lo esegue prima di chiudere il proxy. Controlla i privilegi
-di lettura, prova a esportare lo schema e verifica la disponibilità di
-pg_restore. Restano necessari il backup completo a servizi fermi e la sua
-verifica, perché il controllo online non prova la copia dei dati e dei media.
+Il supervisore lo esegue prima di chiudere il proxy. Verifica i privilegi
+di lettura, prova a esportare lo schema e controlla la disponibilità di
+`pg_restore`. Con `RELEASE_CONTROL_ROOT` il comando verifica anche la
+scrittura e la sincronizzazione del registro in `backups/` (0700) e la
+configurazione del deposito, anche per i backup remoti. La disponibilità
+del server SFTP va verificata separatamente. Restano necessari il backup
+completo a servizi fermi e la sua verifica, perché il controllo online non
+prova la copia dei dati e dei media.
 
 Dopo il controllo ferma i servizi, le loro
 ripartenze e gli altri client che scrivono in PostgreSQL o nello storage durante
