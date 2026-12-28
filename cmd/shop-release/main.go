@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"app/internal/buildidentity"
+	"app/internal/releasecontrol"
 	"app/internal/releasefeed"
 	"app/internal/supervisorbundle"
 )
@@ -65,7 +66,7 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		return spec.checkBackup(context.Background())
+		return spec.checkBackup(context.Background(), spec.values[releasecontrol.RootEnv])
 	case "first-install":
 		return firstInstallCommand(args[1:], flags, keyPath)
 	case "install-guard":
