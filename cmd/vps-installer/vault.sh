@@ -4,6 +4,7 @@ cat >vault/settings <<ENV
 SHOPS_RESTIC_REPOSITORY=sftp:rp-vault:${vault_base}data
 SHOPS_RESTIC_PASSWORD_FILE=$PWD/vault/password
 SHOPS_BACKUP_NODE=$backup_node
+SHOPS_BACKUP_HOME=$PWD
 SHOPS_BACKUP_INITIAL_FULL=true
 ENV
 cat >vault/env <<'VARS'

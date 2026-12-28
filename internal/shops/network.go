@@ -175,25 +175,25 @@ type Network struct {
 	centralCost                                            int
 	provisions                                             map[string]*provisionTask
 
-	management               sync.RWMutex
-	limits                   poolLimits
-	ssrURL                   string
-	settings                 map[string]runtimeOptions
-	centralTraffic           *traffic
-	release                  string
-	central                  *url.URL
-	surfaces                 *centralSites
-	paypalSandboxTunnel      string
-	provision                *url.URL
-	root, key, moduleRoot    string
-	centralDSN, centralMedia string
-	repository               vault
-	open                     Factory
-	mu                       sync.RWMutex
-	dueMu                    sync.Mutex
-	dueRetries               map[string]dueRetry
-	stores                   map[string]Store
-	sites                    map[string]*Instance
+	management                           sync.RWMutex
+	limits                               poolLimits
+	ssrURL                               string
+	settings                             map[string]runtimeOptions
+	centralTraffic                       *traffic
+	release                              string
+	central                              *url.URL
+	surfaces                             *centralSites
+	paypalSandboxTunnel                  string
+	provision                            *url.URL
+	root, key, moduleRoot                string
+	centralDSN, centralMedia, backupHome string
+	repository                           vault
+	open                                 Factory
+	mu                                   sync.RWMutex
+	dueMu                                sync.Mutex
+	dueRetries                           map[string]dueRetry
+	stores                               map[string]Store
+	sites                                map[string]*Instance
 }
 
 var suffix = regexp.MustCompile("^[a-z]{2,63}$")
@@ -297,7 +297,7 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 		remotePlansDisabled: env.Bool("SHOPS_DISABLE_REMOTE_PLANS", false),
 		paymentsDisabled:    env.Bool("SHOPS_DISABLE_OWNER_PAYMENTS", false),
 		paypalSandboxTunnel: env.String("SHOPS_PAYPAL_SANDBOX_TUNNEL"),
-		centralDSN:          centralDB.String(), centralMedia: env.String("CATALOG_MEDIA_ROOT"),
+		backupHome:          env.String("SHOPS_BACKUP_HOME"), centralDSN: centralDB.String(), centralMedia: env.String("CATALOG_MEDIA_ROOT"),
 		central: origin, settings: settings, limits: limits,
 		ssrURL:         env.String("INERTIA_SSR_URL", "http://127.0.0.1:13714"),
 		centralTraffic: newTraffic(limit),

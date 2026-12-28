@@ -37,3 +37,22 @@ In Negozi → Backup il titolare del centrale conferma con password la strategia
 Confermare la rotazione solo dopo aver verificato accesso e recupero. Di default è disabilitata. Ogni giorno nell'ora successiva alla finestra, lock, restic check, forget con prune solo su snapshot rp-v1 e verified dello stesso host. Raggruppamento per host e tag (ID, tipo). Mantiene l'ultima copia, le ultime 24 ore, i periodi configurati e il tag protected. Snapshot senza questi tag, legacy, pending e snapshot del provider sono fuori rotazione. I periodi Restic sono riferiti alla copia più recente di ogni gruppo. Non gestisce le quote Hetzner né i suoi snapshot dal pannello.
 
 Controlli con npm run check, npm run types:check, npm run build, node --test tests/shop-network.test.mjs, scripts/test-shop-network.sh e bash scripts/test-storage-box.sh go test -count=1 ./internal/shops -run StorageBox.
+
+## 6. Ripristino su destinazione vuota
+
+Conservare fuori dal nodo le chiavi e i riferimenti firmati. In Negozi → Backup usare dominio originale e nome boxfull dello storico attività o della cancellazione. Ripristinare con la stessa identità SHOPS_KEY, accesso al repository originario, pacchetti compatibili e dominio libero. Non sostituire la chiave di un altro nodo popolato. Il primo passaggio controlla il flusso remoto, il secondo scrive media e dump direttamente nelle risorse nuove. Le immagini condivise sono verificate per digest e installate una alla volta. Riutilizzare un file esistente solo se l'originale coincide. Le sessioni vengono invalidate.
+
+Sulla macchina di recupero isolata esportare SHOPS_RESTIC_REPOSITORY, SHOPS_RESTIC_PASSWORD_FILE e SHOPS_BACKUP_NODE del nodo perso. Usare l'ID esadecimale completo dello snapshot verified. Esempi con shop-recovery della release aggiornata:
+
+```sh
+shop-recovery box --snapshot "$MEDIA" --source files.tar --file media/example/original --output /restore/selected
+shop-recovery box --snapshot "$NODE" --source files.tar --output /restore/node
+shop-recovery box --snapshot "$DB" --source database.dump --env /restore/isolated.env
+shop-recovery box --snapshot "$DEPLOY" --source complete.rp --env /restore/central.env
+```
+
+Per --env usare file privato, database vuoto e servizi spenti. L'ultimo comando è per il pre-update centrale, richiede le stesse chiavi e destinazione media inesistente. Le immagini possono essere già pubblicate se PostgreSQL fallisce. In tal caso mantenere il target isolato. Con --output si estrae solo il tar, senza dump, in una directory nuova. Non usare dati reali di pagamento per le prove.
+
+SHOPS_BACKUP_HOME indica la radice standard rp-shop e abilita il kit node giornaliero. Include store.env, shops.env, registro di attivazione, release attiva, registro moduli, installazioni verificate e strategia se presente. Trattarlo come materiale segreto. Reinstallare servizi, token IPC, configurazioni esterne dei moduli e accessi SSH. Verificare firme, versioni, permessi, collegamento current e percorsi prima dell'avvio. Il kit richiede anche dati PostgreSQL e media. Non è un'immagine del sistema operativo.
+
+Test con bash scripts/test-storage-box.sh bash scripts/test-box-postgres.sh go test -p 1 -count=1 ./cmd/shop-recovery ./internal/storagebox ./internal/shops . -run 'TestBoxRecovery|TestSafeExtraction|TestStorageBoxShop|TestNodeFiles'. Comprende ripristino di 10.000 righe in un DB nuovo, un file selezionato e il ciclo creazione, copia manuale, eliminazione con copia, dominio errato e ripristino di un negozio sintetico.

@@ -87,3 +87,18 @@ func TestStorageLock(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+func TestSafeExtraction(t *testing.T) {
+	root, e := os.OpenRoot(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer root.Close()
+	for _, name := range []string{"../outside", "/tmp/file", "media/../../file", "."} {
+		if Extract(root, &tar.Header{Name: name, Typeflag: tar.TypeReg}, nil) == nil {
+			t.Fatal(name)
+		}
+	}
+	if Extract(root, &tar.Header{Name: "media/link", Typeflag: tar.TypeSymlink}, nil) == nil {
+		t.Fatal("link")
+	}
+}

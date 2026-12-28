@@ -77,6 +77,9 @@ func (n *Network) streamShop(ctx context.Context, v vault, s Store, kind, name s
 
 func (n *Network) prepareCopy(ctx context.Context, v vault, s Store, kind string) (string, int64, error) {
 	if s.Domain == "@central" {
+		if kind == "node" {
+			return v.Save(ctx, s.Domain, kind, storagebox.Media, func(w io.Writer) error { return n.nodeFiles(ctx, w) })
+		}
 		if kind == "rotation" {
 			p, e := n.BackupPolicy()
 			if e != nil {
@@ -157,7 +160,11 @@ func (n *Network) vaultJob(v vault, s Store, kind string, interval time.Duration
 	}
 	tag, e := n.registry.Exec(ctx, `UPDATE managed_backups SET finished_at=now(),verified_at=CASE WHEN $3 THEN now() ELSE verified_at END,bytes=CASE WHEN $3 THEN $4 ELSE bytes END,snapshot=CASE WHEN $3 THEN $5 ELSE snapshot END WHERE domain=$1 AND kind=$2 AND started_at=$6`, s.Domain, kind, err == nil, size, id, started)
 	if e == nil && tag.RowsAffected() == 1 {
-		n.Record(s.Domain, 0, action, kind+" · "+id)
+		reference := id
+		if err == nil && kind == "full" {
+			reference = n.remoteReference(s.ID, "full", id)
+		}
+		n.Record(s.Domain, 0, action, kind+" · "+reference)
 	}
 	if err != nil {
 		return err
@@ -256,6 +263,9 @@ func (n *Network) monitorVault(v vault, initial bool) {
 				if (initial && n.missingFull(s.Domain)) || (p.fullWindow(now) && p.fullWindow(time.Now())) {
 					run(s, "full", 23*time.Hour)
 				}
+			}
+			if n.backupHome != "" {
+				run(central, "node", 24*time.Hour)
 			}
 			run(central, "media", minute(p.CentralMedia))
 			for _, s := range stores {

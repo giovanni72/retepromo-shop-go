@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"github.com/jackc/pgx/v5"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -20,6 +21,8 @@ import (
 )
 
 type snapshot struct {
+	point                     string
+	metadata                  []byte
 	AI                        AISettings       `json:"ai,omitempty"`
 	History                   []ContractRecord `json:",omitempty"`
 	Hold                      string
@@ -100,19 +103,31 @@ func (n *Network) Restore(ctx context.Context, domain, name string, actor int64)
 }
 func (n *Network) restoreFrom(ctx context.Context, domain, name string, actor int64, signer *Network, op string) error {
 	parts := strings.Split(name, "-")
-	if len(parts) != 4 || !identifier.MatchString(parts[0]) || parts[1] != "full" || !digestPattern.MatchString(parts[3]) || !hmac.Equal([]byte(parts[2]), []byte(signer.signature(parts[0], parts[3]))) {
-		return ErrDamagedArchive
+	var dir, point string
+	var raw []byte
+	var err error
+	if op == "" && remoteName.MatchString(name) {
+		_, mode, id, e := n.parseRemote(name)
+		if e != nil || mode != "full" {
+			return ErrDamagedArchive
+		}
+		point = id
+		raw, err = n.remoteMetadata(ctx, id)
+	} else {
+		if len(parts) != 4 || !identifier.MatchString(parts[0]) || parts[1] != "full" || !digestPattern.MatchString(parts[3]) || !hmac.Equal([]byte(parts[2]), []byte(signer.signature(parts[0], parts[3]))) {
+			return ErrDamagedArchive
+		}
+		root := "deleted-backups"
+		if op != "" {
+			root = transferDir
+		}
+		dir = filepath.Join(n.root, root, name)
+		digest, err := archiveDigest(ctx, dir)
+		if err != nil || digest != parts[3] {
+			return ErrDamagedArchive
+		}
+		raw, err = os.ReadFile(filepath.Join(dir, "shop.json"))
 	}
-	root := "deleted-backups"
-	if op != "" {
-		root = transferDir
-	}
-	dir := filepath.Join(n.root, root, name)
-	digest, err := archiveDigest(ctx, dir)
-	if err != nil || digest != parts[3] {
-		return ErrDamagedArchive
-	}
-	raw, err := os.ReadFile(filepath.Join(dir, "shop.json"))
 	var m snapshot
 	if err != nil || json.Unmarshal(raw, &m) != nil || m.Domain != domain || m.ID != parts[0] || m.Schema > len(migrations.All) || !strings.HasSuffix(m.Database, ".dump") || filepath.Base(m.Database) != m.Database {
 		return ErrDamagedArchive
@@ -136,6 +151,8 @@ func (n *Network) restoreFrom(ctx context.Context, domain, name string, actor in
 		m.Stripe, m.Initial, m.Previous = s.stripe, s.assistedSecret, s.previousKeys
 	}
 	m.dir = dir
+	m.point = point
+	m.metadata = raw
 	key := rand.Text()
 	if err = n.reserve(domain, actor, key); err != nil {
 		return err
@@ -154,6 +171,9 @@ func (n *Network) restoreFrom(ctx context.Context, domain, name string, actor in
 	return err
 }
 func (n *Network) loadSnapshot(ctx context.Context, s Store, m *snapshot) error {
+	if m.point != "" {
+		return n.loadRemote(ctx, s, m)
+	}
 	if err := copyTree(ctx, filepath.Join(m.dir, "media"), filepath.Join(n.root, s.ID, "media")); err != nil {
 		return err
 	}
@@ -186,16 +206,19 @@ func (n *Network) loadSnapshot(ctx context.Context, s Store, m *snapshot) error 
 			return ErrBackup
 		}
 	}
-	dsn := n.environment(s).String("DATABASE_URL")
-	address, err := deploymentdb.Address(dsn, "tenant-restore")
-	if err != nil {
-		return err
-	}
 	file, err := os.Open(filepath.Join(m.dir, m.Database))
 	if err != nil {
 		return err
 	}
 	defer file.Close()
+	return n.restoreDatabase(ctx, s, file)
+}
+func (n *Network) restoreDatabase(ctx context.Context, s Store, file io.Reader) error {
+	dsn := n.environment(s).String("DATABASE_URL")
+	address, err := deploymentdb.Address(dsn, "tenant-restore")
+	if err != nil {
+		return err
+	}
 	if err = deploymentdb.PostgresCommand(ctx, address, file, nil, "pg_restore", "--dbname="+s.ID, "--no-owner", "--no-acl", "--no-password", "--single-transaction", "--exit-on-error"); err != nil {
 		return err
 	}

@@ -212,7 +212,11 @@ func AddTree(ctx context.Context, t *tar.Writer, dir, prefix string) error {
 		if e != nil || !info.Mode().IsRegular() {
 			return ErrBackup
 		}
-		if e = t.WriteHeader(&tar.Header{Name: name, Size: info.Size(), Mode: 0600}); e != nil {
+		mode := int64(0600)
+		if (strings.HasPrefix(prefix, "modules/") || strings.HasPrefix(prefix, "control/releases/")) && info.Mode().Perm()&0100 != 0 {
+			mode = 0700
+		}
+		if e = t.WriteHeader(&tar.Header{Name: name, Size: info.Size(), Mode: mode}); e != nil {
 			return e
 		}
 		sum := sha256.New()

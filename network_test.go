@@ -2842,3 +2842,65 @@ func assertShopResourceLimits(t *testing.T, ctx context.Context, n *shops.Networ
 	_, err = db.Exec(ctx, "DELETE FROM catalog_products WHERE model LIKE 'limit-%'")
 	check(err)
 }
+
+func TestStorageBoxShop(t *testing.T) {
+	if os.Getenv("RP_LAB_BOX") == "" || os.Getenv("RP_LAB_DSN") == "" {
+		t.Skip("scripts/test-storage-box.sh bash scripts/test-box-postgres.sh")
+	}
+	ctx := t.Context()
+	check := func(e error) {
+		t.Helper()
+		if e != nil {
+			t.Fatal(e)
+		}
+	}
+	u, e := url.Parse(os.Getenv("RP_LAB_DSN"))
+	check(e)
+	pw, _ := u.User.Password()
+	if u.Hostname() != "127.0.0.1" || len(pw) != 48 || strings.Trim(pw, "0123456789abcdef") != "" {
+		t.Fatal("lab")
+	}
+	db, e := pgx.Connect(ctx, u.String())
+	check(e)
+	defer db.Close(ctx)
+	_, e = db.Exec(ctx, "CREATE ROLE box_provision LOGIN CREATEDB CREATEROLE PASSWORD '"+pw+"'; GRANT CREATE ON SCHEMA public TO box_provision")
+	check(e)
+	u.User = url.UserPassword("box_provision", pw)
+	root := t.TempDir() + "/shops"
+	env := config.NewEnv(map[string]string{
+		"APP_ENV": "production", "APP_URL": "http://central.test", "APP_KEY": crypt.GenerateKey(crypt.AES256CBC),
+		"DATABASE_URL": os.Getenv("RP_LAB_DSN"), "SHOPS_PROVISION_URL": u.String(),
+		"SHOPS_ISOLATION": "development", "SHOPS_ROOT": root, "SHOPS_KEY": crypt.GenerateKey(crypt.AES256CBC),
+		"SHOPS_RUNTIME": `{"*":{"ssr":false}}`, "SHOPS_RESTIC_REPOSITORY": os.Getenv("RESTIC_REPOSITORY"),
+		"SHOPS_RESTIC_PASSWORD_FILE": os.Getenv("RESTIC_PASSWORD_FILE"), "SHOPS_BACKUP_NODE": "node1",
+	})
+	n, e := shops.New(ctx, env, openShop)
+	check(e)
+	defer n.Close()
+	s, _, e := n.Create(ctx, shops.Store{Domain: "box.test", Name: "Box", Email: "owner@box.test"}, nil)
+	check(e)
+	file := filepath.Join(root, s.ID, "media", "fixture")
+	check(os.WriteFile(file, []byte("prova"), 0600))
+	ref, e := n.Snapshot(ctx, s.Domain, s.Reference, 1)
+	check(e)
+	if !strings.Contains(ref, "-boxfull-") {
+		t.Fatal(ref)
+	}
+	saved, e := n.Remove(ctx, s.Domain, s.Reference, "full")
+	check(e)
+	if !strings.HasPrefix(saved, "storage-box/") {
+		t.Fatal(saved)
+	}
+	if _, e = os.Stat(filepath.Join(root, "deleted-backups")); !os.IsNotExist(e) {
+		t.Fatal("backup locale")
+	}
+	if n.Restore(ctx, "other.test", ref, 1) == nil {
+		t.Fatal("dominio")
+	}
+	check(n.Restore(ctx, s.Domain, ref, 1))
+	data, e := os.ReadFile(file)
+	check(e)
+	if string(data) != "prova" || len(n.Panel()) != 1 {
+		t.Fatal("ripristino")
+	}
+}

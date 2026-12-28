@@ -12,6 +12,8 @@ import (
 )
 
 const usage = `Uso:
+  shop-recovery box --snapshot ID --source files.tar|complete.rp --output NEW_DIR [--file PATH]
+  shop-recovery box --snapshot ID --source database.dump|complete.rp --env FILE
   shop-recovery backup --env FILE --output DIRECTORY [--timeout 1h]
   shop-recovery verify DIRECTORY
   shop-recovery restore --env FILE --backup DIRECTORY [--timeout 1h]`
@@ -27,6 +29,9 @@ func main() {
 }
 
 func run(ctx context.Context, args []string) error {
+	if len(args) > 0 && args[0] == "box" {
+		return restoreBox(ctx, args[1:])
+	}
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		fmt.Println(usage)
 		return nil
