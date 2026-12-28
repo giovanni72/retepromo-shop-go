@@ -19,6 +19,7 @@
     "A full refund of %s was confirmed for your order %s.": "A full refund of %s was confirmed for your order %s.",
     "A group with this name already exists.": "A group with this name already exists.",
     "A loop involves Koala category %s": "A loop involves Koala category %s",
+    "A manual backup or restore is already running.": "A manual backup or restore is already running.",
     "A maximum of 100 additional languages is allowed.": "A maximum of 100 additional languages is allowed.",
     "A model code, URL or SKU already exists.": "A model code, URL or SKU already exists.",
     "A new order was placed by %s.": "A new order was placed by %s.",

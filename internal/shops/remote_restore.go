@@ -16,6 +16,7 @@ import (
 )
 
 func (n *Network) remoteMetadata(ctx context.Context, point string) ([]byte, error) {
+	storagebox.Progress(ctx, "Verifica archivio")
 	var raw []byte
 	e := n.destination().Read(ctx, point, storagebox.Bundle, func(r io.Reader) error {
 		t := tar.NewReader(r)
@@ -39,6 +40,7 @@ func (n *Network) remoteMetadata(ctx context.Context, point string) ([]byte, err
 }
 
 func (n *Network) loadRemote(ctx context.Context, s Store, m *snapshot) error {
+	storagebox.Progress(ctx, "Ripristino file e database")
 	return n.destination().Read(ctx, m.point, storagebox.Bundle, func(r io.Reader) error {
 		t := tar.NewReader(r)
 		raw, e := storagebox.Metadata(t, "shop.json")

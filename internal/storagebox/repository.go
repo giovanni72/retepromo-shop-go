@@ -167,6 +167,7 @@ func (v Repository) Save(ctx context.Context, scope, kind, name string, produce 
 	}
 	defer lock.Close()
 	stage = "scrittura Restic"
+	Progress(ctx, stage)
 	cmd := v.Command(ctx, "backup", "--json", "--quiet", "--host", v.Node, "--tag", scope, "--tag", kind, "--tag", "rp-v1", "--tag", "pending", "--stdin", "--stdin-filename", name)
 	var output bytes.Buffer
 	cmd.Stdout = &output
@@ -193,6 +194,7 @@ func (v Repository) Save(ctx context.Context, scope, kind, name string, produce 
 		return "", 0, ErrBackup
 	}
 	stage = "rilettura e integrità"
+	Progress(ctx, stage)
 	check := sha256.New()
 	e = v.Read(ctx, result.ID, name, func(r io.Reader) error { return Verify(ctx, name, io.TeeReader(r, check)) })
 	if e != nil || !bytes.Equal(sum.Sum(nil), check.Sum(nil)) {
@@ -200,6 +202,7 @@ func (v Repository) Save(ctx context.Context, scope, kind, name string, produce 
 	}
 	// Only promote after producer success and an authenticated, byte-for-byte read.
 	stage = "conferma snapshot"
+	Progress(ctx, stage)
 	raw, e := v.Command(ctx, "tag", "--json", "--remove", "pending", "--add", "verified", result.ID).Output()
 	if e != nil {
 		return "", 0, e

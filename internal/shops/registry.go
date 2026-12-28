@@ -91,6 +91,7 @@ var registryMigrations = []string{
  INSERT INTO public.managed_catalog_ai DEFAULT VALUES;`,
 	`ALTER TABLE public.managed_shops ADD COLUMN ai_policy jsonb NOT NULL DEFAULT '{}';
  ALTER TABLE public.managed_catalog_ai ADD COLUMN ai_policy jsonb NOT NULL DEFAULT '{}';`,
+	manualSchema,
 }
 
 func (n *Network) migrateRegistry(ctx context.Context, user string) error {

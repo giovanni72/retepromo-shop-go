@@ -715,11 +715,29 @@ func TestTransferNodes(t *testing.T) {
 		check(e)
 		original, _, e := b.Create(ctx, shops.Store{Domain: "restore-plan.test", Name: "Backup", Email: "pro@plan.test", Modules: agreement.Included, Contract: agreement}, nil)
 		check(e)
-		backupName, e := b.Snapshot(ctx, original.Domain, original.Reference, 1)
-		check(e)
+		manual := func(archive string) string {
+			req, cancel := context.WithCancel(ctx)
+			job, e := b.StartBackup(req, 1, original.Domain, original.Reference, archive, archive != "")
+			cancel()
+			check(e)
+			for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); {
+				status, e := b.LastBackup(ctx, 1)
+				check(e)
+				if status.ID != job.ID || status.State != "running" && status.State != "done" {
+					t.Fatal(status)
+				}
+				if status.State == "done" {
+					return status.Archive
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			t.Fatal("operazione manuale scaduta")
+			return ""
+		}
+		backupName := manual("")
 		_, e = b.Remove(ctx, original.Domain, original.Reference, "database")
 		check(e)
-		check(b.Restore(ctx, original.Domain, backupName, 1))
+		manual(backupName)
 		if !slices.ContainsFunc(b.CommercialPanel(ctx), func(s shops.Store) bool {
 			return s.Domain == original.Domain && s.Contract.Subscription != nil && s.Contract.Subscription.Quote.TotalCents == 9900 && s.PlanAnomaly == "Revisione assente nel listino centrale" && s.Generation > original.Generation
 		}) {

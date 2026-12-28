@@ -1,5 +1,6 @@
 {
     "Temporary error. Retrying in %d min.": "Errore temporaneo. Nuovo tentativo tra %d min.",
+    "A manual backup or restore is already running.": "È già in corso un backup manuale o un ripristino.",
     "Preview replaced by batch %d.": "Anteprima sostituita dal lotto %d.",
     "Check the supplier data and mappings.": "Verifica dati e associazioni",
     "The batch was saved. The scheduler will resume the queue.": "Lotto registrato. La coda verrà ripresa dal pianificatore.",

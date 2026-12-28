@@ -1,4 +1,9 @@
 {
+    "A manual backup or restore is already running.": "Une sauvegarde ou une restauration manuelle est déjà en cours.",
+    "Prepare retry": "Préparer une nouvelle tentative",
+    "Status unavailable, retrying.": "État indisponible, nouvelle tentative en cours.",
+    "Stop": "Arrêter",
+    "You can close this page.": "Vous pouvez fermer cette page.",
     "Change subaccount": "Changer de sous-compte",
     "Disconnect subaccount": "Déconnecter le sous-compte",
     "Backups suspended": "Sauvegardes suspendues",

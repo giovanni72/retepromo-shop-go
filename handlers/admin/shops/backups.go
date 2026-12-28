@@ -2,13 +2,14 @@ package shops
 
 import (
 	"app/internal/shops"
+	"app/internal/storagebox"
 	"app/models"
 	"app/services"
 	"app/support/adminaccess"
+	"errors"
 	"fmt"
 	"go.laravel.com/lang"
 	"go.laravel.com/web"
-	"strings"
 )
 
 type Backups struct{}
@@ -24,7 +25,7 @@ func (Backups) Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if input.Domain == "" || len(input.Domain) > 253 || len(input.Password) > 1024 || len(input.Archive) > 256 {
+	if input.Domain == "" || len(input.Domain) > 253 || len(input.Password) > 1024 || len(input.Archive) > 256 || len(input.Reference) > 128 {
 		return web.Abort(422)
 	}
 	user := models.CurrentUser(r)
@@ -32,23 +33,35 @@ func (Backups) Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	n := services.From(r).Network
-	name := input.Archive
-	if input.Restore {
-		err = n.Restore(r, input.Domain, name, user.ID)
-	} else {
-		name, err = n.Snapshot(r, input.Domain, input.Reference, user.ID)
+	b, e := n.StartBackup(r, user.ID, input.Domain, input.Reference, input.Archive, input.Restore)
+	if errors.Is(e, storagebox.ErrBusy) {
+		return web.Invalid("archive", lang.Get(r, "A manual backup or restore is already running."))
 	}
-	if err == shops.ErrRestart {
-		location := "deleted-backups/"
-		if strings.Contains(name, "-boxfull-") {
-			location = "storage-box/"
-		}
-		return web.Invalid("archive", fmt.Sprintf(lang.Get(r, "Backup created in %s. The store did not restart. Check the history."), location+name))
-	}
-	if err != nil {
+	if e != nil {
 		return web.Invalid("archive", lang.Get(r, "Non-completed operation. Domain verification, free destination, archive, key and module versions."))
 	}
-	return web.JSON(map[string]string{"archive": name}).WithHeader("Cache-Control", "no-store")
+	return web.JSON(b).WithHeader("Cache-Control", "no-store")
+}
+
+func (Backups) Show(r *web.Request) *web.Response {
+	b, e := services.From(r).Network.LastBackup(r, models.CurrentUser(r).ID)
+	if e != nil {
+		return web.Abort(503)
+	}
+	return web.JSON(b).WithHeader("Cache-Control", "no-store")
+}
+
+func (Backups) Destroy(r *web.Request) *web.Response {
+	input, e := r.Bind[struct {
+		ID string `json:"id"`
+	}]()
+	if e != nil {
+		return web.Fail(e)
+	}
+	if !services.From(r).Network.CancelBackup(models.CurrentUser(r).ID, input.ID) {
+		return web.Abort(409)
+	}
+	return web.JSON(true)
 }
 
 type BackupPolicies struct{}

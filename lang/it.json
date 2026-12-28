@@ -19,6 +19,7 @@
     "A full refund of %s was confirmed for your order %s.": "È stato confermato il rimborso integrale di %s per il tuo ordine %s.",
     "A group with this name already exists.": "Esiste già un gruppo con questo nome.",
     "A loop involves Koala category %s": "Un ciclo coinvolge la categoria Koala %s",
+    "A manual backup or restore is already running.": "È già in corso un backup manuale o un ripristino.",
     "A maximum of 100 additional languages is allowed.": "Massimo 100 lingue aggiuntive.",
     "A model code, URL or SKU already exists.": "Un codice modello, indirizzo o SKU è già presente.",
     "A new order was placed by %s.": "%s ha effettuato un nuovo ordine.",

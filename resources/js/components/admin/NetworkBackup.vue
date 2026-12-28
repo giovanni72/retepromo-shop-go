@@ -2,7 +2,7 @@
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { logLine } from '../../composables/shopConsole';
 import { jsonRequest } from '../../types/requests';
 import type { Store } from '../../composables/shopProvisioning';
@@ -31,25 +31,85 @@ watch(
     },
     { immediate: true },
 );
+type Backup = {
+    id: string;
+    domain: string;
+    state: string;
+    stage: string;
+    archive: string;
+    restore: boolean;
+    started: string;
+};
+const job = ref<Backup>();
+const running = computed(() => job.value?.state === 'running');
+const path = '/admin/shops/backups';
+let timer: ReturnType<typeof setTimeout>;
+let gone = false;
+function schedule() {
+    clearTimeout(timer);
+    if (!gone) timer = setTimeout(refresh, 3000);
+}
+async function refresh() {
+    try {
+        const result = await jsonRequest<Backup>(path);
+        if (gone) return;
+        const finished = running.value && result.id === job.value?.id && result.state !== 'running';
+        job.value = result;
+        notice.value = '';
+        if (finished) {
+            logLine(
+                result.state === 'done' ? 'ok' : 'error',
+                result.restore && result.state === 'done' ? tr('Store restored.') : result.stage,
+            );
+            if (result.restore && result.state === 'done') router.reload();
+        }
+        if (result.state === 'running') schedule();
+    } catch {
+        notice.value = tr('Stato non disponibile, nuovo tentativo in corso.', 'Status unavailable, retrying.');
+        schedule();
+    } finally {
+        busy.value = false;
+    }
+}
+onMounted(() => {
+    busy.value = true;
+    void refresh();
+});
+onUnmounted(() => {
+    gone = true;
+    clearTimeout(timer);
+});
+async function cancelJob() {
+    try {
+        await jsonRequest(path, 'delete', { id: job.value?.id });
+        await refresh();
+    } catch {
+        notice.value = tr('The operation failed.');
+    }
+}
+function repeat() {
+    const b = job.value;
+    if (!b) return;
+    restore.value = b.restore;
+    domain.value = b.domain;
+    archive.value = b.archive;
+    reference.value = available.value.find((s) => s.domain === b.domain)?.reference;
+    password.value = '';
+}
 async function save() {
-    if (busy.value || (!restore.value && !store.value)) return;
+    if (busy.value || running.value || (!restore.value && !store.value)) return;
     busy.value = true;
     notice.value = '';
     try {
-        const result = await jsonRequest<{ archive: string }>('/admin/shops/backups', 'post', {
+        clearTimeout(timer);
+        job.value = await jsonRequest<Backup>(path, 'post', {
             restore: restore.value,
             domain: restore.value ? domain.value : store.value?.domain,
             reference: restore.value ? undefined : store.value?.reference,
             archive: restore.value ? archive.value.split('/').pop() : undefined,
             password: password.value,
         });
-        notice.value = restore.value
-            ? tr('Store restored.')
-            : result.archive.includes('-boxfull-')
-              ? 'Storage Box · ' + result.archive
-              : tr('Copia completata in deleted-backups/', 'Copy completed in deleted-backups/') + result.archive;
-        logLine('ok', notice.value);
-        if (restore.value) router.visit(window.location.pathname + window.location.search);
+        schedule();
     } catch (e) {
         notice.value = e instanceof Error ? e.message : tr('The operation failed.');
         logLine('error', 'backup: ' + notice.value);
@@ -61,8 +121,33 @@ async function save() {
 </script>
 <template>
     <Card :title="tr('Backup and restore manual')" icon="layers" class="min-w-0 text-sm">
+        <div v-if="job?.id" role="status" class="mb-4 grid gap-2 rounded-xl border border-zinc-200 p-4">
+            <div class="flex flex-wrap justify-between gap-2">
+                <strong>{{ job.restore ? tr('Restore') : tr('Full backup') }} · {{ job.domain }}</strong
+                ><time>{{ new Date(job.started).toLocaleString() }}</time>
+            </div>
+            <span :class="running ? 'text-mare-800' : job.state === 'done' ? 'text-green-800' : 'text-red-700'">{{
+                job.stage
+            }}</span>
+            <code v-if="job.archive" class="break-all text-xs">{{ job.archive }}</code>
+            <template v-if="running">
+                <progress class="w-full" :aria-label="job.stage"></progress>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    {{ tr('Puoi chiudere questa pagina.', 'You can close this page.')
+                    }}<Button type="button" @click="cancelJob">{{ tr('Interrompi', 'Stop') }}</Button>
+                </div>
+            </template>
+            <button
+                v-else-if="job.state !== 'done'"
+                class="justify-self-start font-medium text-mare-800 underline"
+                @click="repeat"
+            >
+                {{ tr('Prepara nuovo tentativo', 'Prepare retry') }}
+            </button>
+        </div>
+        <p v-if="notice" class="mb-3 break-all" role="status">{{ notice }}</p>
         <form @submit.prevent="save">
-            <fieldset :disabled="busy" class="grid min-w-0 gap-5">
+            <fieldset :disabled="busy || running" class="grid min-w-0 gap-5">
                 <fieldset class="grid min-w-0 grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1 sm:w-fit">
                     <legend class="sr-only">{{ tr('Operation') }}</legend>
                     <label v-for="mode in [false, true]" :key="String(mode)" class="relative cursor-pointer">
@@ -150,7 +235,6 @@ async function save() {
                     <Button type="submit" :disabled="!restore && !store">{{
                         busy ? tr('Working…') : restore ? tr('Restore store') : tr('Create backup')
                     }}</Button>
-                    <p v-if="notice" class="min-w-0 break-all" role="status">{{ notice }}</p>
                 </div>
             </fieldset>
         </form>

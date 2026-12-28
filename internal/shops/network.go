@@ -138,6 +138,7 @@ type Instance struct {
 type Factory func(context.Context, *config.Env, bool, *DatabaseReport) (*Instance, error)
 
 type Network struct {
+	manual              manualOperation
 	wal                 atomic.Pointer[WALStatus]
 	box                 atomic.Pointer[BoxStatus]
 	catalogModel        string
@@ -368,6 +369,10 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	}
 	if maintenance != nil {
 		return nil, maintenance(ctx, n)
+	}
+	if _, err = registry.Exec(ctx, `UPDATE managed_manual_backup SET state='interrupted',stage='Riavvio del nodo. Controllare lo storico prima di riprovare' WHERE state='running';
+ UPDATE managed_backups SET finished_at=now() WHERE finished_at IS NULL`); err != nil {
+		return nil, err
 	}
 	n.Local().cleanTransport()
 	rows, err := registry.Query(ctx, "SELECT domain,id,name,email,CASE WHEN coalesce(array_ndims(modules),1)=1 THEN CASE WHEN array_position(modules,NULL) IS NULL THEN modules END END,assisted_owner_id,removal,stripe_credentials,paypal_credentials,module_revision,assisted_secret,previous_keys,storefront,ssr_mode,contract,created_at,delivered_at,node_id,assignment_generation,hold FROM public.managed_shops WHERE node_id='local'")
@@ -659,11 +664,13 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 }
 
 func (n *Network) Close() {
+	n.manual.Lock()
 	n.mu.Lock()
 	if n.cancel != nil {
 		n.cancel()
 	}
 	n.mu.Unlock()
+	n.manual.Unlock()
 	n.tasks.Wait()
 	if n.lease != nil {
 		defer n.lease.Close(context.Background())
