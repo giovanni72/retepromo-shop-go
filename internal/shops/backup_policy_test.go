@@ -61,12 +61,19 @@ func TestStorageBoxRotation(t *testing.T) {
 	if rotateBox(t.Context(), v, p) == nil {
 		t.Fatal("attivazione esplicita")
 	}
-	// forget --prune only runs the repack step if a snapshot actually expires.
+	// Exercise pruning of expired data and protection of a pending snapshot.
 	for _, day := range []string{"2023-01-01", "2024-01-01"} {
 		cmd := v.Command(t.Context(), "backup", "--host", v.Node, "--tag", "rp-v1,verified", "--time", day+" 12:00:00", "--stdin")
 		cmd.Stdin = strings.NewReader(day)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("fixture: %v %s", err, out)
+		}
+	}
+	for _, tag := range []string{"rp-v1,pending", "rp-v1,pending,protected"} {
+		cmd := v.Command(t.Context(), "backup", "--host", v.Node, "--tag", tag, "--time", "2023-02-02 12:00:00", "--stdin")
+		cmd.Stdin = strings.NewReader(tag)
+		if e := cmd.Run(); e != nil {
+			t.Fatal(e)
 		}
 	}
 	p.Rotate = true
@@ -75,8 +82,11 @@ func TestStorageBoxRotation(t *testing.T) {
 		t.Fatal(e)
 	}
 	raw, err := v.Command(t.Context(), "snapshots", "--json", "--host", v.Node).Output()
-	var snapshots []struct{ Time time.Time }
-	if err != nil || json.Unmarshal(raw, &snapshots) != nil || len(snapshots) != 1 || snapshots[0].Time.Year() != 2024 {
+	var snapshots []struct {
+		Time time.Time
+		Tags []string
+	}
+	if err != nil || json.Unmarshal(raw, &snapshots) != nil || len(snapshots) != 2 || !strings.Contains(string(raw), "protected") || !strings.Contains(string(raw), "2024-01-01") {
 		t.Fatal("rotazione errata", err, snapshots)
 	}
 }

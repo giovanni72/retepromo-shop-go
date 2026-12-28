@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"io"
 	"os"
-	"time"
 
 	"app/internal/storagebox"
 )
@@ -21,18 +20,7 @@ func account(ctx context.Context, args []string) error {
 	m := storagebox.Manager{Node: args[1], Home: home}
 	switch args[0] {
 	case "check":
-		p, v, e := m.Active()
-		if e != nil || p == nil {
-			return e
-		}
-		ctx, cancel := context.WithTimeout(ctx, 2*time.Hour)
-		defer cancel()
-		lock, e := v.Acquire(ctx)
-		if e != nil {
-			return e
-		}
-		defer lock.Close()
-		return v.Command(ctx, "check").Run()
+		return m.Check(ctx)
 	case "status":
 		return json.NewEncoder(os.Stdout).Encode(m.Status())
 	case "apply":

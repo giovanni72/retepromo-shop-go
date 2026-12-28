@@ -42,7 +42,14 @@ export type NodeInfo = {
     resources: {
         account?: AccountStatus;
         wal?: { enabled: boolean; error: boolean; archived: string | null };
-        box?: { state: string; checked: string; totalKiB: number; freeKiB: number };
+        box?: {
+            state: string;
+            checked: string;
+            totalKiB: number;
+            freeKiB: number;
+            late?: string[];
+            integrity?: { status: string; at: string };
+        };
         cpu: number | null;
         totalRAM: number;
         availableRAM: number;

@@ -67,6 +67,20 @@ const when = (value: string) =>
             <strong :class="node.resources.box.state === 'online' ? 'text-emerald-800' : 'text-red-700'"
                 >Storage Box · {{ states[node.resources.box.state] }}</strong
             >
+            <span
+                v-if="node.resources.box.integrity"
+                :class="node.resources.box.integrity.status === 'error' ? 'text-red-700' : ''"
+                >Restic · check --read-data ·
+                {{
+                    node.resources.box.integrity.status === 'ok'
+                        ? when(node.resources.box.integrity.at)
+                        : (states[node.resources.box.integrity.status] ?? tr('Error'))
+                }}</span
+            >
+            <p v-if="node.resources.box.late?.length" class="w-full break-words text-red-700" role="alert">
+                {{ tr('Copie in ritardo o mancanti', 'Late or missing backups') }} ·
+                {{ node.resources.box.late.join(' · ') }}
+            </p>
             <span v-if="node.resources.box.totalKiB"
                 >{{ decimal.format(node.resources.box.freeKiB / 1048576) }} /
                 {{ decimal.format(node.resources.box.totalKiB / 1048576) }} GiB ·

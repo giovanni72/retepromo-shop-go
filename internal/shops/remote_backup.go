@@ -110,5 +110,6 @@ func (n *Network) eraseRemote(ctx context.Context, id string) error {
 			return ErrBackup
 		}
 	}
-	return nil
+	// Also retry a prune interrupted after the last reference was forgotten.
+	return v.Command(ctx, "prune").Run()
 }

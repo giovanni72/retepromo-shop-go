@@ -1,4 +1,5 @@
 {
+    "Late or missing backups": "Copias atrasadas o ausentes",
     "A manual backup or restore is already running.": "Ya hay una copia de seguridad o restauración manual en curso.",
     "Prepare retry": "Preparar otro intento",
     "Status unavailable, retrying.": "Estado no disponible, reintentando.",

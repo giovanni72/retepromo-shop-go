@@ -75,7 +75,8 @@ def inspect(cfg, state, now):
     elapsed, loss = now-history[0][0], history[0][1]-free
     if free < cfg.get("min_mib", 2048) or (elapsed >= 3600 and loss > 0 and free*elapsed < loss*7*86400):
         alarms.add("disco")
-    expected = {("@registry", "registry"): 2}
+    expected = {("@registry", "registry"): 2, ("@central", "database"): 2,
+                ("@central", "media"): 5, ("@central", "node"): 27}
     for shop in info["Inventory"] or []:
         domain = shop["domain"]
         load = shop.get("load")
@@ -83,12 +84,22 @@ def inspect(cfg, state, now):
             alarms.add("campione/"+domain)
         elif load["failed"] or load["jobs"] >= cfg.get("jobs", 100):
             alarms.add("coda/"+domain)
-        expected[domain, "database"] = 7
+        expected[domain, "database"] = 2
+        expected[domain, "media"] = 1
         expected[domain, "full"] = 26
     if cfg.get("vault"):
+        box = (info.get("Resources") or {}).get("box") or {}
+        if box.get("state") != "online":
+            alarms.add("repository")
+        if (box.get("integrity") or {}).get("status") == "error":
+            alarms.add("integrity")
+        for item in box.get("late") or []:
+            alarms.add("backup/"+item.replace(" / ", "/"))
         reports = {(b["domain"], b["kind"]): b for b in info["Backups"] or []}
         if ("@repository", "repository") in reports:
             alarms.add("repository")
+        if box.get("policyChecked"):
+            expected = {}
         for key, hours in expected.items():
             row = reports.get(key, {})
             if age(now, row.get("verified")) > hours*3600:

@@ -18,7 +18,7 @@ if [[ -n ${SHOPS_RESTIC_SSH_CONFIG:-} ]]; then
     export SHOPS_RESTIC_SSH_CONFIG
     ssh_options=(-o "sftp.command=ssh -F $SHOPS_RESTIC_SSH_CONFIG -s rp-vault sftp")
 fi
-vault_restic(){ restic --no-cache -o sftp.connections=1 "${ssh_options[@]}" "$@"; }
+vault_restic(){ restic --no-cache -o sftp.connections=1 ${ssh_options[@]+"${ssh_options[@]}"} "$@"; }
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 vault_restic check --read-data

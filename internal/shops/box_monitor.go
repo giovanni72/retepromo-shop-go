@@ -1,6 +1,7 @@
 package shops
 
 import (
+	"app/internal/storagebox"
 	"context"
 	"os/exec"
 	"regexp"
@@ -10,10 +11,13 @@ import (
 )
 
 type BoxStatus struct {
-	State   string    `json:"state"`
-	Checked time.Time `json:"checked"`
-	Total   uint64    `json:"totalKiB"`
-	Free    uint64    `json:"freeKiB"`
+	PolicyChecked bool                  `json:"policyChecked,omitempty"`
+	Late          []string              `json:"late,omitempty"`
+	Integrity     *storagebox.Integrity `json:"integrity,omitempty"`
+	State         string                `json:"state"`
+	Checked       time.Time             `json:"checked"`
+	Total         uint64                `json:"totalKiB"`
+	Free          uint64                `json:"freeKiB"`
 }
 
 var boxHost = regexp.MustCompile(`^sftp:([a-zA-Z0-9][a-zA-Z0-9_.-]*):`)
@@ -75,7 +79,13 @@ func rotateBox(ctx context.Context, v vault, p BackupPolicy) error {
 	if e = v.Command(ctx, "check").Run(); e != nil {
 		return e
 	}
-	return v.Command(ctx, "forget", "--host", v.Node, "--tag", "rp-v1,verified", "--group-by", "host,tags", "--keep-tag", "protected", "--keep-last", "1", "--keep-within", "24h", "--keep-hourly", strconv.Itoa(p.Hourly), "--keep-daily", strconv.Itoa(p.Daily), "--keep-weekly", strconv.Itoa(p.Weekly), "--keep-monthly", strconv.Itoa(p.Monthly), "--prune").Run()
+	if e = forgetIncomplete(ctx, v, time.Now()); e != nil {
+		return e
+	}
+	if e = v.Command(ctx, "forget", "--host", v.Node, "--tag", "rp-v1,verified", "--group-by", "host,tags", "--keep-tag", "protected", "--keep-last", "1", "--keep-within", "24h", "--keep-hourly", strconv.Itoa(p.Hourly), "--keep-daily", strconv.Itoa(p.Daily), "--keep-weekly", strconv.Itoa(p.Weekly), "--keep-monthly", strconv.Itoa(p.Monthly)).Run(); e != nil {
+		return e
+	}
+	return v.Command(ctx, "prune").Run()
 }
 
 type WALStatus struct {

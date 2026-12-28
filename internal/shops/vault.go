@@ -299,7 +299,7 @@ func (n *Network) monitorVault(v vault, initial bool) {
 			for _, s := range stores {
 				heavy(s, "media", minute(p.Media))
 			}
-			if p.Rotate && now.UTC().Hour() == (p.StartUTC+p.Window)%24 {
+			if p.Rotate && (!p.fullWindow(time.Now()) || p.Window == 24) {
 				heavy(central, "rotation", 23*time.Hour)
 			}
 		}

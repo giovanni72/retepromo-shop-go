@@ -143,7 +143,10 @@ func (n *Network) eraseCopies(ctx context.Context, c *pgx.Conn, domain, id strin
 				return err
 			}
 		}
-		_, err := tx.Exec(ctx, `DELETE FROM managed_backups WHERE domain=$1 AND kind IN ('database','full')`, domain)
+		if _, err := tx.Exec(ctx, `DELETE FROM managed_manual_backup WHERE domain=$1 AND state<>'running'`, domain); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `DELETE FROM managed_backups WHERE domain=$1 AND kind IN ('database','full','media')`, domain)
 		return err
 	})
 }

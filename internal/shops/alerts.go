@@ -38,6 +38,12 @@ func (limits thresholds) alerts(n Node) []string {
 		if b.State != "online" && b.State != "waiting" {
 			alerts = append(alerts, "Storage Box · "+b.State)
 		}
+		if len(b.Late) > 0 {
+			alerts = append(alerts, "Backup VPS in ritardo")
+		}
+		if b.Integrity != nil && b.Integrity.Status == "error" {
+			alerts = append(alerts, "Integrità Storage Box")
+		}
 		check("Storage Box", occupied(b.Total, b.Free), 85)
 		for _, x := range n.Backups {
 			if x.Kind == "repository" || x.Finished != nil && (x.Verified == nil || x.Verified.Before(x.Started)) {

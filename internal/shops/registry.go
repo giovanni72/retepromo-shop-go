@@ -176,6 +176,7 @@ func (n *Network) Nodes(ctx context.Context) ([]Node, error) {
 			if err != nil {
 				return nil, err
 			}
+			n.backupHealth(&r, nodes[i].Backups, n.Panel())
 			nodes[i].Resources = r
 			nodes[i].FreeMiB = int64(free)
 		}

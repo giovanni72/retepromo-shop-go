@@ -33,7 +33,8 @@ class Monitor(unittest.TestCase):
         cfg["vault"] = True
         probe.return_value = (2000, 7)
         self.assertTrue({"latenza/gateway","certificato/remote","disco","postgres","campione/shop",
-                         "backup/shop/full"} <= m.inspect(cfg, state, 4010))
+                         "backup/shop/full","backup/shop/media","backup/@central/database",
+                         "backup/@central/node","backup/@central/media"} <= m.inspect(cfg, state, 4010))
 
     @patch.object(m, "send")
     def test_retry_preserves_recovery(self, send):

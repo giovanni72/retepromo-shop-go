@@ -265,6 +265,7 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 			result.Claims = n.connections.claims(time.Now())
 			result.Inventory = n.listings(ctx, result.Stores)
 			result.Backups, _ = n.backupReports(ctx)
+			n.backupHealth(&result.Resources, result.Backups, result.Stores)
 		}
 	case "create":
 		s := q.Store

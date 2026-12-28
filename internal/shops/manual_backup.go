@@ -38,7 +38,7 @@ func (n *Network) LastBackup(ctx context.Context, actor int64) (ManualBackup, er
 	m := &n.manual
 	m.Lock()
 	defer m.Unlock()
-	if m.actor == actor && m.current.ID != "" {
+	if m.actor == actor && m.cancel != nil {
 		return m.current, nil
 	}
 	var b ManualBackup
