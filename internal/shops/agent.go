@@ -21,10 +21,12 @@ import (
 
 	"app/internal/diskatomic"
 	"app/internal/releaseagent"
+	"app/internal/storagebox"
 )
 
 type Command struct {
-	Policy                               *BackupPolicy `json:",omitempty"`
+	Account                              *storagebox.Action `json:",omitempty"`
+	Policy                               *BackupPolicy      `json:",omitempty"`
 	PlanTerms                            *PlanTerms
 	PlanRelease                          string
 	Admin                                *Administration
@@ -36,6 +38,7 @@ type Command struct {
 	Store                                Store
 }
 type Reply struct {
+	Account                      *storagebox.AccountStatus `json:",omitempty"`
 	PlanProtocol                 int
 	Claims                       []PaymentClaim `json:",omitempty"`
 	Connections, ConnectionLimit int
@@ -134,6 +137,16 @@ func (n LocalNode) serveCommand(ctx context.Context, in io.Reader, out io.Writer
 	}
 	var err error
 	switch q.Action {
+	case "storage-account":
+		if !n.satellite || q.Actor < 1 || q.Account == nil || !q.Account.Valid() || q.Reference != n.account.Node {
+			err = ErrNode
+			break
+		}
+		if q.Account.Operation == "activate" && (q.Policy == nil || n.SetBackupPolicy(*q.Policy) != nil) {
+			err = ErrBackup
+			break
+		}
+		result.Account = n.configureStorage(ctx, *q.Account)
 	case "placement":
 		result, err = n.placementState(ctx, q)
 	case "plan-create":

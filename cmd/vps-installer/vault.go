@@ -27,7 +27,10 @@ var vaultSystemScript string
 func configureVault(c *ssh.Client, j vps.Job) error {
 	dir := os.Getenv("VPS_VAULTS")
 	if dir == "" {
-		return nil
+		return provisionAccount(c, j)
+	}
+	if j.Storage != nil {
+		return errors.New("conflicting storage profiles")
 	}
 	path := filepath.Join(dir, j.ID)
 	meta, err := os.ReadFile(path + ".target")

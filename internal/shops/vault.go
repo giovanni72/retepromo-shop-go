@@ -223,6 +223,7 @@ func (n *Network) monitorVault(v vault, initial bool) {
 		case <-n.life.Done():
 			return
 		case now := <-ticker.C:
+			v = n.currentVault()
 			ctx, cancel := context.WithTimeout(n.life, 30*time.Second)
 			err := v.Command(ctx, "cat", "config").Run()
 			n.probeBox(ctx, v, err == nil)
@@ -237,7 +238,9 @@ func (n *Network) monitorVault(v vault, initial bool) {
 			}
 			_, _ = n.registry.Exec(n.life, "DELETE FROM managed_backups WHERE domain='@repository' AND kind='repository'")
 			run := func(s Store, kind string, d time.Duration) {
-				if n.vaultJob(v, s, kind, d) != nil {
+				dest := n.currentVault()
+				dest.Bandwidth = v.Bandwidth
+				if n.vaultJob(dest, s, kind, d) != nil {
 					slog.Error("Backup automatico fallito", "domain", s.Domain, "kind", kind)
 				}
 			}

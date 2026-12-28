@@ -37,7 +37,11 @@ func (n *Network) probeBox(ctx context.Context, v vault, ok bool) {
 	if ok {
 		sample.State = "online"
 		if m := boxHost.FindStringSubmatch(v.URL); m != nil {
-			cmd := exec.CommandContext(ctx, "sftp", "-q", "-b", "-", m[1])
+			args := []string{"-q", "-b", "-"}
+			if v.SSHConfig != "" {
+				args = append(args, "-F", v.SSHConfig)
+			}
+			cmd := exec.CommandContext(ctx, "sftp", append(args, m[1])...)
 			cmd.Stdin = strings.NewReader("df .\n")
 			if raw, e := cmd.Output(); e == nil {
 				sample.capacity(string(raw))
@@ -47,10 +51,10 @@ func (n *Network) probeBox(ctx context.Context, v vault, ok bool) {
 	n.box.Store(sample)
 }
 func (n *Network) boxStatus() *BoxStatus {
-	if n.repository.URL == "" {
+	if n.currentVault().URL == "" {
 		return &BoxStatus{State: "off"}
 	}
-	if !n.repository.Valid() {
+	if !n.currentVault().Valid() {
 		return &BoxStatus{State: "invalid"}
 	}
 	if status := n.box.Load(); status != nil {

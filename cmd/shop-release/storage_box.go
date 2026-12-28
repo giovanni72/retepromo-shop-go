@@ -15,6 +15,8 @@ import (
 
 func (spec deploymentEnv) repository(root string) (storagebox.Repository, error) {
 	settings := filepath.Join(filepath.Dir(root), "vault", "settings")
+	_, markerErr := os.Lstat(filepath.Join(filepath.Dir(settings), "managed"))
+	managed := !os.IsNotExist(markerErr)
 	values := spec.values
 	if _, e := os.Lstat(settings); !os.IsNotExist(e) {
 		var err error
@@ -22,6 +24,16 @@ func (spec deploymentEnv) repository(root string) (storagebox.Repository, error)
 		if err != nil || values["SHOPS_RESTIC_REPOSITORY"] == "" {
 			return storagebox.Repository{}, storagebox.ErrBackup
 		}
+		if managed || values["SHOPS_BOX_PROFILE"] != "" {
+			m := storagebox.Manager{Node: values["SHOPS_BACKUP_NODE"], Home: filepath.Dir(root)}
+			p, v, e := m.Active()
+			if e != nil || p == nil {
+				return storagebox.Repository{}, storagebox.ErrBackup
+			}
+			return v, nil
+		}
+	} else if managed {
+		return storagebox.Repository{}, storagebox.ErrBackup
 	}
 	get := func(key string) string {
 		if v := values[key]; v != "" {
@@ -30,7 +42,7 @@ func (spec deploymentEnv) repository(root string) (storagebox.Repository, error)
 		return os.Getenv(key)
 	}
 	v := storagebox.FromSettings(get)
-	if (v.URL != "" || v.PasswordFile != "" || v.Node != "" || v.Scratch != "") && !v.Valid() {
+	if (v.URL != "" || v.PasswordFile != "" || v.Node != "" || v.Scratch != "" || v.SSHConfig != "") && !v.Valid() {
 		return v, storagebox.ErrBackup
 	}
 	return v, nil

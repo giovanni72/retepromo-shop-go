@@ -2,9 +2,45 @@
 
 ## 1. Profilo e laboratorio
 
+### Configurazione dal centrale
+
+Aprire **Negozi → Backup → Storage Box** come proprietario del centrale. Compare anche il nodo locale quando esiste una sola VPS. Sulla [preview 8000](http://admin.retepromo.localhost:8000/admin/shops?tab=backup) scegliere **VPS node 1 centrale → Configura**. Utilizzare un subaccount diverso per ogni VPS, ciascuno limitato alla propria cartella. Mantenere separati laboratorio e produzione.
+
+1. Creare un subaccount Hetzner con accesso in scrittura, supporto SSH sulla porta 23 e una directory dedicata sotto la cartella SaaS. Verificare il [nome host del subaccount](https://docs.hetzner.com/storage/storage-box/access/access-overview/). Il pannello completa il dominio a partire da `u123456-sub1`. Il nodo controlla la [chiave host Ed25519 di Hetzner](https://docs.hetzner.com/storage/storage-box/general/#ssh-host-keys) senza accettare automaticamente nuove impronte.
+2. Generare la coppia di recupero age su un dispositivo separato, ad esempio con `age-keygen -o recupero.agekey`. Conservare il file privato offline in luogo sicuro. Per rileggere il valore pubblico usare `age-keygen -y recupero.agekey`. Inserire esclusivamente la stringa `age1…`. Il pannello propone la chiave pubblica del centrale per i nuovi nodi. È possibile sceglierne un’altra prima della prima attivazione.
+3. Inserire la password del proprietario del centrale e scegliere **Salva e genera chiave**. La VPS genera la propria coppia SSH Ed25519. Copiare la chiave pubblica `ssh-ed25519 …` e autorizzarla per quel subaccount su Hetzner. La password del proprietario conferma ciascuna operazione. La chiave privata SSH resta sulla VPS.
+4. Scegliere **Test SFTP**. Il nodo crea una directory identificata da `rp-<nodo>-<id>` nella home del subaccount e scrive, rilegge, confronta e rimuove un file casuale. Entro 30 minuti confermare **Attiva backup**. Ripetere il test se scaduto.
+5. Il nodo inizializza Restic sotto `data`, controlla la ricevuta cifrata `recovery-<sha256>.age` tramite SFTP e verifica il primo snapshot di configurazione con rilettura e confronto SHA-256. La schermata mostra il percorso effettivo, il riferimento e la ricevuta. Registrare questi dati separatamente. La verifica della configurazione precede la copia di database, file, registro e negozi.
+6. In **Strategia globale** regolare intervalli, banda, finestra UTC e rotazione. In **Monitoraggio** verificare l’esito di ogni tipo di copia. Il primo ciclo automatico parte entro circa due minuti di normale funzionamento. Per le copie manuali e il recupero del negozio usare **Backup e ripristino**. La protezione fisica PostgreSQL e WAL richiede la [procedura dedicata](#7-protezione-fisica-postgresql-e-recupero-a-un-punto-nel-tempo) e una finestra di manutenzione.
+
+Per la rotazione usare **Prepara nuova chiave**. Il profilo precedente rimane operativo fino al completamento delle verifiche. La sostituzione del subaccount richiede accesso allo stesso repository, con la stessa chiave pubblica age. Il controllo dell’identificativo Restic impedisce di abbandonare i punti di ripristino. Una migrazione verso un deposito vuoto richiede prima il trasferimento e la verifica delle copie. **Annulla configurazione** scarta la chiave privata in attesa. Revocare su Hetzner le autorizzazioni dismesse dopo aver controllato il nuovo accesso e la fine dei lavori già in corso. Le vecchie directory locali del profilo si conservano per questi lavori.
+
+### Predisposizione di una VPS esistente
+
+I nuovi nodi usano la [procedura installer](installazione-vps.md#storage-box-e-spazio-temporaneo). Per una VPS esistente priva di profilo installare la release aggiornata, `restic`, `age`, `openssh-client` e `util-linux`. Verificare che `SHOPS_ROOT` e `SHOP_MODULE_ROOT` corrispondano alle directory `shops` e `modules` della stessa installazione. Scegliere l’identificativo `local` per il centrale e l’ID registrato per un satellite. Controllare prima che non esistano unità personalizzate `rp-check`, drop-in di backup, variabili Restic o `vault/settings` da preservare.
+
+Da una copia verificata del progetto, come amministratore, impostare l’utente del servizio e preparare il mount. La variante seguente richiede il supporto kernel per `noswap`.
+
+```sh
+sudo env service_user=retepromo scratch_only=true size=128 options=noswap,noexec,nosuid,nodev bash -euo pipefail cmd/vps-installer/vault-system.sh
+```
+
+Nella sessione systemd dell’utente applicativo eseguire il secondo script, indicando il percorso assoluto dei sorgenti e l’ID corretto. Pianificare il riavvio web. Il controllo giornaliero resta inattivo fino al collegamento.
+
+```sh
+cd ~/.local/share/rp-shop
+umask 077
+node=local bash -euo pipefail /percorso/retepromo-shop-go/cmd/vps-installer/account.sh
+systemctl --user restart rp-shop-web
+```
+
+Il drop-in imposta `SHOPS_STORAGE_NODE` e `SHOPS_BACKUP_HOME`. Il web legge il profilo attivo all’avvio e lo sostituisce a caldo dopo l’attivazione. I comandi di aggiornamento leggono gli stessi file. Ogni profilo usa una configurazione SSH autonoma tramite `-F`. Se manca il file di configurazione di un deposito già attivato il servizio segnala l’errore e blocca il ripiego su disco. I profili preesistenti gestiti da file restano separati. Pianificare una migrazione verificata prima di cambiarne la gestione.
+
+Per recuperare il materiale di emergenza scaricare la ricevuta su una macchina isolata. Verificare lo SHA-256 rispetto al nome registrato, decifrare con `age -d -i recupero.agekey` ed estrarre in una directory privata vuota. Il tar contiene `store.env`, `shops.env` e `vault/password`. Ricreare una chiave SSH dedicata su quella macchina e autorizzarla sul subaccount. Usare il percorso `rp-<nodo>-<id>/data` annotato e il nome del nodo originale per il recupero. Proteggere i file estratti come segreti.
+
 ### Un hostname per nodo
 
-Prima della fase servizi impostare `VPS_VAULTS` sul percorso di una directory privata esterna al repository. Salvare i file direttamente in questa directory, sostituendo `ID` con l'identificativo assegnato dall'installer alla VPS. Su Hetzner destinare a ogni subaccount una cartella scrivibile separata, ad esempio `Rete Promo SaaS/nodo-001-centrale` e `Rete Promo SaaS/laboratorio`. Abilitare il supporto SSH per la porta 23. Usare il [dominio e l'utente del subaccount](https://docs.hetzner.com/storage/storage-box/access/access-overview/) indicati in console.
+Per mantenere la gestione storica tramite file, prima della fase servizi impostare `VPS_VAULTS` sul percorso di una directory privata esterna al repository. Salvare i file direttamente in questa directory, sostituendo `ID` con l'identificativo assegnato dall'installer alla VPS. Su Hetzner destinare a ogni subaccount una cartella scrivibile separata, ad esempio `Rete Promo SaaS/nodo-001-centrale` e `Rete Promo SaaS/laboratorio`. Abilitare il supporto SSH per la porta 23. Usare il [dominio e l'utente del subaccount](https://docs.hetzner.com/storage/storage-box/access/access-overview/) indicati in console.
 
 | File | Contenuto su una sola riga, esclusa la chiave privata |
 | --- | --- |
@@ -21,7 +57,7 @@ L'installer applica i file durante la configurazione dei servizi. Modificare `ID
 
 ### Temporanei in RAM nelle nuove installazioni
 
-Con `VPS_VAULTS` attivo, la fase Systemd crea e avvia `run-rpbackup.mount` e lo abilita al riavvio. Il mount `tmpfs` privato su `/run/rpbackup` appartiene a `retepromo`, con modo 0700 e opzioni `nodev,nosuid,noexec`. Il limite riguarda i file temporanei condivisi dai processi Restic. Il consumo di memoria dei processi si aggiunge a questo valore. La dismissione del nodo ferma e disabilita il mount gestito.
+La fase Systemd crea e avvia `run-rpbackup.mount` e lo abilita al riavvio. Il mount `tmpfs` privato su `/run/rpbackup` appartiene a `retepromo`, con modo 0700 e opzioni `nodev,nosuid,noexec`. Il limite riguarda i file temporanei condivisi dai processi Restic. Il consumo di memoria dei processi si aggiunge a questo valore. La dismissione del nodo ferma e disabilita il mount gestito.
 
 | Variabile del processo installer | Valore predefinito | Effetto |
 |---|---|---|
@@ -40,17 +76,29 @@ findmnt -M /run/rpbackup
 df -h /run/rpbackup
 systemctl --user is-active rp-check.timer
 cd ~/.local/share/rp-shop
-. ./vault/env
-vault_restic cat config >/dev/null
+# Profilo dal pannello, usare l’ID di questo nodo
+control/current/bin/shop-recovery account status local
+control/current/bin/shop-recovery account check local
+# Per i soli profili storici usare invece
+# . ./vault/env
+# vault_restic cat config >/dev/null
 ```
 
-Il controllo quotidiano e `scripts/check-vault.sh` sul nuovo profilo attendono fino a un'ora il lock del produttore. Alla saturazione del tmpfs verificare i processi attivi, gli eventuali residui e i log prima di riprovare. Non cancellare temporanei in uso. Conservare spazio separato per i dati ripristinati e per i WAL di PostgreSQL.
+Il controllo quotidiano del profilo gestito ha un limite complessivo di due ore. `scripts/check-vault.sh` attende fino a un'ora il lock del produttore e usa la stessa configurazione SSH. Alla saturazione del tmpfs verificare i processi attivi, gli eventuali residui e i log prima di riprovare. Non cancellare temporanei in uso. Conservare spazio separato per i dati ripristinati e per i WAL di PostgreSQL.
 
 ### Collaudo su OrbStack
 
 Lo script `bash scripts/test-storage-box.sh` avvia un server SFTP temporaneo con accesso solo su loopback, due chroot e autenticazione a chiave. Il test inizializza due repository, verifica le configurazioni e rifiuta chiave SSH e password Restic incrociate. È possibile passare un comando di test come argomento. Container e credenziali vengono rimossi al termine. Non simula quote o snapshot ZFS del provider.
 
 Per provare i profili generati dall'installer eseguire `bash scripts/test-storage-box.sh go test -count=1 -v ./cmd/vps-installer -run TestStorageBox`. Due client temporanei risolvono `node1.box.test` e `node2.box.test` sullo stesso deposito. Il nome predefinito è volutamente irraggiungibile. Ogni client scrive e rilegge un file via SFTP, apre il proprio repository Restic e verifica il rifiuto di una chiave host diversa.
+
+### Collaudo degli account del 28 dicembre 2026
+
+Il test facoltativo Linux `TestHetznerAccountRoundTrip` richiede un subaccount di laboratorio dedicato, `RP_ACCOUNT_LAB_USER`, `RP_ACCOUNT_LAB_IDENTITY` con il percorso della chiave già autorizzata, `shop-recovery` nel PATH, age e il mount privato. Ogni esecuzione crea una cartella casuale, ne stampa il nome e usa solo dati sintetici. Rimuovere la cartella di quella prova dopo le verifiche. La chiave nuova deve essere rifiutata prima dell’autorizzazione. Solo il test sostituisce la coppia con quella di laboratorio.
+
+Su OrbStack sono riusciti il ciclo completo con Restic 0.18.1 e, in Ubuntu 24.04 con Restic 0.16.4, il percorso degli script dell’installer, il timer, la verifica integrale di due pacchetti e il ripristino in una directory vuota. Confrontati entrambi i file. Controllati anche la decifratura della ricevuta e il rifiuto della nuova chiave senza perdere l’accesso originario. Il test `TestStorageAccountLiveAgent` esercita il percorso locale e quello remoto sul socket del nodo. Richiede una radice di laboratorio isolata già collegata in `RP_STORAGE_AGENT_LAB` e l’ID in `RP_STORAGE_AGENT_ID`.
+
+La pausa e la ripresa del lavoro sono coperte da `TestInstallerStorageResume`. Il test Chromium `tests/shop-console.mjs` usa il frontend compilato e risposte HTTP simulate a 375 e 1440 pixel. Il collaudo ha lasciato invariati gli accessi Hetzner e la configurazione dei backup effettivi del centrale.
 
 ### Collaudo dimensionale su SFTP reale
 

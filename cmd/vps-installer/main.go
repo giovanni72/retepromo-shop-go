@@ -149,6 +149,9 @@ func handle(r vps.Request) vps.Result {
 	if r.Action != "identify" && r.Action != "inspect" && r.Action != "install" && r.Action != "retire" {
 		return vps.Result{Error: "invalid"}
 	}
+	if r.Action == "install" && r.Storage != nil && (os.Getenv("VPS_VAULTS") != "" || !r.Storage.CheckRecipient(context.Background())) {
+		return vps.Result{Error: "storage"}
+	}
 	if !allowed(r) {
 		return vps.Result{Error: "target"}
 	}

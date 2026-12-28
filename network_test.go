@@ -323,6 +323,20 @@ func TestShopNetwork(t *testing.T) {
 	code, err := adminsetup.IssueCode(admin.Context(ctx))
 	check(err)
 	setup("central.test", code, "admin@central.test")
+	t.Run("storage account", func(t *testing.T) {
+		const path = "/admin/shops/storage-accounts"
+		action := map[string]any{"operation": "test", "id": strings.Repeat("a", 24)}
+		post := func(node, pw string, status int) string {
+			return request("central.test", path, map[string]any{"node": node, "action": action, "password": pw}, status)
+		}
+		post("local", "wrong", 422)
+		post("unknown", password, 409)
+		if body := post("local", password, 200); !strings.Contains(body, "unmanaged") {
+			t.Fatal(body)
+		}
+		action["operation"] = "shell"
+		post("local", password, 422)
+	})
 	t.Run("backup policy", func(t *testing.T) {
 		const path = "/admin/shops/backup-policy"
 		p := shops.DefaultBackupPolicy()

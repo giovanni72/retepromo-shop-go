@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { ref, onUnmounted, watch } from 'vue';
 import { jsonRequest } from '../../types/requests';
+import StorageFields, { type Account } from './StorageFields.vue';
 import Button from '../Button.vue';
 import Alert from '../Alert.vue';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messages from '../../../translations/ui/adminPanel.json';
 const tr = useInterfaceLanguage(messages);
+const props = defineProps<{ recipient?: string }>();
 type Job = {
+    Storage?: Account;
+    StorageKey?: string;
     History: string[] | null;
     Retiring: boolean;
     Tunnel: string;
@@ -43,6 +47,8 @@ const open = ref(false),
     password = ref(''),
     secret = ref(''),
     confirmed = ref(false);
+const withStorage = ref(false);
+const storage = ref<Account>({ user: '', host: '', recipient: '' });
 const target = ref({ ip: '', user: 'root', port: 22 });
 const fingerprint = ref(''),
     info = ref('');
@@ -105,6 +111,8 @@ function resume(j: Job) {
 }
 function reset() {
     resuming.value = undefined;
+    withStorage.value = false;
+    storage.value = { user: '', host: '', recipient: props.recipient ?? '' };
     operation.value = '';
     selected.value = undefined;
     pause.value = '';
@@ -142,10 +150,15 @@ async function submit() {
                 ...target.value,
                 fingerprint: selected.value?.Fingerprint ?? fingerprint.value,
                 secret: secret.value,
+                storage: action === 'install' && withStorage.value ? storage.value : undefined,
             },
         });
         if (result.error) {
             const failures: Record<string, string> = {
+                storage: tr(
+                    'Controlla il profilo SFTP e la configurazione VPS_VAULTS.',
+                    'Check the SFTP profile and VPS_VAULTS configuration.',
+                ),
                 attached: tr('Disconnect the empty node before retiring it'),
                 unavailable: tr('Installer unavailable'),
                 target: tr('Target not allowed'),
@@ -240,6 +253,20 @@ async function submit() {
                             </dd>
                         </div>
                     </dl>
+                </div>
+                <div v-if="j.Storage" class="my-3 grid gap-2 rounded-lg bg-zinc-50 p-3 text-sm">
+                    <strong>Storage Box · {{ j.Storage.host }} · {{ j.Storage.user }}</strong>
+                    <template v-if="j.StorageKey && j.State === 'paused' && j.Done === 4 && !j.Retiring">
+                        <p>
+                            {{
+                                tr(
+                                    'Autorizza questa chiave pubblica sul subaccount Hetzner, poi riprendi l’installazione. La VPS verificherà SFTP e il primo backup prima di avviare i servizi.',
+                                    'Authorise this public key on the Hetzner subaccount, then resume installation. The VPS will verify SFTP and the first backup before starting services.',
+                                )
+                            }}
+                        </p>
+                        <code class="select-all break-all">{{ j.StorageKey }}</code>
+                    </template>
                 </div>
                 <details v-if="j.History?.length">
                     <summary>{{ tr('Installation log') }}</summary>
@@ -352,6 +379,21 @@ async function submit() {
                 >{{ tr('Confirm the node ID to remove services and revoke access. Data is retained.')
                 }}<input class="form-field" v-model="confirmation" required :pattern="retire"
             /></label>
+            <div v-if="info && !resuming && !retire" class="grid gap-3 rounded-lg border border-zinc-200 p-3">
+                <label
+                    ><input v-model="withStorage" type="checkbox" :disabled="busy" />
+                    {{ tr('Configura lo Storage Box per questa VPS', 'Set up Storage Box for this VPS') }}</label
+                >
+                <StorageFields v-if="withStorage" v-model="storage" />
+                <p v-else class="text-sm">
+                    {{
+                        tr(
+                            'Puoi collegare il subaccount anche dopo, da Backup → Storage Box.',
+                            'You can link the subaccount later under Backup → Storage Box.',
+                        )
+                    }}
+                </p>
+            </div>
             <p v-if="info" role="status">{{ info }}</p>
             <label
                 >{{ tr("Owner's password")

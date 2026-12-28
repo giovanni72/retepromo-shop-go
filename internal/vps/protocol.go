@@ -2,6 +2,7 @@
 package vps
 
 import (
+	"app/internal/storagebox"
 	"context"
 	"encoding/json"
 	"net"
@@ -10,15 +11,18 @@ import (
 )
 
 type Request struct {
-	Confirm     string `json:"confirm"`
-	Action      string `json:"action"`
-	IP          string `json:"ip"`
-	Port        int    `json:"port"`
-	User        string `json:"user"`
-	Fingerprint string `json:"fingerprint"`
-	Secret      string `json:"secret"`
+	Storage     *storagebox.Account `json:"storage,omitempty"`
+	Confirm     string              `json:"confirm"`
+	Action      string              `json:"action"`
+	IP          string              `json:"ip"`
+	Port        int                 `json:"port"`
+	User        string              `json:"user"`
+	Fingerprint string              `json:"fingerprint"`
+	Secret      string              `json:"secret"`
 }
 type Job struct {
+	Storage                                        *storagebox.Account `json:",omitempty"`
+	StorageKey                                     string              `json:",omitempty"`
 	History                                        []string
 	Retiring                                       bool
 	ID, IP, User, Fingerprint, State, Step, Tunnel string

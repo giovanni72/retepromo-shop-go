@@ -190,6 +190,10 @@ type Network struct {
 	root, key, moduleRoot                string
 	centralDSN, centralMedia, backupHome string
 	repository                           vault
+	managedVault                         atomic.Pointer[vault]
+	account                              storagebox.Manager
+	accountMu                            sync.Mutex
+	vaultReady                           chan struct{}
 	open                                 Factory
 	mu                                   sync.RWMutex
 	dueMu                                sync.Mutex
@@ -312,8 +316,20 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 		return nil, err
 	}
 	n.repository = storagebox.FromSettings(func(key string) string { return env.String(key) })
-	if n.repository.URL == "" && (n.repository.PasswordFile != "" || n.repository.Node != "" || n.repository.Scratch != "") {
+	if n.repository.URL == "" && (n.repository.PasswordFile != "" || n.repository.Node != "" || n.repository.Scratch != "" || n.repository.SSHConfig != "") {
 		return nil, ErrBackup
+	}
+	if id := env.String("SHOPS_STORAGE_NODE"); id != "" {
+		if n.repository.URL != "" || n.backupHome == "" || root != filepath.Join(n.backupHome, "shops") || n.moduleRoot != filepath.Join(n.backupHome, "modules") {
+			return nil, ErrBackup
+		}
+		n.account = storagebox.Manager{Node: id, Home: n.backupHome}
+		_, v, e := n.account.Active()
+		if e != nil {
+			return nil, ErrBackup
+		}
+		n.repository = v
+		n.vaultReady = make(chan struct{}, 1)
 	}
 	n.life, n.cancel = context.WithCancel(ctx)
 	n.lost = make(chan struct{})
@@ -385,8 +401,18 @@ func start(ctx context.Context, env *config.Env, open Factory, async bool, maint
 	}
 	boot := func() { n.startStores(snapshot) }
 	started = true
-	if n.repository.URL != "" && async {
-		n.tasks.Go(func() { n.monitorVault(n.repository, env.Bool("SHOPS_BACKUP_INITIAL_FULL")) })
+	if async && (n.repository.URL != "" || n.vaultReady != nil) {
+		initial := n.vaultReady != nil || env.Bool("SHOPS_BACKUP_INITIAL_FULL")
+		n.tasks.Go(func() {
+			if n.repository.URL == "" {
+				select {
+				case <-n.life.Done():
+					return
+				case <-n.vaultReady:
+				}
+			}
+			n.monitorVault(n.currentVault(), initial)
+		})
 	}
 	n.tasks.Go(n.monitorCPU)
 	n.tasks.Go(n.monitorResources)
@@ -448,7 +474,7 @@ func (n *Network) initializeWithPolicy(ctx context.Context, s *Store, first bool
 	if err != nil {
 		return nil, err
 	}
-	if n.repository.URL != "" {
+	if n.currentVault().URL != "" {
 		ctx = context.WithValue(ctx, upgradeDestination{}, n.destination())
 	}
 	site, err := n.openSafely(ctx, env, first, &s.Database)
@@ -714,7 +740,7 @@ func (n *Network) environment(s Store) *config.Env {
 	if n.ssrTimeout != "" {
 		values["SHOPS_SSR_TIMEOUT_MS"] = n.ssrTimeout
 	}
-	if !n.skipBackup || n.repository.URL != "" {
+	if !n.skipBackup || n.currentVault().URL != "" {
 		values["SHOP_DATABASE_BACKUPS"] = filepath.Join(n.root, s.ID, "backups")
 	}
 	if len(s.Modules) > 0 {

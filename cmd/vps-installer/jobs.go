@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/netip"
 	"os"
@@ -121,11 +122,17 @@ func (q *queue) start(c *ssh.Client, r vps.Request) vps.Result {
 		c.Close()
 		return vps.Result{Error: "busy"}
 	}
+	if r.Action == "install" && r.Storage != nil {
+		if !r.Storage.Valid() || os.Getenv("VPS_VAULTS") != "" || exists && (j.Storage == nil || *j.Storage != *r.Storage) {
+			c.Close()
+			return vps.Result{Error: "storage"}
+		}
+	}
 	if exists && r.Action == "install" {
 		j.IP = r.IP
 	}
 	if !exists {
-		j = vps.Job{ID: id, IP: r.IP, User: r.User, Port: r.Port, Fingerprint: r.Fingerprint}
+		j = vps.Job{Storage: r.Storage, ID: id, IP: r.IP, User: r.User, Port: r.Port, Fingerprint: r.Fingerprint}
 	}
 	if !netip.MustParseAddr(j.IP).IsPrivate() && j.Tunnel == "" {
 		j.Tunnel = q.freeIP()
@@ -178,6 +185,13 @@ func (q *queue) execute(c *ssh.Client, j vps.Job, plan []step) {
 			return
 		}
 		if err = s.apply(c, j); err != nil {
+			var pending awaitingKey
+			if errors.As(err, &pending) {
+				j.StorageKey = pending.public
+				j.Step = "Storage Box"
+				j.History = append(j.History, "⏸ Storage Box · SFTP")
+				return
+			}
 			j.History = append(j.History, time.Now().UTC().Format(time.RFC3339)+" ✗ "+s.name)
 			fmt.Fprintln(os.Stderr, j.ID, s.name, "failed")
 			return

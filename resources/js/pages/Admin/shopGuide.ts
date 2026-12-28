@@ -321,9 +321,9 @@ export const chapters: Chapter[] = [
                 id: 'backup-manuale',
                 title: 'Creare un backup completo e ripristinare un negozio',
                 steps: [
-                    'Concorda una breve indisponibilità. In Backup → Backup e ripristino manuale scegli Backup completo, seleziona il negozio locale e conferma con la password centrale. Puoi partire anche da Crea backup nel negozio, unica via per i remoti.',
+                    'Concorda una breve indisponibilità. In Backup → Backup e ripristino scegli Backup completo, seleziona il negozio locale e conferma con la password centrale. Per i remoti parti da Crea backup nel negozio.',
                     'Verifica la ripartenza e annota il nome della copia nello storico. Custodisci l’archivio e le chiavi separatamente. Una voce nello storico da sola non garantisce che la copia sia recuperabile.',
-                    'Per recuperare un negozio eliminato verifica che il dominio originale sia libero. Confronta la data della copia con ordini, incassi e code. Seleziona Ripristino e indica dominio e nome completo dell’archivio in deleted-backups.',
+                    'Per recuperare un negozio eliminato verifica che il dominio originale sia libero. Seleziona Ripristino e usa il riferimento completo dello storico, compreso il codice della copia remota.',
                     'Conferma Ripristina negozio. Verifica subito la modalità della vetrina salvata, accessi, contratto, media, moduli e pagamenti. Riconcilia le operazioni successive alla copia prima di ripetere invii o addebiti.',
                 ],
             },
@@ -331,13 +331,12 @@ export const chapters: Chapter[] = [
                 id: 'restic',
                 title: 'Configurare e controllare i backup programmati con Restic',
                 steps: [
-                    'Su ogni VPS installa Restic con supporto per restore --verify. Inizializza un deposito indipendente su volume separato o SFTP. Prepara un file password privato 0600 fuori da SHOPS_ROOT e custodisci una seconda copia della password separatamente.',
-                    'Configura le tre variabili dell’esempio con un identificatore unico per nodo. Dopo il riavvio controlla Backup programmati. Senza deposito configurato il servizio resta disattivato.',
-                    'Controlla avvio, esito, dimensioni e verifica delle copie. Gli intervalli minimi sono un’ora per il registro e sei ore per il database del negozio. I completi partono tra le 02 e le 03 UTC con almeno 23 ore di distanza e un breve fermo.',
-                    'I lavori sono seriali. Se manca un rapporto controlla spazio, permessi, connessione e durata della finestra. Prova il recupero su un host isolato con restic restore --verify e verifica la firma delle copie complete con le chiavi originali.',
+                    'In Negozi → Backup → Storage Box scegli Configura sulla VPS, inclusa la centrale. Inserisci il subaccount Hetzner e la chiave pubblica age. Conserva la chiave privata age separatamente.',
+                    'Salva e genera la chiave SSH. Autorizza la chiave pubblica sul subaccount con cartella dedicata e porta 23. Per una nuova VPS puoi farlo anche durante la pausa dell’installer.',
+                    'Esegui Test SFTP e scegli Attiva backup entro 30 minuti. Il nodo verifica la copia cifrata di recupero e il primo backup della configurazione. Frequenze e finestra UTC si impostano in Strategia globale.',
+                    'In Monitoraggio controlla la prima copia di registro, database e file per ogni nodo. Prova il ripristino su un sistema isolato. Per PostgreSQL e WAL segui la procedura di manutenzione separata.',
                 ],
-                example:
-                    'SHOPS_BACKUP_NODE=vps-02\nSHOPS_RESTIC_REPOSITORY=sftp:archivio:/backup/vps-02\nSHOPS_RESTIC_PASSWORD_FILE=/srv/segreti/restic-password',
+                example: 'u123456-sub1 · u123456-sub1.your-storagebox.de · SFTP 23',
             },
             {
                 id: 'eliminazione',

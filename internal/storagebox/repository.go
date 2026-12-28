@@ -26,7 +26,7 @@ import (
 
 type Repository struct {
 	URL, PasswordFile, Node string
-	Scratch                 string
+	Scratch, SSHConfig      string
 	Bandwidth               int
 }
 
@@ -36,6 +36,7 @@ func FromSettings(get func(string) string) Repository {
 		PasswordFile: get("SHOPS_RESTIC_PASSWORD_FILE"),
 		Node:         get("SHOPS_BACKUP_NODE"),
 		Scratch:      get("SHOPS_RESTIC_TMPDIR"),
+		SSHConfig:    get("SHOPS_RESTIC_SSH_CONFIG"),
 	}
 }
 
@@ -43,9 +44,16 @@ var ID = regexp.MustCompile("^[0-9a-f]{64}$")
 var alias = regexp.MustCompile("^[a-z][a-z0-9-]{0,47}$")
 var ErrBackup = errors.New("copia remota non verificata")
 
+func (v Repository) validSSH() bool {
+	if v.SSHConfig == "" {
+		return true
+	}
+	info, e := os.Lstat(v.SSHConfig)
+	return e == nil && info.Mode().IsRegular() && info.Mode().Perm()&0077 == 0 && safePath.MatchString(v.SSHConfig) && filepath.Clean(v.SSHConfig) == v.SSHConfig && strings.HasPrefix(v.URL, "sftp:rp-vault:")
+}
 func (v Repository) Valid() bool {
 	info, e := os.Lstat(v.PasswordFile)
-	return e == nil && info.Mode().IsRegular() && info.Mode().Perm()&0077 == 0 && filepath.IsAbs(v.PasswordFile) && alias.MatchString(v.Node) && (filepath.IsAbs(v.URL) || strings.HasPrefix(v.URL, "sftp:"))
+	return v.validSSH() && e == nil && info.Mode().IsRegular() && info.Mode().Perm()&0077 == 0 && filepath.IsAbs(v.PasswordFile) && alias.MatchString(v.Node) && (filepath.IsAbs(v.URL) || strings.HasPrefix(v.URL, "sftp:"))
 }
 func (v Repository) Command(ctx context.Context, args ...string) *exec.Cmd {
 	connections := "sftp.connections=1"
@@ -59,7 +67,13 @@ func (v Repository) Command(ctx context.Context, args ...string) *exec.Cmd {
 	if v.Scratch != "" {
 		args = append([]string{"--pack-size", "4"}, args...)
 	}
+	if v.SSHConfig != "" {
+		args = append([]string{"-o", "sftp.command=ssh -F " + v.SSHConfig + " -s rp-vault sftp"}, args...)
+	}
 	cmd := exec.CommandContext(ctx, "restic", append([]string{"--no-cache", "-o", connections}, args...)...)
+	if !v.validSSH() {
+		cmd.Err = ErrBackup
+	}
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "RESTIC_REPOSITORY=" + v.URL, "RESTIC_PASSWORD_FILE=" + v.PasswordFile}
 	if v.Scratch != "" {
 		if !privateTmpfs(v.Scratch) {

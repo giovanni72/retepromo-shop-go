@@ -1,0 +1,293 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import { router } from '@inertiajs/vue3';
+import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import messages from '../../../translations/ui/adminPanel.json';
+import { jsonRequest } from '../../types/requests';
+import type { NodeInfo } from './NetworkNodes.vue';
+import StorageFields, { type Account, type AccountStatus } from './StorageFields.vue';
+import Alert from '../Alert.vue';
+import Card from '../Card.vue';
+import Button from '../Button.vue';
+const tr = useInterfaceLanguage(messages);
+const props = defineProps<{ nodes: NodeInfo[] }>();
+const selected = ref(''),
+    password = ref(''),
+    busy = ref(false),
+    message = ref(''),
+    error = ref('');
+const account = ref<Account>({ user: '', host: '', recipient: '' });
+const current = ref<AccountStatus>({});
+const failures: Record<string, string> = {
+    scratch: tr(
+        'Verifica il mount privato /run/rpbackup sulla VPS.',
+        'Check the private /run/rpbackup mount on this VPS.',
+    ),
+    tools: tr('Verifica Restic, age e OpenSSH sulla VPS.', 'Check Restic, age and OpenSSH on this VPS.'),
+    profile: tr('Controlla i file del profilo sulla VPS.', 'Check the profile files on the VPS.'),
+    sftp: tr(
+        'Test SFTP fallito. Controlla chiave autorizzata, porta 23 e permessi di scrittura.',
+        'SFTP test failed. Check the authorised key, port 23 and write access.',
+    ),
+    invalid: tr('Controlla il subaccount e la chiave pubblica age.', 'Check the subaccount and the public age key.'),
+    expired: tr('Ripeti il test SFTP prima di attivare.', 'Repeat the SFTP test before activation.'),
+    stale: tr('Profilo cambiato. Ricarica la pagina.', 'The profile changed. Reload this page.'),
+    repository: tr(
+        'Archivio inaccessibile o diverso. Verifica la cartella del subaccount.',
+        'Repository unreachable or different. Check the subaccount directory.',
+    ),
+    receipt: tr('Copia cifrata di recupero non verificata.', 'Encrypted recovery copy not verified.'),
+    verify: tr('Verifica del primo backup fallita.', 'First backup verification failed.'),
+    busy: tr('Operazione in corso. Riprova tra poco.', 'Operation in progress. Try again shortly.'),
+};
+function edit(n: NodeInfo) {
+    selected.value = selected.value === n.id ? '' : n.id;
+    current.value = n.resources.account ?? {};
+    const a = current.value.active;
+    account.value = {
+        user: a?.user ?? '',
+        host: a?.host ?? '',
+        recipient:
+            a?.recipient ?? props.nodes.find((node) => node.id === 'local')?.resources.account?.active?.recipient ?? '',
+    };
+    password.value = message.value = error.value = '';
+}
+async function copy(key: string) {
+    try {
+        await navigator.clipboard.writeText(key);
+        message.value = tr('Chiave copiata', 'Key copied');
+    } catch {
+        error.value = tr('Seleziona e copia la chiave pubblica.', 'Select and copy the public key.');
+    }
+}
+async function submit(operation: string) {
+    if (busy.value || !password.value) return;
+    const p = current.value.pending ?? current.value.active;
+    busy.value = true;
+    error.value = message.value = '';
+    try {
+        const action = operation === 'prepare' ? { operation, account: account.value } : { operation, id: p?.id };
+        const s = await jsonRequest<AccountStatus>('/admin/shops/storage-accounts', 'post', {
+            node: selected.value,
+            action,
+            password: password.value,
+        });
+        if (s.error) {
+            error.value = failures[s.error] ?? tr('Unconfirmed operation.');
+            return;
+        }
+        current.value = s;
+        if (s.active) {
+            account.value = { user: s.active.user, host: s.active.host, recipient: s.active.recipient };
+        }
+        const notices: Record<string, string> = {
+            prepare: tr(
+                'Profilo salvato sulla VPS. Autorizza la chiave pubblica.',
+                'Profile saved on the VPS. Authorise the public key.',
+            ),
+            test: tr(
+                'Scrittura, lettura e rimozione del file di prova riuscite.',
+                'Probe file written, read and removed.',
+            ),
+            activate: tr(
+                'Backup attivi. Prima copia verificata e strategia globale applicata.',
+                'Backups active. First copy verified and global policy applied.',
+            ),
+            discard: tr('Configurazione in attesa annullata.', 'Pending configuration cancelled.'),
+        };
+        message.value = notices[operation];
+        router.reload({ only: ['nodes'] });
+    } catch (e) {
+        error.value = e instanceof Error ? e.message : tr('Unconfirmed operation.');
+    } finally {
+        busy.value = false;
+        password.value = '';
+    }
+}
+</script>
+<template>
+    <Card title="Hetzner Storage Box" icon="layers">
+        <p class="mb-4 text-sm text-zinc-600">
+            {{
+                tr(
+                    'Usa un subaccount e una cartella dedicata per ogni VPS. La chiave privata SSH resta sul nodo.',
+                    'Use a separate subaccount and directory per VPS. The private SSH key stays on the node.',
+                )
+            }}
+        </p>
+        <div class="divide-y divide-zinc-200">
+            <section v-for="n in nodes" :key="n.id" class="py-4 text-sm">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <h3 class="font-semibold">
+                            {{ n.name }}
+                            <span class="text-zinc-500 font-normal"
+                                >· {{ n.id === 'local' ? tr('Centrale', 'Central') : n.id }}</span
+                            >
+                        </h3>
+                        <p class="break-all text-zinc-600">
+                            {{ n.resources.account?.active?.host ?? n.resources.account?.pending?.host ?? 'SFTP · 23' }}
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span
+                            class="rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium"
+                            :class="{
+                                'text-emerald-800': n.resources.account?.active && n.online,
+                                'text-amber-900': !n.online || n.resources.account?.pending,
+                            }"
+                        >
+                            {{
+                                !n.online
+                                    ? tr('Unavailable')
+                                    : n.resources.account?.error
+                                      ? tr('Verifica VPS', 'Check VPS')
+                                      : n.resources.account?.pending
+                                        ? tr('In configurazione', 'Setup pending')
+                                        : n.resources.box?.state === 'error'
+                                          ? tr('Unreachable')
+                                          : n.resources.account?.active
+                                            ? tr('Attivo', 'Active')
+                                            : n.resources.box?.state === 'online'
+                                              ? tr('Profilo esterno', 'External profile')
+                                              : tr('Non configurato', 'Not configured')
+                            }}
+                        </span>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            :disabled="busy || !n.online"
+                            :aria-expanded="selected === n.id"
+                            @click="edit(n)"
+                            >{{ selected === n.id ? tr('Close') : tr('Configura', 'Configure') }}</Button
+                        >
+                    </div>
+                </div>
+                <div v-if="selected === n.id" class="mt-4 rounded-lg border border-zinc-200 p-4">
+                    <p v-if="!n.resources.account">
+                        {{
+                            tr(
+                                'Il nodo richiede la predisposizione del servizio Storage Box. Verifica versione, mount e profili gestiti da file.',
+                                'This node needs Storage Box service setup. Check its version, mount and file-based profiles.',
+                            )
+                        }}
+                    </p>
+                    <Alert v-else-if="current.error" tone="error">
+                        {{ failures[current.error] ?? tr('Unconfirmed operation.') }}
+                    </Alert>
+                    <form v-else @submit.prevent="submit(current.pending ? 'test' : 'prepare')">
+                        <fieldset :disabled="busy" class="grid gap-4">
+                            <div
+                                v-if="current.active"
+                                class="grid gap-1 break-all rounded-lg bg-emerald-50 p-3 text-emerald-950"
+                            >
+                                <strong
+                                    >{{ tr('Profilo attivo', 'Active profile') }} · {{ current.active.user }}</strong
+                                >
+                                <code>{{ current.active.folder }}/data</code>
+                                <p>
+                                    {{ tr('Prima copia verificata', 'First verified backup') }} ·
+                                    {{ current.active.snapshot?.slice(0, 12) }}
+                                </p>
+                                <details>
+                                    <summary>{{ tr('Chiave pubblica e recupero', 'Public key and recovery') }}</summary>
+                                    <p class="select-all font-mono text-xs">{{ current.active.publicKey }}</p>
+                                    <p>{{ current.active.receipt }}</p>
+                                </details>
+                            </div>
+                            <div v-if="current.pending" class="grid gap-3">
+                                <strong>{{ current.pending.host }} · {{ current.pending.user }}</strong>
+                                <p>
+                                    {{
+                                        tr(
+                                            'Aggiungi questa chiave pubblica al subaccount su Hetzner. Poi esegui il test e attiva entro 30 minuti.',
+                                            'Add this public key to the Hetzner subaccount. Then test and activate within 30 minutes.',
+                                        )
+                                    }}
+                                </p>
+                                <code class="select-all break-all rounded bg-zinc-100 p-3">{{
+                                    current.pending.publicKey
+                                }}</code>
+                                <Button
+                                    class="justify-self-start"
+                                    variant="secondary"
+                                    size="sm"
+                                    @click="copy(current.pending.publicKey)"
+                                    >{{ tr('Copia chiave pubblica', 'Copy public key') }}</Button
+                                >
+                                <p v-if="current.pending.tested">
+                                    {{ tr('Ultimo test riuscito', 'Last successful test') }} ·
+                                    {{ new Date(current.pending.tested).toLocaleString() }}
+                                </p>
+                            </div>
+                            <template v-else>
+                                <p v-if="current.active">
+                                    {{
+                                        tr(
+                                            'Per sostituire la chiave, mantieni accessibile lo stesso archivio. Revoca la vecchia chiave su Hetzner solo a verifica completata.',
+                                            'To replace the key, keep the same repository accessible. Revoke the old key on Hetzner only after successful verification.',
+                                        )
+                                    }}
+                                </p>
+                                <StorageFields v-model="account" :locked-recipient="!!current.active" />
+                            </template>
+                            <div class="flex flex-wrap items-end gap-3">
+                                <label class="grid gap-1"
+                                    >{{ tr("Owner's password")
+                                    }}<input
+                                        v-model="password"
+                                        class="form-field"
+                                        type="password"
+                                        required
+                                        autocomplete="current-password"
+                                /></label>
+                                <Button v-if="!current.pending" type="submit">{{
+                                    current.active
+                                        ? tr('Prepara nuova chiave', 'Prepare new key')
+                                        : tr('Salva e genera chiave', 'Save and generate key')
+                                }}</Button>
+                                <Button
+                                    v-if="current.pending || current.active"
+                                    :disabled="!password"
+                                    variant="secondary"
+                                    @click="submit('test')"
+                                    >{{ tr('Test SFTP', 'Test SFTP') }}</Button
+                                >
+                                <Button
+                                    v-if="current.pending"
+                                    :disabled="!current.pending.tested || !password"
+                                    @click="submit('activate')"
+                                    >{{ tr('Attiva backup', 'Activate backups') }}</Button
+                                >
+                                <Button
+                                    v-if="current.pending"
+                                    :disabled="!password"
+                                    variant="secondary"
+                                    @click="submit('discard')"
+                                    >{{ tr('Annulla configurazione', 'Cancel setup') }}</Button
+                                >
+                            </div>
+                            <Alert v-if="busy || message" :tone="busy ? 'info' : 'success'">
+                                {{ busy ? tr('Elaborazione in corso…', 'Working…') : message }}
+                            </Alert>
+                            <Alert v-if="error" tone="error">{{ error }}</Alert>
+                        </fieldset>
+                    </form>
+                </div>
+            </section>
+        </div>
+        <details class="mt-3 border-t border-zinc-200 pt-3 text-sm">
+            <summary class="cursor-pointer font-medium">
+                {{ tr('Ripristino a un istante preciso', 'Point-in-time recovery') }} · PostgreSQL / WAL
+            </summary>
+            <p class="mt-2">
+                {{
+                    tr(
+                        'Pianifica una finestra di manutenzione. Configura pgBackRest in una cartella separata, abilita l’archiviazione WAL e verifica un ripristino isolato prima di abilitare il timer. Controlla lo stato in Monitoraggio.',
+                        'Schedule maintenance. Configure pgBackRest in a separate directory, enable WAL archiving and verify an isolated restore before enabling the timer. Check Monitoring for status.',
+                    )
+                }}
+            </p>
+        </details>
+    </Card>
+</template>

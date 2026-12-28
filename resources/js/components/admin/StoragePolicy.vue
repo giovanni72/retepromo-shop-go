@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
 import messagesIT from '../../../translations/ui/adminPanel.json';
 import { jsonRequest } from '../../types/requests';
+import Alert from '../Alert.vue';
 import Card from '../Card.vue';
 import Button from '../Button.vue';
 
@@ -51,14 +52,14 @@ async function save() {
 </script>
 <template>
     <Card icon="layers" :title="tr('Strategia globale', 'Global policy') + ' · Storage Box'">
-        <p v-if="damaged" role="alert" class="mb-3 text-red-700">
+        <Alert v-if="damaged" tone="error" class="mb-3">
             {{
                 tr(
                     'Strategia non valida. Sono mostrati i valori iniziali.',
                     'Invalid policy. Default values are shown.',
                 )
             }}
-        </p>
+        </Alert>
         <form @submit.prevent="save">
             <fieldset :disabled="busy" class="grid gap-4 text-sm">
                 <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

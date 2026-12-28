@@ -32,7 +32,7 @@ func (n LocalNode) Export(ctx context.Context, domain, op string) (Ticket, error
 	if !n.diskReady() {
 		return Ticket{}, ErrCapacity
 	}
-	if n.repository.URL != "" {
+	if n.currentVault().URL != "" {
 		ref, e := n.eventBackup(ctx, s, "full", "pre-transfer")
 		if e != nil {
 			return Ticket{}, e

@@ -117,12 +117,57 @@ try {
         const errors = [];
         page.on('pageerror', (err) => errors.push(err.message));
         const posts = [];
+        const recipient = 'age1' + 'a'.repeat(58);
+        const publicKey = 'ssh-ed25519 fixture';
+        const account = {};
+        data.props.nodes[0].resources.account = account;
+        let installed = null;
         await page.route('**/*', (route) => {
             const req = route.request();
             const url = new URL(req.url());
             if (url.origin !== 'https://shop.test') return route.abort();
             if (url.pathname.startsWith('/build/assets/')) return route.fulfill({ path: 'public' + url.pathname });
             if (req.method() !== 'GET') posts.push([url.pathname, req.postDataJSON()]);
+            if (url.pathname === '/admin/shops/storage-accounts') {
+                const { action, node } = req.postDataJSON();
+                assert.equal(node, 'local');
+                if (action.operation === 'prepare') {
+                    assert.equal(action.account.host, 'u123-sub1.your-storagebox.de');
+                    account.pending = { ...action.account, id: 'a'.repeat(24), publicKey };
+                } else {
+                    assert.equal(action.id, account.pending.id);
+                    if (action.operation === 'test') account.pending.tested = new Date().toISOString();
+                    if (action.operation === 'activate') {
+                        assert.ok(account.pending.tested);
+                        account.active = { ...account.pending, snapshot: 'b'.repeat(64), folder: 'rp-local-example' };
+                        delete account.pending;
+                    }
+                }
+                return route.fulfill({ json: account });
+            }
+            if (url.pathname === '/admin/shops/installations') {
+                if (req.method() === 'GET')
+                    return route.fulfill({ json: { jobs: installed ? { node: installed } : {} } });
+                const { request } = req.postDataJSON();
+                if (request.action === 'identify') return route.fulfill({ json: { fingerprint: 'SHA256:fixture' } });
+                if (request.action === 'inspect') return route.fulfill({ json: { info: 'Ubuntu 24.04' } });
+                if (request.action === 'install')
+                    installed = {
+                        State: 'paused',
+                        Done: 4,
+                        Total: 8,
+                        ID: 'node',
+                        IP: request.ip,
+                        Storage: request.storage,
+                        StorageKey: publicKey,
+                    };
+                return route.fulfill({ json: { info: 'node' } });
+            }
+            if (url.pathname === '/admin/shops' && req.headers()['x-inertia'])
+                return route.fulfill({
+                    headers: { 'X-Inertia': 'true' },
+                    json: { ...data, url: url.pathname + url.search },
+                });
             if (url.pathname === '/admin/shops/resources')
                 return route.fulfill({
                     json: {
@@ -403,6 +448,44 @@ try {
         assert.ok(await remove.isDisabled());
         await domain.press('Enter');
         assert.ok(!posts.some(([url]) => url === '/admin/shops/deletions'));
+        await page.goto('https://shop.test/admin/shops?tab=backup');
+        const button = (name) => page.getByRole('button', { name, exact: true });
+        await button('Configura').first().click();
+        await page.getByLabel('Subaccount SFTP Hetzner').fill('u123-sub1');
+        assert.equal(await page.getByLabel('Hostname SFTP · porta 23').inputValue(), 'u123-sub1.your-storagebox.de');
+        await page.getByLabel('Chiave pubblica age per il recupero').fill(recipient);
+        const confirm = () =>
+            page.getByLabel('Password del proprietario', { exact: true }).filter({ visible: true }).fill('fixture');
+        await confirm();
+        await fits();
+        await shot('storage');
+        await button('Salva e genera chiave').click();
+        await page.getByText(publicKey).waitFor();
+        await confirm();
+        assert.ok(await button('Attiva backup').isDisabled());
+        await button('Test SFTP').click();
+        await page.getByText(/Ultimo test riuscito/).waitFor();
+        await confirm();
+        await button('Attiva backup').click();
+        await page.getByText(/Prima copia verificata ·/).waitFor();
+        await fits();
+        for (const tab of ['Strategia globale', 'Backup e ripristino', 'Monitoraggio']) await button(tab).click();
+        await page.goto('https://shop.test/admin/shops?tab=infrastruttura');
+        await button('Configura nuova VPS').click();
+        await page.getByLabel('Indirizzo IP').fill('192.0.2.10');
+        await confirm();
+        await button('Leggi impronta SSH').click();
+        await page.getByLabel(/Ho verificato l’impronta/).check();
+        await page.getByLabel('Password SSH o chiave privata').fill('test');
+        await confirm();
+        await button('Verifica VPS').click();
+        await page.getByLabel('Configura lo Storage Box per questa VPS').check();
+        await page.getByLabel('Subaccount SFTP Hetzner').fill('u123-sub2');
+        assert.equal(await page.getByLabel('Chiave pubblica age per il recupero').inputValue(), recipient);
+        await confirm();
+        await button('Avvia installazione').click();
+        await page.getByText(publicKey).waitFor();
+        assert.equal(installed.Storage.host, 'u123-sub2.your-storagebox.de');
         assert.deepEqual(errors, []);
         await page.close();
         console.log('Shop console OK', width);

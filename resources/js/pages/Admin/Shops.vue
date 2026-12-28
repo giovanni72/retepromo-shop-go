@@ -24,6 +24,7 @@ import {
 import { Head, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, ref, toRef, watch } from 'vue';
 import NetworkMediaSpace from '../../components/admin/NetworkMediaSpace.vue';
+import StorageAccounts from '../../components/admin/StorageAccounts.vue';
 import StoragePolicy, { type Policy } from '../../components/admin/StoragePolicy.vue';
 import NetworkBackup from '../../components/admin/NetworkBackup.vue';
 import NetworkActivity from '../../components/admin/NetworkActivity.vue';
@@ -113,6 +114,13 @@ const listFilter = ref('');
 const search = ref('');
 const visible = computed(() => filterEntries(entries.value, listFilter.value, search.value, props.labels));
 const infrastructure = ref<InstanceType<typeof NetworkNodes>>();
+const backupTab = ref('storage');
+const backupTabs = [
+    ['storage', 'Storage Box'],
+    ['policy', tr('Strategia globale', 'Global policy')],
+    ['restore', tr('Backup e ripristino', 'Backup and restore')],
+    ['monitor', tr('Monitoraggio', 'Monitoring')],
+] as const;
 const backupReference = ref<string>();
 const visited = ref(new Set<ShopTab>([initial.tab]));
 const centralHistory = ref(false);
@@ -164,6 +172,7 @@ const movable = (domain: string) =>
     props.fleet && !(props.moves ?? []).some((move) => move.domain === domain && move.step !== 'done');
 function backup(store: Store) {
     show('backup');
+    backupTab.value = 'restore';
     backupReference.value = store.reference;
 }
 const backupOf = (id: string, domain: string) =>
@@ -1014,14 +1023,32 @@ async function submit() {
                     </div>
 
                     <div v-if="visited.has('backup')" v-show="view === 'backup'" class="grid gap-4 p-4">
-                        <StoragePolicy :policy="backupPolicy" :invalid="policyInvalid" />
-                        <NetworkBackup :stores="stores" :preferred="backupReference" />
-                        <BackupReports
-                            :local="stores.map((s) => s.domain)"
-                            :nodes="nodes ?? []"
-                            :fleet="fleet"
-                            :moves="moves ?? []"
+                        <div class="flex flex-wrap gap-2" role="group" aria-label="Backup">
+                            <Button
+                                v-for="[key, label] in backupTabs"
+                                :key="key"
+                                size="sm"
+                                :variant="backupTab === key ? 'primary' : 'secondary'"
+                                :aria-pressed="backupTab === key"
+                                @click="backupTab = key"
+                                >{{ label }}</Button
+                            >
+                        </div>
+                        <StorageAccounts v-show="backupTab === 'storage'" :nodes="nodes ?? []" />
+                        <StoragePolicy
+                            v-show="backupTab === 'policy'"
+                            :policy="backupPolicy"
+                            :invalid="policyInvalid"
                         />
+                        <NetworkBackup v-show="backupTab === 'restore'" :stores="stores" :preferred="backupReference" />
+                        <div v-show="backupTab === 'monitor'" class="grid gap-4">
+                            <BackupReports
+                                :local="stores.map((s) => s.domain)"
+                                :nodes="nodes ?? []"
+                                :fleet="fleet"
+                                :moves="moves ?? []"
+                            />
+                        </div>
                     </div>
 
                     <div v-if="visited.has('attivita')" v-show="view === 'attivita'" class="grid gap-4 p-4">

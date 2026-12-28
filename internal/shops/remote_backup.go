@@ -14,7 +14,7 @@ import (
 type upgradeDestination struct{}
 
 func (n *Network) destination() vault {
-	v := n.repository
+	v := n.currentVault()
 	if p, e := n.BackupPolicy(); e == nil {
 		v.Bandwidth = p.Bandwidth
 	}
@@ -50,7 +50,7 @@ func (n *Network) parseRemote(ref string) (string, string, string, error) {
 	return m[1], m[2], m[4], nil
 }
 func (n *Network) eventBackup(ctx context.Context, s Store, mode, kind string) (string, error) {
-	if n.repository.URL == "" {
+	if n.currentVault().URL == "" {
 		return n.archive(ctx, s, mode)
 	}
 	name := storagebox.Bundle

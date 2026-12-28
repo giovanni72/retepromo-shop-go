@@ -1,6 +1,7 @@
 package shops
 
 import (
+	"app/internal/storagebox"
 	"fmt"
 	"os"
 	"strings"
@@ -11,12 +12,13 @@ import (
 )
 
 type NodeResources struct {
-	WAL          *WALStatus `json:"wal,omitempty"`
-	Box          *BoxStatus `json:"box,omitempty"`
-	CPU          *float64   `json:"cpu"`
-	TotalRAM     uint64     `json:"totalRAM"`
-	AvailableRAM uint64     `json:"availableRAM"`
-	DiskMiB      uint64     `json:"diskMiB"`
+	Account      *storagebox.AccountStatus `json:"account,omitempty"`
+	WAL          *WALStatus                `json:"wal,omitempty"`
+	Box          *BoxStatus                `json:"box,omitempty"`
+	CPU          *float64                  `json:"cpu"`
+	TotalRAM     uint64                    `json:"totalRAM"`
+	AvailableRAM uint64                    `json:"availableRAM"`
+	DiskMiB      uint64                    `json:"diskMiB"`
 }
 
 type cpuSample struct{ total, idle uint64 }
@@ -97,6 +99,10 @@ func (n *Network) monitorCPU() {
 
 func (n *Network) resources() (NodeResources, uint64, error) {
 	r := NodeResources{Box: n.boxStatus(), WAL: n.wal.Load()}
+	if n.account.Node != "" {
+		s := n.account.Status()
+		r.Account = &s
+	}
 	if raw, e := os.ReadFile("/proc/stat"); e == nil {
 		r.CPU = n.cpu.sample(time.Now(), parseCPU(string(raw)))
 	}

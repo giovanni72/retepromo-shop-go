@@ -7,6 +7,19 @@ import (
 	"testing"
 )
 
+func TestDeploymentMissingManagedVault(t *testing.T) {
+	home := t.TempDir()
+	if err := os.Mkdir(filepath.Join(home, "vault"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "vault", "managed"), []byte("active"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (deploymentEnv{}).repository(filepath.Join(home, "control")); err == nil {
+		t.Fatal("local fallback after settings loss")
+	}
+}
+
 func TestDeploymentResticScratch(t *testing.T) {
 	dir := t.TempDir()
 	settings := filepath.Join(dir, "vault")

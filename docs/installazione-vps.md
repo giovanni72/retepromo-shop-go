@@ -10,7 +10,7 @@ Prima di inserire la password SSH o la chiave privata senza passphrase confronta
 
 ## 2. Processo e ripresa
 
-La verifica lascia la credenziale SSH nel modulo fino all’avvio. Il servizio mantiene la connessione per il lavoro in background e salva solo identità macchina, utente, avanzamento ed esito in `state/jobs.json` nella sua directory privata. Il pannello aggiorna lo stato ogni 3,5 secondi. Una sola installazione alla volta evita conflitti sul gateway. Se il processo si interrompe, riaprire il pannello e scegliere Riprendi installazione sulla stessa identità. Reinserire le credenziali. Il servizio riparte dal primo passo non completato. In caso di errore il messaggio del servizio indica identificativo e fase fallita. Per gli errori APT consultare /opt/retepromo/install.log sulla VPS. Su rete privata il passo WireGuard è considerato completato senza creare un tunnel.
+La verifica lascia la credenziale SSH nel modulo fino all’avvio. Il servizio mantiene la connessione per il lavoro in background e salva identità macchina, utente, avanzamento, esito ed eventuali dati pubblici del profilo SFTP in `state/jobs.json` nella sua directory privata. Il pannello aggiorna lo stato ogni 3,5 secondi. Una sola installazione alla volta evita conflitti sul gateway. Se il processo si interrompe, riaprire il pannello e scegliere Riprendi installazione sulla stessa identità. Reinserire le credenziali. Il servizio riparte dal primo passo non completato. In caso di errore il messaggio del servizio indica identificativo e fase fallita. Per gli errori APT consultare /opt/retepromo/install.log sulla VPS. Su rete privata il passo WireGuard è considerato completato senza creare un tunnel.
 
 ## 3. Sistema e registro
 
@@ -18,7 +18,13 @@ Il servizio supporta Ubuntu Server 24.04 dedicato con accesso APT, systemd utent
 
 ### Storage Box e spazio temporaneo
 
-Per abilitare i backup sui nuovi nodi aggiungere al servizio installer, ad esempio in `/etc/rp-installer.env`, le impostazioni seguenti.
+Per il percorso guidato lasciare `VPS_VAULTS` assente e installare `age` anche sul centrale che esegue `rp-installer`. Dopo **Verifica VPS** selezionare **Configura lo Storage Box per questa VPS**. L’utente SSH di installazione e il subaccount SFTP hanno funzioni distinte. Inserire il subaccount Hetzner e confermare la chiave pubblica age. Il servizio verifica il destinatario prima di avviare il lavoro.
+
+Dopo la distribuzione della release l’installer si ferma a **Storage Box**. Copiare la chiave pubblica SSH mostrata e autorizzarla sul subaccount. Usare **Riprendi installazione** con l’identità SSH originale. Prima di avviare i servizi il nodo verifica scrittura e lettura SFTP, deposito Restic, ricevuta cifrata e copia della configurazione. In caso di errore correggere l’accesso e riprendere. L’installer riutilizza lo stesso profilo e conserva nel giornale solo informazioni pubbliche sullo Storage Box.
+
+Se il collegamento è rinviato, l’installer predispone comunque il mount privato, il servizio web e il controllo giornaliero. Terminare da **Negozi → Backup → Storage Box** con la [procedura del centrale](storage-box.md#configurazione-dal-centrale). Controllare anche la strategia e il primo ciclo dopo la registrazione.
+
+Per le installazioni che continuano a usare profili su file impostare invece sul servizio installer, ad esempio in `/etc/rp-installer.env`, le variabili seguenti.
 
 ```ini
 VPS_VAULTS=/var/lib/rp-installer/vaults
@@ -26,7 +32,7 @@ VPS_VAULT_TMP_MIB=128
 VPS_VAULT_ALLOW_SWAP=false
 ```
 
-La directory deve essere privata e leggibile da `rpinstall`. Predisporre il profilo globale, la destinazione e la chiave di ogni nodo prima della fase Systemd seguendo la [guida Storage Box](storage-box.md#un-hostname-per-nodo). La fase crea il mount `/run/rpbackup`, configura Restic e prepara le chiavi host per pgBackRest. Verificare [supporto del kernel e quota del tmpfs](storage-box.md#temporanei-in-ram-nelle-nuove-installazioni) prima dell'installazione. L'attivazione dei backup fisici e dei WAL richiede la procedura PostgreSQL della stessa guida. Senza `VPS_VAULTS` la fase Storage Box viene saltata.
+La directory deve essere privata e leggibile da `rpinstall`. Predisporre il profilo globale, la destinazione e la chiave di ogni nodo prima della fase Systemd seguendo la [guida Storage Box](storage-box.md#un-hostname-per-nodo). La fase crea il mount `/run/rpbackup`, configura Restic e prepara le chiavi host per pgBackRest. Verificare [supporto del kernel e quota del tmpfs](storage-box.md#temporanei-in-ram-nelle-nuove-installazioni) prima dell'installazione. L'attivazione dei backup fisici e dei WAL richiede la procedura PostgreSQL della stessa guida. Il servizio rifiuta la combinazione di un profilo fornito dal pannello con `VPS_VAULTS` attivo.
 
 ## 4. Distribuzione
 

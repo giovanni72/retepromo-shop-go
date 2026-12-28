@@ -8,6 +8,7 @@ import { router } from '@inertiajs/vue3';
 import { shopCount } from '../../composables/networkNodes';
 import { logLine } from '../../composables/shopConsole';
 import { jsonRequest } from '../../types/requests';
+import type { AccountStatus } from './StorageFields.vue';
 import VpsInstaller from './VpsInstaller.vue';
 import NodeHistory from './NodeHistory.vue';
 import Card from '../Card.vue';
@@ -39,6 +40,7 @@ export type NodeInfo = {
     domains: string[];
     freeMiB: number;
     resources: {
+        account?: AccountStatus;
         wal?: { enabled: boolean; error: boolean; archived: string | null };
         box?: { state: string; checked: string; totalKiB: number; freeKiB: number };
         cpu: number | null;
@@ -324,7 +326,10 @@ async function submit() {
 </script>
 <template>
     <Card :title="tr('Nodes and transfers')" icon="layers" class="text-sm">
-        <VpsInstaller @changed="refresh()" />
+        <VpsInstaller
+            :recipient="props.nodes.find((node) => node.id === 'local')?.resources.account?.active?.recipient"
+            @changed="refresh()"
+        />
         <div class="flex flex-wrap items-center justify-between gap-2">
             <p>{{ nodes.length }} {{ tr('nodes · Registered fees') }} {{ euro(total) }}{{ tr('/month') }}</p>
             <Button

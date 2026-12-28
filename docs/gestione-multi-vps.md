@@ -54,8 +54,7 @@ di sessioni di assistenza sui negozi della preview.
 ## 3. Copie indipendenti e verifica
 
 La migrazione 21 aggiunge managed_backups e il riepilogo delle sonde.
-Configurazione facoltativa su ciascun nodo, dopo aver installato Restic
-con supporto a dump e tag JSON e inizializzato un deposito separato.
+Per la prima VPS e per i nodi registrati usare **Negozi → Backup → Storage Box**. Seguire la [configurazione del subaccount](storage-box.md#configurazione-dal-centrale). La tabella riassume i profili storici gestiti tramite variabili di ambiente.
 
 | Variabile | Valore |
 | --- | --- |
@@ -65,8 +64,7 @@ con supporto a dump e tag JSON e inizializzato un deposito separato.
 
 Usare una chiave SSH dedicata, verificare il server SFTP e custodire una
 seconda copia della password separatamente dal deposito. Senza deposito
-configurato il servizio resta disattivato. La preview non invia dati fuori
-dalle VM. Il Mac ha Restic 0.19.1, rp-node2 non ha Restic installato.
+configurato il servizio resta disattivato. L’installazione della preview predispone gli strumenti. L’invio al deposito esterno richiede il collegamento e l’attivazione del profilo.
 
 La [strategia Storage Box](storage-box.md) si configura dal centrale.
 Il monitor usa un ciclo di un minuto e intervalli definiti nella strategia.

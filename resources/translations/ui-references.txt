@@ -366,6 +366,7 @@
     "resources/js/components/admin/RemoteShopDetail.vue",
     "resources/js/components/admin/ShopManagement.vue",
     "resources/js/components/admin/ShopRendering.vue",
+    "resources/js/components/admin/StorageAccounts.vue",
     "resources/js/components/admin/SupplierConnections.vue",
     "resources/js/components/catalog/TaxonomyBranch.vue",
     "resources/js/components/checkout/MethodFields.vue",
@@ -1697,6 +1698,7 @@
   "Central": [
     "resources/js/components/admin/EmailTemplate.vue",
     "resources/js/components/admin/ShopOverview.vue",
+    "resources/js/components/admin/StorageAccounts.vue",
     "resources/js/pages/Admin/Shops.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
@@ -1815,6 +1817,7 @@
     "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Check VPS": [
+    "resources/js/components/admin/StorageAccounts.vue",
     "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Check and save the order details before choosing shipping and payment.": [
@@ -2178,6 +2181,7 @@
     "resources/js/components/admin/RichEditor.vue",
     "resources/js/components/admin/ShopDatabaseHistory.vue",
     "resources/js/components/admin/ShopWelcome.vue",
+    "resources/js/components/admin/StorageAccounts.vue",
     "resources/js/components/admin/VpsInstaller.vue",
     "resources/js/components/catalog/CommercialAssistant.vue",
     "resources/js/components/catalog/ProductPhotoViewer.vue",
@@ -2422,6 +2426,7 @@
   ],
   "Configure": [
     "resources/js/components/admin/PaymentConnections.vue",
+    "resources/js/components/admin/StorageAccounts.vue",
     "resources/js/pages/Admin/Orders/Editor.vue"
   ],
   "Configure DNS and HTTPS for domain. Links and codes must be hand communicated.": [
@@ -6805,7 +6810,8 @@
   "Not configured": [
     "resources/js/components/admin/BackupReports.vue",
     "resources/js/components/admin/PaymentConnections.vue",
-    "resources/js/components/admin/ShopAI.vue"
+    "resources/js/components/admin/ShopAI.vue",
+    "resources/js/components/admin/StorageAccounts.vue"
   ],
   "Not managed": [
     "resources/js/components/catalog/VariantFields.vue",
@@ -11744,6 +11750,7 @@
     "resources/js/components/admin/NetworkNodes.vue",
     "resources/js/components/admin/ShopAI.vue",
     "resources/js/components/admin/ShopManagement.vue",
+    "resources/js/components/admin/StorageAccounts.vue",
     "resources/js/components/admin/VpsInstaller.vue",
     "resources/js/composables/shopNetwork.ts",
     "resources/js/pages/Shop/Products/Show.vue"
@@ -11764,6 +11771,7 @@
   "Unconfirmed operation.": [
     "resources/js/components/admin/NetworkNodes.vue",
     "resources/js/components/admin/RemoteShop.vue",
+    "resources/js/components/admin/StorageAccounts.vue",
     "resources/js/components/admin/VpsInstaller.vue"
   ],
   "Under review": [
@@ -11843,7 +11851,8 @@
   "Unreachable": [
     "resources/js/components/admin/BackupReports.vue",
     "resources/js/components/admin/NetworkNodes.vue",
-    "resources/js/components/admin/ShopOverview.vue"
+    "resources/js/components/admin/ShopOverview.vue",
+    "resources/js/components/admin/StorageAccounts.vue"
   ],
   "Unsaved draft": [
     "resources/js/components/admin/EmailTemplate.vue"
@@ -12614,6 +12623,7 @@
     "resources/js/components/admin/NodeArchives.vue",
     "resources/js/components/admin/RemoMatchReview.vue",
     "resources/js/components/admin/ShopManagement.vue",
+    "resources/js/components/admin/StorageAccounts.vue",
     "resources/js/components/media/MediaBrowser.vue"
   ],
   "Would you like it plain or personalised?": [
@@ -12869,6 +12879,7 @@
     "resources/js/components/admin/RemoteShopDetail.vue",
     "resources/js/components/admin/ShopManagement.vue",
     "resources/js/components/admin/ShopRendering.vue",
+    "resources/js/components/admin/StorageAccounts.vue",
     "resources/js/components/admin/SupplierConnections.vue",
     "resources/js/components/catalog/TaxonomyBranch.vue",
     "resources/js/components/checkout/MethodFields.vue",
@@ -12978,6 +12989,7 @@
     "resources/js/components/admin/RemoteShopDetail.vue",
     "resources/js/components/admin/ShopManagement.vue",
     "resources/js/components/admin/ShopRendering.vue",
+    "resources/js/components/admin/StorageAccounts.vue",
     "resources/js/components/admin/SupplierConnections.vue",
     "resources/js/components/catalog/TaxonomyBranch.vue",
     "resources/js/components/checkout/MethodFields.vue",
@@ -13055,6 +13067,7 @@
     "resources/js/components/admin/RemoteShopDetail.vue",
     "resources/js/components/admin/ShopManagement.vue",
     "resources/js/components/admin/ShopRendering.vue",
+    "resources/js/components/admin/StorageAccounts.vue",
     "resources/js/components/admin/SupplierConnections.vue",
     "resources/js/components/catalog/TaxonomyBranch.vue",
     "resources/js/components/checkout/MethodFields.vue",
@@ -13190,6 +13203,7 @@
     "resources/js/components/admin/RemoteShopDetail.vue",
     "resources/js/components/admin/ShopManagement.vue",
     "resources/js/components/admin/ShopRendering.vue",
+    "resources/js/components/admin/StorageAccounts.vue",
     "resources/js/components/admin/SupplierConnections.vue",
     "resources/js/components/catalog/TaxonomyBranch.vue",
     "resources/js/components/checkout/MethodFields.vue",

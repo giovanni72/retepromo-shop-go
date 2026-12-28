@@ -2,8 +2,8 @@
 umask 077
 unit=/etc/systemd/system/run-rpbackup.mount
 scratch=/run/rpbackup
-uid=$(id -u retepromo)
-gid=$(id -g retepromo)
+uid=$(id -u "${service_user:-retepromo}")
+gid=$(id -g "${service_user:-retepromo}")
 tmp=$(mktemp /etc/systemd/system/.rpbackup.XXXXXXXX)
 trap 'rm -f -- "$tmp"' EXIT
 cat >"$tmp" <<UNIT
@@ -43,6 +43,8 @@ findmnt -rn -M "$scratch" -t tmpfs -O "$options" >/dev/null
 test "$(stat -c '%u:%a' "$scratch")" = "$uid:700"
 test "$(df -B1 --output=size "$scratch" | tail -1)" -eq "$((size*1024*1024))"
 systemctl enable run-rpbackup.mount
+
+if [[ ${scratch_only:-false} == true ]]; then exit 0; fi
 
 # Only the validated public host keys arrive on stdin. Never replace a custom profile.
 runuser -u postgres -- bash -euo pipefail -c '
