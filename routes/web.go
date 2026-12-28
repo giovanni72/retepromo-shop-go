@@ -8,6 +8,7 @@ import (
 	"app/handlers/orderdocuments"
 	"app/services"
 	"net/http"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -137,7 +138,7 @@ func AdminEndpoints(route *routing.Router) {
 				route.Post("/shops/placement-checks", shops.PlacementChecks{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-placement-checks"))
 				route.Post("/shops/transfers", shops.Transfers{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-transfers"))
 				route.Get("/shops/installations", shops.Installations{}.Index)
-				route.Post("/shops/installations", shops.Installations{}.Store).Limits(web.Limits{Body: 32 << 10}).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-installations"))
+				route.Post("/shops/installations", shops.Installations{}.Store).Timeout(2 * time.Minute).Limits(web.Limits{Body: 32 << 10}).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-installations"))
 				route.Post("/shops/nodes", shops.Nodes{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-nodes"))
 				route.Put("/shops/nodes", shops.Nodes{}.Update).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-nodes"))
 				route.Delete("/shops/nodes", shops.Nodes{}.Destroy).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-nodes"))
@@ -153,9 +154,9 @@ func AdminEndpoints(route *routing.Router) {
 				route.Put("/shops/ssr", shops.Rendering{}.Update).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-ssr"))
 				route.Put("/shops/storefront", shops.Storefront{}.Update).Middleware(middleware.ThrottlePerMinute(10).WithBucket("central-storefront"))
 				route.Post("/shops/health", shops.Health{}.Store).Middleware(middleware.ThrottlePerMinute(30).WithBucket("central-health"))
-				route.Post("/shops/storage-connections", shops.StorageConnections{}.Store).Limits(web.Limits{Body: 8 << 10}).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-storage-connections"))
-				route.Post("/shops/storage-authorizations", shops.StorageAuthorizations{}.Store).Limits(web.Limits{Body: 8 << 10}).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-storage-authorizations"))
-				route.Post("/shops/storage-accounts", shops.StorageAccounts{}.Store).Limits(web.Limits{Body: 8 << 10}).Middleware(middleware.ThrottlePerMinute(12).WithBucket("central-storage-accounts"))
+				route.Post("/shops/storage-connections", shops.StorageConnections{}.Store).Timeout(16 * time.Minute).Limits(web.Limits{Body: 8 << 10}).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-storage-connections"))
+				route.Post("/shops/storage-authorizations", shops.StorageAuthorizations{}.Store).Timeout(6 * time.Minute).Limits(web.Limits{Body: 8 << 10}).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-storage-authorizations"))
+				route.Post("/shops/storage-accounts", shops.StorageAccounts{}.Store).Timeout(6 * time.Minute).Limits(web.Limits{Body: 8 << 10}).Middleware(middleware.ThrottlePerMinute(12).WithBucket("central-storage-accounts"))
 				route.Put("/shops/backup-policy", shops.BackupPolicies{}.Update).Limits(web.Limits{Body: 8 << 10}).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-backup-policy"))
 				route.Post("/shops/backups", shops.Backups{}.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("central-backup"))
 				route.Get("/shops/activity", shops.Activity{}.Index)

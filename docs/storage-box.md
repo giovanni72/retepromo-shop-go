@@ -22,6 +22,12 @@ Aprire **Configura** sul nodo interessato. Se c’è un profilo in attesa, compl
 - **Scollega subaccount** mostra la chiave da revocare. Annotarla, inserire la password del proprietario e premere **Conferma scollegamento**. Se l’archivio è impegnato attendere la fine del lavoro e riprovare. Il nodo rimuove la chiave SSH privata del profilo corrente e salva lo stato **Backup sospesi** anche per i riavvii. Conserva i riferimenti pubblici e la password Restic locale per riaprire lo stesso archivio. Il subaccount, le chiavi autorizzate su Hetzner e i backup remoti rimangono intatti. Revocare su Hetzner solo le chiavi dismesse. Eventuali configurazioni pgBackRest e WAL separate richiedono gestione indipendente.
 - Durante la sospensione i backup automatici del nodo restano fermi. Le operazioni che richiedono una copia remota possono essere bloccate. Non si passa al salvataggio locale. Per riprendere scegliere **Collega Storage Box** con accesso allo stesso repository e verificare lo storico e il primo ciclo in **Monitoraggio**.
 
+### Ripresa dopo un’interruzione
+
+Se il collegamento è stato interrotto, ricaricare la pagina e controllare il profilo. Con **In configurazione** e un test SFTP già riuscito, scegliere **Configura → Impostazioni avanzate** e confermare **Attiva backup** con la password del proprietario. Se il test risale a oltre 30 minuti ripetere prima **Test SFTP**. Non generare un altro kit. Se il profilo risulta attivo, controllare il primo snapshot anziché ripetere il collegamento.
+
+Il collegamento completo ha un limite HTTP di 16 minuti, le operazioni singole e l’autorizzazione SSH di 6 minuti, l’avvio delle operazioni installer di 2 minuti. Il proxy deve consentire la stessa attesa. Per verificare la regressione del limite predefinito di 30 secondi usare `RP_TEST_SLOW_STORAGE=1 go test -count=1 -run '^TestSlowStorageConnection$' ./tests/feature`.
+
 ### Impostazioni avanzate
 
 Per usare una chiave esistente o gestire singolarmente i passaggi selezionare **Impostazioni avanzate**. Questo percorso mantiene le conferme separate.
