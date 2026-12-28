@@ -30,6 +30,8 @@ type Health = {
     Checked: string;
     Reachable: boolean;
     RepositoryError: boolean;
+    PolicyChecked?: boolean;
+    BackupIssues?: string[];
     Domain: string;
     Internal: string | null;
     Expires: string | null;
@@ -263,13 +265,29 @@ async function submit() {
                             <dt>{{ tr('Verified registry backup') }}</dt>
                             <dd
                                 :class="
-                                    j.health.RepositoryError || !j.health.Registry || stale(j.health.Registry, 120)
+                                    j.health.RepositoryError ||
+                                    (!j.health.PolicyChecked && (!j.health.Registry || stale(j.health.Registry, 120)))
                                         ? 'text-red-700'
                                         : 'text-emerald-700'
                                 "
                             >
                                 {{ stamp(j.health.Registry) }}
-                                <span v-if="j.health.RepositoryError">· {{ tr('Backup failed') }}</span>
+                                <span v-if="j.health.BackupIssues?.some((issue) => issue.startsWith('late-'))"
+                                    >· {{ tr('Overdue backups') }}</span
+                                >
+                                <span v-if="j.health.BackupIssues?.includes('integrity')"
+                                    >· {{ tr('Storage Box integrity error') }}</span
+                                >
+                                <span
+                                    v-if="
+                                        j.health.RepositoryError &&
+                                        (!j.health.BackupIssues?.length ||
+                                            j.health.BackupIssues.some(
+                                                (issue) => issue !== 'integrity' && !issue.startsWith('late-'),
+                                            ))
+                                    "
+                                    >· {{ tr('Backup failed') }}</span
+                                >
                             </dd>
                         </div>
                         <div>

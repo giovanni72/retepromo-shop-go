@@ -1,3 +1,5 @@
+//go:build ignore
+
 // Read only the domains served by the local preview. Never log the connection URL.
 package main
 

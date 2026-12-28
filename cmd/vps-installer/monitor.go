@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,8 +28,9 @@ func monitor(ctx context.Context) {
 			jobs.health[j.ID] = status
 			jobs.Unlock()
 			state := alert(status)
-			if sent[j.ID] != state && (sent[j.ID] == "" && state == "ok" || notify(ctx, j.ID, state, client)) {
-				sent[j.ID] = state
+			signature := state + "|" + strings.Join(status.BackupIssues, ",")
+			if sent[j.ID] != signature && (sent[j.ID] == "" && state == "ok" || notify(ctx, j.ID, state, client, status.BackupIssues...)) {
+				sent[j.ID] = signature
 			}
 		}
 		select {
@@ -68,26 +70,7 @@ func probe(parent context.Context, j vps.Job) vps.Health {
 			if a := reply.Resources.Account; a != nil && a.Active != nil && a.Active.Receipt != "" {
 				h.Escrow = a.Active.Activated
 			}
-			if wal := reply.Resources.WAL; wal != nil && wal.Error {
-				h.RepositoryError = true
-			}
-			if box := reply.Resources.Box; box != nil && (box.State != "online" || box.Total > 0 && box.Free < box.Total/10) {
-				h.RepositoryError = true
-			}
-			for _, b := range reply.Backups {
-				if b.Finished != nil && (b.Verified == nil || b.Verified.Before(b.Started)) {
-					h.RepositoryError = true
-				}
-				if b.Domain == "@repository" {
-					h.RepositoryError = true
-				}
-				if b.Domain == "@registry" && b.Kind == "registry" {
-					h.Registry = b.Verified
-					if b.Finished != nil && (b.Verified == nil || b.Verified.Before(b.Started)) {
-						h.RepositoryError = true
-					}
-				}
-			}
+			applyBackupHealth(&h, reply)
 		} else {
 			h.Reachable = false
 		}
@@ -112,4 +95,46 @@ func certificate(ctx context.Context, ip, domain string) *time.Time {
 	defer c.Close()
 	expiry := c.(*tls.Conn).ConnectionState().PeerCertificates[0].NotAfter.UTC()
 	return &expiry
+}
+
+func applyBackupHealth(h *vps.Health, reply shops.Reply) {
+	add := func(code string) { h.BackupIssues = append(h.BackupIssues, code) }
+	if a := reply.Resources.Account; a != nil && (a.Error != "" || a.Active != nil && reply.Resources.Box == nil) {
+		add("profile")
+	}
+	if wal := reply.Resources.WAL; wal != nil && wal.Error {
+		add("wal")
+	}
+	if box := reply.Resources.Box; box != nil {
+		h.PolicyChecked = box.PolicyChecked
+		if box.State != "online" {
+			add("repository")
+		}
+		if box.Total > 0 && box.Free < box.Total/10 {
+			add("space")
+		}
+		if box.Integrity != nil && box.Integrity.Status == "error" {
+			add("integrity")
+		}
+		for _, item := range box.Late {
+			_, kind, _ := strings.Cut(item, " / ")
+			switch kind {
+			case "registry", "database", "media", "full", "node", "rotation":
+				add("late-" + kind)
+			default:
+				add("late-policy")
+			}
+		}
+	}
+	for _, b := range reply.Backups {
+		if b.Domain == "@registry" && b.Kind == "registry" {
+			h.Registry = b.Verified
+		}
+		if b.Domain == "@repository" || b.Finished != nil && (b.Verified == nil || b.Verified.Before(b.Started)) {
+			add("failed")
+		}
+	}
+	slices.Sort(h.BackupIssues)
+	h.BackupIssues = slices.Compact(h.BackupIssues)
+	h.RepositoryError = len(h.BackupIssues) > 0
 }

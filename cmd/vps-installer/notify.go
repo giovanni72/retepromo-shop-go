@@ -15,19 +15,19 @@ func alert(h vps.Health) string {
 	switch {
 	case !h.Reachable:
 		return "offline"
-	case h.RepositoryError || h.Registry == nil || time.Since(*h.Registry) > 2*time.Hour:
+	case h.RepositoryError || !h.PolicyChecked && (h.Registry == nil || time.Since(*h.Registry) > 2*time.Hour):
 		return "backup"
 	case h.Internal == nil || time.Until(*h.Internal) < 15*24*time.Hour || h.Domain != "" && (h.Expires == nil || time.Until(*h.Expires) < 24*time.Hour):
 		return "tls"
 	}
 	return "ok"
 }
-func notify(ctx context.Context, id, state string, client *http.Client) bool {
+func notify(ctx context.Context, id, state string, client *http.Client, issues ...string) bool {
 	endpoint := os.Getenv("VPS_ALERT_URL")
 	if !strings.HasPrefix(endpoint, "https://") {
 		return false
 	}
-	b, _ := json.Marshal(map[string]string{"node": id, "status": state})
+	b, _ := json.Marshal(map[string]any{"node": id, "status": state, "issues": issues})
 	req, e := http.NewRequestWithContext(ctx, "POST", endpoint, bytes.NewReader(b))
 	if e != nil {
 		return false

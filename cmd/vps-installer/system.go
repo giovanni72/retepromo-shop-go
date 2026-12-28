@@ -3,6 +3,7 @@ package main
 import (
 	"app/internal/releasefeed"
 	"app/internal/vps"
+	"app/scripts"
 	_ "embed"
 	"errors"
 	"golang.org/x/crypto/ssh"
@@ -43,7 +44,7 @@ func services(c *ssh.Client, j vps.Job) error {
 	if err := configureVault(c, j); err != nil {
 		return err
 	}
-	script := servicesScript
+	script := servicesScript + "\n" + monitorSetup(j.ID)
 	if os.Getenv("VPS_CATALOG_SOCKET") != "" {
 		if _, err := run(c, j.User, catalogScript, nil); err != nil {
 			return err
@@ -57,4 +58,31 @@ func services(c *ssh.Client, j vps.Job) error {
 		script = "feedurl=" + feed + "\n" + supervisorScript + "\n" + script
 	}
 	return remote(asService(script))(c, j)
+}
+
+// Install the same monitor used by the standalone lab without transferring
+// the central webhook credentials to tenant nodes.
+func monitorSetup(node string) string {
+	return `mkdir -p bin "$HOME/.config/systemd/user"
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+cat >"$stage/monitor.py" <<'RP_MONITOR'
+` + scripts.Monitor + `
+RP_MONITOR
+cat >"$stage/rp-monitor.service" <<'RP_SERVICE'
+` + scripts.MonitorService + `
+RP_SERVICE
+cat >"$stage/rp-monitor.timer" <<'RP_TIMER'
+` + scripts.MonitorTimer + `
+RP_TIMER
+install -m 700 "$stage/monitor.py" bin/monitor_fleet.py
+install -m 600 "$stage"/rp-monitor.* "$HOME/.config/systemd/user/"
+if ! test -e monitor.json;then
+  printf '%s\n' '{"node":"` + node + `","vault":"auto","http":{}}' >monitor.json
+fi
+systemctl --user daemon-reload
+systemctl --user enable rp-monitor.timer
+systemctl --user restart rp-monitor.timer
+systemctl --user is-active --quiet rp-monitor.timer
+`
 }

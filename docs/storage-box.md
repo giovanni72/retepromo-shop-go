@@ -333,6 +333,8 @@ TestStorageBoxShop su OrbStack verifica HTTP 200 prima del trasferimento e l'esc
 
 ## 11. Allarmi e conservazione
 
+Il pannello dell’installer distingue ritardi ed errori di integrità. Il monitor esterno dell’installer e il monitor systemd del nodo leggono lo stesso stato dell’agente. Il primo usa `VPS_ALERT_URL`, il secondo conserva localmente le transizioni in attesa di un canale configurato. Consultare la [procedura multi-VPS](gestione-multi-vps.md) per configurare il recapito e le sonde. Il timer locale non può notificare la perdita totale del proprio nodo.
+
 Il pannello e l'agente segnalano registri, database, media, completi, kit atteso e rotazione abilitata privi di verifica oppure oltre l'intervallo più una tolleranza del 10% (minimo cinque minuti). Durante la prima acquisizione sono visibili anche i punti ancora mancanti. Il monitor indipendente con `vault` abilitato usa le scadenze del nodo o soglie di riserva sui nodi precedenti. Installare il monitor e provare l'invio con i recapiti operativi prima dell'apertura.
 
 L’installer configura `rp-check.timer` ai minuti 10 e 40 UTC. Per i profili gestiti esegue `account scheduled-check` fuori dalla finestra dei completi. Se la finestra supera 12 ore, riserva ai completi le prime 12 per lasciare tempo ai controlli. Durante una rotazione rinvia il controllo. Durante un backup sullo stesso deposito aspetta al massimo un secondo e continua sugli altri.
@@ -374,3 +376,9 @@ La simulazione copia un piccolo repository fuori dal chroot, ne verifica l'inacc
 Prova del 28 dicembre 2026 su VM OrbStack Debian 13 vuota, SFTP in container separato, Restic 0.18.0, area temporanea privata di 128 MiB. Il flusso di 96 file sintetici da 32 MiB ha terminato l'invio in 17,62 s e la verifica in 35,64 s complessivi. Ripristino in 17,16 s e confronto SHA-256 riuscito per 96 su 96. Prova separata del negozio in radice vuota su altro cluster PostgreSQL 17 in 1,83 s fino alla readiness, con ordine precedente incluso e quello successivo escluso. Il test di interruzione su Restic 0.16.4 ha recuperato il lock abbandonato. Non estrapolare i tempi alla rete reale o alla ricostruzione dell'intera VPS.
 
 Obiettivi iniziali da misurare su infrastruttura equivalente alla produzione. Perdita massima di cinque minuti per gli ordini con WAL, un'ora per i media, negozio disponibile entro un'ora e nodo entro quattro ore. Il predefinito del catalogo centrale di quattro ore deve essere ridotto per perseguire l'ora sui media. Verificare periodicamente il recupero con dati rappresentativi, cronometrando dal fermo fino a verifica di ordini, allegati, servizi, code, pagamenti, TLS e accesso dei clienti. Ripetere dopo modifiche a chiavi, schema o destinazione.
+
+## Collaudo dei depositi separati su OrbStack, 28 dicembre 2026
+
+SFTP con due chroot locali, PostgreSQL usa e getta e credenziali sintetiche. Nessun accesso al fornitore. Il collaudo ha mantenuto aperta la copia completa mentre registro e database completavano i dump. Ha verificato il rientro di un lettore in attesa della conferma, il recupero del catalogo per due negozi e il controllo a dodicesimi con un deposito occupato. La prova indipendente con `RP_LAB_LARGE=3GiB bash scripts/test-storage-box.sh bash scripts/storage-box/test-size.sh` ha verificato il backup in 35,48 secondi e il ripristino in 17,10 secondi, con 96 impronte SHA-256 corrispondenti. Sono tempi della rete locale simulata.
+
+I test su monitor e installer usano destinatari di prova e controllano gli avvisi per ritardo e integrità simultanei, il rientro e le notifiche in sospeso. L’installazione ripetuta conserva il file di configurazione. Il collaudo non certifica un recapito esterno di produzione.

@@ -389,9 +389,9 @@ export const chapters: Chapter[] = [
                 id: 'monitor',
                 title: 'Attivare le notifiche e verificare un allarme',
                 steps: [
-                    'Su ogni VPS installa scripts/monitor_fleet.py in ~/.local/share/rp-shop/bin e le unità scripts/rp-monitor.* in ~/.config/systemd/user. Prepara monitor.json privato nella radice rp-shop con identificatore del nodo, sonde pubbliche e dirette.',
+                    'Sulle nuove VPS l’installer attiva rp-monitor.timer. Sui nodi esistenti verifica il timer e installa scripts/monitor_fleet.py e le unità scripts/rp-monitor.* se assenti. Aggiungi le sonde HTTP in monitor.json.',
                     'Configura il canale in monitor.env con permessi 0600. Per SMTP usa SMTP_HOST, SMTP_USER, SMTP_PASSWORD, MAIL_FROM e MAIL_TO con TLS implicito. Abilita il timer e controlla il journal.',
-                    'Confronta monitor-state.json con Tutti i nodi. Verifica latenza, certificati, code, errori dei lavori, spazio, connessioni e copie. Con vault attivo controlla verifiche recenti entro 2, 7 e 26 ore per registro, database e completo.',
+                    'Confronta monitor-state.json con Tutti i nodi. Verifica latenza, certificati, code, spazio e connessioni. Con vault attivo controlla anche ritardi rispetto alla strategia, copie fallite e integrità del deposito.',
                     'Dopo la correzione verifica la notifica di rientro e la risposta di ogni dominio interessato. Se il gateway risponde ma il nodo diretto fallisce, controlla anche che la sonda punti alla destinazione attuale.',
                 ],
                 example:

@@ -84,12 +84,14 @@ un ripristino completo dei dati della preview o un invio SFTP reale.
 
 ## 4. Monitoraggio e continuità
 
-Su ogni nodo installare scripts/monitor_fleet.py in ~/.local/share/rp-shop/bin
+L’installer attiva `rp-monitor.timer` durante la predisposizione dei servizi. Installa lo script e le unità dal binario dell’installer e crea soltanto se assente un `monitor.json` privato con `"vault":"auto"` e sonde HTTP vuote. Aggiungere le sonde pubbliche e dirette. Mantiene il file locale `monitor.env` senza trasferire ai nodi il webhook del centrale.
+
+Per nodi già installati senza monitor, installare scripts/monitor_fleet.py in ~/.local/share/rp-shop/bin
 e le due unità scripts/rp-monitor.* in ~/.config/systemd/user. Nella radice
 rp-shop creare monitor.json privato, ad esempio
 
 ```json
-{"node":"ubuntu","http":{"gateway":["http://127.0.0.1:8000/health/ready","localhost:8000"]},"vault":false}
+{"node":"ubuntu","http":{"gateway":["http://127.0.0.1:8000/health/ready","localhost:8000"]},"vault":"auto"}
 ```
 
 Eseguire `systemctl --user daemon-reload` e `systemctl --user enable --now rp-monitor.timer`.
@@ -99,8 +101,9 @@ con hostname reale e CA attendibile. Soglie predefinite ms 1500, tls_days 15,
 jobs 100, min_mib 2048. Segnalati anche errori job nelle ultime 24 ore,
 campioni mancanti da oltre 180 s, connessioni PostgreSQL dall'85% e
 proiezione lineare di esaurimento entro 7 giorni su 1–24 ore di storico.
-La coda comprende anche lavori differiti. Con vault attivo verifiche attese
-entro 2, 7 e 26 ore per registro, database e completo.
+La coda comprende anche lavori differiti. Il valore `auto` segue lo stato del deposito comunicato dal nodo, `true` richiede il deposito anche in assenza di informazioni e `false` esclude le verifiche di archivio locali. Il monitor segnala ritardi secondo la strategia, verifiche fallite, spazio residuo sotto il 10% ed errori di integrità. Segnala anche i problemi WAL. Con agenti precedenti senza strategia, le soglie di ripiego sono 2 ore per registro e database, 1 per media negozio, 5 per media centrali, 26 per completi e 27 per il kit.
+
+L’installer remoto invia al proprio `VPS_ALERT_URL` HTTPS i campi `node`, `status` e `issues`. Un cambiamento delle cause, ad esempio `late-database` e `integrity`, produce un nuovo avviso anche se lo stato resta `backup`. I codici escludono nomi di negozi e dettagli operativi.
 
 Transizioni su journal, stato e latenze in monitor-state.json. In caso di
 errore di invio si ritenta al ciclo successivo con lo stato corrente.

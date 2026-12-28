@@ -32,6 +32,8 @@ type Job struct {
 type Health struct {
 	Checked                     time.Time
 	Reachable, RepositoryError  bool
+	PolicyChecked               bool
+	BackupIssues                []string
 	Domain                      string
 	Escrow                      *time.Time
 	Internal, Expires, Registry *time.Time

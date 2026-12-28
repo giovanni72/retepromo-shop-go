@@ -46,7 +46,7 @@ func TestRestoreInterrupted(t *testing.T) {
 }
 
 func TestScripts(t *testing.T) {
-	for _, s := range []string{inspect, accountScript, escrowScript, vaultScript, vaultSystemScript, supervisorScript, catalogScript, retireScript, systemScript, databaseScript, tunnelScript, edgeScript, releaseScript, servicesScript, asService(servicesScript)} {
+	for _, s := range []string{inspect, accountScript, escrowScript, vaultScript, vaultSystemScript, supervisorScript, catalogScript, retireScript, monitorSetup("node1"), asService(monitorSetup("node1")), systemScript, databaseScript, tunnelScript, edgeScript, releaseScript, servicesScript, asService(servicesScript)} {
 		if b, err := exec.Command("bash", "-n", "-c", s).CombinedOutput(); err != nil {
 			t.Fatalf("%v %s", err, b)
 		}
@@ -143,5 +143,33 @@ func TestBridgeReadiness(t *testing.T) {
 	}
 	if _, err := os.Stat(bridgePath(j) + ".sock"); !os.IsNotExist(err) {
 		t.Fatal("socket still active")
+	}
+}
+
+func TestMonitorSetup(t *testing.T) {
+	home := t.TempDir()
+	setup := func() {
+		cmd := exec.Command("bash", "-euo", "pipefail", "-c", "umask 077; systemctl(){ printf '%s\\n' \"$*\" >> actions; }\n"+monitorSetup("node1"))
+		cmd.Dir = home
+		cmd.Env = []string{"HOME=" + home, "PATH=" + os.Getenv("PATH")}
+		if out, e := cmd.CombinedOutput(); e != nil {
+			t.Fatalf("%v %s", e, out)
+		}
+	}
+	setup()
+	for _, file := range []string{"monitor.json", "bin/monitor_fleet.py", ".config/systemd/user/rp-monitor.timer", ".config/systemd/user/rp-monitor.service"} {
+		if info, e := os.Stat(home + "/" + file); e != nil || info.Mode().Perm()&0077 != 0 {
+			t.Fatal(file, e)
+		}
+	}
+	if b, e := os.ReadFile(home + "/monitor.json"); e != nil || string(b) != "{\"node\":\"node1\",\"vault\":\"auto\",\"http\":{}}\n" {
+		t.Fatal(e, string(b))
+	}
+	if e := os.WriteFile(home+"/monitor.json", []byte("existing"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	setup()
+	if b, e := os.ReadFile(home + "/monitor.json"); e != nil || string(b) != "existing" {
+		t.Fatal("overwritten configuration")
 	}
 }

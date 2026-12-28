@@ -46,5 +46,24 @@ class Monitor(unittest.TestCase):
         send.assert_called_with("solo | ALLARME db\nsolo | RIENTRO db\nAllarmi attivi: nessuno")
         self.assertNotIn("events", state)
 
+    @patch.object(m, "agent")
+    def test_backup_state(self, agent):
+        cfg = {"node":"n", "http":{}, "vault":"auto"}
+        box = dict(state="online", policyChecked=True, integrity=dict(status="error"),
+                   late=["@central / database", "shop / media", "@central / node"])
+        agent.return_value = dict(ConnectionLimit=20, Connections=3, FreeMiB=3000, Inventory=[],
+                                  Resources=dict(box=box, wal=dict(error=True)),
+                                  Backups=[dict(domain="shop", kind="full", finished="2026-01-01T10:00:00Z")])
+        self.assertEqual(m.inspect(cfg, {}, 10), {"integrity", "backup/@central/database",
+                          "backup/shop/media", "backup/@central/node", "failed/shop/full", "wal"})
+        agent.return_value.update(Resources={}, Backups=[])
+        self.assertEqual(m.inspect(cfg, {}, 10), set())
+
+    @patch.dict(m.os.environ, {}, clear=True)
+    def test_unconfigured_notifications_stay_pending(self):
+        state = {}
+        m.update(state, "isolated", {"integrity"})
+        self.assertTrue(state["pending"])
+
     def fail_http(self):
         raise OSError()

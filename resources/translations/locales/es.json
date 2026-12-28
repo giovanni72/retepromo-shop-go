@@ -799,6 +799,8 @@
     "Outdated check": "Comprobación desactualizada",
     "TLS expiry": "Caducidad TLS",
     "Verified registry backup": "Copia del registro verificada",
+    "Overdue backups": "Copias de seguridad atrasadas",
+    "Storage Box integrity error": "Error de integridad del Storage Box",
     "Backup failed": "Copia fallida",
     "Installation log": "Registro de instalación",
     "Pause after this step": "Pausar después de este paso",

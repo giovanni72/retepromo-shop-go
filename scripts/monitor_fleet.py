@@ -87,8 +87,17 @@ def inspect(cfg, state, now):
         expected[domain, "database"] = 2
         expected[domain, "media"] = 1
         expected[domain, "full"] = 26
-    if cfg.get("vault"):
-        box = (info.get("Resources") or {}).get("box") or {}
+    resources = info.get("Resources") or {}
+    box = resources.get("box") or {}
+    account = resources.get("account") or {}
+    policy = cfg.get("vault")
+    if (resources.get("wal") or {}).get("error"):
+        alarms.add("wal")
+    if policy is True or (policy == "auto" and (box or account.get("active") or account.get("error"))):
+        if account.get("error"):
+            alarms.add("profile")
+        if box.get("totalKiB", 0) > 0 and box.get("freeKiB", 0) < box["totalKiB"] / 10:
+            alarms.add("repository-space")
         if box.get("state") != "online":
             alarms.add("repository")
         if (box.get("integrity") or {}).get("status") == "error":
@@ -98,6 +107,9 @@ def inspect(cfg, state, now):
         reports = {(b["domain"], b["kind"]): b for b in info["Backups"] or []}
         if ("@repository", "repository") in reports:
             alarms.add("repository")
+        for key, row in reports.items():
+            if row.get("finished") and (not row.get("verified") or age(now, row["verified"]) > age(now, row["started"])):
+                alarms.add("failed/"+"/".join(key))
         if box.get("policyChecked"):
             expected = {}
         for key, hours in expected.items():
@@ -128,18 +140,19 @@ def send(message):
     if not url and env.get("TELEGRAM_TOKEN"):
         url = "https://api.telegram.org/bot" + env["TELEGRAM_TOKEN"] + "/sendMessage"
         data["chat_id"] = env["TELEGRAM_CHAT"]
-    if url:
-        u = urlsplit(url)
-        if u.scheme != "https":
+    if not url:
+        raise ValueError("canale di notifica assente")
+    u = urlsplit(url)
+    if u.scheme != "https":
+        raise ValueError()
+    conn = http.client.HTTPSConnection(u.hostname, u.port, timeout=8)
+    try:
+        conn.request("POST", (u.path or "/")+("?" + u.query if u.query else ""),
+                     json.dumps(data), {"Content-Type": "application/json"})
+        if not 200 <= conn.getresponse().status < 300:
             raise ValueError()
-        conn = http.client.HTTPSConnection(u.hostname, u.port, timeout=8)
-        try:
-            conn.request("POST", (u.path or "/")+("?" + u.query if u.query else ""),
-                         json.dumps(data), {"Content-Type": "application/json"})
-            if not 200 <= conn.getresponse().status < 300:
-                raise ValueError()
-        finally:
-            conn.close()
+    finally:
+        conn.close()
 
 
 def update(state, node, current):
