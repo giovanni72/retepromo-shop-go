@@ -122,6 +122,8 @@ func AdminEndpoints(route *routing.Router) {
 			route.Post("/payment-connections", paymentconnections.Store).Middleware(owner, middleware.ThrottlePerMinute(10).WithBucket("owner-payments"))
 			route.Middleware(owner, web.MiddlewareFunc(requireNetwork)).Group(func(route *routing.Router) {
 				route.Get("/settings/ai", shops.AI{}.Edit)
+				route.Get("/content/templates", informationpages.Templates{}.Index)
+				route.Post("/content/templates", informationpages.Templates{}.Store).Limits(web.Limits{Body: 512 << 10})
 				route.Get("/plans", shops.Plans{}.Index)
 				route.Get("/plans/history", shops.PlanHistory{}.Index)
 				route.Post("/plans", shops.Plans{}.Store).Limits(web.Limits{Body: 128 << 10}).Middleware(middleware.ThrottlePerMinute(30).WithBucket("central-plans"))
@@ -299,6 +301,8 @@ func AdminEndpoints(route *routing.Router) {
 			route.Put("/content/banners/{banner}", homebanners.Update).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
 			route.Delete("/content/banners/{banner}", homebanners.Destroy).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
 			route.Get("/content/pages", informationpages.Index).Middleware(adminaccess.RequireAny(adminaccess.PagesRead)).Name("content.pages")
+			route.Post("/content/pages/assignments", informationpages.Assignments{}.Store).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
+			route.Post("/content/pages/drafts", informationpages.Drafts{}.Store).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
 			route.Get("/content/pages/new", informationpages.Create).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
 			route.Post("/content/pages/new", informationpages.StoreFromEditor).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite)).
 				Limits(web.Limits{Body: 2 << 20})

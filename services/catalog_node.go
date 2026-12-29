@@ -13,6 +13,7 @@ import (
 	"app/support/catalog"
 	"app/support/catalogimport"
 	"app/support/media"
+	"app/support/storecontent"
 )
 
 func imageSet(p catalogimport.CentralProduct) map[string]bool {
@@ -81,6 +82,8 @@ func (c *CentralCatalog) PublicFeed() http.Handler {
 		ctx, done := c.read(r.Context())
 		defer done()
 		switch {
+		case q.Action == "information_templates":
+			result, err = storecontent.LatestTemplates(ctx)
 		case q.Action == "menu":
 			result, err = catalog.MenuTemplate(ctx)
 		case q.Action == "categories":

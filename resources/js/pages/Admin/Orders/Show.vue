@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AcceptedTerms from '../../../components/orders/AcceptedTerms.vue';
+import type { SaleTerms } from '../../../types/content';
 import returnTexts from '../../../../translations/ui/returns.json';
 
 import { useRegionalFormat } from '../../../composables/regionalFormat';
@@ -94,6 +96,7 @@ type StockMovement = {
 const modulePage = usePage();
 const salesPanel = ref<InstanceType<typeof AfterSales>>();
 const props = defineProps<{
+    acceptedTerms?: SaleTerms | null;
     afterSales?: ReturnPanel | null;
     manualApproval: boolean;
     orderRules: OrderRules;
@@ -700,6 +703,7 @@ const canWrite = () => allowed('orders.write');
             :snapshot="order.snapshot"
             :endpoint="'/admin/orders/' + order.id + '/returns'"
         />
+        <AcceptedTerms v-if="acceptedTerms" :terms="acceptedTerms" />
         <OrderDocuments
             admin
             :files="documents"

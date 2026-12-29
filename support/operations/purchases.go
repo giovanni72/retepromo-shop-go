@@ -75,6 +75,8 @@ func purchaseFingerprint(ctx context.Context) (string, error) {
 	state, err := db.Table("store_regional_settings").WhereEq("id", 1).
 		SelectRaw(`concat_ws('|',
  (SELECT max(id) FROM operation_events WHERE area='settings'),
+ (SELECT string_agg(concat(r.kind,':',r.revision,':',p.id,':',p.revision),',' ORDER BY r.kind)
+    FROM store_page_roles r JOIN store_pages p ON p.id=r.page_id),
  (SELECT revision FROM shop_return_settings WHERE id=1),
  (SELECT max(id) FROM operation_events WHERE area='catalog'),
  (SELECT concat(shipping_revision,':',payment_revision) FROM shop_checkout_method_revisions WHERE id=1),
@@ -159,6 +161,24 @@ func (r *PurchaseReport) configuration(ctx context.Context, sim *checkout.Simula
 	} else {
 		r.add("access", "ok", "")
 	}
+	coverage, err := storecontent.Inspect(ctx)
+	if err != nil {
+		return err
+	}
+	level := "ok"
+	if !coverage.Complete() {
+		level = "info"
+		if coverage.Required {
+			level = "blocked"
+			for _, code := range identity.Ordered() {
+				if coverage.ReadyFor(code) {
+					level = "limited"
+					break
+				}
+			}
+		}
+	}
+	r.add("information", level, fmt.Sprintf("%d / %d", coverage.Ready, len(coverage.Items)))
 	_, emailErr := mail.ParseAddress(identity.ContactEmail)
 	r.check("identity", strings.TrimSpace(identity.Name) != "" && strings.TrimSpace(identity.LegalName) != "" && emailErr == nil, "")
 	policy, err := checkout.LoadReturnPolicy(ctx)

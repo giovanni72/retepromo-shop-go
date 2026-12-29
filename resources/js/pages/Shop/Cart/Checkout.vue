@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import RichContent from '../../../components/RichContent.vue';
+import type { SaleTerms } from '../../../types/content';
+import PrivacyLink from '../../../components/PrivacyLink.vue';
 import { useRegionalFormat } from '../../../composables/regionalFormat';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/shop.json';
@@ -52,6 +55,7 @@ const props = defineProps<{
     verified: boolean;
     addresses: CheckoutAddress[];
     cartRevision: number;
+    terms?: SaleTerms;
     reviewToken?: string;
     detailsFields?: DetailsFields;
     details?: CheckoutDetails | null;
@@ -73,8 +77,14 @@ const cartChanged = computed(
     () => methodsErrors.value.some(([field]) => field === 'cart') || Boolean(nativeError('cart')),
 );
 const methodsError = computed(() => methodsErrors.value[0]?.[1] || nativeError('methods') || nativeError('cart'));
-const reviewError = computed(() => props.reviewError || nativeError('review') || nativeError('confirm'));
-const confirmation = useForm({ review_token: props.reviewToken ?? '', confirm: false });
+const reviewError = computed(
+    () => props.reviewError || nativeError('review') || nativeError('confirm') || nativeError('accept_terms'),
+);
+const confirmation = useForm({
+    review_token: props.reviewToken ?? '',
+    confirm: false,
+    accept_terms: false,
+});
 const methodsDisabled = computed(
     () =>
         detailsDirty.value ||
@@ -116,10 +126,11 @@ const { priceParts } = useStoreMoney();
 const money = (value: string | number) => formats.money(value, props.quote.currency);
 function syncMethods() {
     methods.defaults({ ...props.selection, cart_revision: props.cartRevision }).reset();
-    confirmation.reset('confirm');
+    confirmation.reset('confirm', 'accept_terms');
 }
 watch(
     [
+        () => props.terms?.digest,
         () => props.cartRevision,
         () => props.selection.country,
         () => props.selection.shipping,
@@ -129,7 +140,7 @@ watch(
 );
 function updateTotal() {
     if (controlsDisabled.value) return;
-    confirmation.reset('confirm');
+    confirmation.reset('confirm', 'accept_terms');
     if (!props.detailsSaved) {
         const { address, country, shipping, payment } = methods;
         router.get(
@@ -203,6 +214,7 @@ function changeCountry(value: string | undefined) {
     </Alert>
     <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div class="grid min-w-0 gap-6">
+            <PrivacyLink />
             <CheckoutDetailsForm
                 v-if="detailsFields"
                 :fields="detailsFields"
@@ -384,13 +396,40 @@ function changeCountry(value: string | undefined) {
                         />
                         {{ tr('I confirm the items, address and total') }}
                     </label>
+                    <template v-if="terms">
+                        <details class="min-w-0 text-sm">
+                            <summary class="cursor-pointer font-medium text-mare-800 underline underline-offset-2">
+                                {{ terms.title }}
+                            </summary>
+                            <div
+                                :lang="terms.locale"
+                                class="mt-3 max-h-72 overflow-auto rounded-lg bg-zinc-50 p-3"
+                                tabindex="0"
+                            >
+                                <RichContent :rich="terms.rich" :body="terms.body" />
+                            </div>
+                        </details>
+                        <label class="flex cursor-pointer items-start gap-2.5 text-sm">
+                            <FormCheckbox
+                                v-model="confirmation.accept_terms"
+                                name="accept_terms"
+                                value="true"
+                                required
+                                class="mt-0.5 shrink-0"
+                            />
+                            {{ tr('I accept the terms of sale') }}
+                        </label>
+                    </template>
                     <Alert v-if="confirmation.hasErrors" tone="error">
                         {{ Object.values(confirmation.errors)[0] }}
                     </Alert>
                     <Button
                         type="submit"
                         class="min-h-12 w-full text-base"
-                        :disabled="confirmation.processing || (enhanced && !confirmation.confirm)"
+                        :disabled="
+                            confirmation.processing ||
+                            (enhanced && (!confirmation.confirm || (!!terms && !confirmation.accept_terms)))
+                        "
                         >{{
                             confirmation.processing
                                 ? tr('Placing order…')

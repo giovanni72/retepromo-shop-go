@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/services"
 	"app/support/adminaccess"
 	"app/support/catalog"
 	"app/support/operationlog"
@@ -25,12 +26,44 @@ const pageBodyLimit = 60000
 const stalePageMessage = "The page changed. Reopen the form before continuing."
 
 func Index(r *web.Request) *web.Response {
-	page, err := storecontent.Pages.Select("id", "slug", "name", "published", "header_menu", "footer_menu", "sort_order").
+	page, err := storecontent.Pages.Select("id", "slug", "name", "published", "header_menu", "footer_menu", "sort_order", "revision", "template_version", "template_kind").
 		OrderBy("sort_order").OrderBy("id").Paginate[storecontent.Page](r, r.Page(25))
 	if err != nil {
 		return web.Fail(err)
 	}
+	coverage, err := storecontent.Inspect(db.Writer(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	list, offline := services.From(r).InformationTemplates(r)
+	store, err := storecontent.LoadIdentity(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	filled, err := storecontent.Populate(r, store, list)
+	if err != nil {
+		return web.Fail(err)
+	}
+	var comparison *storecontent.Template
+	f, err := r.Query[struct {
+		Compare string `json:"compare"`
+	}]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	for _, item := range coverage.Items {
+		if f.Compare != item.Kind || item.PageID == 0 {
+			continue
+		}
+		current, err := storecontent.Pages.Select("body", "body_en").WhereEq("id", item.PageID).First[storecontent.Page](db.Writer(r))
+		if err != nil {
+			return web.Fail(err)
+		}
+		comparison = &storecontent.Template{Kind: item.Kind, Body: current.Body, BodyEN: current.BodyEN}
+	}
 	return inertia.Render("Admin/Content/Pages", inertia.Props{
+		"comparison": comparison,
+		"coverage":   coverage, "templates": filled, "offline": offline,
 		"pages": page.WithQueryString(), "notice": r.Session().Get("page_notice"),
 	})
 }
@@ -82,16 +115,33 @@ func save(r *web.Request, id int64, input storecontent.Page) (int64, error) {
 		if err != nil {
 			return err
 		}
-		if _, err := db.Exec(ctx, "LOCK TABLE store_pages IN SHARE ROW EXCLUSIVE MODE"); err != nil {
+		if err := storecontent.LockPages(ctx); err != nil {
 			return err
 		}
 		if id != 0 {
-			revision, err := storecontent.Pages.WhereEq("id", id).Value[int64](ctx, "revision")
+			current, err := storecontent.Pages.Find[storecontent.Page](ctx, id)
 			if err != nil {
 				return err
 			}
-			if input.Revision == nil || *input.Revision != revision {
+			if input.Revision == nil || *input.Revision != *current.Revision {
 				return stalePage(ctx)
+			}
+			linked, err := storecontent.Roles.WhereEq("page_id", id).Exists(ctx)
+			if err != nil {
+				return err
+			}
+			if linked && current.Published && !input.Published {
+				return protectPage(ctx)
+			}
+			if (linked || current.TemplateKind != "") && input.Published {
+				store, err := storecontent.LoadIdentity(ctx)
+				if err != nil {
+					return err
+				}
+				input.Localized = current.Localized
+				if err = storecontent.CheckPublication(ctx, input, store.Primary); err != nil {
+					return err
+				}
 			}
 		}
 		reserved, err := storecontent.Slugs.WhereEq("slug", input.Slug).Where("page_id", "<>", id).Exists(ctx)
@@ -146,7 +196,7 @@ func checkPublicBody(ctx context.Context, input storecontent.Page) error {
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(input.Body) != "" || (primary == "en" && strings.TrimSpace(input.BodyEN) != "") {
+	if strings.TrimSpace(input.Body) != "" || (primary == "en" && strings.TrimSpace(input.BodyEN) != "") || input.CompleteFor(primary) {
 		return nil
 	}
 	field := "body"
@@ -217,6 +267,16 @@ func removePage(r *web.Request, id int64, input deleteInput) error {
 	return operationlog.Transaction(r, func(ctx context.Context) error {
 		if _, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.PagesWrite); err != nil {
 			return err
+		}
+		if err := storecontent.LockPages(ctx); err != nil {
+			return err
+		}
+		linked, err := storecontent.Roles.WhereEq("page_id", id).Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if linked {
+			return catalog.Invalid("confirm", lang.Get(ctx, "Assign another published page before removing this information."))
 		}
 		count, err := storecontent.Pages.WhereEq("id", id).WhereEq("revision", *input.Revision).Delete(ctx)
 		if err == nil && count == 0 {

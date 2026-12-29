@@ -35,6 +35,7 @@ const tr = useInterfaceLanguage(messagesIT);
 type Identity = {
     name: string;
     legal_name: string;
+    vat_number: string;
     contact_email: string;
     phone: string;
     address: string;
@@ -230,6 +231,7 @@ const priceModes = [
 const identityFields = [
     { key: 'name', label: tr('Store name'), max: 80, type: 'text' },
     { key: 'legal_name', label: tr('Social reasons'), max: 160, type: 'text' },
+    { key: 'vat_number', label: tr('VAT registration number'), max: 32, type: 'text' },
     { key: 'contact_email', label: tr('Contact Email'), max: 254, type: 'email' },
     { key: 'phone', label: tr('Phone'), max: 40, type: 'tel' },
     { key: 'address', label: tr('Address'), max: 160, type: 'text' },

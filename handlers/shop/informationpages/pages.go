@@ -28,43 +28,13 @@ func Show(r *web.Request) *web.Response {
 	if slug != page.Slug {
 		return web.Redirect(languages.Path(language, "/pages/"+page.Slug)).WithStatus(http.StatusMovedPermanently)
 	}
-	name, body, rich, seoTitle, seoDescription := page.Name, page.Body, page.Rich, page.SEOTitle, page.SEODescription
-	bodyLocale := "it"
+	content, _, err := page.Render(r, language, languages.Primary)
+	if err != nil {
+		return web.Fail(err)
+	}
+	name, body, rich, seoTitle, seoDescription := content.Name, content.Body, content.Rich, content.SEOTitle, content.SEODescription
 	hasEnglish := page.HasEnglish()
-	if english || languages.Primary == "en" {
-		if page.NameEN != "" && (english || name == "") {
-			name = page.NameEN
-		}
-		if page.BodyEN != "" && (english || body == "") {
-			body, rich = page.BodyEN, page.RichEN
-			bodyLocale = "en"
-		}
-		if page.SEOTitleEN != "" && (english || seoTitle == "") {
-			seoTitle = page.SEOTitleEN
-		}
-		if page.SEODescriptionEN != "" && (english || seoDescription == "") {
-			seoDescription = page.SEODescriptionEN
-		}
-	}
 	localized := page.Localized.V[language]
-	if localized.Name != "" {
-		name = localized.Name
-	}
-	if localized.Body != "" {
-		body, rich, bodyLocale = localized.Body, localized.Rich, language
-	}
-	if localized.SEOTitle != "" {
-		seoTitle = localized.SEOTitle
-	}
-	if localized.SEODescription != "" {
-		seoDescription = localized.SEODescription
-	}
-	if rich {
-		body, err = storecontent.RenderPageHTML(r, page.ID, bodyLocale, body)
-		if err != nil {
-			return web.Fail(err)
-		}
-	}
 	if seoTitle == "" {
 		seoTitle = name
 	}

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AcceptedTerms from '../../../components/orders/AcceptedTerms.vue';
+import type { SaleTerms } from '../../../types/content';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/shop.json';
 
@@ -42,6 +44,7 @@ const regionalDate = useRegionalDate();
 const page = usePage();
 
 const props = defineProps<{
+    acceptedTerms?: SaleTerms | null;
     afterSales?: ReturnPanel | null;
     order: Order & CustomerStatus;
     documents: OrderDocument[];
@@ -211,6 +214,7 @@ function printReceipt() {
             :snapshot="order.snapshot"
             :endpoint="receiptPath + '/returns'"
         />
+        <AcceptedTerms v-if="acceptedTerms" :terms="acceptedTerms" />
         <OrderDocuments
             :files="documents"
             :revision="order.commercial_revision"

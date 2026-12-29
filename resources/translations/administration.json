@@ -1046,5 +1046,10 @@
     "Select a brand.": "Seleziona un marchio.",
     "You can assign up to 1000 categories.": "Puoi assegnare fino a 1000 categorie.",
     "Menu changed elsewhere. Reload the page.": "Menu modificato altrove. Ricarica la pagina.",
-    "Check names, categories and links. Brands can appear only once.": "Controlla nomi, categorie e link. Marchi può comparire una sola volta."
+    "Check names, categories and links. Brands can appear only once.": "Controlla nomi, categorie e link. Marchi può comparire una sola volta.",
+    "Complete the primary text and replace all placeholders before publishing.": "Completa il testo nella lingua principale e sostituisci tutti i segnaposto prima di pubblicare.",
+    "Check the information template.": "Verifica il modello e le variabili utilizzate.",
+    "Assign another published page before removing this information.": "Associa un’altra pagina pubblicata prima di rimuovere questa informativa.",
+    "Essential information": "Informative essenziali",
+    "%d of %d topics published in all store languages.": "%d argomenti su %d pubblicati in tutte le lingue del negozio."
 }

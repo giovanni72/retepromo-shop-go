@@ -46,7 +46,9 @@ type Owner struct {
 }
 
 type Installation struct {
-	Managed, Assisted bool
+	Central              bool
+	InformationTemplates []storecontent.Template
+	Managed, Assisted    bool
 	Owner
 	StoreName string
 	Languages shoplocale.Languages
@@ -120,6 +122,11 @@ func Complete(ctx context.Context, code string, input Installation) (err error) 
 		if err := saveStore(ctx, input); err != nil {
 			return err
 		}
+		if !input.Central {
+			if err := storecontent.Initialize(ctx, input.InformationTemplates); err != nil {
+				return err
+			}
+		}
 		if input.Demo {
 			if err := installDemo(ctx, &assets); err != nil {
 				return err
@@ -145,10 +152,22 @@ func Complete(ctx context.Context, code string, input Installation) (err error) 
 	return err
 }
 
-func CreateOwnerFromConsole(ctx context.Context, owner Owner) error {
+func CreateOwnerFromConsole(ctx context.Context, owner Owner, templates []storecontent.Template) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		if _, err := stateTable.LockForUpdate().First[state](ctx); err != nil {
+		current, err := stateTable.LockForUpdate().First[state](ctx)
+		if err != nil {
 			return err
+		}
+		if !current.Completed && templates != nil {
+			hasOwner, err := hasAdministrator(ctx)
+			if err != nil {
+				return err
+			}
+			if !hasOwner {
+				if err := storecontent.Initialize(ctx, templates); err != nil {
+					return err
+				}
+			}
 		}
 		if _, err := createOwner(ctx, owner); err != nil {
 			return err

@@ -44,6 +44,7 @@ func PlaceGuest(r *web.Request) *web.Response {
 	var input struct {
 		ReviewToken string `json:"review_token"`
 		Confirm     bool   `json:"confirm"`
+		AcceptTerms bool   `json:"accept_terms"`
 	}
 	if err := r.BindInto(&input); err != nil {
 		return web.Fail(err)
@@ -59,6 +60,7 @@ func PlaceGuest(r *web.Request) *web.Response {
 	if token == "" || review.CustomerID != 0 {
 		return web.Abort(404)
 	}
+	review.AcceptTerms = input.AcceptTerms
 	reference, err := checkout.Place(r, review, token)
 	if err != nil {
 		return web.Fail(err)
@@ -102,6 +104,10 @@ func GuestReceipt(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Shop/Orders/Show", inertia.Props{"afterSales": panel, "history": history, "proof": proof, "documents": files, "order": order.CustomerReceipt(), "guest": true, "onlinePayment": payment, "onlineRefund": refund,
+	terms, err := checkout.OrderTerms(r, order.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Shop/Orders/Show", inertia.Props{"acceptedTerms": terms, "afterSales": panel, "history": history, "proof": proof, "documents": files, "order": order.CustomerReceipt(), "guest": true, "onlinePayment": payment, "onlineRefund": refund,
 		"csrfToken": r.Session().Token()})
 }

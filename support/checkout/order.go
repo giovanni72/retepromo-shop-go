@@ -218,13 +218,15 @@ func (s Snapshot) Digest() (string, error) {
 }
 
 type Review struct {
-	CartID     int64
-	Revision   int64
-	CustomerID int64
-	Draft      bool
-	Selection  Selection
-	Digest     string
-	ExpiresAt  time.Time
+	TermsDigest string
+	AcceptTerms bool `json:"-"`
+	CartID      int64
+	Revision    int64
+	CustomerID  int64
+	Draft       bool
+	Selection   Selection
+	Digest      string
+	ExpiresAt   time.Time
 }
 
 // Place validates the reviewed snapshot and commits the order and stock as one operation.
@@ -378,6 +380,10 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 		if digest != review.Digest {
 			return "", staleReview(ctx)
 		}
+		terms, err := verifyTerms(ctx, review)
+		if err != nil {
+			return "", err
+		}
 		snapshot.ConfirmedLocale = shoplocale.Current(ctx)
 		snapshot.Locale = customerNotificationLocale(ctx, snapshot.Locale)
 		_, movements, err := applyOrderStock(ctx, nil, snapshot.Lines, 0, stockConfirmed)
@@ -401,6 +407,11 @@ func Place(ctx context.Context, review Review, guestToken string) (string, error
 		id, err := insertOrder(ctx, values, snapshot.Payment, adminID)
 		if err != nil {
 			return "", err
+		}
+		if terms != nil {
+			if err := terms.record(ctx, id); err != nil {
+				return "", err
+			}
 		}
 		if _, err := db.Table("print_artworks").WhereEq("cart_id", current.ID).Update(ctx, db.Values{"order_id": id, "cart_id": nil}); err != nil {
 			return "", err

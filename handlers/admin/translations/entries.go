@@ -1,10 +1,8 @@
 package translations
 
 import (
-	"app/support/storecontent"
 	"context"
 	"encoding/json"
-	"go.laravel.com/lang"
 	"net/url"
 	"strconv"
 	"strings"
@@ -12,6 +10,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
 	"go.laravel.com/web"
 
 	"app/models"
@@ -19,6 +18,7 @@ import (
 	"app/support/catalog"
 	"app/support/operationlog"
 	"app/support/shoplocale"
+	"app/support/storecontent"
 )
 
 type Entries struct{}
@@ -208,6 +208,23 @@ func (Entries) Update(r *web.Request) *web.Response {
 				images[i].Locale = in.Locale
 			}
 			in.Description = page.Body
+			if err := storecontent.LockPages(ctx); err != nil {
+				return err
+			}
+			linked, err := storecontent.Roles.WhereEq("page_id", in.ID).Exists(ctx)
+			if err != nil {
+				return err
+			}
+			if linked {
+				published, err := storecontent.Pages.WhereEq("id", in.ID).Value[bool](ctx, "published")
+				if err != nil {
+					return err
+				}
+				if published && (!storecontent.Usable(in.Name, in.Description, in.Rich) || storecontent.Pending(in.SEOTitle) || storecontent.Pending(in.SEODescription)) {
+					return catalog.Invalid("description", lang.Get(ctx, "Complete the primary text and replace all placeholders before publishing."))
+				}
+			}
+			data["revision"] = db.Raw("revision + 1")
 		}
 		if in.Kind == "statuses" && (in.Name != "" || in.Description != "" || in.Subject != "") {
 			raw, err := json.Marshal(map[string]string{"name": in.Name, "description": in.Description, "subject": in.Subject})

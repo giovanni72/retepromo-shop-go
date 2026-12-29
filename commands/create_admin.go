@@ -10,7 +10,9 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 
+	"app/services"
 	"app/support/adminsetup"
+	"app/support/storecontent"
 )
 
 type CreateAdmin struct{}
@@ -56,9 +58,13 @@ func (*CreateAdmin) Run(ctx context.Context, c *console.Console) error {
 		return errors.New(messages[0])
 	}
 
+	var templates []storecontent.Template
+	if svc := services.From(ctx); !svc.CentralInstallation && svc.Network == nil {
+		templates, _ = svc.InformationTemplates(ctx)
+	}
 	if err := adminsetup.CreateOwnerFromConsole(ctx, adminsetup.Owner{
 		Name: input.Name, Email: input.Email, Password: input.Password,
-	}); err != nil {
+	}, templates); err != nil {
 		return err
 	}
 

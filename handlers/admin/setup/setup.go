@@ -106,15 +106,21 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("primary", lang.Get(r, "Choose one of the enabled languages as the primary language."))
 	}
 
-	if svc := services.From(r); svc.Managed {
+	svc := services.From(r)
+	if svc.Managed {
 		if svc.OwnerEmail == "" || (input.Email != "" && !strings.EqualFold(input.Email, svc.OwnerEmail)) {
 			return web.Invalid("token", lang.Get(r, "The setup code is invalid."))
 		}
 		input.Owner.Email = svc.OwnerEmail
 	}
 	input.Owner.Locale = adminaccess.Locale(r)
+	var templates []storecontent.Template
+	if svc.Network == nil {
+		templates, _ = svc.InformationTemplates(r)
+	}
 	err = adminsetup.Complete(r, input.Token, adminsetup.Installation{
-		Managed: services.From(r).Managed, Owner: input.Owner, StoreName: input.StoreName, Languages: languages, Demo: input.Demo,
+		Central: svc.Network != nil, InformationTemplates: templates, Managed: svc.Managed,
+		Owner: input.Owner, StoreName: input.StoreName, Languages: languages, Demo: input.Demo,
 	})
 	switch {
 	case errors.Is(err, adminsetup.ErrClosed):

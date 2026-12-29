@@ -519,6 +519,37 @@ L’opzione è disponibile con un catalogo vuoto. Il comando
 `bin/retepromo admin:create` resta disponibile per creare il proprietario da
 terminale e chiude la configurazione dal browser.
 
+### Informative essenziali del negozio
+
+Apri **Pagine del negozio** dal pannello o dalla scheda **Informative essenziali**
+della dashboard. La lista indica quali pagine coprono condizioni di vendita,
+privacy, cookie, spedizioni e resi e quali lingue richiedono ancora un testo.
+Una stessa pagina può coprire più argomenti.
+
+Nel centrale il proprietario può aprire **Modelli delle informative** e pubblicare
+una nuova versione in italiano e inglese. I negozi ricevono il modello anche
+senza il modulo del catalogo centrale. Ogni negozio mantiene le proprie pagine.
+Se il centrale è irraggiungibile restano disponibili i modelli di base.
+
+1. Compila i dati aziendali e verifica i metodi di pagamento. Le bozze usano
+   le variabili disponibili, come `{{ragione_sociale}}` e `{{partita_iva}}`.
+   Riaprendo una bozza in testo semplice si possono completare le variabili
+   rimaste in sospeso. I valori già inseriti restano invariati.
+2. Associa una pagina esistente oppure crea una bozza dal modello. Controlla
+   il testo, sostituisci le istruzioni tra `[[...]]` e completa le traduzioni
+   seguendo i collegamenti alle lingue mancanti. La pagina sui cookie è
+   informativa e non configura banner o preferenze di consenso.
+3. Pubblica la pagina per renderla visibile nel footer. Per sostituirla usa
+   **Confronta**, crea una bozza separata, pubblicala e associala. La versione
+   attuale resta attiva fino alla nuova associazione.
+
+Nei nuovi negozi il setup crea cinque bozze. Il checkout accetta ordini
+in ciascuna lingua quando tutti gli argomenti sono pubblicati in quella lingua.
+L’aggiornamento dei negozi esistenti conserva pagine e operatività del checkout.
+Quando sono associate condizioni pubblicate, sia gli ospiti sia i clienti
+registrati devono accettarle. Il dettaglio dell’ordine conserva testo, lingua,
+revisione e data di accettazione anche dopo le modifiche alla pagina.
+
 ### Recupero amministrativo da terminale
 
 Se il recupero via email è indisponibile, il gestore del server può generare

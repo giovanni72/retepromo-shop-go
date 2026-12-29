@@ -86,6 +86,8 @@ const resources: Record<string, string> = {
     catalog_option_values: tr('Valore opzione', 'Option value'),
     catalog_product_categories: tr('Categorie del prodotto', 'Product categories'),
     store_pages: tr('Pagina', 'Page'),
+    store_page_roles: tr('Essential information'),
+    information_templates: tr('Information templates'),
     store_seo: tr('Configurazione SEO', 'SEO configuration'),
     store_home_banners: 'Banner',
     shop_orders: tr('Ordine', 'Order'),

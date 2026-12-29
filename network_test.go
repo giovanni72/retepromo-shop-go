@@ -1198,6 +1198,9 @@ func TestShopNetwork(t *testing.T) {
 		support := map[string]any{"password": password, "reason": "Verifica", "domain": host, "reference": refs[host]}
 		request("central.test", "/admin/shops/support", support, 422)
 		setup(host, created.Code, "owner@uno.test")
+		if !strings.Contains(request(host, "/admin/content/pages", nil, 200), "condizioni-di-vendita") {
+			t.Fatal("bozze informative mancanti dopo setup")
+		}
 		if !strings.Contains(request(host, "/admin", nil, 200), "setupProgress") {
 			t.Fatal("primi passi mancanti dopo setup")
 		}
@@ -1464,7 +1467,8 @@ func TestShopNetwork(t *testing.T) {
 		t.Fatal("lo stato mockup deve essere indipendente per negozio")
 	}
 	var configured bool
-	check(tenant.QueryRow(ctx, `SELECT EXISTS(SELECT FROM store_identity WHERE name='Nuovo' AND primary_locale='en' AND english_enabled AND italian_enabled)
+	check(tenant.QueryRow(ctx, `SELECT EXISTS(SELECT FROM store_identity WHERE name='Nuovo' AND primary_locale='en' AND english_enabled AND italian_enabled AND require_information)
+ AND (SELECT count(*) FROM store_page_roles r JOIN store_pages p ON p.id=r.page_id WHERE NOT p.published)=5
  AND EXISTS(SELECT FROM users WHERE name='Mario Rossi' AND email='owner@uno.test' AND admin_locale='en')
  AND EXISTS(SELECT FROM catalog_products)`).Scan(&configured))
 	if !configured {
@@ -1792,9 +1796,13 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_26_000172_after_sales",
 		"2026_12_27_000173_remo_instructions",
 		"2026_12_27_000174_remo_vision",
+		"2026_12_29_000175_essential_pages",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+DROP TABLE shop_order_terms, store_page_roles, information_templates;
+ALTER TABLE store_pages DROP COLUMN template_kind,DROP COLUMN template_version;
+ALTER TABLE store_identity DROP COLUMN require_information,DROP COLUMN vat_number;
 DROP INDEX shop_payment_refunds_original,shop_payment_refunds_external;
 ALTER TABLE shop_payment_refunds DROP COLUMN inspection_id,DROP COLUMN return_refund_id,DROP COLUMN amount_cents,ADD CONSTRAINT shop_payment_refunds_attempt_id_unique UNIQUE(attempt_id);
 ALTER TABLE shop_order_stock_movements DROP COLUMN return_event_id,ADD UNIQUE(order_id,revision,product_id,variant_id,kind);
@@ -1946,6 +1954,10 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 		t.Fatalf("upgrade: %+v", updated)
 	}
 	var checkCount int
+	check(tenant.QueryRow(ctx, "SELECT count(*) FROM store_pages WHERE NOT published AND NOT (SELECT require_information FROM store_identity WHERE id=1) AND NOT EXISTS (SELECT FROM store_page_roles)").Scan(&checkCount))
+	if checkCount != 5 {
+		t.Fatal("le pagine esistenti devono rimanere invariate senza attivare nuovi vincoli al checkout")
+	}
 	check(tenant.QueryRow(ctx, "SELECT count(*) FROM shop_return_settings WHERE id=1 AND revision=1 AND preferences='{}'").Scan(&checkCount))
 	if checkCount != 1 {
 		t.Fatal("impostazioni di reso mancanti dopo l'aggiornamento")

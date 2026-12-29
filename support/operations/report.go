@@ -14,6 +14,7 @@ import (
 	"app/support/checkout"
 	"app/support/customerregistration"
 	"app/support/media"
+	"app/support/storecontent"
 	"app/support/storefront"
 )
 
@@ -33,7 +34,7 @@ func Inspect(ctx context.Context) Report {
 	report.Infrastructure = append(report.Infrastructure, mediaStorage(ctx))
 	report.Commerce = []Check{storeAvailability(ctx), catalogAvailability(ctx)}
 	report.Commerce = append(report.Commerce, checkoutCoverage(ctx)...)
-	report.Commerce = append(report.Commerce, accountConfirmation(ctx))
+	report.Commerce = append(report.Commerce, accountConfirmation(ctx), informationCheck(ctx))
 	return report
 }
 
@@ -118,4 +119,17 @@ func accountConfirmation(ctx context.Context) Check {
 		return Check{label, Attention, lang.Get(ctx, "Mandatory confirmation requires a valid SMTP and public URL configuration.")}
 	}
 	return Check{label, OK, lang.Get(ctx, "The configuration for mandatory confirmation is available.")}
+}
+
+func informationCheck(ctx context.Context) Check {
+	label := lang.Get(ctx, "Essential information")
+	coverage, err := storecontent.Inspect(ctx)
+	if err != nil {
+		return Check{label, Error, lang.Get(ctx, "The store settings could not be read.")}
+	}
+	status := OK
+	if !coverage.Complete() {
+		status = Attention
+	}
+	return Check{label, status, fmt.Sprintf(lang.Get(ctx, "%d of %d topics published in all store languages."), coverage.Ready, len(coverage.Items))}
 }

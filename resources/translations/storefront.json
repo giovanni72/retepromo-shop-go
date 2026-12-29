@@ -125,5 +125,7 @@
     "You can add up to %d more pieces.": "Puoi aggiungere ancora %d pezzi.",
     "Your cart is empty.": "Il carrello è vuoto.",
     "Your data has changed. Reload the page before retrying.": "I tuoi dati sono cambiati. Ricarica la pagina prima di riprovare.",
-    "Your quote has changed or expired. Update the total before confirming.": "Il preventivo è cambiato o è scaduto. Ricalcola il totale prima di confermare."
+    "Your quote has changed or expired. Update the total before confirming.": "Il preventivo è cambiato o è scaduto. Ricalcola il totale prima di confermare.",
+    "Accept the terms of sale to place your order.": "Accetta le condizioni di vendita per inviare l’ordine.",
+    "Ordering is temporarily unavailable in this language. Please contact the store.": "Al momento non puoi ordinare in questa lingua. Contatta il negozio."
 }

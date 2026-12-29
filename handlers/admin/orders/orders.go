@@ -149,7 +149,11 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Admin/Orders/Show", inertia.Props{"afterSales": panel, "documents": files, "mockup": mockup, "artworks": artworks, "order": order, "events": events.WithQueryString(), "receiptStatus": receiptStatus, "onlinePayment": payment,
+	terms, err := checkout.OrderTerms(r, order.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Render("Admin/Orders/Show", inertia.Props{"acceptedTerms": terms, "afterSales": panel, "documents": files, "mockup": mockup, "artworks": artworks, "order": order, "events": events.WithQueryString(), "receiptStatus": receiptStatus, "onlinePayment": payment,
 		"paymentReference": paymentReference, "paymentIssue": paymentIssue, "paymentAttempt": attempt,
 		"onlineRefund": refund, "refundIssue": refundIssue, "canRefund": canRefund && !returnRefundHold, "returnRefundHold": returnRefundHold,
 		"manualPayment":  manualPayment,

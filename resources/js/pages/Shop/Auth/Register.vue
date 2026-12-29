@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PrivacyLink from '../../../components/PrivacyLink.vue';
 import { useInterfaceLanguage } from '../../../composables/interfaceLanguage';
 import messagesIT from '../../../../translations/ui/shop.json';
 
@@ -102,6 +103,7 @@ function validateCredentials(event: Event) {
             </div>
             <Alert v-if="errors.registration" tone="error">{{ errors.registration }}</Alert>
 
+            <PrivacyLink />
             <Button type="submit" class="min-h-11 w-full" :disabled="processing" :aria-busy="processing">
                 {{ processing ? tr('Creating account…') : tr('Create account') }}
             </Button>

@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	texts "app/resources/translations"
 	"app/support/cart"
 	"app/support/checkout"
 	"app/support/customerfields"
@@ -196,7 +197,20 @@ func renderCheckout(r *web.Request, view *checkoutDetailsView) *web.Response {
 			if err != nil {
 				return web.Fail(err)
 			}
-			token, err := crypt.Encrypt(r, checkout.Review{CartID: current.ID, Revision: current.Revision, CustomerID: currentOwner.CustomerID,
+			terms, ready, err := checkout.ReviewTerms(ctx, false)
+			if err != nil {
+				return web.Fail(err)
+			}
+			if !ready {
+				props["reviewError"] = texts.Get(ctx, "Ordering is temporarily unavailable in this language. Please contact the store.")
+				return inertia.Render("Shop/Cart/Checkout", props).WithHeader("Cache-Control", "no-store")
+			}
+			var termsDigest string
+			if terms != nil {
+				props["terms"] = terms
+				termsDigest = terms.Digest
+			}
+			token, err := crypt.Encrypt(r, checkout.Review{TermsDigest: termsDigest, CartID: current.ID, Revision: current.Revision, CustomerID: currentOwner.CustomerID,
 				Draft: true, Selection: filter.Selection, Digest: digest, ExpiresAt: date.Now(r).Add(15 * time.Minute)})
 			if err != nil {
 				return web.Fail(err)

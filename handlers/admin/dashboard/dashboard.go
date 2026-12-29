@@ -14,11 +14,18 @@ import (
 	"app/support/checkout"
 	"app/support/media"
 	"app/support/operations"
+	"app/support/storecontent"
 )
 
 func Show(r *web.Request) *web.Response {
 	actor := adminaccess.Current(r)
 	props := inertia.Props{}
+	if actor.Has(adminaccess.PagesRead) {
+		props["informationProgress"] = inertia.Lazy(func(ctx context.Context) (inertia.Props, error) {
+			coverage, err := storecontent.Inspect(ctx)
+			return inertia.Props{"ready": coverage.Ready, "total": len(coverage.Items), "required": coverage.Required}, err
+		})
+	}
 	if actor.Has(adminaccess.OperationsRead) && services.From(r).Network == nil {
 		props["purchaseCheck"] = inertia.Lazy(func(ctx context.Context) (operations.PurchaseSummary, error) {
 			report, err := operations.LastPurchaseCheck(ctx, false)

@@ -83,6 +83,7 @@ func TestInitialSetupCodeRotationExpiryAndConsoleCreation(t *testing.T) {
 		laraveltest.Answer("Conferma password", setupPassword),
 	).AssertSuccessful()
 	client.Post(setupURL, setupValues(third)).AssertStatus(http.StatusConflict)
+	client.AssertDatabaseCount("store_page_roles", 5)
 	client.AssertDatabaseHas("admin_setup", db.Values{"completed": true, "token_digest": nil})
 	client.AssertDatabaseCount("users", 1)
 }

@@ -31,11 +31,18 @@ const props = defineProps<{
     publicPath?: string;
     activeLanguage: 'it' | 'en';
     csrfToken: string;
+    linked?: boolean;
     canWrite: boolean;
     canReadMedia: boolean;
     notice?: string | null;
     issues?: Record<string, string[]>;
-    picker?: { locale: 'it' | 'en'; search: string; alt: string; images?: Page<Image>; selected?: Image } | null;
+    picker?: {
+        locale: 'it' | 'en';
+        search: string;
+        alt: string;
+        images?: Page<Image>;
+        selected?: Image;
+    } | null;
 }>();
 
 const { t } = useAdminLanguage();
@@ -62,7 +69,7 @@ const fields = {
     it: { name: 'name', body: 'body', rich: 'rich', title: 'seo_title', description: 'seo_description' },
     en: { name: 'name_en', body: 'body_en', rich: 'rich_en', title: 'seo_title_en', description: 'seo_description_en' },
 } as const;
-const publicationError = computed(() => error('header_menu') || error('footer_menu'));
+const publicationError = computed(() => error('published') || error('header_menu') || error('footer_menu'));
 </script>
 
 <template>
@@ -74,6 +81,11 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
     </PageHeader>
     <PageNotices :notice="notice" :stale="stale" :reload-href="action" :reload-label="tr('Reopen the form')" />
 
+    <Alert v-if="linked">{{
+        tr(
+            'Linked pages appear automatically in the footer. Replace all placeholders and review the text before publication.',
+        )
+    }}</Alert>
     <Card :title="title" icon="document">
         <form id="page-editor" :action="action" method="post" class="grid gap-5">
             <input type="hidden" name="_token" :value="csrfToken" />
@@ -113,10 +125,11 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
                             <FormCheckbox name="header_menu" value="true" :checked="form.header_menu" />
                             {{ tr('Main menu') }}
                         </label>
-                        <label class="flex items-center gap-2">
+                        <label v-if="!linked" class="flex items-center gap-2">
                             <FormCheckbox name="footer_menu" value="true" :checked="form.footer_menu" />
                             {{ tr('Footer menu') }}
                         </label>
+                        <input v-else-if="form.footer_menu" type="hidden" name="footer_menu" value="true" />
                     </div>
                     <Alert v-if="publicationError" tone="error">{{ publicationError }}</Alert>
                 </fieldset>
@@ -315,7 +328,7 @@ const publicationError = computed(() => error('header_menu') || error('footer_me
         <Button form="page-editor" type="submit" icon="check" :disabled="!!stale">{{ tr('Save page') }}</Button>
     </FormActionBar>
 
-    <Card v-if="canWrite && entry.id && !picker && !stale" :title="tr('Removal')" icon="trash" tone="danger">
+    <Card v-if="canWrite && entry.id && !linked && !picker && !stale" :title="tr('Removal')" icon="trash" tone="danger">
         <Alert v-if="error('confirm')" tone="error">{{ error('confirm') }}</Alert>
         <details :open="!!error('confirm')" class="text-sm text-zinc-700">
             <summary class="w-fit cursor-pointer font-semibold text-mare-800">

@@ -102,6 +102,9 @@ func renderEditor(r *web.Request, id int64, draft *editorInput, issues validatio
 		"canWrite": role.Has(adminaccess.PagesWrite), "canReadMedia": role.Has(adminaccess.MediaRead),
 		"notice": r.Session().Get("page_notice")}
 	focus := languages.Primary
+	if focus != "en" {
+		focus = "it"
+	}
 	if query.Language == "it" || query.Language == "en" {
 		focus = query.Language
 	}
@@ -135,6 +138,29 @@ func renderEditor(r *web.Request, id int64, draft *editorInput, issues validatio
 		}
 		if field == "body" || field == "name" || field == "seo_title" || field == "seo_description" {
 			focus = "it"
+		}
+	}
+	if id > 0 {
+		linked, err := storecontent.Roles.WhereEq("page_id", id).Exists(ctx)
+		if err != nil {
+			return web.Fail(err)
+		}
+		props["linked"] = linked
+		if current.TemplateKind != "" || linked {
+			store, err := storecontent.LoadIdentity(ctx)
+			if err != nil {
+				return web.Fail(err)
+			}
+			filled, err := storecontent.Populate(ctx, store, []storecontent.Template{{Body: form.Body, BodyEN: form.BodyEN}})
+			if err != nil {
+				return web.Fail(err)
+			}
+			if !form.Rich {
+				form.Body = filled[0].Body
+			}
+			if !form.RichEN {
+				form.BodyEN = filled[0].BodyEN
+			}
 		}
 	}
 	if current.Published {

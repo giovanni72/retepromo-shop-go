@@ -57,7 +57,7 @@ func Save(ctx context.Context, input storecontent.Identity) error {
 		field, value string
 		limit        int
 	}{
-		{"name", input.Name, 80}, {"legal_name", input.LegalName, 160}, {"phone", input.Phone, 40}, {"address", input.Address, 160},
+		{"name", input.Name, 80}, {"legal_name", input.LegalName, 160}, {"vat_number", input.VATNumber, 32}, {"phone", input.Phone, 40}, {"address", input.Address, 160},
 		{"postal_code", input.PostalCode, 20}, {"city", input.City, 80}, {"region", input.Region, 80}, {"contact_email", input.ContactEmail, 254},
 	} {
 		catalog.CheckText(ctx, &invalid, entry.field, entry.value, entry.limit, false, false)
@@ -88,7 +88,7 @@ func Save(ctx context.Context, input storecontent.Identity) error {
 		return err
 	}
 	values := db.Values{
-		"name": input.Name, "legal_name": input.LegalName, "contact_email": input.ContactEmail, "phone": input.Phone, "address": input.Address,
+		"name": input.Name, "legal_name": input.LegalName, "vat_number": input.VATNumber, "contact_email": input.ContactEmail, "phone": input.Phone, "address": input.Address,
 		"postal_code": input.PostalCode, "city": input.City, "region": input.Region, "country": input.Country,
 		"logo_media_id": input.LogoMediaID, "favicon_media_id": input.FaviconMediaID, "revision": revision + 1,
 	}

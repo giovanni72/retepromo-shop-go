@@ -38,6 +38,7 @@ async function run() {
     }
 }
 const links = {
+    information: can('pages.read') && '/admin/content/pages',
     returns: can('returns.settings') && '/admin/settings?section=returns',
     general: can('settings.read') && '/admin/settings?section=general',
     products: can('products.read') && '/admin/catalog/products',
@@ -61,6 +62,7 @@ const titles = [
     tr('Email and communications'),
 ];
 const labels: Record<string, { group: number; link: keyof typeof links; title: string; fix?: string }> = {
+    information: { group: 0, link: 'information', title: tr('Essential information'), fix: tr('Store pages') },
     access: {
         group: 0,
         link: 'general',

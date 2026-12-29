@@ -38,6 +38,7 @@ type Services struct {
 	CatalogAssigned     func() bool
 	SetupComplete       *atomic.Bool
 	Network             *shops.Network
+	CentralInstallation bool
 	Managed             bool
 	OwnerEmail          string
 	StoreName           string
@@ -71,6 +72,7 @@ func New(env *config.Env, app *laravel.App) Services {
 	shopID := env.String("MANAGED_SHOP")
 	services := Services{
 		SetupComplete:       new(atomic.Bool),
+		CentralInstallation: shopID == "" && env.Bool("SHOPS_ENABLED"),
 		SupplierKey:         appsecrets.FromEnv(env, "supplier-credentials:v1"),
 		CommercialAssistant: shopID != "" && env.Bool("SHOP_AI_SEARCH") && env.Bool("SHOP_AI_ASSISTANT"),
 		AISearch:            shopID != "" && env.Bool("SHOP_AI_SEARCH"),

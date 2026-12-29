@@ -17,6 +17,8 @@ type Identity struct {
 	Presentation
 	shoplocale.Languages
 	Name               string `json:"name"`
+	VATNumber          string `json:"vat_number" db:"vat_number"`
+	RequireInformation bool   `json:"-"`
 	LegalName          string `json:"legal_name"`
 	ContactEmail       string `json:"contact_email"`
 	Phone              string `json:"phone"`
