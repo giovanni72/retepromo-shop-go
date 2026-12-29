@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/lang"
 	"go.laravel.com/storage"
 
@@ -35,12 +36,7 @@ func Inspect(ctx context.Context) Report {
 	report.Infrastructure = append(report.Infrastructure, mediaStorage(ctx))
 	report.Commerce = []Check{storeAvailability(ctx), catalogAvailability(ctx)}
 	report.Commerce = append(report.Commerce, checkoutCoverage(ctx)...)
-	report.Commerce = append(report.Commerce, accountConfirmation(ctx))
-	if services.From(ctx).Network == nil {
-		report.Commerce = append(report.Commerce, informationCheck(ctx))
-	} else {
-		report.Commerce = append(report.Commerce, templateCheck(ctx))
-	}
+	report.Commerce = append(report.Commerce, accountConfirmation(ctx), informationCheck(ctx))
 	return report
 }
 
@@ -138,6 +134,20 @@ func templateCheck(ctx context.Context) Check {
 
 func informationCheck(ctx context.Context) Check {
 	label := lang.Get(ctx, "Essential information")
+	svc := services.From(ctx)
+	if svc.Network != nil || svc.CentralInstallation {
+		return templateCheck(ctx)
+	}
+	// During activation doctor runs with the store environment alone, before the network starts.
+	if !svc.Managed {
+		registry, err := db.From(ctx).Writer().Schema().HasTable(ctx, "managed_shops")
+		if err != nil {
+			return Check{label, Error, lang.Get(ctx, "The essential tables could not be checked.")}
+		}
+		if registry {
+			return templateCheck(ctx)
+		}
+	}
 	coverage, err := storecontent.Inspect(ctx)
 	if err != nil {
 		return Check{label, Error, lang.Get(ctx, "The store settings could not be read.")}

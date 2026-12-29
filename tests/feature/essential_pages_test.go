@@ -27,6 +27,15 @@ import (
 const infoPath = "/admin/content/pages"
 const templatesPath = "/admin/content/templates"
 
+func TestEssentialDoctorDistinguishesTheCentralRegistryBeforeNetworkStartup(t *testing.T) {
+	client := tests.New(t)
+	client.Command("doctor").AssertOutputContains("Informative essenziali")
+	if _, err := db.Exec(client.Context(), "CREATE TABLE managed_shops (id text PRIMARY KEY)"); err != nil {
+		t.Fatal(err)
+	}
+	client.Command("doctor").AssertOutputContains("Modelli delle informative").AssertOutputContains("5 modelli disponibili")
+}
+
 func TestEssentialCentralTemplateManagement(t *testing.T) {
 	central := tests.NewAdmin(t)
 	central.Get(templatesPath).AssertRedirect("/admin/login")
