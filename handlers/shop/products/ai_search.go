@@ -100,7 +100,7 @@ func (SearchVocabulary) Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	in.Terms, err = productTerms(r, f.Locale, in.Query)
+	in.Terms, err = productTerms(r, f.Locale, in.Query, in.Chat == "" && len(strings.Fields(in.Query)) == 1)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -108,12 +108,12 @@ func (SearchVocabulary) Store(r *web.Request) *web.Response {
 	in.Categories, cats = choices(categories, in.Query, 50, false)
 	in.Brands, marks = choices(brands, in.Query, 20, true)
 	fitVocabulary(&in)
-	return web.JSON(map[string]any{"input": in, "categories": cats, "brands": marks}).WithHeader("Cache-Control", "no-store")
+	return web.JSON(map[string]any{"input": in, "categories": cats, "brands": marks, "locale": f.Locale}).WithHeader("Cache-Control", "no-store")
 }
 
 // Search the indexed names before sampling recent titles. Always return words
 // from visible localized titles, never promote raw customer input to a filter.
-func productTerms(ctx context.Context, locale, query string) ([]string, error) {
+func productTerms(ctx context.Context, locale, query string, singleWord bool) ([]string, error) {
 	words := titleWord.FindAllString(strings.ToLower(query), -1)
 	slices.SortStableFunc(words, func(a, b string) int { return len(b) - len(a) })
 	stems := []string{}
@@ -148,6 +148,16 @@ func productTerms(ctx context.Context, locale, query string) ([]string, error) {
 			return nil, err
 		}
 		titles = append(titles, hits...)
+	}
+	// A synonym may have no letters in common with the product and the latest
+	// imports can all belong to a different family.
+	if singleWord && len(titles) == 0 {
+		frequent, err := catalog.PublicProducts.SelectRaw("lower(split_part(btrim(" + name + "), ' ', 1)) AS first_word").
+			GroupBy("first_word").OrderByRaw("count(*) DESC").OrderBy("first_word").Limit(48).Get[string](ctx)
+		if err != nil {
+			return nil, err
+		}
+		titles = append(titles, frequent...)
 	}
 	recent, err := catalog.PublicProducts.SelectRaw(name).OrderByDesc("id").Limit(64).Get[string](ctx)
 	if err != nil {

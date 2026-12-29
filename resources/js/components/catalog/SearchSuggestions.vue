@@ -14,7 +14,7 @@ import Icon from '../Icon.vue';
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{ query: string }>();
-defineEmits<{ choose: [] }>();
+const emit = defineEmits<{ choose: []; resolved: [term: string, found: boolean] }>();
 const { path, text } = useStoreLanguage();
 const { priceParts } = useStoreMoney();
 const cards = ref<CatalogCard[]>([]);
@@ -33,7 +33,10 @@ watch(
                     undefined,
                     controller.signal,
                 );
-                if (!controller.signal.aborted) cards.value = results;
+                if (!controller.signal.aborted) {
+                    cards.value = results;
+                    emit('resolved', term, results.length > 0);
+                }
             } catch {
                 /* The full search form stays available. */
             }

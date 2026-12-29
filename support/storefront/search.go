@@ -2,7 +2,10 @@ package storefront
 
 import (
 	"context"
+	"regexp"
+	"slices"
 	"strings"
+	"unicode"
 
 	"go.laravel.com/db"
 
@@ -10,13 +13,36 @@ import (
 	"app/support/shoplocale"
 )
 
-const codeRank = `CASE WHEN lower(model)=lower(?) THEN 0
- WHEN EXISTS (SELECT 1 FROM catalog_variants v WHERE v.product_id=catalog_products.id AND v.active AND lower(v.sku)=lower(?)) THEN 1 ELSE 2 END`
+// Use the same priority before pagination, when loading the selected cards and in suggestions.
+func searchPriority(locale, term string) (string, []any) {
+	name := "lower(" + ProductName(locale) + ")"
+	word := strings.ToLower(term)
+	head, _, _ := strings.Cut(word, " ")
+	forms := []string{regexp.QuoteMeta(word)}
+	for _, group := range productTerms {
+		if slices.Contains(group, head) {
+			forms = group
+			break
+		}
+	}
+	const boundary = "([^[:alnum:]]|$)"
+	start := "^" + regexp.QuoteMeta(word) + boundary
+	whole := "(" + strings.Join(forms, "|") + ")" + boundary
+	return `CASE WHEN lower(model)=lower(?) THEN 0
+ WHEN EXISTS (SELECT 1 FROM catalog_variants v WHERE v.product_id=catalog_products.id AND v.active AND lower(v.sku)=lower(?)) THEN 1
+ WHEN ` + name + `=lower(?) THEN 2
+ WHEN ` + name + ` ~ ? THEN 3
+ WHEN ` + name + ` ~ ? THEN 4
+ WHEN ` + name + ` ~ ? THEN 5
+ WHEN strpos(` + name + `,lower(?))>0 THEN 6
+ ELSE 7 END`, []any{term, term, term, start, "^" + whole, "[^[:alnum:]]" + whole, term}
+}
 
 func orderedCards(ctx context.Context, query *db.Query, term string) *db.Query {
 	q := Cards(ctx, query)
 	if term != "" {
-		q = q.OrderByRaw(codeRank, term, term)
+		priority, args := searchPriority(shoplocale.Current(ctx), term)
+		q = q.OrderByRaw(priority, args...)
 	}
 	return q.OrderBy("sort_order").OrderByRaw("lower(" + ProductName(shoplocale.Current(ctx)) + ")").OrderBy("id")
 }
@@ -34,6 +60,17 @@ func matchingProducts(ctx context.Context, query *db.Query, term string) *db.Que
 	}
 
 	return query
+}
+
+// Phrases normally go to the interpreter, except for exact references containing spaces.
+func DirectSearch(ctx context.Context, term string) (bool, error) {
+	if strings.ContainsFunc(term, unicode.IsSpace) {
+		models := db.Table("catalog_products").Select("id").WhereRaw("lower(model)=lower(?)", term)
+		skus := db.Table("catalog_variants").Select("product_id").WhereRaw("active AND lower(sku)=lower(?)", term)
+		return catalog.PublicProducts.WhereIn("id", models.Union(skus)).Exists(ctx)
+	}
+	_, found, err := resolveTerms(ctx, CatalogFilters{Search: term}, alternatives(term), false)
+	return found, err
 }
 
 // A correction is considered only after a literal miss. Never rewrite a reference.
@@ -120,9 +157,14 @@ func ResolveHeaderSearch(ctx context.Context, f CatalogFilters, inferred bool) (
 	if len(terms) == 0 && !inferred {
 		return f, nil
 	}
+	result, _, err := resolveTerms(ctx, f, terms, inferred)
+	return result, err
+}
+
+func resolveTerms(ctx context.Context, f CatalogFilters, terms []string, inferred bool) (CatalogFilters, bool, error) {
 	scope, err := searchScope(ctx, f)
 	if err != nil {
-		return f, err
+		return f, false, err
 	}
 	var wider *db.Query
 	if inferred && f.Category != "" {
@@ -130,7 +172,7 @@ func ResolveHeaderSearch(ctx context.Context, f CatalogFilters, inferred bool) (
 		without.Category = ""
 		wider, err = searchScope(ctx, without)
 		if err != nil {
-			return f, err
+			return f, false, err
 		}
 	}
 	for i, term := range append([]string{f.Search}, terms...) {
@@ -140,25 +182,25 @@ func ResolveHeaderSearch(ctx context.Context, f CatalogFilters, inferred bool) (
 		// Test the same product term before considering any synonym.
 		ok, err := matchingProducts(ctx, scope, term).Exists(ctx)
 		if err != nil {
-			return f, err
+			return f, false, err
 		}
 		if ok {
 			f.Search = term
-			return f, nil
+			return f, true, nil
 		}
 		if wider != nil {
 			ok, err = matchingProducts(ctx, wider, term).Exists(ctx)
 			if err != nil {
-				return f, err
+				return f, false, err
 			}
 			if ok {
 				f.Category = ""
 				f.Search = term
-				return f, nil
+				return f, true, nil
 			}
 		}
 	}
-	return f, nil
+	return f, false, nil
 }
 
 func Suggestions(ctx context.Context, term string) ([]Card, error) {

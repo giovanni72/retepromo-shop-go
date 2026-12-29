@@ -33,8 +33,8 @@ type searchCache struct {
 	items map[[32]byte]cachedSearch
 }
 
-func (c *searchCache) interpret(ctx context.Context, client *shopmodules.AIClient, scope string, settings AISettings, input shopmodules.SearchInput) (shopmodules.SearchFilters, error) {
-	data, _ := json.Marshal([]any{scope, settings, client.Version(), input})
+func (c *searchCache) interpret(ctx context.Context, client *shopmodules.AIClient, scope, locale string, settings AISettings, input shopmodules.SearchInput) (shopmodules.SearchFilters, error) {
+	data, _ := json.Marshal([]any{scope, locale, settings, client.Version(), input})
 	key := sha256.Sum256(data)
 	c.mu.Lock()
 	hit, ok := c.items[key]
@@ -46,13 +46,27 @@ func (c *searchCache) interpret(ctx context.Context, client *shopmodules.AIClien
 	if err != nil {
 		return shopmodules.SearchFilters{}, err
 	}
+	c.store(key, *out.Filters, time.Now())
+	return *out.Filters, nil
+}
+
+func (c *searchCache) store(key [32]byte, filters shopmodules.SearchFilters, now time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.items == nil || len(c.items) >= 512 {
+	if c.items == nil {
 		c.items = make(map[[32]byte]cachedSearch)
 	}
-	c.items[key] = cachedSearch{*out.Filters, time.Now().Add(5 * time.Minute)}
-	return *out.Filters, nil
+	if _, exists := c.items[key]; !exists && len(c.items) >= 512 {
+		var oldest [32]byte
+		var first time.Time
+		for k, item := range c.items {
+			if first.IsZero() || item.expires.Before(first) {
+				oldest, first = k, item.expires
+			}
+		}
+		delete(c.items, oldest)
+	}
+	c.items[key] = cachedSearch{filters, now.Add(5 * time.Minute)}
 }
 
 func (n *Network) assistantEnabled(s Store) bool {
@@ -125,6 +139,7 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, target s
 	defer cancel()
 	var vocab struct {
 		Input              shopmodules.SearchInput
+		Locale             string
 		Categories, Brands map[string]string
 	}
 	if r.Method == "POST" {
@@ -172,7 +187,7 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, target s
 		w.WriteHeader(404)
 		return
 	}
-	f, err := n.searchCache.interpret(ctx, client, target.key, current, vocab.Input)
+	f, err := n.searchCache.interpret(ctx, client, target.key, vocab.Locale, current, vocab.Input)
 	if err != nil {
 		w.WriteHeader(503)
 		return

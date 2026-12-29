@@ -120,6 +120,8 @@ func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		text = "Borraccia da 500 ml"
 	case strings.Contains(prompt, "Solo prodotti blu"):
 		text = `{"color":"blue","available":true}`
+	case strings.Contains(prompt, `"query":"biro"`):
+		text = `{"term":"penne"}`
 	case strings.Contains(prompt, "50 oppure 100"):
 		text = `{"quantity":50,"compare":100}`
 	case strings.Contains(prompt, "1000 borse"):

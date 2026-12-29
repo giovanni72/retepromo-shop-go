@@ -18,7 +18,7 @@ func TestAIStoreVocabulary(t *testing.T) {
 	tax := catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT")
 	for i, statement := range []string{
 		`INSERT INTO catalog_products(name,model,slug,tax_class_id,price_cents,stock,status,created_at,updated_at)
- SELECT CASE n WHEN 200 THEN 'Borraccia stellare' WHEN 201 THEN 'Borraccia segretissima' ELSE 'Catalogo' END,'TEST-'||n,'prova-'||n,?,100,1,CASE WHEN n=201 THEN 'draft' ELSE 'published' END,now(),now() FROM generate_series(1,400) n`,
+ SELECT CASE n WHEN 200 THEN 'Borraccia stellare' WHEN 201 THEN 'Segretissima borraccia' ELSE 'Catalogo' END,'TEST-'||n,'prova-'||n,?,100,1,CASE WHEN n=201 THEN 'draft' ELSE 'published' END,now(),now() FROM generate_series(1,400) n`,
 		`INSERT INTO catalog_products_translations(entity_id,locale,name) SELECT id,'en','Stellar flask' FROM catalog_products WHERE model='TEST-200'`,
 		`INSERT INTO catalog_brands(name,slug) SELECT CASE WHEN n=1100 THEN 'Blue Moon' ELSE 'Marca '||n END,'marca-'||n FROM generate_series(1,1100) n`,
 	} {
@@ -41,6 +41,12 @@ func TestAIStoreVocabulary(t *testing.T) {
 	}
 	if in = get("flask", "en"); !slices.Contains(in.Terms, "flask") || slices.Contains(in.Terms, "borraccia") {
 		t.Fatal(in)
+	}
+	if in = get("biro", "it"); !slices.Contains(in.Terms, "borraccia") || slices.Contains(in.Terms, "segretissima") || slices.Contains(in.Terms, "biro") {
+		t.Fatal("a miss should include older public families only", in)
+	}
+	if in = get("biro", "en"); !slices.Contains(in.Terms, "stellar") || slices.Contains(in.Terms, "borraccia") {
+		t.Fatal("expected public families in the selected language", in)
 	}
 	if _, err := db.Exec(ctx, "UPDATE catalog_products SET status='draft' WHERE model='TEST-200'"); err != nil {
 		t.Fatal(err)

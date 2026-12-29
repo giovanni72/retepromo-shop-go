@@ -200,7 +200,8 @@ type pageSelection struct {
 func listingPage(ctx context.Context, query *db.Query, filters CatalogFilters, locale string, page pagination.Page) (pageSelection, error) {
 	query = query.Select("id", "sort_order").SelectRaw("lower(" + ProductName(locale) + ") AS title")
 	if filters.Search != "" {
-		query = query.SelectRaw(codeRank+" AS priority", filters.Search, filters.Search)
+		priority, args := searchPriority(locale, filters.Search)
+		query = query.SelectRaw(priority+" AS priority", args...)
 	} else {
 		query = query.SelectRaw("0 AS priority")
 	}

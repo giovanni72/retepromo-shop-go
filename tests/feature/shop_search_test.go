@@ -181,3 +181,60 @@ func TestHeaderSearchRanksReferencesAndRecoversOnlyInferredCategories(t *testing
 	shop.WithoutRedirects().Get("/search?header=true&q=maglietta1").AssertRedirect("/search/maglietta1")
 	shop.WithoutRedirects().Get("/search?q=magliette").AssertRedirect("/search/magliette")
 }
+
+func TestHeaderSearchProbesPublicMatchesBeforeInference(t *testing.T) {
+	shop := tests.New(t)
+	ctx := shop.Context()
+	tax := catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT")
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_products (name,model,slug,tax_class_id,status)
+	VALUES ('T-shirt','MODEL A','shirt-a',?,'published'),('Biro','TEST PRIVATE','test-private',?,'draft')`, tax, tax); err != nil {
+		t.Fatal(err)
+	}
+	for _, sql := range []string{
+		`INSERT INTO catalog_variants (product_id,sku,price_cents,stock,value_ids,active)
+		SELECT id, 'SKU '||n, 1200, 5, ('['||n||']')::jsonb, n=1 FROM catalog_products CROSS JOIN generate_series(1,2) n WHERE model='MODEL A'`,
+		`INSERT INTO catalog_products_translations (entity_id,locale,name) SELECT id,'en','Jersey' FROM catalog_products WHERE model='MODEL A'`,
+	} {
+		if _, err := db.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const probe = "/search-suggestions?probe=true&q="
+	for _, term := range []string{"shirt", "t-shirt", "magliete", "model a", "sku 1", "T"} {
+		shop.GetJSON(probe+url.QueryEscape(term)).AssertOK().AssertHeader("Cache-Control", "no-store").AssertJSONPath("direct", true)
+	}
+	for _, term := range []string{"biro", "test private", "sku 2", "jersey", "cerco magliette", "shirt rossa", "%_"} {
+		shop.GetJSON(probe+url.QueryEscape(term)).AssertOK().AssertJSONPath("direct", false)
+	}
+	shop.GetJSON("/en"+probe+"jersey").AssertOK().AssertJSONPath("direct", true)
+	shop.GetJSON(probe).AssertStatus(400)
+	shop.GetJSON(probe + strings.Repeat("x", 121)).AssertStatus(400)
+}
+
+func TestStorefrontTitleRelevancePrecedesAccessoriesAcrossPages(t *testing.T) {
+	shop := tests.New(t)
+	ctx := shop.Context()
+	tax := catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT")
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_products (name,description,model,slug,tax_class_id,status,sort_order)
+	SELECT 'PENNE - Zenith '||lpad(n::text,2,'0'), 'Penna a sfera', 'P-'||n, 'pen-'||n, ?, 'published', 100
+	FROM generate_series(1,22) n`, tax); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_products(name,description,model,slug,tax_class_id,status)
+	VALUES ('Astuccio per penne','Per una penna','CASE','case',?,'published'),
+	('A portapenne','Portapenna','HOLDER','holder',?,'published'),
+	('Agenda','Con penne e penna a sfera','DIARY','diary',?,'published'),
+	('Zaino','', 'PENNE','exact-code',?,'published'),
+	('Penne','', 'P-0','exact-name',?,'published'),
+	('A [x]+','', 'RX','literal',?,'published')`, tax, tax, tax, tax, tax, tax); err != nil {
+		t.Fatal(err)
+	}
+	shop.GetJSON("/search-suggestions?q=penne").AssertJSONPath("0.slug", "exact-code").AssertJSONPath("1.slug", "exact-name").AssertJSONPath("2.slug", "pen-1")
+	shop.Get("/search/penne").AssertProp("products.total", 27).AssertProp("products.data.0.slug", "exact-code").
+		AssertProp("products.data.1.slug", "exact-name").AssertProp("products.data.20.slug", "pen-19")
+	shop.Get("/search/penne?page=2").AssertProp("products.data.0.slug", "pen-20").AssertProp("products.data.2.slug", "pen-22").
+		AssertProp("products.data.3.slug", "case").AssertProp("products.data.4.slug", "holder").AssertProp("products.data.5.slug", "diary")
+	shop.Get("/search/penna").AssertProp("products.data.0.slug", "pen-1")
+	shop.GetJSON("/search-suggestions?q=penna+a+sfera").AssertJSONPath("0.slug", "pen-1")
+	shop.Get("/search/%5Bx%5D%2B").AssertProp("products.total", 1).AssertProp("products.data.0.slug", "literal")
+}

@@ -77,6 +77,8 @@ const {
     enabled: aiEnabled,
     assistantEnabled,
     pending: aiPending,
+    interpreting: aiInterpreting,
+    recordSuggestions,
     feedback: aiFeedback,
     original: aiOriginal,
     submit: submitAI,
@@ -244,10 +246,11 @@ watch(
                             <SearchSuggestions
                                 v-if="suggestionQuery"
                                 :query="suggestionQuery"
+                                @resolved="recordSuggestions"
                                 @choose="closeSearch()"
                             />
                             <p
-                                v-if="aiPending"
+                                v-if="aiInterpreting"
                                 role="status"
                                 class="mx-auto max-w-storefront px-4 pb-3 text-sm text-indigo-800 sm:px-6"
                             >

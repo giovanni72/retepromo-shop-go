@@ -101,3 +101,19 @@ func TestAIStatusQuotaByShopAndNetwork(t *testing.T) {
 		t.Fatal("spoof or reset")
 	}
 }
+
+func TestSearchCacheEvictsOnlyOldestAtCapacity(t *testing.T) {
+	var cache searchCache
+	start := time.Now()
+	for i := range 513 {
+		key := [32]byte{byte(i), byte(i >> 8)}
+		cache.store(key, shopmodules.SearchFilters{Term: "penne"}, start.Add(time.Duration(i)*time.Millisecond))
+	}
+	if _, ok := cache.items[[32]byte{}]; ok || len(cache.items) != 512 {
+		t.Fatal("expected only the oldest interpretation to be evicted")
+	}
+	cache.store([32]byte{1}, shopmodules.SearchFilters{Term: "t-shirt"}, start.Add(time.Minute))
+	if entry := cache.items[[32]byte{1}]; len(cache.items) != 512 || entry.filters.Term != "t-shirt" || !entry.expires.Equal(start.Add(6*time.Minute)) {
+		t.Fatal("refresh must renew the five-minute lifetime without evicting another entry")
+	}
+}

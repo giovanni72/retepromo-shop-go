@@ -1,8 +1,11 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { headerSearchMode, type SuggestionResult } from '../components/catalog/headerSearch';
 import { jsonRequest } from '../types/requests';
 import type { CatalogFilters } from '../types/catalog';
 import { useStoreLanguage } from './storeLanguage';
+
+type SearchFeedback = 'fallback' | 'partial' | 'applied';
 
 export function useCatalogAISearch(close: () => void) {
     const page = usePage();
@@ -10,9 +13,14 @@ export function useCatalogAISearch(close: () => void) {
     const enabled = ref(false);
     const assistantEnabled = ref(false);
     const pending = ref(false);
+    const interpreting = ref(false);
     const original = ref('');
-    const feedback = ref<'fallback' | 'partial' | 'applied'>();
+    const feedback = ref<SearchFeedback>();
     let active: AbortController | undefined;
+    let suggestions: SuggestionResult | undefined;
+    function recordSuggestions(term: string, found: boolean) {
+        suggestions = { term, found };
+    }
     onMounted(async () => {
         if (!page.props.aiSearch) return;
         try {
@@ -24,9 +32,11 @@ export function useCatalogAISearch(close: () => void) {
         }
     });
     function cancel() {
+        suggestions = undefined;
         active?.abort();
         active = undefined;
         pending.value = false;
+        interpreting.value = false;
     }
     onUnmounted(cancel);
     watch(
@@ -45,8 +55,8 @@ export function useCatalogAISearch(close: () => void) {
             if (typeof value === 'string') params.set(key, value);
         });
         const q = params.get('q')?.trim() ?? '';
-        // Only interpret phrases. A single term uses the same lookup as the suggestions.
-        if (!/\s/.test(q)) return;
+        const mode = headerSearchMode(q, suggestions);
+        if (mode === 'direct') return;
         event.preventDefault();
         event.stopPropagation();
         if (pending.value) return;
@@ -54,30 +64,40 @@ export function useCatalogAISearch(close: () => void) {
         const operation = new AbortController();
         active = operation;
         const timer = window.setTimeout(() => operation.abort(), 12500);
-        let message: 'fallback' | 'applied' | 'partial' = 'fallback';
+        let message: SearchFeedback | undefined;
         try {
-            const result = await jsonRequest<Omit<CatalogFilters, 'view'> & { partial: boolean; inferred: boolean }>(
-                '/ai-search',
-                'post',
-                { q, locale: locale.value },
-                operation.signal,
-            );
-            params.set('q', result.q);
-            // A new natural-language request is independent of the last one.
-            for (const key of ['category', 'brand', 'available', 'scope']) params.delete(key);
-            for (const key of ['category', 'brand', 'color'] as const) {
-                if (result[key]) params.set(key, result[key]);
+            const direct =
+                mode === 'probe' &&
+                (
+                    await jsonRequest<{ direct: boolean }>(
+                        path('/search-suggestions') + '?probe=true&q=' + encodeURIComponent(q),
+                        'get',
+                        undefined,
+                        operation.signal,
+                    )
+                ).direct;
+            if (active !== operation) return;
+            if (!direct) {
+                interpreting.value = true;
+                const result = await jsonRequest<
+                    Omit<CatalogFilters, 'view'> & { partial: boolean; inferred: boolean }
+                >('/ai-search', 'post', { q, locale: locale.value }, operation.signal);
+                params.set('q', result.q);
+                for (const key of ['category', 'brand', 'color'] as const) {
+                    if (result[key]) params.set(key, result[key]);
+                }
+                if (result.inferred) params.set('inferred', 'true');
+                if (result.available) params.set('available', 'true');
+                message = result.partial ? 'partial' : 'applied';
             }
-            if (result.inferred) params.set('inferred', 'true');
-            if (result.available) params.set('available', 'true');
-            message = result.partial ? 'partial' : 'applied';
         } catch {
-            // Keep the original phrase on timeout or rejection.
+            message = 'fallback';
         } finally {
             window.clearTimeout(timer);
         }
         if (active !== operation) return;
         active = undefined;
+        interpreting.value = false;
         router.get(
             path('/search') + '?' + params.toString(),
             {},
@@ -96,5 +116,5 @@ export function useCatalogAISearch(close: () => void) {
             },
         );
     }
-    return { assistantEnabled, enabled, pending, feedback, original, submit, cancel };
+    return { assistantEnabled, enabled, pending, interpreting, feedback, original, recordSuggestions, submit, cancel };
 }

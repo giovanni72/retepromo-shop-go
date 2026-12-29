@@ -944,6 +944,18 @@ func TestShopNetwork(t *testing.T) {
 		}
 		setup(store.Domain, code, "owner@uno.test")
 		checkRemo(store.Domain)
+		_, err = tenant.Exec(ctx, `INSERT INTO catalog_products(name,model,slug,tax_class_id,status)
+ SELECT 'Penne - Zenith','AI-PEN','penne-zenith',id,'published' FROM catalog_tax_classes ORDER BY id LIMIT 1`)
+		check(err)
+		if probe := request(store.Domain, "/search-suggestions?probe=true&q=biro", nil, 200); !strings.Contains(probe, `"direct":false`) {
+			t.Fatal(probe)
+		}
+		single := map[string]any{"q": "biro", "locale": "it"}
+		result = request(store.Domain, "/ai-search", single, 200)
+		if !strings.Contains(result, `"q":"penne"`) || request(store.Domain, "/ai-search", single, 200) != result {
+			t.Fatal("single word synonym", result)
+		}
+		t.Log("Ricerca singola", result)
 		delete(payload, "modules")
 		payload["revision"] = current.Revision
 		payload["remove"] = []string{shopmodules.Assistant}

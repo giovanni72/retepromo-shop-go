@@ -103,11 +103,24 @@ func searchPath(term string) string {
 type SearchSuggestions struct{}
 
 func (SearchSuggestions) Index(r *web.Request) *web.Response {
-	input, err := r.Query[ListingInput]()
+	input, err := r.Query[struct {
+		ListingInput
+		Probe bool `json:"probe"`
+	}]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !input.normalize() || utf8.RuneCountInString(input.Search) < 3 {
+	if !input.normalize() || input.Search == "" {
+		return web.Abort(400)
+	}
+	if input.Probe {
+		direct, err := storefront.DirectSearch(r, input.Search)
+		if err != nil {
+			return web.Fail(err)
+		}
+		return web.JSON(map[string]bool{"direct": direct})
+	}
+	if utf8.RuneCountInString(input.Search) < 3 {
 		return web.Abort(400)
 	}
 	cards, err := storefront.Suggestions(r, input.Search)
