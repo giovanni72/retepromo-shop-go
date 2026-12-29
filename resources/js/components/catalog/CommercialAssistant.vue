@@ -10,6 +10,8 @@ import { useRegionalFormat } from '../../composables/regionalFormat';
 import PriceAmount from '../PriceAmount.vue';
 import CatalogImage from './CatalogImage.vue';
 import ColorSwatch from './ColorSwatch.vue';
+import AssistantProposals from './AssistantProposals.vue';
+import AssistantBrief from './AssistantBrief.vue';
 import AssistantAvatar from './AssistantAvatar.vue';
 import { assistantIdentity } from '../../types/assistantIdentity';
 
@@ -27,11 +29,15 @@ const {
     path,
     history,
     busy,
+    checking,
     error,
     filter,
     results,
     proposals,
-    difference,
+    guide,
+    alternatives,
+    omitted,
+    exhausted,
     resumeCard,
     product,
     detail,
@@ -243,6 +249,53 @@ const chat = ref<HTMLElement>();
 const body = ref<HTMLElement>();
 const message = ref('');
 const quiet = ref(false);
+const expanded = ref(false);
+const workspace = ref<HTMLElement>();
+const starters = computed(() => {
+    const categories = page.props.catalogNavigation?.categories ?? [];
+    const clothing = categories.some((c) => /polo|t-shirt|abbigliamento|magliett|clothing/i.test(c.name));
+    const gifts = categories.some((c) => /gadget|borracc|regal|penne|tazze|omagg|gift|mug/i.test(c.name));
+    const suggestions = [
+        { label: tr('Corporate gifts'), text: tr('Suggest some gifts I can give away with my logo') },
+        { label: tr('Trade fair or event'), text: tr('I need ideas for giveaways at a trade fair.') },
+    ];
+    if (clothing)
+        suggestions.push({ label: tr('Team clothing'), text: tr('Help me choose personalised clothing for my team.') });
+    if (categories.length && !gifts) {
+        const category = categories.find((c) => c.depth > 0) ?? categories[0];
+        suggestions.splice(0, 1, {
+            label: category.name,
+            text: tr('Help me choose from :category.', { category: category.name }),
+        });
+    }
+    return [
+        ...suggestions,
+        { label: tr('I have a budget'), text: tr('I have a budget to stick to. Can you help me choose?') },
+        { label: tr('Compare products'), text: tr('I want to compare products. Where should I start?') },
+        { label: tr('How do I get a quote?'), text: tr('How do I get a quote?') },
+    ];
+});
+function editPreference(text: string) {
+    message.value = text;
+    nextTick(() => {
+        const input = panel.value?.querySelector<HTMLInputElement>('form input');
+        input?.focus();
+        const number = text.match(/[0-9]+(?:[.,][0-9]+)*/);
+        if (input && number?.index !== undefined)
+            input.setSelectionRange(number.index, number.index + number[0].length);
+    });
+}
+function ask(text: string) {
+    if (busy.value) return;
+    message.value = text;
+    void submit();
+}
+function compareOffers() {
+    if (body.value) body.value.scrollTop = 0;
+    if (workspace.value && body.value && workspace.value.scrollHeight > workspace.value.clientHeight)
+        workspace.value.scrollTop = body.value.offsetTop;
+}
+watch(guide.comparing, () => nextTick(compareOffers));
 let timer: number;
 function welcome() {
     quiet.value = false;
@@ -264,6 +317,15 @@ watch(question, () =>
 function scroll() {
     if (chat.value) chat.value.scrollTop = chat.value.scrollHeight;
     if (body.value) body.value.scrollTop = 0;
+    if (
+        workspace.value &&
+        chat.value &&
+        !product.value &&
+        workspace.value.scrollHeight > workspace.value.clientHeight
+    ) {
+        const last = chat.value.querySelector<HTMLElement>('.msg:last-of-type');
+        workspace.value.scrollTop = Math.max(0, (last?.offsetTop ?? 0) - 12);
+    }
 }
 watch([stage, history, results], () => nextTick(scroll));
 function focusInput() {
@@ -271,7 +333,7 @@ function focusInput() {
 }
 async function open() {
     showDialog();
-    focusInput();
+    if (!window.matchMedia('(pointer:coarse)').matches) focusInput();
     await restore();
     if (product.value && !embedded.value) back();
     await nextTick();
@@ -292,7 +354,7 @@ async function submit() {
     if (previous !== product.value) await showSelection();
     if (error.value && !message.value) message.value = q;
     await nextTick();
-    focusInput();
+    if (!window.matchMedia('(pointer:coarse)').matches) focusInput();
 }
 function navigate(n: number) {
     if (busy.value || n === stage.value) return;
@@ -329,6 +391,8 @@ function updateComparison(e: Event) {
                 class="remo-panel"
                 :class="{
                     intro,
+                    expanded,
+                    shopping: !intro && !product && !!results?.total,
                     embedded,
                     consulting: !intro && !product && !results?.total,
                     happy: stage === 4,
@@ -339,20 +403,67 @@ function updateComparison(e: Event) {
             >
                 <header v-if="!embedded">
                     <div class="mark">
-                        <i aria-hidden="true">✦</i> {{ assistant.name }} <small>{{ tr('AI assistant') }}</small>
+                        <AssistantAvatar :avatar="assistant" /> {{ assistant.name }}
+                        <small>{{ tr('AI assistant') }}</small>
                     </div>
                     <div class="row">
                         <button v-if="!intro" id="reset" :disabled="busy" @click="startOver">
-                            {{ tr('Start over') }}</button
+                            {{ tr('Start over') }}
+                        </button>
+                        <button
+                            class="round expand"
+                            :aria-label="expanded ? tr('Reduce window') : tr('Expand window')"
+                            :aria-pressed="expanded"
+                            @click="expanded = !expanded"
+                        >
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.8"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    :d="
+                                        expanded
+                                            ? 'M9 3v6H3m12 12v-6h6M3 9l6-6m6 18 6-6'
+                                            : 'M9 3H3v6m12 12h6v-6M3 3l7 7m11 11-7-7'
+                                    "
+                                />
+                            </svg></button
                         ><button class="round" :aria-label="tr('Close')" @click="closeDialog">×</button>
                     </div>
                 </header>
+                <AssistantBrief
+                    v-if="proposals && !product"
+                    :data="proposals"
+                    :supply="supply"
+                    :busy="busy"
+                    @ask="ask"
+                    @edit="editPreference"
+                />
                 <div v-if="intro" id="welcome">
                     <span class="spark" aria-hidden="true">✦</span
                     ><span class="spark second" aria-hidden="true">✦</span>
                     <AssistantAvatar :avatar="assistant" />
-                    <h1>{{ tr('Hi, I’m') }} <em>{{ assistant.name }}.</em></h1>
-                    <p>{{ tr('Tell me about your project. I can suggest ideas or help you find an item.') }}</p>
+                    <h1>{{ tr('Hi, I’m') }} <em>{{ assistant.name }}!</em></h1>
+                    <p>
+                        {{
+                            tr(
+                                'Tell me what you have in mind. We can choose a product, compare prices and prepare a quote together.',
+                            )
+                        }}
+                    </p>
+                    <div class="starters">
+                        <button
+                            v-for="suggestion in starters"
+                            :key="suggestion.label"
+                            :disabled="busy"
+                            @click="ask(suggestion.text)"
+                        >
+                            {{ suggestion.label }} <span aria-hidden="true">↗</span>
+                        </button>
+                    </div>
                     <form @submit.prevent="submit">
                         <input
                             v-model="message"
@@ -365,7 +476,7 @@ function updateComparison(e: Event) {
                         /><button :aria-label="tr('Send')" :disabled="busy">↑</button>
                     </form>
                 </div>
-                <div v-else id="workspace">
+                <div v-else id="workspace" ref="workspace">
                     <aside>
                         <div class="identity">
                             <AssistantAvatar :avatar="assistant" /><strong>{{ assistant.name }}</strong
@@ -393,6 +504,36 @@ function updateComparison(e: Event) {
                             >
                                 {{ tr('Check :count pieces', { count: results.next_pack }) }}
                             </button>
+                            <div v-if="busy && !embedded" class="progress" role="status">
+                                <i aria-hidden="true"></i
+                                >{{ checking ? tr('Checking the catalogue and prices…') : tr('Reading your request…') }}
+                            </div>
+                            <div v-else-if="proposals && !product && !results?.next_pack" class="replies">
+                                <template v-if="!proposals.quantity">
+                                    <button
+                                        v-for="qty in [100, 200, 500]"
+                                        :key="qty"
+                                        @click="ask(tr('Check :count pieces', { count: qty }))"
+                                    >
+                                        {{ tr(':count pieces', { count: qty }) }}
+                                    </button>
+                                </template>
+                                <button v-if="!proposals.occasion" @click="ask(tr('For a trade fair'))">
+                                    {{ tr('For a trade fair') }}
+                                </button>
+                                <button v-if="proposals.total > 1" @click="ask(tr('Which one would you choose?'))">
+                                    {{ tr('Which one would you choose?') }}
+                                </button>
+                                <button v-if="proposals.shipping" @click="ask(tr('Shipping excluded.'))">
+                                    {{ tr('Shipping excluded.') }}
+                                </button>
+                                <button
+                                    v-if="!proposals.total && proposals.budget"
+                                    @click="ask(tr('Remove the budget'))"
+                                >
+                                    {{ tr('Remove the budget') }}
+                                </button>
+                            </div>
                         </div>
                         <form @submit.prevent="submit">
                             <input
@@ -444,117 +585,84 @@ function updateComparison(e: Event) {
                             </p>
                             <section v-if="stage === 1">
                                 <template v-if="results">
-                                    <div class="between">
+                                    <div v-if="!proposals || resumeCard" class="between">
                                         <button v-if="resumeCard" class="link" @click="selectCard(resumeCard)">
                                             ← {{ tr('Resume quote') }} · {{ resumeCard.model }}
                                         </button>
-                                        <h2>
-                                            {{
-                                                proposals ? tr('Suggested products') : results.total + ' ' + tr('Items')
-                                            }}
-                                        </h2>
+                                        <h2 v-if="!proposals">{{ results.total + ' ' + tr('Items') }}</h2>
                                         <strong v-if="target">{{ target }} {{ tr('pcs') }}</strong>
-                                    </div>
-                                    <div v-if="proposals" class="comparison-note">
-                                        <strong v-if="difference"
-                                            >{{ tr('Difference between totals') }} ·
-                                            {{ money(difference.difference, currency) }}</strong
-                                        >
-                                        <span>{{ tr('Estimates for the variant shown. Shipping excluded.') }}</span>
                                     </div>
                                     <p v-if="filter?.partial" class="error">
                                         {{ tr('Some criteria were not applied. Check the selection.') }}
                                     </p>
-                                    <div v-if="facets.length" class="facets">
-                                        <button v-for="k in facets" :key="k" @click="narrow(k)">{{ tags[k] }}</button>
-                                    </div>
-                                    <div class="cards" :class="{ proposals }">
-                                        <button
-                                            v-for="card in results.items"
-                                            :key="card.slug"
-                                            class="card"
-                                            :class="{ suggested: suggestions.includes(card) }"
-                                            @click="selectCard(card)"
-                                        >
-                                            <div v-if="card.image || !card.estimate" class="pic">
-                                                <CatalogImage
-                                                    v-if="card.image"
-                                                    :url="card.image"
-                                                    :photo="card.photo"
-                                                    slot-size="tile"
-                                                    alt=""
-                                                />
-                                            </div>
-                                            <small
-                                                >{{ card.brand_name ? card.brand_name + ' · ' : ''
-                                                }}{{ card.model }}</small
-                                            ><b>{{ card.name }}</b>
-                                            <small v-if="traits(card).length">{{
-                                                traits(card)
-                                                    .map((k) => tags[k])
-                                                    .join(' · ')
-                                            }}</small>
-                                            <template v-if="card.estimate">
-                                                <small>{{ card.estimate.family }} · {{ card.estimate.sku }}</small>
-                                                <small class="supply-line">
-                                                    {{ card.estimate.example ? tr('Example') + ' · ' : ''
-                                                    }}{{ card.estimate.quantity }} {{ tr('pcs') }} ·
-                                                    {{
-                                                        card.estimate.managed
-                                                            ? tr('Stock checked')
-                                                            : tr('Stock not tracked')
-                                                    }}
-                                                </small>
-                                                <small v-if="card.estimate.combination">
-                                                    {{ card.estimate.technique }} · {{ card.estimate.position }}
-                                                    <br />{{ tr('Printing incl. setup') }} ·
-                                                    {{ money(card.estimate.print_gross, currency) }}
-                                                    {{ tr('incl. VAT') }}
-                                                </small>
-                                                <small v-else>{{ tr('Without printing') }}</small>
-                                                <div class="estimate">
-                                                    <span
-                                                        v-if="difference && difference.min === card.estimate.gross"
-                                                        class="best"
-                                                        >{{ tr('Lowest total') }}</span
-                                                    >
-                                                    <strong
-                                                        >{{ money(card.estimate.gross, currency) }}
-                                                        <span>{{ tr('incl. VAT') }}</span></strong
-                                                    >
-                                                    <small
-                                                        >{{ money(card.estimate.net, currency) }}
-                                                        {{ tr('+ VAT') }}</small
-                                                    >
-                                                    <small
-                                                        >{{ money(card.price_cents, currency) }}
-                                                        {{ tr('average per piece') }} · {{ tr('incl. VAT') }}</small
-                                                    >
-                                                </div>
-                                            </template>
-                                            <strong v-else
-                                                >{{ tr('From') }}
-                                                <PriceAmount :parts="priceParts(card.net_cents, card.price_cents)" />
-                                                ↗</strong
+                                    <AssistantProposals
+                                        v-if="proposals"
+                                        :data="proposals"
+                                        :name="assistant.name"
+                                        :guide="guide"
+                                        :has-previous="!!omitted.length"
+                                        :exhausted="exhausted"
+                                        @choose="selectCard"
+                                        @alternatives="(first) => run(() => alternatives(first))"
+                                    />
+                                    <template v-else>
+                                        <div v-if="facets.length" class="facets">
+                                            <button v-for="k in facets" :key="k" @click="narrow(k)">
+                                                {{ tags[k] }}
+                                            </button>
+                                        </div>
+                                        <div class="cards">
+                                            <button
+                                                v-for="card in results.items"
+                                                :key="card.slug"
+                                                class="card"
+                                                :class="{ suggested: suggestions.includes(card) }"
+                                                @click="selectCard(card)"
                                             >
-                                        </button>
-                                    </div>
-                                    <div v-if="results.last > 1" class="between pagination">
-                                        <button
-                                            class="secondary"
-                                            :disabled="results.page <= 1"
-                                            @click="run(() => browse(filter!, results!.page - 1))"
-                                        >
-                                            ← {{ tr('Previous') }}</button
-                                        >{{ results.page }} / {{ results.last }}
-                                        <button
-                                            class="secondary"
-                                            :disabled="results.page >= results.last"
-                                            @click="run(() => browse(filter!, results!.page + 1))"
-                                        >
-                                            {{ tr('Next') }} →
-                                        </button>
-                                    </div>
+                                                <div class="pic">
+                                                    <CatalogImage
+                                                        v-if="card.image"
+                                                        :url="card.image"
+                                                        :photo="card.photo"
+                                                        slot-size="tile"
+                                                        alt=""
+                                                    />
+                                                </div>
+                                                <small
+                                                    >{{ card.brand_name ? card.brand_name + ' · ' : ''
+                                                    }}{{ card.model }}</small
+                                                ><b>{{ card.name }}</b>
+                                                <small v-if="traits(card).length">{{
+                                                    traits(card)
+                                                        .map((k) => tags[k])
+                                                        .join(' · ')
+                                                }}</small>
+                                                <strong
+                                                    >{{ tr('From') }}
+                                                    <PriceAmount
+                                                        :parts="priceParts(card.net_cents, card.price_cents)"
+                                                    />
+                                                    ↗</strong
+                                                >
+                                            </button>
+                                        </div>
+                                        <div v-if="results.last > 1" class="between pagination">
+                                            <button
+                                                class="secondary"
+                                                :disabled="results.page <= 1"
+                                                @click="run(() => browse(filter!, results!.page - 1))"
+                                            >
+                                                ← {{ tr('Previous') }}</button
+                                            >{{ results.page }} / {{ results.last }}
+                                            <button
+                                                class="secondary"
+                                                :disabled="results.page >= results.last"
+                                                @click="run(() => browse(filter!, results!.page + 1))"
+                                            >
+                                                {{ tr('Next') }} →
+                                            </button>
+                                        </div>
+                                    </template>
                                 </template>
                             </section>
                             <section v-else-if="product && detail && !embedded && detail.variants.length">
@@ -1043,7 +1151,7 @@ function updateComparison(e: Event) {
                     </section>
                 </div>
                 <div v-if="error" class="feedback" role="alert">{{ error }}</div>
-                <div v-if="busy" class="note status" role="status">{{ tr('Checking…') }}</div>
+                <div v-if="busy && embedded" class="note status" role="status">{{ tr('Checking…') }}</div>
             </component>
         </div></Teleport
     >
@@ -1192,61 +1300,7 @@ form button:hover:enabled {
     gap: 15px;
     margin-top: 18px;
 }
-.comparison-note {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 14px;
-    font-size: 13px;
-    color: var(--ink);
-    margin-top: 10px;
-}
-.proposals .card {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    overflow-wrap: anywhere;
-    gap: 2px;
-}
-.proposals .card .pic {
-    height: 118px;
-}
-.proposals .card small {
-    line-height: 1.4;
-    font-size: 12px;
-}
-.proposals .supply-line {
-    color: var(--a);
-    font-weight: 600;
-}
-.proposals .estimate {
-    margin-top: auto;
-    padding-top: 12px;
-}
-.proposals .estimate strong {
-    font-size: 18px;
-    font-variant-numeric: tabular-nums;
-}
-.proposals .estimate strong span {
-    font-size: 11px;
-    font-weight: 500;
-}
-.proposals .best {
-    border-radius: 8px;
-    font-size: 11px;
-    background: var(--p);
-    color: var(--a);
-    font-weight: 700;
-    padding: 4px 7px;
-    margin: 0 6px;
-}
-@media (max-width: 720px) {
-    .cards.proposals {
-        grid-template-columns: 1fr;
-    }
-    .proposals .card .pic {
-        height: 94px;
-    }
-}
+
 .card {
     display: block;
     text-align: left;
@@ -1396,15 +1450,18 @@ dialog header {
     font-weight: 700;
     letter-spacing: -0.04em;
 }
-.mark i {
-    display: grid;
-    place-items: center;
-    background: var(--a);
-    color: #aff7dd;
-    border-radius: 12px;
-    width: 35px;
-    height: 35px;
-    font-style: normal;
+.mark .bot {
+    width: 32px;
+    height: 44px;
+}
+.expand svg {
+    width: 18px;
+    height: 18px;
+}
+dialog.expanded {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
 }
 .mark small {
     background: var(--p);
@@ -1423,12 +1480,13 @@ dialog header {
     flex-direction: column;
     align-items: center;
     text-align: center;
-    padding: 0 20px 20px;
+    padding: 0 20px 24px;
+    overflow-y: auto;
     width: 100%;
     position: relative;
 }
 #welcome .bot {
-    height: clamp(120px, 26vh, 250px);
+    height: clamp(85px, 18dvh, 165px);
     width: auto;
     margin-bottom: 22px;
 }
@@ -1437,7 +1495,8 @@ dialog header {
 }
 #welcome p {
     font-size: 18px;
-    margin: 12px 0 32px;
+    margin: 12px 0 22px;
+    max-width: 540px;
 }
 .intro #workspace,
 .intro #steps,
@@ -2560,5 +2619,185 @@ dialog.consulting {
 }
 .consulting aside input {
     font-size: 16px;
+}
+
+.starters,
+.replies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.starters {
+    justify-content: center;
+    max-width: 620px;
+    margin: 0 auto 24px;
+}
+.starters button,
+.replies button {
+    padding: 9px 14px;
+    border: 1px solid #bfd9d3;
+    border-radius: 20px;
+    line-height: 1.35;
+    font-size: 14px;
+    font-weight: 600;
+    background: white;
+    color: #0d534d;
+}
+.starters span {
+    color: #168474;
+    margin-left: 4px;
+}
+.starters button:hover,
+.replies button:hover {
+    border-color: var(--a);
+    background: #f3fffb;
+}
+.replies button {
+    font-size: 13px;
+    padding: 8px 11px;
+}
+.progress {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    color: #0a6057;
+    font-size: 14px;
+    margin: 12px 0;
+}
+.progress i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #128479;
+}
+.shopping .identity {
+    display: none;
+}
+.shopping aside {
+    padding: 16px;
+    min-width: 0;
+}
+.shopping #messages {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 8px 2px 18px;
+}
+.shopping .msg {
+    font-size: 15px;
+    line-height: 1.5;
+    margin: 0;
+}
+.shopping .user {
+    margin-left: auto;
+}
+.shopping #workspace {
+    grid-template-columns: minmax(316px, 30%) minmax(0, 1fr);
+}
+.shopping .content {
+    min-width: 0;
+    padding: 20px 22px 24px;
+}
+.shopping aside input {
+    font-size: 16px;
+}
+dialog header {
+    padding: 10px 24px;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .progress i {
+        animation: pulse 1s ease-in-out infinite alternate;
+    }
+    .shopping .msg:last-of-type {
+        animation: enter 0.2s ease-out;
+    }
+}
+@keyframes pulse {
+    to {
+        opacity: 0.35;
+        transform: scale(0.7);
+    }
+}
+@media (max-width: 720px) {
+    dialog header {
+        padding: 7px 12px;
+    }
+    .expand,
+    .shopping .mark small,
+    .consulting .mark small {
+        display: none;
+    }
+    .mark .bot {
+        height: 39px;
+        width: 28px;
+    }
+    #welcome .bot {
+        height: clamp(74px, 16dvh, 135px);
+        margin-bottom: 12px;
+    }
+    #welcome {
+        padding-inline: 14px;
+    }
+    #welcome p {
+        font-size: 16px;
+        line-height: 1.4;
+        margin-bottom: 16px;
+    }
+    .starters {
+        gap: 6px;
+        margin-bottom: 18px;
+    }
+    .starters button {
+        font-size: 13px;
+        padding: 9px 11px;
+    }
+    #welcome form {
+        position: sticky;
+        bottom: 0;
+    }
+    .shopping #workspace {
+        display: block;
+        position: relative;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 0 0 84px;
+        background: #eff9f6;
+    }
+    .shopping aside {
+        display: contents;
+    }
+    .shopping #messages {
+        padding: 16px 12px;
+        max-height: none;
+        overflow: visible;
+    }
+    .shopping #messages .msg {
+        display: block;
+        max-width: 96%;
+        padding: 10px 12px;
+        background: white;
+        font-size: 14px;
+    }
+    .shopping #messages .user {
+        color: #fff;
+        background: #134b49;
+    }
+    .shopping .content {
+        padding: 16px 12px 22px;
+        overflow: visible;
+        background: white;
+    }
+    .shopping aside form {
+        position: fixed;
+        z-index: 2;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        box-shadow:
+            0 0 0 14px white,
+            0 -10px 26px #0e493529;
+    }
+    .shopping .content .between {
+        flex-wrap: wrap;
+    }
 }
 </style>

@@ -117,18 +117,19 @@ type catalogueHit struct {
 	Name     string `json:"name"`
 	Slug     string `json:"slug"`
 	Estimate struct {
-		Family      string `json:"family"`
-		SKU         string `json:"sku"`
-		Variant     int64  `json:"variant_id"`
-		Quantity    int    `json:"quantity"`
-		Example     bool   `json:"example"`
-		Managed     bool   `json:"managed"`
-		Net         int64  `json:"net"`
-		Gross       int64  `json:"gross"`
-		PrintGross  int64  `json:"print_gross"`
-		Technique   string `json:"technique,omitempty"`
-		Position    string `json:"position,omitempty"`
-		Combination int64  `json:"combination,omitempty"`
+		Family       string `json:"family"`
+		SKU          string `json:"sku"`
+		Variant      int64  `json:"variant_id"`
+		VariantLabel string `json:"variant,omitempty"`
+		Quantity     int    `json:"quantity"`
+		Example      bool   `json:"example"`
+		Managed      bool   `json:"managed"`
+		Net          int64  `json:"net"`
+		Gross        int64  `json:"gross"`
+		PrintGross   int64  `json:"print_gross"`
+		Technique    string `json:"technique,omitempty"`
+		Position     string `json:"position,omitempty"`
+		Combination  int64  `json:"combination,omitempty"`
 	} `json:"estimate"`
 }
 
@@ -168,7 +169,8 @@ func checkRemoQuote(t *testing.T, shop *laraveltest.Client, hit catalogueHit) {
 	}
 }
 
-func TestRemoCatalogueLab(t *testing.T) {
+func remoLab(t *testing.T) (*laraveltest.Client, *shopmodules.AIClient) {
+	t.Helper()
 	path := os.Getenv("REMO_REAL_CATALOGUE")
 	if path == "" {
 		t.Skip("requires a local catalogue snapshot")
@@ -181,8 +183,11 @@ func TestRemoCatalogueLab(t *testing.T) {
 	svc.Configurator = customization.External(engine)
 	svc.CommercialAssistant = true
 	svc.AISearch = true
-	shop = withRulesVersion(shop)
-	client := localRemoWorker(t)
+	return withRulesVersion(shop), localRemoWorker(t)
+}
+
+func TestRemoCatalogueLab(t *testing.T) {
+	shop, client := remoLab(t)
 	report, err := os.OpenFile(os.Getenv("REMO_REAL_REPORT"), os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
 	if err != nil {
 		t.Fatal(err)

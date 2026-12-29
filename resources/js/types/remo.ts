@@ -1,4 +1,5 @@
 import type { QuotePrices } from './quoteTransfer';
+import type { CatalogCard } from './catalog';
 
 export type Advice = { reply: string; search: string; families?: string };
 type Exchange = { customer: string; answer: string };
@@ -7,6 +8,7 @@ export type ProductEstimate = {
     family: string;
     sku: string;
     variant_id: number;
+    variant?: string;
     quantity: number;
     example: boolean;
     managed: boolean;
@@ -18,6 +20,92 @@ export type ProductEstimate = {
     position?: string;
     combination?: number;
 };
+
+export type Proposal = CatalogCard & { estimate: ProductEstimate };
+export type Proposals = {
+    items: Proposal[];
+    total: number;
+    page: number;
+    last: number;
+    next_pack: number;
+    explicit: boolean;
+    quantity: number;
+    printed: boolean;
+    shipping: boolean;
+    net_budget: boolean;
+    budget: boolean;
+    occasion?: 'event' | 'team' | 'office' | '';
+    limits?: { unit?: number; total?: number };
+};
+
+// Use exact order totals, including setup. Rounded unit prices are for display only.
+export function proposalCosts({ quantity, net_budget, limits }: Proposals, items: Proposal[]) {
+    if (!quantity || !items.length || items.some(({ estimate: e }) => e.example || e.quantity !== quantity)) return;
+    const amounts = items.map(({ estimate: e }) => (net_budget ? e.net : e.gross));
+    const low = Math.min(...amounts);
+    const high = Math.max(...amounts);
+    const ceiling = Math.min(limits?.total ?? Infinity, (limits?.unit ?? Infinity) * quantity);
+    return {
+        amounts,
+        low,
+        high,
+        remaining: Number.isSafeInteger(ceiling) && ceiling >= low ? ceiling - low : undefined,
+        cheapest: items.filter((_, i) => amounts[i] === low),
+    };
+}
+
+export function proposalIntent(message: string) {
+    const q = message
+        .trim()
+        .toLowerCase()
+        .replace(/[.!?]+$/, '');
+    if (
+        /^(?:mostrami |vediamo |hai |show me )?(?:altre idee|altri modelli|altre proposte|alternative|altre alternative|more options|alternatives)$/.test(
+            q,
+        )
+    )
+        return 'more';
+    if (
+        /^(?:confronta(?:li|le| questi| questi prodotti| i modelli| le proposte)?|confronto|che differenza c[’']è|quali sono le differenze|compare(?: them| these)?|what[’']s the difference)$/.test(
+            q,
+        )
+    )
+        return 'compare';
+    if (
+        /^(?:qual[ei](?: mi)? (?:consigli|sceglieresti|conviene)|cosa (?:mi )?consigli|qual [eè] (?:il|la) più (?:economic[ao]|conveniente)|(?:il|la) più economic[ao]|qualcosa di più economico|which (?:one )?(?:is cheapest|would you choose)|lequel choisiriez-vous *|welches würden sie wählen|¿cuál elegirías)$/.test(
+            q,
+        )
+    )
+        return 'value';
+}
+
+// Resolve only unambiguous references in the order currently visible to the shopper.
+export function proposalReferences(message: string, rows: Proposal[]) {
+    const text = message
+        .trim()
+        .toLowerCase()
+        .replace(/[.!?]+$/, '');
+    const pair = text.match(/^(?:confronta|compare) (.+?) (?:e|con|and|with) (.+)$/);
+    if (pair) {
+        const [left, right] = pair.slice(1).map((s) => productReference(s, rows));
+        if (left >= 0 && right >= 0 && left !== right && rows[left] && rows[right]) return [rows[left], rows[right]];
+    }
+    const question = text.match(/^(?:perch[ée] (?:scegliere |mi consigli )?|cosa (?:ha|offre) |why )(.+)$/);
+    if (question) {
+        const row = rows[productReference(question[1], rows)];
+        if (row) return [row];
+    }
+    return [];
+}
+
+export function productDetail(summary = '') {
+    // Supplier print suggestions may differ from the actual offer returned by the configurator.
+    const text = summary
+        .split(/(?:tecnic(?:a|he) di stampa|stampa consigliata|printing technique| - dimensioni:)/i)[0]
+        .replace(/\s+/g, ' ')
+        .trim();
+    return text.length > 124 ? text.slice(0, 124).replace(/\s+\S*$/, '') + '…' : text;
+}
 
 export function comparison(estimates: ProductEstimate[]) {
     if (estimates.length < 2 || !estimates.every((e) => e.quantity === estimates[0].quantity)) return;
@@ -47,13 +135,16 @@ export function createConsultation(
 ) {
     let history: Exchange[] = [];
     return {
-        async ask(message: string, locale: string) {
+        async ask(message: string, locale: string, refine?: (input: Consultation) => Promise<string | undefined>) {
             const input = { locale, message, history };
-            const advice = await request(input);
-            const query = catalogueQuery(advice.search);
-            // Only the catalogue can say whether the search actually found anything.
-            const checked = await recommend?.(input, advice, query);
-            const answer = checked ?? (advice.search ? await searchCatalogue(query, message) : advice.reply);
+            let answer = await refine?.(input);
+            if (answer === undefined) {
+                const advice = await request(input);
+                const query = catalogueQuery(advice.search);
+                // Only the catalogue can say whether the search actually found anything.
+                const checked = await recommend?.(input, advice, query);
+                answer = checked ?? (advice.search ? await searchCatalogue(query, message) : advice.reply);
+            }
             if (history.length >= 8) history = [history[0], ...history.slice(-6)];
             history = [...history, { customer: message, answer }];
             return answer;

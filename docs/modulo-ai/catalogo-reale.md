@@ -76,3 +76,47 @@ env -u DATABASE_URL -u DB_WRITE_URL \
 ```
 
 Il file del rapporto deve essere nuovo. Per isolare un caso si possono impostare `REMO_LAB_CASE=ricamo` e `REMO_LAB_MODEL=qwen4-35b`. Il test del browser richiede Playwright e Chromium locali. Dopo `npm run build:ssr`, eseguire `node tests/remo-catalogue.mjs` per il registro allegato oppure impostare `REMO_UI_REPORT` con il percorso di un rapporto completo. Eliminare la copia privata del catalogo al termine della verifica.
+
+## Terza fase
+
+Il 29 dicembre 2026 abbiamo ripetuto i 20 scenari per modello e verificato la nuova interfaccia su `demo.localhost:8000`. Il [registro della terza fase](interfaccia-omlx.jsonl) contiene i risultati delle 40 richieste di laboratorio. Le due conversazioni complete in Chromium sono prove aggiuntive.
+
+### Come viene formulato il consiglio
+
+Il modello interpreta la richiesta libera e sceglie le famiglie. Il negozio verifica disponibilità, colore, taglia, lavorazione e prezzo. Il cliente vede l’avanzamento della ricerca e poi la risposta verificata. Il browser evita di mostrare in tempo reale frammenti di testo del modello ancora da controllare.
+
+Le motivazioni usano le caratteristiche presenti nella descrizione, la famiglia e l’occasione. Per esempio, una shopper con manici lunghi si può portare a spalla. Al prezzo più basso si affianca una spiegazione delle differenze d’uso quando disponibili. Il confronto considera le schede selezionate a parità di quantità. A parità di costo segnala l’ex aequo. Se ci sono due limiti di spesa considera il più restrittivo, al netto o al lordo dell’IVA secondo la richiesta. Sottrae i totali esatti, comprensivi della lavorazione prevista, prima di arrotondare i prezzi medi.
+
+Nelle prime prove una correzione della sola quantità poteva cambiare le famiglie suggerite o perdere tutte le proposte. Ora i comandi rapidi per quantità, budget e stampa fanno ricalcolare al negozio le famiglie mostrate. I singoli articoli possono cambiare in base a prezzi, scorte e lavorazioni compatibili. Il messaggio e la risposta vengono mantenuti nella conversazione solo dopo una verifica riuscita.
+
+### Risultati sul catalogo
+
+| Modello locale oMLX | Scenari superati | Con proposte | Senza proposte come previsto | Schede verificate | Mediana | 95° percentile |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen4 35B | 20/20 | 15 | 5 | 41 | 3,97 s | 6,30 s |
+| Mistral 95B | 20/20 | 15 | 5 | 43 | 5,60 s | 9,14 s |
+
+Il configuratore ha confermato al centesimo le 84 stime su 30 modelli di prodotto e 36 SKU distinti. Le 72 personalizzazioni comprendono 59 stampe monocolore, 6 stampe digitali monocolore A7, 6 ricami A7 e una stampa DTF in quadricromia. Le altre 12 stime riguardano articoli neutri. I tempi seguono il metodo descritto sopra e risentono del carico della macchina. Il test copre i vincoli commerciali e la correttezza dei prezzi. La preferenza per una famiglia rispetto a un’altra rimane una valutazione commerciale.
+
+### Due conversazioni sulla demo
+
+Il [test Go](../../tests/feature/remo_demo_test.go) e il [percorso in Chromium](../../tests/remo-demo.mjs) usano la pagina iniziale, i dati Inertia, le fotografie e le pagine prodotto della demo. Solo il browser di prova carica gli asset nuovi. Per la conversazione e la ricerca interroga il worker locale su oMLX e usa il nuovo codice con la copia isolata del catalogo. Confronta inoltre le proposte iniziali a quantità definita con l’endpoint del negozio in esecuzione. Il collaudo mantiene la configurazione della demo e non effettua ordini.
+
+In entrambi i percorsi il cliente parte da «Consigliami dei gadget da regalare con il mio logo» e precisa «Per una fiera, 500 pezzi, massimo 2 euro l’uno». Seleziona due proposte, chiede «Perché la seconda?», cerca alternative e torna alle prime schede. Poi abbassa il limite a 1,50 € al pezzo, passa a 200 pezzi, toglie e riapplica la stampa e apre la scheda con la bozza. Sono due turni di consulenza su oMLX per percorso. Le modifiche successive interrogano direttamente il catalogo.
+
+| Prova | Confronto a 500 pezzi | Articolo scelto a 200 pezzi | Riscontri diretti sulla demo |
+|---|---|---|---:|
+| Qwen4, desktop a 1.366 px | MARTA 115,90 € e STAND 585,60 € | MARTA 70,76 € | 15 |
+| Mistral, smartphone a 390 px | EVA 445,30 € e ZOE 579,50 € | EVA 214,72 € | 12 |
+
+Gli importi includono stampa e IVA ed escludono il trasporto. Tutti i 27 riscontri, comprese le verifiche ripetute dopo le modifiche, coincidono per prodotto, SKU, quantità, prezzo lordo e costo lordo della stampa. La prova separata con le risposte registrate a 320, 390 e 1.366 px copre anche il passaggio da 80 a 96 tazze previa conferma, il confronto scritto tra prima e terza scheda e il riavvio della conversazione.
+
+Per ripetere le prove con la copia privata preparata sopra, avviare la demo locale e oMLX. Servono Playwright risolvibile da Node e Chromium. Le disponibilità e le risposte dei modelli possono cambiare tra esecuzioni.
+
+```sh
+npm run build:ssr
+REMO_UI_REPORT=docs/modulo-ai/interfaccia-omlx.jsonl node tests/remo-catalogue.mjs
+env -u DATABASE_URL -u DB_WRITE_URL \
+  REMO_REAL_CATALOGUE="$work/catalogue.json" REMO_DEMO_BROWSER=1 \
+  go test ./tests/feature -run '^TestRemoDemo$' -count=1 -v -timeout 8m
+```

@@ -45,7 +45,22 @@ func TestEventAlternatives(t *testing.T) {
 	}
 	in := shopmodules.ConversationInput{Locale: "it", Message: "Gadget per una fiera, niente penne. 500 pezzi, massimo 2 euro l’uno."}
 	b := shoppingNeeds(in)
-	if !b.Event || !b.Gifts || !slices.Contains(b.Excluded, "penn") {
+	if b.Occasion != "event" || !b.Gifts || !slices.Contains(b.Excluded, "penn") {
+		t.Fatal(b)
+	}
+}
+
+func TestAdjustProposalPreferences(t *testing.T) {
+	in := shopmodules.ConversationInput{Locale: "it", History: []shopmodules.Exchange{
+		{Customer: "500 gadget con logo per una fiera, 2 euro l’uno e 700 euro in tutto IVA esclusa", Answer: "Vuoi confrontare le proposte?"},
+	}, Message: "Per l'ufficio, 300 pezzi. Rimuovi il budget"}
+	b := shoppingNeeds(in)
+	if b.Quantity != 300 || !b.Printed || b.Occasion != "office" || b.budget() || b.Net || len(b.Excluded) != 0 {
+		t.Fatal(b)
+	}
+	in.Message = "Per i dipendenti, massimo 1,50\u00a0€ al pezzo"
+	b = shoppingNeeds(in)
+	if b.Occasion != "team" || b.Quantity != 500 || !b.Printed || b.Unit != 150 || !b.Net || !b.HasTotal || b.Total != 70000 {
 		t.Fatal(b)
 	}
 }

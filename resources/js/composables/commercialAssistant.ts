@@ -2,6 +2,9 @@ import { computed, ref, shallowRef, watch, onUnmounted } from 'vue';
 import {
     createConsultation,
     comparison,
+    proposalIntent,
+    proposalReferences,
+    type Proposals,
     type ProductEstimate,
     type Consultation,
     helpTopic,
@@ -35,6 +38,7 @@ import { useStoreLanguage } from './storeLanguage';
 import { useInterfaceLanguage } from './interfaceLanguage';
 import { useRegionalFormat } from './regionalFormat';
 import { useStoreMoney } from './storeMoney';
+import { useProposalGuide } from './proposalGuide';
 import messages from '../../translations/ui/shop.json';
 
 type Search = {
@@ -56,14 +60,10 @@ type Results = {
     last: number;
     next_pack?: number;
 };
-type Proposals = Results & {
-    next_pack: number;
-    explicit: boolean;
-    quantity: number;
-    printed: boolean;
-    shipping: boolean;
-    net_budget: boolean;
-    budget: boolean;
+type RecommendationRequest = Pick<Search, 'brand' | 'color' | 'size'> & {
+    conversation: Consultation;
+    families: string;
+    country: string;
 };
 type Variant = { id: number; sku: string; values: number[]; limit: number };
 type Detail = {
@@ -104,7 +104,7 @@ export function useCommercialAssistant() {
     const { currency } = useStoreMoney();
     const page = usePage();
     const key = 'commercial-assistant:' + locale.value + ':' + Boolean(page.props.customer);
-    const results = shallowRef<Results>();
+    const results = shallowRef<Results | Proposals>();
     const filter = ref<Search>();
     const product = shallowRef<AssistantProduct>();
     const detail = shallowRef<Detail>();
@@ -120,8 +120,18 @@ export function useCommercialAssistant() {
     const position = ref('');
     const hints = ref<ReturnType<typeof productFeatures>>([]);
     const cards = computed(() => results.value?.items ?? []);
-    const proposals = computed(() => cards.value.some((c) => c.estimate));
-    const difference = computed(() => comparison(cards.value.flatMap((c) => (c.estimate ? [c.estimate] : []))));
+    const proposals = computed(() => (results.value && 'quantity' in results.value ? results.value : undefined));
+    const guide = useProposalGuide(proposals);
+    const request = shallowRef<RecommendationRequest>();
+    const omitted = ref<string[]>([]);
+    const exhausted = ref(false);
+    watch(
+        proposals,
+        (data) => {
+            if (!data) request.value = undefined;
+        },
+        { flush: 'sync' },
+    );
     const tags = computed(() => ({
         junior: tr('Children'),
         women: tr('Women'),
@@ -257,6 +267,7 @@ export function useCommercialAssistant() {
     }
 
     const busy = ref(false);
+    const checking = ref(false);
     const answered = ref(false);
     const error = ref('');
     const history = ref<{ user: boolean; text: string }[]>([]);
@@ -273,22 +284,41 @@ export function useCommercialAssistant() {
             /\b(riepilog\w*|riassum\w*|sintesi|recap|summary|summari[sz]e)\b/i.test(input.message)
         )
             return;
+        checking.value = true;
         const criteria = query ? await interpret(query) : undefined;
-        const data = await jsonRequest<Proposals>(
-            '/assistant/recommendations',
-            'post',
-            {
-                conversation: input,
-                families: advice.families,
-                brand: criteria?.brand ?? '',
-                color: criteria?.color ?? '',
-                size: criteria?.size ?? '',
-                country: dock.country,
-            },
-            controller.signal,
-        );
+        const parameters = {
+            conversation: input,
+            families: advice.families,
+            brand: criteria?.brand ?? '',
+            color: criteria?.color ?? '',
+            size: criteria?.size ?? '',
+            country: dock.country,
+        };
+        return verify(parameters, query, advice, criteria);
+    }
+
+    // A quick edit changes one constraint. Reprice the same families without
+    // asking the model to invent a new search for a message such as "200 pcs".
+    async function refine(input: Consultation) {
+        if (!request.value || !proposals.value?.total) return;
+        const q = input.message;
+        const quantity = q.match(/\d{1,6}/)?.[0];
+        const amount = q.match(/(?:€ *\d{1,8}(?:[.,]\d{1,2})?|\d{1,8}(?:[.,]\d{1,2})? *€)/)?.[0];
+        const adjustment =
+            (quantity && q === tr('Check :count pieces', { count: quantity })) ||
+            (amount && (q === tr('Up to :amount each', { amount }) || q === tr('Total budget :amount', { amount }))) ||
+            [tr('With logo'), tr('Without printing'), tr('Remove the budget')].includes(q);
+        if (!adjustment) return;
+        checking.value = true;
+        const families = [...new Set(proposals.value.items.map((c) => c.estimate.family))].join('|');
+        return verify({ ...request.value, conversation: input, families, country: dock.country }, '');
+    }
+
+    async function verify(parameters: RecommendationRequest, query: string, advice?: Advice, criteria?: Search) {
+        const input = parameters.conversation;
+        const data = await jsonRequest<Proposals>('/assistant/recommendations', 'post', parameters, controller.signal);
         if (
-            !advice.families &&
+            !parameters.families &&
             !data.explicit &&
             !data.printed &&
             !data.budget &&
@@ -301,10 +331,13 @@ export function useCommercialAssistant() {
                 tr('Results for “:value0”', { value0: query }) + '. ' + tr('Choose an item to check stock and prices.')
             );
         }
-        if (!advice.families && !data.explicit && !query && !data.total && !data.budget && !data.shipping) return;
+        if (!parameters.families && !data.explicit && !query && !data.total && !data.budget && !data.shipping) return;
         drafts.clear();
         resumeCard.value = undefined;
         hints.value = [];
+        request.value = parameters;
+        omitted.value = [];
+        exhausted.value = false;
         results.value = data;
         filter.value = {
             q: '',
@@ -315,7 +348,7 @@ export function useCommercialAssistant() {
             quantity: data.quantity,
             compare: 0,
             size: '',
-            partial: criteria?.partial ?? false,
+            partial: criteria?.partial ?? (!advice && !!filter.value?.partial),
         };
         back();
         if (data.shipping) return tr('I can check goods and printing. Shipping is calculated separately.');
@@ -332,7 +365,7 @@ export function useCommercialAssistant() {
         else if (supply.value === 'printed') setMode('');
         const first = data.items[0]?.estimate;
         if (data.quantity && first) {
-            const range = difference.value;
+            const range = comparison(data.items.map((item) => item.estimate));
             const price = (gross: number) => money(gross, currency.value);
             const total = range
                 ? tr('For :count pieces the totals range from :low to :high, including VAT.', {
@@ -351,7 +384,7 @@ export function useCommercialAssistant() {
             );
         }
         const families = [...new Set(data.items.map((item) => item.estimate?.family).filter(Boolean))];
-        if (!query && advice.families && advice.families.split('|').every((name) => families.includes(name)))
+        if (!query && advice?.families && advice.families.split('|').every((name) => families.includes(name)))
             return advice.reply;
         if (!query)
             return tr('I found options for :families. Choose a model to check the details.', {
@@ -363,6 +396,34 @@ export function useCommercialAssistant() {
             tr('Choose a model to review the variant and recalculate the quote.')
         );
     }
+    async function alternatives(first = false) {
+        if (!request.value || !proposals.value?.total) return;
+        checking.value = true;
+        const omit = first ? [] : [...omitted.value, ...proposals.value.items.map((c) => c.slug)];
+        const data =
+            omit.length > 18
+                ? undefined
+                : await jsonRequest<Proposals>(
+                      '/assistant/recommendations',
+                      'post',
+                      { ...request.value, omit },
+                      controller.signal,
+                  );
+        if (!data?.total || data.items.some((c) => omit.includes(c.slug))) {
+            exhausted.value = true;
+            say(tr('I found no more verified options. I’ve kept the current selection.'));
+            return;
+        }
+        omitted.value = omit;
+        exhausted.value = false;
+        results.value = data;
+        say(
+            first
+                ? tr('Here are the first suggestions again.')
+                : tr('Here are other models with the same requirements.'),
+        );
+    }
+
     const consultation = createConsultation(
         (input) => jsonRequest<Advice>('/assistant/conversation', 'post', input, controller.signal),
         async (query, message) => {
@@ -463,6 +524,7 @@ export function useCommercialAssistant() {
             error.value = e instanceof Error ? e.message : tr('Try again');
         } finally {
             busy.value = false;
+            checking.value = false;
         }
     }
     function back() {
@@ -527,6 +589,7 @@ export function useCommercialAssistant() {
         persist();
     }
     async function choose(card: AssistantProduct, draft = drafts.get(card.slug)) {
+        checking.value = true;
         const data = await jsonRequest<Detail>(
             endpoint() + '/' + encodeURIComponent(card.slug),
             'get',
@@ -794,9 +857,31 @@ export function useCommercialAssistant() {
             return;
         }
         if (!product.value && cards.value.length) {
-            const index = productReference(q, cards.value);
-            if (cards.value[index]) {
-                await choose(cards.value[index]);
+            const references = proposals.value ? proposalReferences(q, guide.visible.value) : [];
+            if (references.length) {
+                answered.value = true;
+                if (references.length === 1) say(guide.explain(references[0]));
+                else {
+                    guide.picked.value = references.map((c) => c.slug);
+                    guide.comparing.value = true;
+                    say(guide.advice.value);
+                }
+                return;
+            }
+            const intent = proposals.value && proposalIntent(q);
+            if (intent) {
+                answered.value = true;
+                if (intent === 'more') await alternatives();
+                else {
+                    if (guide.visible.value.length > 1) guide.comparing.value = true;
+                    say(guide.advice.value);
+                }
+                return;
+            }
+            const shown = proposals.value ? guide.visible.value : cards.value;
+            const index = productReference(q, shown);
+            if (shown[index]) {
+                await choose(shown[index]);
                 return;
             }
             const features = productFeatures(q);
@@ -859,7 +944,7 @@ export function useCommercialAssistant() {
         }
         if (!product.value) {
             try {
-                const answer = await consultation.ask(q, locale.value);
+                const answer = await consultation.ask(q, locale.value, refine);
                 remember(q);
                 say(answer);
                 answered.value = true;
@@ -923,11 +1008,15 @@ export function useCommercialAssistant() {
         path,
         history,
         busy,
+        checking,
         error,
         filter,
         results,
         proposals,
-        difference,
+        guide,
+        alternatives,
+        omitted,
+        exhausted,
         resumeCard,
         product,
         detail,

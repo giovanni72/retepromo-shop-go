@@ -13,6 +13,7 @@ const rows = report
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 try {
     for (const viewport of [
+        { width: 320, height: 660 },
         { width: 1366, height: 850 },
         { width: 390, height: 844 },
     ]) {
@@ -97,6 +98,11 @@ try {
         });
         await page.goto('https://shop.test/');
         await page.locator('#launch').click();
+        if (viewport.width > 720) {
+            await page.getByRole('button', { name: 'Espandi finestra' }).click();
+            assert.ok(await page.locator('dialog.expanded').isVisible());
+            await page.getByRole('button', { name: 'Riduci finestra' }).click();
+        }
         const submit = async (id) => {
             const input = page.locator('dialog input').first();
             await input.fill(rows.find((row) => row.id === id).conversation.message);
@@ -131,6 +137,24 @@ try {
         assert.ok(await page.locator('dialog .content').evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
         if (process.env.REMO_SCREENSHOTS)
             await page.screenshot({ path: process.env.REMO_SCREENSHOTS + '/cards-' + viewport.width + '.png' });
+        const requestCount = requests.length;
+        const chat = async (text) => {
+            const input = page.locator('dialog form input').first();
+            await input.fill(text);
+            await input.press('Enter');
+        };
+        await chat('Confronta la prima e la terza');
+        await page.locator('.comparing').waitFor();
+        assert.equal(await cards.count(), 2);
+        assert.ok((await cards.nth(1).innerText()).includes(current.items[2].estimate.sku));
+        await chat('Perché la seconda?');
+        assert.ok(
+            (await page.locator('#messages .msg').last().innerText()).includes(
+                current.items[2].name.split(' - ').at(-1),
+            ),
+        );
+        assert.equal(requests.length, requestCount);
+        assert.ok(await page.locator('dialog.remo-panel').evaluate((n) => n.scrollWidth <= n.clientWidth + 1));
         await page.locator('#reset').click();
         await submit('tazze');
         await page.getByRole('button', { name: 'Verifica 96 pezzi' }).click();

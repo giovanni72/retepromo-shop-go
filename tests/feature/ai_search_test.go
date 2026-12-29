@@ -24,6 +24,8 @@ func TestCommercialConversation(t *testing.T) {
 	shop.PostJSON("/assistant/recommendations", map[string]any{"conversation": forged}).AssertStatus(422)
 	shop.PostJSON("/assistant/recommendations", map[string]any{"conversation": body, "families": "A|B|C|D|E"}).AssertStatus(422)
 	shop.PostJSON("/assistant/recommendations", map[string]any{"conversation": body, "color": "not-a-color"}).AssertStatus(422)
+	shop.PostJSON("/assistant/recommendations", map[string]any{"conversation": body, "omit": []string{"not a slug"}}).AssertStatus(422)
+	shop.PostJSON("/assistant/recommendations", map[string]any{"conversation": body, "omit": slices.Repeat([]string{"valid"}, 19)}).AssertStatus(422)
 	shop.PostJSON(shops.ConversationPath, map[string]string{"locale": "it"}).AssertStatus(422)
 	shop.PostJSON(shops.ConversationPath, map[string]string{"locale": "zzzz", "message": "ciao"}).AssertStatus(422)
 	body["history"] = []shopmodules.Exchange{{Customer: "per la fiera"}}
@@ -62,10 +64,21 @@ func TestCommercialProposals(t *testing.T) {
 		}]().Items
 	}
 	hits := ask("10 maglie neutre, budget totale 100 euro")
-	if len(hits) != 1 || hits[0].Estimate.Gross != 10000 || hits[0].Estimate.SKU != "MAGLIA-L" {
+	if len(hits) != 1 || hits[0].Estimate.Gross != 10000 || hits[0].Estimate.SKU != "MAGLIA-L" || hits[0].Estimate.VariantLabel != "L · Blu" {
 		t.Fatal(hits)
 	}
 	checkRemoQuote(t, shop, hits[0])
+	other := shop.PostJSON("/assistant/recommendations", map[string]any{
+		"conversation": shopmodules.ConversationInput{Locale: "it", Message: "10 maglie per una fiera, 12 euro ciascuna e 100 euro in tutto"},
+		"omit":         []string{hits[0].Slug}, "country": "IT",
+	}).AssertOK().JSON[struct {
+		Items    []catalogueHit   `json:"items"`
+		Limits   map[string]int64 `json:"limits"`
+		Occasion string           `json:"occasion"`
+	}]()
+	if len(other.Items) != 0 || other.Occasion != "event" || other.Limits["unit"] != 1200 || other.Limits["total"] != 10000 {
+		t.Fatal(other)
+	}
 	if medium := ask("10 maglie taglia M"); len(medium) != 1 || medium[0].Estimate.SKU != "MAGLIA-M" || medium[0].Estimate.Gross != 12000 {
 		t.Fatal("wrong size or price", medium)
 	}

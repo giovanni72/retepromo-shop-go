@@ -37,12 +37,14 @@ type recommendationRequest struct {
 	Color        string                        `json:"color"`
 	Size         string                        `json:"size"`
 	Country      string                        `json:"country"`
+	Omit         []string                      `json:"omit"`
 }
 
 type estimate struct {
 	Family      string `json:"family"`
 	SKU         string `json:"sku"`
 	VariantID   int64  `json:"variant_id"`
+	Variant     string `json:"variant,omitempty"`
 	Quantity    int    `json:"quantity"`
 	Example     bool   `json:"example"`
 	Managed     bool   `json:"managed"`
@@ -224,6 +226,9 @@ func (AssistantRecommendations) Store(r *web.Request) *web.Response {
 	if len(in.Conversation.Catalogue) > 0 || !in.Conversation.Valid() || !shoplocale.Known(in.Conversation.Locale) || len(in.Families) > 1500 || len(strings.Split(in.Families, "|")) > 4 || len(in.Brand) > 150 || len(in.Size) > 32 || in.Color != "" && !slices.Contains(storefront.ColorFamilies, in.Color) || in.Country != "" && !fiscal.ValidCountry(in.Country) {
 		return web.Abort(422)
 	}
+	if len(in.Omit) > 18 || slices.ContainsFunc(in.Omit, func(slug string) bool { return !catalog.ValidSlug(slug) }) {
+		return web.Abort(422)
+	}
 	if !svc.ConfiguratorReady(r) {
 		return web.Abort(503)
 	}
@@ -257,7 +262,7 @@ func (AssistantRecommendations) Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if len(result) == 0 && len(explicit) == 0 && b.Event && b.Gifts && b.budget() && b.Quantity > 0 && !b.Shipping && in.Families != "" {
+	if len(result) == 0 && len(explicit) == 0 && b.Occasion == "event" && b.Gifts && b.budget() && b.Quantity > 0 && !b.Shipping && in.Families != "" {
 		available, err := familyNames(ctx, availableCandidates(b), b)
 		if err != nil {
 			return web.Fail(err)
@@ -271,13 +276,25 @@ func (AssistantRecommendations) Store(r *web.Request) *web.Response {
 		}
 	}
 	next := 0
-	if len(result) == 0 {
+	if len(result) == 0 && len(in.Omit) == 0 {
 		next, err = nextPack(ctx, b, explicit)
 		if err != nil {
 			return web.Fail(err)
 		}
 	}
-	return web.JSON(map[string]any{"next_pack": next, "explicit": len(explicit) > 0, "items": result, "total": len(result), "page": 1, "last": 1, "quantity": b.Quantity, "printed": b.Printed, "shipping": b.Shipping, "net_budget": b.Net, "budget": b.budget()}).WithHeader("Cache-Control", "private, no-store")
+	limits := map[string]int64{}
+	if b.HasUnit {
+		limits["unit"] = b.Unit
+	}
+	if b.HasTotal {
+		limits["total"] = b.Total
+	}
+	return web.JSON(map[string]any{
+		"items": result, "total": len(result), "page": 1, "last": 1,
+		"quantity": b.Quantity, "next_pack": next, "explicit": len(explicit) > 0,
+		"printed": b.Printed, "shipping": b.Shipping, "occasion": b.Occasion,
+		"net_budget": b.Net, "budget": b.budget(), "limits": limits,
+	}).WithHeader("Cache-Control", "private, no-store")
 }
 
 type offerVariant struct {
@@ -308,6 +325,9 @@ func recommend(ctx context.Context, in recommendationRequest, b shoppingBrief, o
 		return result, nil
 	}
 	scope := availableCandidates(b)
+	if len(in.Omit) > 0 {
+		scope = scope.WhereNotIn("catalog_products.slug", in.Omit)
+	}
 	if in.Brand != "" {
 		scope = scope.WhereIn("brand_id", catalog.ActiveBrands.WhereEq("slug", in.Brand).Select("id"))
 	}
@@ -394,7 +414,40 @@ func recommend(ctx context.Context, in recommendationRequest, b shoppingBrief, o
 			seen[row.Estimate.Family] = true
 		}
 	}
-	return result, nil
+	return result, describeVariants(ctx, result)
+}
+
+func describeVariants(ctx context.Context, result []recommendation) error {
+	var ids []int64
+	for _, row := range result {
+		if row.Estimate.VariantID != 0 {
+			ids = append(ids, row.Estimate.VariantID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	label := shoplocale.Column("catalog_option_values", "name", "CASE WHEN ? AND name_en <> '' THEN name_en ELSE name END", shoplocale.Current(ctx))
+	rows, err := db.Table("catalog_variants AS v").WhereIn("v.id", ids).Select("v.id").
+		SelectRaw(`COALESCE((SELECT string_agg(`+label+`, ' · ' ORDER BY po.position)
+            FROM catalog_option_values JOIN catalog_product_options po
+              ON po.product_id=v.product_id AND po.option_id=catalog_option_values.option_id
+            WHERE v.value_ids::jsonb @> jsonb_build_array(catalog_option_values.id)), '') AS variant`, shoplocale.Current(ctx) == "en").
+		Get[struct {
+		ID      int64
+		Variant string
+	}](ctx)
+	if err != nil {
+		return err
+	}
+	for i := range result {
+		for _, row := range rows {
+			if row.ID == result[i].Estimate.VariantID {
+				result[i].Estimate.Variant = row.Variant
+			}
+		}
+	}
+	return nil
 }
 
 func (row *recommendation) price(ctx context.Context, b shoppingBrief, owner cart.Owner, engine customization.Engine, group customergroups.Group, promo catalog.Promotion, tariff fiscal.Tariff, variants []offerVariant) (bool, error) {

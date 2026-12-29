@@ -5,6 +5,10 @@ import { assistantIdentity, assistants } from '../resources/js/types/assistantId
 import {
     catalogueQuery,
     comparison,
+    proposalCosts,
+    proposalIntent,
+    proposalReferences,
+    productDetail,
     createConsultation,
     productFeatures,
     requestedSizes,
@@ -19,6 +23,40 @@ import {
     splitWithPrinting,
     quoteTotals,
 } from '../resources/js/types/remo.ts';
+
+test('Remo compares only the selected real lots and honours both budget caps including ties and VAT', () => {
+    const a = { estimate: { quantity: 500, gross: 11590, net: 9500 } };
+    const b = { estimate: { quantity: 500, gross: 12810, net: 10500 } };
+    const brief = { quantity: 500, limits: { total: 60000, unit: 200 } };
+    assert.equal(proposalCosts(brief, [a, b]).remaining, 48410);
+    assert.equal(proposalCosts({ ...brief, net_budget: true }, [b, a]).remaining, 50500);
+    assert.equal(proposalCosts({ ...brief, limits: { unit: 24 } }, [a]).remaining, 410);
+    assert.equal(proposalCosts({ ...brief, limits: { total: 11590 } }, [a]).remaining, 0);
+    assert.equal(proposalCosts({ ...brief, limits: {} }, [a]).remaining, undefined);
+    assert.equal(proposalCosts(brief, [a, b, { ...a }]).cheapest.length, 2);
+    assert.equal(proposalCosts(brief, [b]).low, 12810);
+    assert.equal(proposalCosts(brief, []), undefined);
+    assert.equal(proposalCosts(brief, [a, { estimate: { ...b.estimate, quantity: 600 } }]), undefined);
+    assert.equal(proposalCosts(brief, [{ estimate: { ...a.estimate, example: true } }]), undefined);
+    assert.equal(proposalCosts({ ...brief, quantity: 0 }, [a, b]), undefined);
+});
+
+test('Remo keeps contextual actions local but forwards changed requirements to the assistant', () => {
+    assert.equal(proposalIntent('Quale mi consigli?'), 'value');
+    assert.equal(proposalIntent('Mostrami alternative'), 'more');
+    assert.equal(proposalIntent('Confrontale!'), 'compare');
+    assert.equal(proposalIntent('Quale mi consigli per una fiera?'), undefined);
+    assert.equal(proposalIntent('Mostrami alternative a 2 euro'), undefined);
+    const models = ['Penna', 'Borraccia', 'Tazza'].map((name, i) => ({ model: 'SKU-' + i, name }));
+    assert.deepEqual(proposalReferences('Confronta la prima e la terza', models), [models[0], models[2]]);
+    assert.deepEqual(proposalReferences('Perché la seconda?', models), [models[1]]);
+    assert.deepEqual(proposalReferences('Perché scegliere SKU-2?', models), [models[2]]);
+    assert.deepEqual(proposalReferences('Confronta il primo e il primo', models), []);
+    assert.deepEqual(proposalReferences('Confronta la prima con la quarta', models), []);
+    assert.deepEqual(proposalReferences('Perché la seconda costa così tanto?', models), []);
+    assert.equal(productDetail('Tazza in ceramica   tecnica di stampa consigliata: UV'), 'Tazza in ceramica');
+    assert.equal(productDetail(), '');
+});
 
 test('Remo compares only totals for equal quantities, with ties left unranked', () => {
     const row = { quantity: 100, gross: 1120 };
@@ -45,6 +83,28 @@ test('Remo remembers the verified response and retries without storing failed ch
     await assert.rejects(consult.ask('80 tazze', 'it'), /Offline/);
     assert.equal(await consult.ask('80 tazze', 'it'), 'Verifico 96 pezzi?');
     assert.equal(await consult.ask('96 pezzi', 'it'), 'Tre alternative');
+});
+
+test('Remo only passes successful catalogue edits to the next AI turn', async () => {
+    const calls = [];
+    const consult = createConsultation(async (request) => {
+        calls.push(request);
+        return { reply: 'Nuove idee', search: '' };
+    }, assert.fail);
+    await assert.rejects(
+        consult.ask('Verifica 100 pezzi', 'it', async () => {
+            throw new Error('Offline');
+        }),
+        /Offline/,
+    );
+    const edit = await consult.ask('Verifica 200 pezzi', 'it', async (input) => {
+        assert.deepEqual(input.history, []);
+        return 'Due offerte verificate';
+    });
+    assert.equal(edit, 'Due offerte verificate');
+    await consult.ask('E per una scuola?', 'it', async () => undefined);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].history, [{ customer: 'Verifica 200 pezzi', answer: edit }]);
 });
 
 test('Remo keeps a bounded private conversation, with the original brief and the latest corrections', async () => {
