@@ -18,6 +18,7 @@ import { assistantIdentity } from '../../types/assistantIdentity';
 const {
     tr,
     runningQuote,
+    budgetNotice,
     estimating,
     estimateError,
     extras,
@@ -172,8 +173,8 @@ async function showSelection() {
         },
     });
 }
-async function selectCard(card: NonNullable<typeof product.value>) {
-    await run(() => choose(card));
+async function selectCard(card: NonNullable<typeof product.value>, resume = false) {
+    await run(() => choose(card, proposals.value && !resume ? null : undefined));
     if (product.value?.slug === card.slug) await showSelection();
 }
 async function otherModels() {
@@ -509,7 +510,13 @@ function updateComparison(e: Event) {
                                 >{{ checking ? tr('Checking the catalogue and prices…') : tr('Reading your request…') }}
                             </div>
                             <div v-else-if="proposals && !product && !results?.next_pack" class="replies">
-                                <template v-if="!proposals.quantity">
+                                <button
+                                    v-if="proposals.quantity && proposals.limits?.total != null && !proposals.shipping"
+                                    @click="ask(tr('Maximum quantity'))"
+                                >
+                                    {{ tr('Maximum quantity') }}
+                                </button>
+                                <template v-if="!proposals.quantity && !proposals.maximize && !proposals.needs_total">
                                     <button
                                         v-for="qty in [100, 200, 500]"
                                         :key="qty"
@@ -586,7 +593,7 @@ function updateComparison(e: Event) {
                             <section v-if="stage === 1">
                                 <template v-if="results">
                                     <div v-if="!proposals || resumeCard" class="between">
-                                        <button v-if="resumeCard" class="link" @click="selectCard(resumeCard)">
+                                        <button v-if="resumeCard" class="link" @click="selectCard(resumeCard, true)">
                                             ← {{ tr('Resume quote') }} · {{ resumeCard.model }}
                                         </button>
                                         <h2 v-if="!proposals">{{ results.total + ' ' + tr('Items') }}</h2>
@@ -1098,6 +1105,14 @@ function updateComparison(e: Event) {
                         <div v-if="estimating" role="status">{{ tr('Checking…') }}</div>
                         <p v-else-if="estimateError" role="alert" class="error">{{ estimateError }}</p>
                         <template v-else-if="runningQuote">
+                            <p
+                                v-if="budgetNotice"
+                                class="budget-notice"
+                                :class="{ over: budgetNotice.over }"
+                                role="status"
+                            >
+                                {{ budgetNotice.text }}
+                            </p>
                             <div class="line subtotal">
                                 {{ tr('Goods')
                                 }}<b>{{ money(runningQuote.price.goods_net, runningQuote.price.currency) }}</b>
@@ -1157,6 +1172,18 @@ function updateComparison(e: Event) {
     >
 </template>
 <style scoped>
+.budget-notice {
+    border-left: 3px solid #08786d;
+    background: #eaf6f3;
+    color: #145850;
+    font-weight: 600;
+    padding: 8px 12px;
+}
+.budget-notice.over {
+    color: #874105;
+    background: #fff5e6;
+    border-color: #b95d08;
+}
 * {
     box-sizing: border-box;
 }

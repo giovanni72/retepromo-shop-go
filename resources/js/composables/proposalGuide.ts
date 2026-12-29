@@ -1,5 +1,12 @@
 import { computed, ref, watch, type ComputedRef } from 'vue';
-import { type Proposal, type Proposals, productDetail, proposalCosts } from '../types/remo';
+import {
+    type Proposal,
+    type Proposals,
+    productDetail,
+    proposalCosts,
+    selectedProposal,
+    mostPieces,
+} from '../types/remo';
 import { useInterfaceLanguage } from './interfaceLanguage';
 import { useRegionalFormat } from './regionalFormat';
 import { useStoreMoney } from './storeMoney';
@@ -12,20 +19,37 @@ export function useProposalGuide(result: ComputedRef<Proposals | undefined>) {
     const price = (amount: number) => money(amount, currency.value);
     const picked = ref<string[]>([]);
     const comparing = ref(false);
+    const chosen = ref<Record<string, number>>({});
     watch(
         result,
         () => {
             picked.value = [];
             comparing.value = false;
+            chosen.value = {};
         },
         { flush: 'sync' },
     );
+    const selected = computed(() => result.value?.items.map((c) => selectedProposal(c, chosen.value[c.slug])) ?? []);
     const visible = computed(() => {
-        const all = result.value?.items ?? [];
+        const all = selected.value;
         return comparing.value && picked.value.length >= 2 ? all.filter((c) => picked.value.includes(c.slug)) : all;
     });
     const costs = computed(() => result.value && proposalCosts(result.value, visible.value));
     const basis = computed(() => (result.value?.net_budget ? tr('+ VAT') : tr('incl. VAT')));
+    const leader = computed(() =>
+        result.value?.maximize ? mostPieces(visible.value, result.value.net_budget) : undefined,
+    );
+    function techniques(card: Proposal) {
+        const row = result.value?.items.find((c) => c.slug === card.slug);
+        return row ? [row.estimate, ...(row.techniques ?? [])] : [];
+    }
+
+    function balance(card: Proposal) {
+        const total = result.value?.limits?.total;
+        if (total == null) return '';
+        const spent = result.value?.net_budget ? card.estimate.net : card.estimate.gross;
+        return tr(':amount left', { amount: price(total - spent) });
+    }
 
     function label(card: Proposal) {
         const title = card.name.split(' - ').at(-1)?.trim();
@@ -38,6 +62,19 @@ export function useProposalGuide(result: ComputedRef<Proposals | undefined>) {
         const { family, position, combination } = card.estimate;
         const event = result.value?.occasion === 'event';
         const facts = productDetail(card.summary);
+        if (/\bacciaio 304\b/i.test(facts))
+            return result.value?.recipient === 'clients'
+                ? tr('I’d choose the steel finish for a client gift.')
+                : tr('Choose this if you prefer 304 steel to aluminium.');
+        if (/\balluminio\b/i.test(facts) && /750\s*ml/i.test(facts))
+            return tr('The 750 ml aluminium bottle is handy for longer outings.');
+        if (/\balluminio\b/i.test(facts) && /500\s*ml/i.test(facts))
+            return tr('A compact 500 ml aluminium bottle for everyday use.');
+        if (/\bcotone pettinato\b/i.test(facts))
+            return tr('Combed cotton is a good choice for a team polo worn regularly.');
+        if (/\bcotone organico\b/i.test(facts)) return tr('Consider this if cotton sourcing matters to your team.');
+        if (/\bvetro effetto ghiaccio\b/i.test(facts))
+            return tr('The frosted glass gives the gift a distinctive finish.');
         if (/\b(?:supporto cellulare|portacellulare)\b/i.test(facts))
             return tr('I’d choose this for someone who keeps a phone on their desk.');
         if (/\bportascarpe\b/i.test(facts)) return tr('Best suited to a sports event or the gym.');
@@ -75,6 +112,7 @@ export function useProposalGuide(result: ComputedRef<Proposals | undefined>) {
         const c = costs.value;
         const benefit = reason(card);
         const facts = productDetail(card.summary);
+        if (leader.value) return [lot(card), benefit, facts].filter(Boolean).join(' ');
         if (!c) return [label(card) + '.', benefit, facts].filter(Boolean).join(' ');
         const amount = c.amounts[visible.value.indexOf(card)];
         const total = price(amount) + ' ' + basis.value;
@@ -88,9 +126,39 @@ export function useProposalGuide(result: ComputedRef<Proposals | undefined>) {
         return [label(card) + ' · ' + total + '.', benefit, extra, facts].filter(Boolean).join(' ');
     }
 
+    function lot(card: Proposal) {
+        const e = card.estimate;
+        const amount = price(result.value?.net_budget ? e.net : e.gross);
+        return tr(':model fits :count pieces at :amount.', {
+            model: label(card),
+            count: e.quantity,
+            amount: amount + ' ' + basis.value,
+        });
+    }
+
     const advice = computed(() => {
         const rows = visible.value;
         if (!rows.length) return '';
+        if (leader.value) {
+            const pick = leader.value;
+            const clientGift =
+                result.value?.recipient === 'clients' &&
+                rows.find((row) => row !== pick && /\bacciaio 304\b/i.test(productDetail(row.summary)));
+            const other = clientGift || rows.find((row) => row !== pick && reason(row) !== reason(pick));
+            const diff = pick.estimate.quantity - (other?.estimate.quantity ?? 0);
+            return [
+                lot(pick),
+                reason(pick),
+                other && diff > 0
+                    ? tr('For :count fewer pieces, consider :model.', { count: diff, model: label(other) })
+                    : other
+                      ? label(other) + ' ·'
+                      : '',
+                other && reason(other),
+            ]
+                .filter(Boolean)
+                .join(' ');
+        }
         const c = costs.value;
         if (!c) return tr('These are sample quantities. Tell me how many you need to compare like for like.');
         const pick = c.cheapest[0];
@@ -131,5 +199,20 @@ export function useProposalGuide(result: ComputedRef<Proposals | undefined>) {
         picked.value = picked.value.includes(slug) ? picked.value.filter((s) => s !== slug) : [...picked.value, slug];
     }
 
-    return { picked, comparing, visible, costs, basis, advice, reason, explain, toggle };
+    return {
+        picked,
+        comparing,
+        visible,
+        selected,
+        chosen,
+        techniques,
+        leader,
+        balance,
+        costs,
+        basis,
+        advice,
+        reason,
+        explain,
+        toggle,
+    };
 }

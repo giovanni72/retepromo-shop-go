@@ -113,24 +113,29 @@ func localRemoWorker(t *testing.T) *shopmodules.AIClient {
 }
 
 type catalogueHit struct {
-	Model    string `json:"model"`
-	Name     string `json:"name"`
-	Slug     string `json:"slug"`
-	Estimate struct {
-		Family       string `json:"family"`
-		SKU          string `json:"sku"`
-		Variant      int64  `json:"variant_id"`
-		VariantLabel string `json:"variant,omitempty"`
-		Quantity     int    `json:"quantity"`
-		Example      bool   `json:"example"`
-		Managed      bool   `json:"managed"`
-		Net          int64  `json:"net"`
-		Gross        int64  `json:"gross"`
-		PrintGross   int64  `json:"print_gross"`
-		Technique    string `json:"technique,omitempty"`
-		Position     string `json:"position,omitempty"`
-		Combination  int64  `json:"combination,omitempty"`
-	} `json:"estimate"`
+	Model      string              `json:"model"`
+	Name       string              `json:"name"`
+	Slug       string              `json:"slug"`
+	Estimate   catalogueEstimate   `json:"estimate"`
+	Techniques []catalogueEstimate `json:"techniques,omitempty"`
+}
+
+type catalogueEstimate struct {
+	Family       string `json:"family"`
+	SKU          string `json:"sku"`
+	Variant      int64  `json:"variant_id"`
+	VariantLabel string `json:"variant,omitempty"`
+	Quantity     int    `json:"quantity"`
+	Example      bool   `json:"example"`
+	Managed      bool   `json:"managed"`
+	Net          int64  `json:"net"`
+	Gross        int64  `json:"gross"`
+	PrintGross   int64  `json:"print_gross"`
+	Technique    string `json:"technique,omitempty"`
+	Position     string `json:"position,omitempty"`
+	Combination  int64  `json:"combination,omitempty"`
+	PrintNet     int64  `json:"print_net"`
+	Tier         int    `json:"tier_minimum,omitempty"`
 }
 
 func checkRemoQuote(t *testing.T, shop *laraveltest.Client, hit catalogueHit) {
@@ -193,14 +198,15 @@ func TestRemoCatalogueLab(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer report.Close()
-	cases := []struct {
+	type scenario struct {
 		id, message string
 		quantity    int
 		printed     bool
 		ceiling     int64
 		want        string
 		empty       bool
-	}{
+	}
+	cases := []scenario{
 		{"idee", "Consigliami dei gadget da regalare con il mio logo", 0, true, 0, "", false},
 		{"fiera", "Consigliami dei gadget con il mio logo da regalare in fiera. Sono 500 pezzi, massimo 2 euro l’uno.", 500, true, 100000, "", false},
 		{"penne", "Cerco 500 penne con logo per un congresso, massimo 2 euro a pezzo.", 500, true, 100000, "penn", false},
@@ -222,6 +228,25 @@ func TestRemoCatalogueLab(t *testing.T) {
 		{"stock", "Vorrei 900000 borracce neutre.", 900000, false, 0, "borracc", true},
 		{"neutro", "Confrontami 150 portachiavi neutri per una festa.", 150, false, 0, "portachiav", false},
 	}
+	budget := os.Getenv("REMO_BUDGET_LAB") == "1"
+	if budget {
+		cases = []scenario{
+			{"clienti", "Ho un budget complessivo di 500 euro. Vorrei regalare delle borracce personalizzate ai miei clienti. Quante ne posso acquistare?", 0, true, 50000, "borracc", false},
+			{"acciaio", "Con un budget di 500 euro, quante borracce in acciaio con logo posso regalare ai clienti?", 0, true, 50000, "borracc", false},
+			{"confezioni", "Con 500 euro quante tazze stampate posso acquistare?", 0, true, 50000, "tazz", false},
+			{"rosse", "Con 120 euro in tutto quante penne rosse con logo posso acquistare?", 0, true, 12000, "penn", false},
+			{"netto", "Budget totale di 350 euro IVA esclusa. Quante shopper con logo posso ordinare?", 0, true, 35000, "shopper", false},
+			{"due-limiti", "Vorrei delle borracce personalizzate, budget totale di 500 euro e massimo 4 euro al pezzo. Quante ne posso ordinare?", 0, true, 50000, "borracc", false},
+			{"polo", "Quante polo uomo manica corta taglia M personalizzate posso ordinare con un budget di 650 euro?", 0, true, 65000, "polo uomo manica corta", false},
+			{"ricamo", "Budget totale 800 euro per polo uomo manica corta taglia M con ricamo lato cuore. Quante ne posso acquistare?", 0, true, 80000, "polo uomo manica corta", false},
+			{"neutre", "Con 250 euro quante borracce neutre posso ordinare?", 0, false, 25000, "borracc", false},
+			{"revisionato", "Invece quante ne posso comprare con un budget di 400 euro?", 0, true, 40000, "borracc", false},
+			{"minimo", "Quante tazze con stampa posso avere con un budget di 1 euro?", 0, true, 100, "tazz", true},
+			{"unitario", "Cerco penne con logo a 1 euro al pezzo. Quante ne posso avere?", 0, true, 0, "penn", true},
+			{"inclusa", "Vorrei borracce con logo. Budget 500 euro spedizione inclusa. Quante ne posso avere?", 0, true, 50000, "borracc", true},
+			{"vincolo", "Voglio 100 polo uomo manica corta taglia M con il logo per il team, budget totale 1200 euro.", 100, true, 120000, "polo uomo manica corta", false},
+		}
+	}
 	for mi, model := range shopmodules.AIModels() {
 		if only := os.Getenv("REMO_LAB_MODEL"); only != "" && model != only {
 			continue
@@ -233,6 +258,9 @@ func TestRemoCatalogueLab(t *testing.T) {
 			t.Run(fmt.Sprintf("%d-%s", mi, c.id), func(t *testing.T) {
 				browser := shop.WithIP(fmt.Sprintf("192.0.2.%d", i+1+mi*50))
 				prompt := shopmodules.ConversationInput{Locale: "it", Message: c.message}
+				if c.id == "revisionato" {
+					prompt.History = []shopmodules.Exchange{{Customer: "Vorrei 100 borracce con logo per i clienti", Answer: "Controllo il catalogo."}}
+				}
 				if c.id == "tazze-96" {
 					prompt.History = []shopmodules.Exchange{{Customer: "Confronta delle tazze stampate per 80 persone. Budget totale 600 euro.", Answer: "La quantità richiesta non rispetta le confezioni disponibili. Verifico 96 pezzi?"}}
 				}
@@ -279,11 +307,19 @@ func TestRemoCatalogueLab(t *testing.T) {
 				start = time.Now()
 				data := browser.PostJSON("/assistant/recommendations", req).AssertOK().JSON[struct {
 					Items    []catalogueHit `json:"items"`
+					Maximize bool           `json:"maximize"`
+					Net      bool           `json:"net_budget"`
 					NextPack int            `json:"next_pack"`
 					Quantity int            `json:"quantity"`
 					Printed  bool           `json:"printed"`
 				}]()
 				hits := data.Items
+				if data.Maximize != (budget && c.quantity == 0 && c.ceiling != 0) || data.Net != (c.id == "netto") {
+					t.Errorf("budget mode %s maximize=%v net=%v", c.id, data.Maximize, data.Net)
+				}
+				if budget && c.id == "polo" && !slices.ContainsFunc(hits, func(h catalogueHit) bool { return len(h.Techniques) > 0 }) {
+					t.Error("missing comparison between techniques")
+				}
 				if data.Quantity != c.quantity || data.Printed != c.printed {
 					t.Errorf("%s wrong quantity or print setting %d %v", c.id, data.Quantity, data.Printed)
 				}
@@ -307,27 +343,99 @@ func TestRemoCatalogueLab(t *testing.T) {
 					if c.id == "rosse" {
 						variants = variants.WhereRaw("EXISTS (SELECT FROM catalog_product_colors pc WHERE pc.product_id=catalog_variants.product_id AND 'red'=ANY(pc.families) AND value_ids::jsonb @> jsonb_build_array(pc.value_id))")
 					}
+					if c.id == "acciaio" {
+						variants = variants.WhereRaw("EXISTS (SELECT FROM catalog_products p WHERE p.id=catalog_variants.product_id AND lower(split_part(p.description, 'tappo', 1)) LIKE '%acciaio%' AND lower(p.description) NOT LIKE '%alluminio%')")
+					}
 					if c.id == "ricamo" {
 						variants = variants.WhereRaw("EXISTS (SELECT FROM catalog_option_values v JOIN catalog_options o ON o.id=v.option_id WHERE o.name='Taglia' AND v.name='M' AND value_ids::jsonb @> jsonb_build_array(v.id))")
 						if !strings.HasPrefix(e.Technique, "Ricamo") || e.Position != "Lato Cuore" {
 							t.Error("wrong print", e)
 						}
 					}
-					if e.Example != (c.quantity == 0) {
+					if e.Example != (c.quantity == 0 && !data.Maximize) {
 						t.Error("example label", e)
 					}
 					if valid, err := variants.Exists(browser.Context()); err != nil || !valid {
 						t.Error("wrong variant, color or stock", e.SKU, err)
 					}
-					if e.Quantity < 1 || c.quantity != 0 && e.Quantity != c.quantity || c.printed != (e.Combination != 0) || e.Gross <= 0 || c.ceiling != 0 && e.Gross > c.ceiling {
+					if e.Quantity < 1 || c.quantity != 0 && e.Quantity != c.quantity || c.printed != (e.Combination != 0) || e.Gross <= 0 || c.ceiling != 0 && !data.Net && e.Gross > c.ceiling {
 						t.Error(c.id, h)
 					}
 					if c.want != "" && strings.Contains(strings.ToLower(e.Family), strings.TrimPrefix(c.want, "!")) == strings.HasPrefix(c.want, "!") {
 						t.Error("irrelevant", c.id, e.Family)
 					}
 					checkRemoQuote(t, browser, h)
+					if budget {
+						options := append([]catalogueEstimate{e}, h.Techniques...)
+						for i, o := range options {
+							if i > 0 {
+								alt := h
+								alt.Estimate = o
+								checkRemoQuote(t, browser, alt)
+								if o.Quantity > e.Quantity || o.Technique == e.Technique || o.VariantLabel == "" {
+									t.Error("wrong print alternative", o)
+								}
+							}
+							total := o.Gross
+							if data.Net {
+								total = o.Net
+							}
+							if total > c.ceiling || (c.id == "due-limiti" && total > 400*int64(o.Quantity)) {
+								t.Error("budget exceeded", o)
+							}
+							if data.Maximize {
+								checkNextPack(t, browser, h.Slug, o, c.ceiling, data.Net, c.id == "due-limiti")
+							}
+						}
+					}
 				}
 			})
 		}
+	}
+}
+
+// Check the next complete pack against the public quote, independently of the optimizer.
+func checkNextPack(t *testing.T, shop *laraveltest.Client, slug string, e catalogueEstimate, ceiling int64, net, unit bool) {
+	t.Helper()
+	row, err := db.Table("catalog_variants AS v").Join("catalog_products AS p", "v.product_id", "=", "p.id").WhereEq("v.id", e.Variant).Select("p.packs", "v.stock").First[struct{ Packs, Stock int }](shop.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row.Packs < 1 || e.Quantity%row.Packs != 0 {
+		t.Fatal("invalid pack size", e)
+	}
+	next := e.Quantity + row.Packs
+	if e.Managed && next > row.Stock || next > 999999 {
+		return
+	}
+	data := map[string]any{"country": "IT", "lines": []map[string]any{{"variant_id": e.Variant, "quantity": next}}}
+	q := shop.PostJSON("/products/"+slug+"/quote", data).AssertOK().JSON[struct {
+		Net     int64 `json:"goods_net,string"`
+		Gross   int64 `json:"goods_gross,string"`
+		Options []struct {
+			ID    int64 `json:"combination_id"`
+			Net   int64 `json:"net,string"`
+			Gross int64 `json:"gross,string"`
+		} `json:"options"`
+	}]()
+	if e.Combination != 0 {
+		found := false
+		for _, o := range q.Options {
+			if e.Combination == o.ID {
+				q.Net += o.Net
+				q.Gross += o.Gross
+				found = true
+			}
+		}
+		if !found {
+			t.Fatal("print option disappeared", slug)
+		}
+	}
+	price := q.Gross
+	if net {
+		price = q.Net
+	}
+	if price <= ceiling && (!unit || price <= 400*int64(next)) {
+		t.Error("another pack fits", slug, next, price, ceiling)
 	}
 }

@@ -363,7 +363,20 @@ Il modello locale interpreta la richiesta e propone famiglie. Il negozio verific
 
 Il negozio verifica fino a tre proposte. Ogni scheda mostra modello, variante, quantità, gestione della giacenza, totale imponibile e IVA inclusa, costo medio e, per il logo, lavorazione, posizione e costo di stampa con impianto. A parità di quantità evidenzia il totale più basso tra quelli mostrati e la differenza dal più alto. Il cliente sceglie una scheda e controlla i dettagli nel configuratore. Le stime non prenotano merce e non confermano consegne.
 
-Senza quantità, il negozio mostra esempi da 100 pezzi adattati a minimi, confezioni e disponibilità. Il preventivo non eredita la quantità di esempio. Se c’è un budget in euro ma manca la quantità, Remo la chiede. Specificare «in tutto» oppure «al pezzo». Il confronto usa il lordo salvo richiesta esplicita di IVA esclusa. Trasporto e lavorazioni aggiuntive si calcolano separatamente. Se la quantità non rispetta le confezioni, è possibile chiedere un nuovo controllo premendo il pulsante con la quantità suggerita.
+Senza quantità né budget, il negozio mostra esempi da 100 pezzi adattati a minimi, confezioni e disponibilità. Il preventivo non eredita la quantità di esempio. Se la quantità richiesta è incompatibile con le confezioni, il cliente può confermare un nuovo controllo con il numero di pezzi suggerito.
+
+### Quanti pezzi posso acquistare?
+
+«Con 500 euro quante borracce con il mio logo posso regalare ai clienti?» Con un budget complessivo e senza quantità fissa, Remo calcola quanti pezzi si possono acquistare per ciascun modello e tecnica proposti. Tiene conto di disponibilità, quantità già nel carrello, minimi, confezioni, sconti, scaglioni di stampa e impianto. Ogni stima riguarda una sola variante. È possibile chiedere alternative per vedere altri modelli.
+
+- **Quantità massima** permette di passare da un numero di pezzi preciso al calcolo sul budget. Una quantità esplicita resta fissa finché il cliente non chiede di cambiarla.
+- **Budget**. Specificare «in tutto» e, se serve, «al pezzo». Con il solo tetto unitario Remo chiede la quantità o, per calcolare il massimo, la spesa complessiva. Il controllo comprende l’IVA salvo richiesta esplicita di IVA esclusa. Trasporto e lavorazioni aggiuntive si calcolano a parte.
+- **Confronta le tecniche di stampa** mostra fino a tre opzioni compatibili. Selezionandone una si aggiornano quantità, variante, importi e margine sul budget. Con quantità diverse il confronto evidenzia quanti pezzi in più si possono ottenere e spiega le caratteristiche utili per l’occasione.
+- **Prepara preventivo** trasferisce la scelta alla scheda prodotto. Il configuratore ricalcola i prezzi e Remo avvisa se una modifica supera i limiti impostati. Occorre ancora verificare il preventivo e confermare la fornitura.
+
+Il [collaudo della quarta fase](catalogo-reale.md#quarta-fase) riporta i risultati con i modelli locali e i riscontri sul negozio demo.
+
+### Come funziona il dialogo
 
 Il dialogo richiede sia la base aggiornata sia il worker **1.11.0**. Il browser invia al percorso `POST /assistant/conversation` il messaggio (massimo 500 caratteri), la lingua e fino a otto scambi con il modello. Conserva il primo e i sette più recenti. **Ricomincia** o il ricaricamento azzerano la conversazione. Le risposte alle domande frequenti e le operazioni locali sulla griglia rimangono fuori dalla memoria del modello.
 

@@ -32,6 +32,7 @@
     "modules/product-configurator/rules/native.go",
     "resources/js/components/catalog/AssistantBrief.vue",
     "resources/js/components/catalog/AssistantProposals.vue",
+    "resources/js/composables/commercialAssistant.ts",
     "resources/js/composables/proposalGuide.ts",
     "resources/js/composables/storeMoney.ts",
     "resources/js/types/priceDisplay.ts"
@@ -198,6 +199,13 @@
   ": they also activate the necessary permits.": [
     "resources/js/pages/Admin/Access/Roles.vue"
   ],
+  ":amount left": [
+    "resources/js/composables/commercialAssistant.ts",
+    "resources/js/composables/proposalGuide.ts"
+  ],
+  ":amount over budget": [
+    "resources/js/composables/commercialAssistant.ts"
+  ],
   ":changed processed, :skipped skipped, :failed errors.": [
     "resources/js/components/media/MediaLibraryForms.vue",
     "resources/js/components/media/MediaMaintenance.vue"
@@ -213,9 +221,13 @@
   ],
   ":count pieces": [
     "resources/js/components/catalog/AssistantBrief.vue",
+    "resources/js/components/catalog/AssistantProposals.vue",
     "resources/js/components/catalog/CommercialAssistant.vue"
   ],
   ":model costs :amount more. :reason": [
+    "resources/js/composables/proposalGuide.ts"
+  ],
+  ":model fits :count pieces at :amount.": [
     "resources/js/composables/proposalGuide.ts"
   ],
   ":models tie for the lowest total.": [
@@ -232,6 +244,9 @@
   ],
   ":value0: :value1 colours": [
     "resources/js/components/catalog/ProductCards.vue"
+  ],
+  "A compact 500 ml aluminium bottle for everyday use.": [
+    "resources/js/composables/proposalGuide.ts"
   ],
   "A destination has changed. Check the affected lines before matching again.": [
     "resources/js/pages/Admin/Settings/RemoInstructions.vue"
@@ -2181,6 +2196,9 @@
   "Choose the starting list and rewards": [
     "modules/product-configurator/ui/Customizations.vue"
   ],
+  "Choose this if you prefer 304 steel to aluminium.": [
+    "resources/js/composables/proposalGuide.ts"
+  ],
   "Choose valid shipping and payment methods.": [
     "handlers/shop/cartitems/methods.go"
   ],
@@ -2362,6 +2380,9 @@
   "Columns": [
     "resources/js/pages/Admin/Catalog/Products.vue"
   ],
+  "Combed cotton is a good choice for a team polo worn regularly.": [
+    "resources/js/composables/proposalGuide.ts"
+  ],
   "Combination": [
     "resources/js/pages/Admin/Catalog/Variants.vue"
   ],
@@ -2392,6 +2413,9 @@
     "resources/js/components/catalog/AssistantProposals.vue"
   ],
   "Compare all": [
+    "resources/js/components/catalog/AssistantProposals.vue"
+  ],
+  "Compare printing techniques": [
     "resources/js/components/catalog/AssistantProposals.vue"
   ],
   "Compare products": [
@@ -2665,6 +2689,9 @@
   ],
   "Connection without TLS": [
     "resources/js/pages/Admin/Settings/Koala.vue"
+  ],
+  "Consider this if cotton sourcing matters to your team.": [
+    "resources/js/composables/proposalGuide.ts"
   ],
   "Consider this if you like a cork detail.": [
     "resources/js/composables/proposalGuide.ts"
@@ -4410,6 +4437,9 @@
   "For": [
     "resources/js/components/admin/ShopOffer.vue"
   ],
+  "For :count fewer pieces, consider :model.": [
+    "resources/js/composables/proposalGuide.ts"
+  ],
   "For :count pieces the total is :amount including VAT.": [
     "resources/js/composables/commercialAssistant.ts"
   ],
@@ -4424,6 +4454,9 @@
   ],
   "For a single line, press": [
     "modules/product-configurator/ui/Customizations.vue"
+  ],
+  "For a single-colour logo I’d use one ink. For a multicolour design, consider four-colour printing.": [
+    "resources/js/components/catalog/AssistantProposals.vue"
   ],
   "For a trade fair": [
     "resources/js/components/catalog/AssistantBrief.vue",
@@ -5687,6 +5720,12 @@
   "Items without customisation": [
     "modules/product-configurator/ui/ProductConfigurator.vue"
   ],
+  "I’d choose embroidery for a textured logo or printing for a flat design.": [
+    "resources/js/components/catalog/AssistantProposals.vue"
+  ],
+  "I’d choose the steel finish for a client gift.": [
+    "resources/js/composables/proposalGuide.ts"
+  ],
   "I’d choose this for a matt finish.": [
     "resources/js/composables/proposalGuide.ts"
   ],
@@ -6133,6 +6172,14 @@
   ],
   "Maximum number of variants you can still add to this cart: %d.": [
     "handlers/shop/productcustomizations/quote.go"
+  ],
+  "Maximum per model and technique, one variant per quote.": [
+    "resources/js/components/catalog/AssistantProposals.vue"
+  ],
+  "Maximum quantity": [
+    "resources/js/components/catalog/AssistantBrief.vue",
+    "resources/js/components/catalog/CommercialAssistant.vue",
+    "resources/js/composables/commercialAssistant.ts"
   ],
   "Maximum wait (s)": [
     "resources/js/components/admin/ShopAI.vue"
@@ -6819,6 +6866,9 @@
   ],
   "No folders found.": [
     "resources/js/components/media/MediaFolderTree.vue"
+  ],
+  "No full pack fits these limits. Shall we change the budget or printing?": [
+    "resources/js/composables/commercialAssistant.ts"
   ],
   "No group of attributes.": [
     "resources/js/pages/Admin/Catalog/Attributes.vue"
@@ -8351,6 +8401,9 @@
   ],
   "Print technique": [
     "modules/product-configurator/ui/ProductConfigurator.vue"
+  ],
+  "Print tier from :count pieces": [
+    "resources/js/components/catalog/AssistantProposals.vue"
   ],
   "Printed, from": [
     "modules/product-configurator/ui/Examples.vue"
@@ -10435,7 +10488,8 @@
     "resources/js/pages/Shop/Cart/Checkout.vue"
   ],
   "Shipping excluded.": [
-    "resources/js/components/catalog/CommercialAssistant.vue"
+    "resources/js/components/catalog/CommercialAssistant.vue",
+    "resources/js/composables/commercialAssistant.ts"
   ],
   "Shipping is calculated in the next step.": [
     "resources/js/pages/Shop/Cart/Index.vue"
@@ -11271,6 +11325,9 @@
   "That leaves :amount in your budget before shipping.": [
     "resources/js/composables/proposalGuide.ts"
   ],
+  "The 750 ml aluminium bottle is handy for longer outings.": [
+    "resources/js/composables/proposalGuide.ts"
+  ],
   "The Stripe package has changed or is not verifiable. Restores the approved or complete version of the upgrade from the Modules panel of the central.": [
     "resources/js/components/admin/ShopManagement.vue"
   ],
@@ -11428,6 +11485,9 @@
   ],
   "The final cancellation includes previous backups and copies on all nodes.": [
     "resources/js/components/admin/ShopManagement.vue"
+  ],
+  "The frosted glass gives the gift a distinctive finish.": [
+    "resources/js/composables/proposalGuide.ts"
   ],
   "The guest cart has changed. Reload the cart and try again.": [
     "handlers/shop/cartmerges/cartmerges.go"
@@ -12286,6 +12346,9 @@
     "resources/js/components/catalog/AssistantBrief.vue",
     "resources/js/composables/commercialAssistant.ts"
   ],
+  "Up to :count pieces with :model for :amount.": [
+    "resources/js/composables/commercialAssistant.ts"
+  ],
   "Update": [
     "resources/js/components/admin/NetworkNodes.vue",
     "resources/js/components/cart/PendingGuestCart.vue",
@@ -12951,8 +13014,14 @@
   "We’ll fill them in for you at checkout.": [
     "resources/js/pages/Shop/Customer/Billing.vue"
   ],
+  "What kind of gift should I check against your budget?": [
+    "resources/js/composables/commercialAssistant.ts"
+  ],
   "What payments do you accept?": [
     "resources/js/pages/Admin/Components.vue"
+  ],
+  "What total budget should I use to find the maximum quantity?": [
+    "resources/js/composables/commercialAssistant.ts"
   ],
   "When do shipments leave?": [
     "resources/js/pages/Admin/Components.vue"
@@ -14177,6 +14246,7 @@
     "resources/js/components/catalog/AssistantBrief.vue",
     "resources/js/components/catalog/AssistantProposals.vue",
     "resources/js/components/catalog/CommercialAssistant.vue",
+    "resources/js/composables/commercialAssistant.ts",
     "resources/js/composables/proposalGuide.ts",
     "resources/js/composables/storeMoney.ts",
     "resources/js/types/priceDisplay.ts"

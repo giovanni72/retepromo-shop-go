@@ -6,6 +6,8 @@ import {
     proposalReferences,
     type Proposals,
     type ProductEstimate,
+    type QuoteBudget,
+    budgetBalance,
     type Consultation,
     helpTopic,
     productFeatures,
@@ -81,6 +83,7 @@ type Detail = {
 };
 
 type Draft = {
+    budget?: QuoteBudget;
     filter: Search;
     page: number;
     slug: string;
@@ -122,6 +125,7 @@ export function useCommercialAssistant() {
     const cards = computed(() => results.value?.items ?? []);
     const proposals = computed(() => (results.value && 'quantity' in results.value ? results.value : undefined));
     const guide = useProposalGuide(proposals);
+    const activeBudget = ref<QuoteBudget>();
     const request = shallowRef<RecommendationRequest>();
     const omitted = ref<string[]>([]);
     const exhausted = ref(false);
@@ -300,17 +304,20 @@ export function useCommercialAssistant() {
     // A quick edit changes one constraint. Reprice the same families without
     // asking the model to invent a new search for a message such as "200 pcs".
     async function refine(input: Consultation) {
-        if (!request.value || !proposals.value?.total) return;
+        if (!request.value || !proposals.value) return;
         const q = input.message;
+        if (!proposals.value.total && !proposals.value.maximize && q !== tr('Maximum quantity')) return;
         const quantity = q.match(/\d{1,6}/)?.[0];
         const amount = q.match(/(?:€ *\d{1,8}(?:[.,]\d{1,2})?|\d{1,8}(?:[.,]\d{1,2})? *€)/)?.[0];
         const adjustment =
             (quantity && q === tr('Check :count pieces', { count: quantity })) ||
             (amount && (q === tr('Up to :amount each', { amount }) || q === tr('Total budget :amount', { amount }))) ||
-            [tr('With logo'), tr('Without printing'), tr('Remove the budget')].includes(q);
+            [tr('With logo'), tr('Without printing'), tr('Remove the budget'), tr('Maximum quantity')].includes(q);
         if (!adjustment) return;
+        const families =
+            [...new Set(proposals.value.items.map((c) => c.estimate.family))].join('|') || request.value.families;
+        if (!families && !proposals.value.explicit) return;
         checking.value = true;
-        const families = [...new Set(proposals.value.items.map((c) => c.estimate.family))].join('|');
         return verify({ ...request.value, conversation: input, families, country: dock.country }, '');
     }
 
@@ -322,6 +329,7 @@ export function useCommercialAssistant() {
             !data.explicit &&
             !data.printed &&
             !data.budget &&
+            !data.needs_total &&
             !data.shipping &&
             !data.quantity &&
             criteria
@@ -331,7 +339,16 @@ export function useCommercialAssistant() {
                 tr('Results for “:value0”', { value0: query }) + '. ' + tr('Choose an item to check stock and prices.')
             );
         }
-        if (!parameters.families && !data.explicit && !query && !data.total && !data.budget && !data.shipping) return;
+        if (
+            !parameters.families &&
+            !data.explicit &&
+            !query &&
+            !data.total &&
+            !data.budget &&
+            !data.shipping &&
+            !data.needs_total
+        )
+            return;
         drafts.clear();
         resumeCard.value = undefined;
         hints.value = [];
@@ -352,7 +369,13 @@ export function useCommercialAssistant() {
         };
         back();
         if (data.shipping) return tr('I can check goods and printing. Shipping is calculated separately.');
-        if (data.budget && !data.quantity) return tr('How many pieces should I use to check your budget?');
+        if (data.needs_total) return tr('What total budget should I use to find the maximum quantity?');
+        if (data.maximize && !data.total)
+            return parameters.families || data.explicit
+                ? tr('No full pack fits these limits. Shall we change the budget or printing?')
+                : tr('What kind of gift should I check against your budget?');
+        if (data.budget && !data.quantity && !data.maximize)
+            return tr('How many pieces should I use to check your budget?');
         if (data.next_pack)
             return tr('The requested quantity does not fit the packs. Shall I check :count pieces?', {
                 count: data.next_pack,
@@ -364,6 +387,21 @@ export function useCommercialAssistant() {
         if (data.printed) setMode('printed');
         else if (supply.value === 'printed') setMode('');
         const first = data.items[0]?.estimate;
+        if (data.maximize && first) {
+            const amount = money(data.net_budget ? first.net : first.gross, currency.value);
+            const basis = data.net_budget ? tr('+ VAT') : tr('incl. VAT');
+            return [
+                tr('Up to :count pieces with :model for :amount.', {
+                    count: first.quantity,
+                    model: data.items[0].name.split(' - ').at(-1)?.trim() || data.items[0].model,
+                    amount: amount + ' ' + basis,
+                }),
+                first.technique ?? tr('Without printing'),
+                '·',
+                guide.balance(data.items[0]) + '.',
+                tr('Shipping excluded.'),
+            ].join(' ');
+        }
         if (data.quantity && first) {
             const range = comparison(data.items.map((item) => item.estimate));
             const price = (gross: number) => money(gross, currency.value);
@@ -473,6 +511,7 @@ export function useCommercialAssistant() {
                 return;
             }
             const draft: Draft = {
+                budget: activeBudget.value,
                 filter: proposals.value && product.value ? { ...filter.value, q: product.value.model } : filter.value,
                 page: results.value.page,
                 print: print.value,
@@ -534,6 +573,7 @@ export function useCommercialAssistant() {
         print.value = null;
         extras.value = [];
         product.value = undefined;
+        activeBudget.value = undefined;
         detail.value = undefined;
         color.value = 0;
         amounts.value = {};
@@ -588,7 +628,7 @@ export function useCommercialAssistant() {
             amounts.value[found[0].id] = target.value;
         persist();
     }
-    async function choose(card: AssistantProduct, draft = drafts.get(card.slug)) {
+    async function choose(card: AssistantProduct, draft: Draft | null | undefined = drafts.get(card.slug)) {
         checking.value = true;
         const data = await jsonRequest<Detail>(
             endpoint() + '/' + encodeURIComponent(card.slug),
@@ -601,6 +641,7 @@ export function useCommercialAssistant() {
         stage.value = 2;
         detail.value = data;
         if (draft) {
+            activeBudget.value = draft.budget;
             setMode(draft.supply === 'plain' || draft.supply === 'printed' ? draft.supply : '');
             technique.value = typeof draft.technique === 'string' ? draft.technique : '';
             position.value = typeof draft.position === 'string' ? draft.position : '';
@@ -617,17 +658,23 @@ export function useCommercialAssistant() {
             color.value = colors.value.some((c) => c.id === draft.color) ? draft.color : 0;
         } else {
             say(card.name, true);
-            const offer = cards.value.find((c) => c.slug === card.slug)?.estimate;
+            const offer = guide.selected.value.find((c) => c.slug === card.slug)?.estimate;
             if (offer) {
                 const sample = data.variants.find(
                     (v) => v.id === offer.variant_id && v.sku === offer.sku && v.limit >= offer.quantity,
                 );
                 if (sample) {
+                    if (proposals.value?.budget)
+                        activeBudget.value = { ...proposals.value.limits, net: proposals.value.net_budget };
                     pick(colors.value.find((c) => sample.values.includes(c.id))?.id ?? 0);
-                    if (!offer.example) amounts.value = { [sample.id]: offer.quantity };
-                    if (offer.combination && supply.value === 'printed' && !technique.value && !position.value) {
+                    if (!offer.example) {
+                        target.value = offer.quantity;
+                        amounts.value = { [sample.id]: offer.quantity };
+                    }
+                    if (offer.combination && supply.value === 'printed') {
                         technique.value = offer.technique ?? '';
                         position.value = offer.position ?? '';
+                        if (!offer.example) print.value = { id: offer.combination, a3: false };
                     }
                     return;
                 }
@@ -726,6 +773,23 @@ export function useCommercialAssistant() {
             : null;
         const amount = supply.value === 'plain' || choice ? quoteTotals(price, choice, extras.value) : null;
         return { price, amount, first };
+    });
+    const budgetNotice = computed(() => {
+        const quote = runningQuote.value;
+        const budget = activeBudget.value;
+        if (!quote?.amount || !budget || quote.price.currency !== 'EUR') return;
+        const delta = budgetBalance(budget, quote.price.quantity, quote.amount.net, quote.amount.gross);
+        if (delta === undefined) return;
+        const amount = money(delta < 0n ? -delta : delta, 'EUR');
+        return {
+            over: delta < 0n,
+            text:
+                (delta < 0n ? tr(':amount over budget', { amount }) : tr(':amount left', { amount })) +
+                ' · ' +
+                (budget.net ? tr('+ VAT') : tr('incl. VAT')) +
+                ' · ' +
+                tr('Shipping excluded.'),
+        };
     });
     async function quote(final = true) {
         if (!supply.value) return;
@@ -881,7 +945,7 @@ export function useCommercialAssistant() {
             const shown = proposals.value ? guide.visible.value : cards.value;
             const index = productReference(q, shown);
             if (shown[index]) {
-                await choose(shown[index]);
+                await choose(shown[index], proposals.value ? null : undefined);
                 return;
             }
             const features = productFeatures(q);
@@ -997,6 +1061,7 @@ export function useCommercialAssistant() {
     return {
         tr,
         runningQuote,
+        budgetNotice,
         estimating,
         estimateError,
         extras,

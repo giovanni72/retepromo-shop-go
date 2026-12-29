@@ -17,11 +17,19 @@ type shoppingBrief struct {
 	Color, Size            string
 	Technique, Position    string
 	Gifts                  bool
+	Maximize, WantsMaximum bool
+	Recipient              string
+	BottleMaterial         string
 	Occasion               string
 	Excluded               []string
 }
 
 var (
+	bottleChoice     = regexp.MustCompile(`\b(?:borracc(?:ia|e) (?:termic(?:a|he) )?(?:(?:in |d['’]))?|^(?:e |invece )?in )(acciaio|alluminio|vetro|plastica)\b`)
+	steelGrade       = regexp.MustCompile(`\bacciaio (?:inox )?(?:304|316)\b`)
+	countQuestion    = regexp.MustCompile(`\b(?:quant[ie](?: [\pL-]+){0,7} (?:posso|ci stanno|riesco|ottengo|prendo|compro|acquisto|faccio|vengono|entrano|rientrano)|(?:numero|quantità) massim[ao]|how many|maximum quantity|quantité maximale|maximale menge|cantidad máxima)\b|(?:massimizza la quantità|massima quantità|più pezzi possibili|maximi[sz]e quantity)`)
+	totalContext     = regexp.MustCompile(`\b(?:dispongo di|spendere|spesa|a disposizione|budget)\b|(?:^|\s)(?:con|ho|with)\s*$`)
+	clients          = regexp.MustCompile(`\b(?:clienti|partner|customers|clients|kunden|clientes)\b`)
 	moneySpaces      = strings.NewReplacer("\u00a0", " ", "\u202f", " ")
 	shippingExcluded = regexp.MustCompile(`(?:spedizione esclusa|senza spedizione|shipping excluded|livraison non comprise|versand nicht enthalten|envío no incluido)`)
 	giftRequest      = regexp.MustCompile(`\b(?:gadget|omagg[io]|regal[oi]|regalare)\b`)
@@ -92,6 +100,18 @@ func shoppingNeeds(in shopmodules.ConversationInput) shoppingBrief {
 			b = shoppingBrief{}
 		}
 		b.Gifts = b.Gifts || giftRequest.MatchString(text)
+		maximize := countQuestion.MatchString(text)
+		if choice := bottleChoice.FindStringSubmatch(text); choice != nil {
+			b.BottleMaterial = choice[1]
+		} else if strings.Contains(text, "qualsiasi materiale") || strings.Contains(text, "materiale indifferente") {
+			b.BottleMaterial = ""
+		}
+		switch {
+		case clients.MatchString(text):
+			b.Recipient = "clients"
+		case teamRequest.MatchString(text):
+			b.Recipient = "team"
+		}
 		switch {
 		case eventRequest.MatchString(text):
 			b.Occasion = "event"
@@ -153,18 +173,27 @@ func shoppingNeeds(in shopmodules.ConversationInput) shoppingBrief {
 			value := strings.ReplaceAll(moneyValue.FindString(price), ",", ".")
 			whole, fraction, _ := strings.Cut(value, ".")
 			cents, _ := strconv.ParseInt(whole+(fraction + "00")[:2], 10, 64)
-			if !perItem.MatchString(after) && (overall.MatchString(before) || overall.MatchString(after) || strings.Contains(before, "budget") && !perItem.MatchString(before)) {
+			total := overall.MatchString(before) || overall.MatchString(after)
+			if !perItem.MatchString(after) && (total || !perItem.MatchString(before) && (maximize || totalContext.MatchString(before))) {
 				b.Total, b.HasTotal = cents, true
 			} else {
 				b.Unit, b.HasUnit = cents, true
 			}
 		}
 		rest := notCount.ReplaceAllString(moneyPattern.ReplaceAllString(sizeRequest.ReplaceAllString(text, " "), " "), " ")
-		if match := amount.FindStringSubmatch(rest); match != nil {
+		rest = steelGrade.ReplaceAllString(rest, " ")
+		if maximize {
+			b.Quantity = 0
+			b.WantsMaximum = true
+		} else if match := amount.FindStringSubmatch(rest); match != nil {
 			b.Quantity, _ = strconv.Atoi(match[1])
 		} else if hits := simpleAmount.FindAllString(rest, -1); len(hits) == 1 && !strings.ContainsAny(rest, "/%") {
 			b.Quantity, _ = strconv.Atoi(hits[0])
 		}
+		if b.Quantity > 0 || removeBudget.MatchString(text) {
+			b.WantsMaximum = false
+		}
+		b.Maximize = b.HasTotal && b.Quantity == 0
 	}
 	for _, turn := range in.History {
 		read(turn.Customer)

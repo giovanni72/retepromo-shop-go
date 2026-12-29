@@ -107,3 +107,33 @@ func TestCustomerSpecificFamilyAndTechnique(t *testing.T) {
 		t.Fatal(b)
 	}
 }
+
+func TestBudgetQuestions(t *testing.T) {
+	for _, question := range []string{
+		"Ho un budget complessivo di 500 euro. Vorrei regalare delle borracce personalizzate ai miei clienti. Quante ne posso acquistare?",
+		"Con 500 euro quante tazze stampate posso acquistare?",
+		"Quante borracce neutre posso ordinare con 500 €?",
+		"Ho 500 € per il team. Vorrei delle polo.",
+		"Quantità massima per un budget di 500 €",
+		"How many mugs can I get with €500?",
+	} {
+		got := shoppingNeeds(shopmodules.ConversationInput{Locale: "it", Message: question})
+		if !got.Maximize || got.Total != 50000 || got.HasUnit || got.Quantity != 0 {
+			t.Errorf("%s %+v", question, got)
+		}
+	}
+	in := shopmodules.ConversationInput{Locale: "it", History: []shopmodules.Exchange{{Customer: "Budget di 500 euro per 120 borracce con logo", Answer: "Ecco le alternative."}}, Message: "Quante ne posso avere?"}
+	b := shoppingNeeds(in)
+	if b.Quantity != 0 || !b.Maximize || b.Total != 50000 || !b.Printed {
+		t.Error(b)
+	}
+	in.History = append(in.History, shopmodules.Exchange{Customer: in.Message, Answer: "155 pezzi."})
+	in.Message = "Verifica 100 pezzi"
+	if b = shoppingNeeds(in); b.Quantity != 100 || b.Maximize || b.Total != 50000 {
+		t.Error(b)
+	}
+	in.Message = "Rimuovi il budget"
+	if b = shoppingNeeds(in); b.budget() || b.WantsMaximum || b.Maximize {
+		t.Error(b)
+	}
+}

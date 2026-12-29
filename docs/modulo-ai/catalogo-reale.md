@@ -120,3 +120,50 @@ env -u DATABASE_URL -u DB_WRITE_URL \
   REMO_REAL_CATALOGUE="$work/catalogue.json" REMO_DEMO_BROWSER=1 \
   go test ./tests/feature -run '^TestRemoDemo$' -count=1 -v -timeout 8m
 ```
+
+## Quarta fase
+
+Il 29 dicembre 2026 abbiamo provato il calcolo della quantità massima con 14 scenari per modello e una nuova copia in sola lettura del catalogo demo. Il [registro della prova](budget-omlx.jsonl) contiene le richieste sintetiche, le risposte intermedie del worker locale e le proposte verificate. Gli importi sono in centesimi. Per le domande sul massimo il cliente legge la risposta costruita con quantità, lavorazione, prezzo e margine calcolati dal negozio. Il testo intermedio del modello può ancora chiedere una quantità.
+
+| Modello locale oMLX | Scenari superati | Schede | Tecniche alternative | Tempo mediano complessivo | Mediana verifica catalogo |
+|---|---:|---:|---:|---:|---:|
+| Qwen4 35B | 14/14 | 32 | 33 | 3,12 s | 100 ms |
+| Mistral 95B | 14/14 | 32 | 33 | 3,83 s | 99,5 ms |
+
+Per ciascun modello 11 casi hanno prodotto offerte. Negli altri tre il budget era insufficiente per una confezione, mancava un tetto complessivo o il cliente richiedeva il trasporto incluso. Gli scenari comprendono anche un cambio di budget, un limite complessivo insieme a uno unitario, imponibile, varianti di colore e taglia, materiale, merce neutra, ricamo lato cuore e una richiesta fissa di 100 polo.
+
+Il configuratore ha confermato **130 importi su 130**, comprese le alternative e le ripetizioni, per 17 modelli di prodotto. Per i 112 preventivi a quantità massima il test ha controllato il confezionamento. In 106 casi la disponibilità permetteva di provare anche la confezione successiva, che superava almeno un limite. Negli altri sei la giacenza impediva di aggiungerla. I 18 preventivi a quantità fissa hanno mantenuto i 100 pezzi richiesti.
+
+### Esempi con IVA inclusa e trasporto escluso
+
+| Articolo | Lavorazione | Budget | Pezzi | Totale |
+|---|---|---:|---:|---:|
+| ALUM DRINK 500 PC484 | Monocolore | 500 € | 155 | 499,22 € |
+| ALUM DRINK 500 PC484 | Quadricromia | 500 € | 122 | 497,13 € |
+| ALUM DRINK 750 PC493 | Monocolore | 500 € | 142 | 497,20 € |
+| STEEL DRINK PC413 | Monocolore | 500 € | 124 | 497,71 € |
+| ICE COLOR MUG PC375 | Monocolore | 500 € | 192 | 461,45 € |
+| Polo ID.001 /MEN BCID001, M | Ricamo A7 lato cuore | 800 € | 115 | 798,31 € |
+
+Per la tazza PC375 il massimo corrisponde a quattro confezioni da 48. Per le borracce, specificare «in acciaio» esclude i modelli in alluminio con il solo tappo in acciaio. A parità di budget Remo mette in evidenza la differenza di 31 pezzi tra la PC484 in alluminio e la PC413 in acciaio.
+
+Il negozio esamina fino a 12 candidati per famiglia, per un massimo di quattro famiglie. Presenta fino a tre prodotti e fino a tre tecniche per prodotto. Il massimo si riferisce al modello e alla tecnica indicati, con una sola variante e posizione per preventivo. Il [calcolo](../../handlers/shop/products/budget.go) verifica separatamente gli scaglioni perché uno sconto può rendere conveniente una quantità maggiore. Un [test dedicato](../../handlers/shop/products/budget_test.go) confronta il risultato con il calcolo di ogni confezione possibile in 176 combinazioni di regole, limiti e modalità IVA.
+
+### Verifica sulla demo
+
+Il percorso Chromium usa la demo locale sulla porta 8000, con gli asset nuovi caricati solo dal browser di prova e il codice aggiornato collegato al catalogo isolato come nella terza fase. Su desktop con Qwen4 e su smartphone con Mistral abbiamo provato la stessa richiesta di borracce per i clienti. Per ogni percorso il test ha confrontato sei proposte con il preventivo della scheda prodotto sulla demo e altre tre a 100 pezzi con il servizio di raccomandazione attivo. Tutti i 18 riscontri coincidono.
+
+Il passaggio da quantità massima a 100 pezzi e ritorno ha mantenuto il budget senza una seconda chiamata al modello. Selezionando la quadricromia la bozza ha trasferito variante, 122 pezzi e combinazione di stampa. Sulla scheda prodotto restavano 2,87 €. Passando a 123 pezzi è comparso l’avviso di superamento, rientrato tornando a 122. Le prove non creano ordini e non modificano il modello configurato sulla demo.
+
+Abbiamo ripetuto i 40 scenari precedenti e il percorso della fiera. A quantità fissa il negozio conserva la priorità delle famiglie diverse, così il cliente può continuare a riferirsi alla posizione delle schede. I 27 riscontri del percorso della fiera coincidono con la demo. Il passaggio da 80 a 96 tazze mantiene il messaggio iniziale alle tre larghezze di prova.
+
+Per ripetere i due controlli, preparare la copia privata e gli asset come sopra, con oMLX, demo locale e Chromium disponibili.
+
+```sh
+env -u DATABASE_URL -u DB_WRITE_URL REMO_BUDGET_LAB=1 \
+  REMO_REAL_CATALOGUE="$work/catalogue.json" REMO_REAL_REPORT="$work/budget.jsonl" \
+  go test ./tests/feature -run '^TestRemoCatalogueLab$' -count=1 -v -timeout 18m
+env -u DATABASE_URL -u DB_WRITE_URL REMO_BUDGET_LAB=1 \
+  REMO_REAL_CATALOGUE="$work/catalogue.json" REMO_DEMO_BROWSER=1 \
+  go test ./tests/feature -run '^TestRemoDemo$' -count=1 -v -timeout 8m
+```

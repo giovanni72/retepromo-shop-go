@@ -6,6 +6,9 @@ import {
     catalogueQuery,
     comparison,
     proposalCosts,
+    budgetBalance,
+    mostPieces,
+    selectedProposal,
     proposalIntent,
     proposalReferences,
     productDetail,
@@ -39,6 +42,34 @@ test('Remo compares only the selected real lots and honours both budget caps inc
     assert.equal(proposalCosts(brief, [a, { estimate: { ...b.estimate, quantity: 600 } }]), undefined);
     assert.equal(proposalCosts(brief, [{ estimate: { ...a.estimate, example: true } }]), undefined);
     assert.equal(proposalCosts({ ...brief, quantity: 0 }, [a, b]), undefined);
+});
+
+test('Remo compares affordable quantities and keeps the selected printing quote separate from the original', () => {
+    const a = {
+        estimate: { quantity: 155, gross: 49922, net: 40920, combination: 506 },
+        image: 'orange',
+        techniques: [{ quantity: 122, gross: 49713, net: 40748, combination: 507, image: 'green' }],
+    };
+    const b = { estimate: { quantity: 142, gross: 49720, net: 40754 } };
+    assert.equal(mostPieces([b, a], false), a);
+    const alternative = selectedProposal(a, 507);
+    assert.equal(alternative.price_cents, 407);
+    assert.equal(alternative.image, 'green');
+    assert.equal(alternative.estimate.quantity, 122);
+    assert.equal(mostPieces([alternative, b], false), b);
+    assert.equal(selectedProposal(a, 506), a);
+    assert.equal(a.estimate.quantity, 155);
+    assert.equal(selectedProposal(a, 999), a);
+    const equal = { estimate: { quantity: 155, gross: 49713, net: 40748 } };
+    assert.equal(mostPieces([a, equal], true), equal);
+});
+
+test('Remo uses the smaller cap and keeps the VAT basis in the live quote', () => {
+    assert.equal(budgetBalance({ total: 50000, net: false }, 155, 40920n, 49922n), 78n);
+    assert.equal(budgetBalance({ total: 50000, unit: 320, net: false }, 155, 40920n, 49922n), -322n);
+    assert.equal(budgetBalance({ total: 40920, net: true }, 155, 40920n, 49922n), 0n);
+    assert.equal(budgetBalance({ unit: 0, net: true }, 155, 40920n, 49922n), -40920n);
+    assert.equal(budgetBalance({ net: true }, 155, 40920n, 49922n), undefined);
 });
 
 test('Remo keeps contextual actions local but forwards changed requirements to the assistant', () => {

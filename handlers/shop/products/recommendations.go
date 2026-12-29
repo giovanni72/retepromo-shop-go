@@ -3,8 +3,6 @@ package products
 import (
 	"cmp"
 	"context"
-	"errors"
-	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -55,11 +53,14 @@ type estimate struct {
 	Technique   string `json:"technique,omitempty"`
 	Position    string `json:"position,omitempty"`
 	Combination int64  `json:"combination,omitempty"`
+	TierMinimum int    `json:"tier_minimum,omitempty"`
+	Image       string `json:"image,omitempty"`
 }
 
 type recommendation struct {
 	storefront.Card
-	Estimate estimate `json:"estimate"`
+	Estimate   estimate   `json:"estimate"`
+	Techniques []estimate `json:"techniques,omitempty"`
 }
 
 // Some supplier headings name the parent category even for a spare part
@@ -293,6 +294,7 @@ func (AssistantRecommendations) Store(r *web.Request) *web.Response {
 		"items": result, "total": len(result), "page": 1, "last": 1,
 		"quantity": b.Quantity, "next_pack": next, "explicit": len(explicit) > 0,
 		"printed": b.Printed, "shipping": b.Shipping, "occasion": b.Occasion,
+		"maximize": b.Maximize, "needs_total": b.WantsMaximum && !b.HasTotal, "recipient": b.Recipient,
 		"net_budget": b.Net, "budget": b.budget(), "limits": limits,
 	}).WithHeader("Cache-Control", "private, no-store")
 }
@@ -321,7 +323,7 @@ func variantChoices(ctx context.Context, ids []int64, in recommendationRequest) 
 
 func recommend(ctx context.Context, in recommendationRequest, b shoppingBrief, owner cart.Owner, engine customization.Engine) ([]recommendation, error) {
 	result := []recommendation{}
-	if b.Shipping || b.Quantity == 0 && b.budget() {
+	if b.Shipping || b.Quantity == 0 && (b.budget() || b.WantsMaximum) && !b.Maximize {
 		return result, nil
 	}
 	scope := availableCandidates(b)
@@ -341,6 +343,10 @@ func recommend(ctx context.Context, in recommendationRequest, b shoppingBrief, o
 			continue
 		}
 		selected := familyScope(scope, []string{name})
+		if b.BottleMaterial != "" && strings.HasPrefix(strings.ToLower(name), "borracc") {
+			// A steel cap or clip does not make an aluminium bottle a steel bottle.
+			selected = selected.WhereRaw("lower(catalog_products.description) ~ ?", `\mborraccia\s+(?:termica\s+)?(?:in\s+|d['’])?`+b.BottleMaterial+`\M`)
+		}
 		cards, err := storefront.Cards(ctx, selected).OrderByRaw("price_cents ASC, catalog_products.id ASC").Limit(12).Get[storefront.Card](ctx)
 		if err != nil {
 			return nil, err
@@ -394,13 +400,17 @@ func recommend(ctx context.Context, in recommendationRequest, b shoppingBrief, o
 			viable = append(viable, row)
 		}
 	}
-	// Keep one alternative per family before filling spare places by total cost.
-	slices.SortStableFunc(viable, func(a, c recommendation) int {
+	// Rank by attainable quantity only when the customer left the quantity open.
+	rank := func(a, c recommendation) int {
+		if b.Maximize && a.Estimate.Quantity != c.Estimate.Quantity {
+			return cmp.Compare(c.Estimate.Quantity, a.Estimate.Quantity)
+		}
 		if b.Net {
 			return cmp.Compare(a.Estimate.Net, c.Estimate.Net)
 		}
 		return cmp.Compare(a.Estimate.Gross, c.Estimate.Gross)
-	})
+	}
+	slices.SortStableFunc(viable, rank)
 	seen := map[string]bool{}
 	for _, distinct := range []bool{true, false} {
 		for _, row := range viable {
@@ -414,14 +424,19 @@ func recommend(ctx context.Context, in recommendationRequest, b shoppingBrief, o
 			seen[row.Estimate.Family] = true
 		}
 	}
+	if b.Maximize {
+		slices.SortStableFunc(result, rank)
+	}
 	return result, describeVariants(ctx, result)
 }
 
 func describeVariants(ctx context.Context, result []recommendation) error {
 	var ids []int64
 	for _, row := range result {
-		if row.Estimate.VariantID != 0 {
-			ids = append(ids, row.Estimate.VariantID)
+		for _, option := range append(row.Techniques, row.Estimate) {
+			if option.VariantID != 0 {
+				ids = append(ids, option.VariantID)
+			}
 		}
 	}
 	if len(ids) == 0 {
@@ -440,11 +455,15 @@ func describeVariants(ctx context.Context, result []recommendation) error {
 	if err != nil {
 		return err
 	}
+	labels := map[int64]string{}
+	for _, row := range rows {
+		labels[row.ID] = row.Variant
+	}
 	for i := range result {
-		for _, row := range rows {
-			if row.ID == result[i].Estimate.VariantID {
-				result[i].Estimate.Variant = row.Variant
-			}
+		result[i].Estimate.Variant = labels[result[i].Estimate.VariantID]
+		for j := range result[i].Techniques {
+			option := &result[i].Techniques[j]
+			option.Variant = labels[option.VariantID]
 		}
 	}
 	return nil
@@ -472,81 +491,35 @@ func (row *recommendation) price(ctx context.Context, b shoppingBrief, owner car
 			return false, nil
 		}
 	}
-	qty := b.Quantity
-	if qty == 0 {
-		qty = catalog.FirstQuantity(max(row.Minimum, snapshot.Minimum), row.Packs)
-		// A single item carries the whole setup charge. Prefer a representative
-		// batch for illustrations, without changing any customer quantity.
-		sample := catalog.FirstQuantity(max(100, qty), row.Packs)
-		if sample <= catalog.MaxQuantity && (!row.ManageStock || slices.ContainsFunc(variants, func(v offerVariant) bool {
-			return catalog.QuantityLimit(v.Stock, inCart[v.ID], row.Minimum, row.Packs) >= sample
-		})) {
-			qty = sample
-		}
+	pricer := lotPrices{
+		brief: b, tariff: tariff, engine: engine, family: row.Estimate.Family,
+		request: protocol.Request{Operation: "quote", Catalog: snapshot, Minimum: row.Minimum, Packs: row.Packs, ManageStock: row.ManageStock, Existing: existing, Currency: tariff.Currency, PriceMode: tariff.PriceMode},
+		first:   catalog.FirstQuantity(max(row.Minimum, snapshot.Minimum), row.Packs),
 	}
-	if qty < catalog.FirstQuantity(row.Minimum, row.Packs) || qty > catalog.MaxQuantity || qty%row.Packs != 0 {
-		return false, nil
-	}
-	tier := group.TierFor(existing + int64(qty))
-	var best protocol.Variant
-	var image string
 	for _, v := range variants {
 		stock := v.Stock
 		if !row.ManageStock {
 			stock = catalog.MaxQuantity
 		}
-		if catalog.QuantityLimit(stock, inCart[v.ID], row.Minimum, row.Packs) < qty {
-			continue
+		capacity := catalog.QuantityLimit(stock, inCart[v.ID], row.Minimum, row.Packs)
+		if capacity >= pricer.first {
+			pricer.variants = append(pricer.variants, lotVariant{v, capacity, inCart[v.ID]})
 		}
-		unit, ok := promo.Unit(v.PriceCents, v.ID, tier)
-		if !ok || unit <= 0 || best.UnitCents != 0 && unit >= best.UnitCents {
-			continue
-		}
-		best = protocol.Variant{ID: v.ID, SKU: v.SKU, UnitCents: unit, Revision: v.Revision, Quantity: qty, Stock: v.Stock, InCart: inCart[v.ID]}
-		image = v.Image
 	}
-	if best.UnitCents == 0 {
+	if len(pricer.variants) == 0 {
 		return false, nil
 	}
-	goods, ok := tariff.CheckedLine(best.UnitCents, qty)
-	if !ok || !b.accepts(goods.Net, goods.Gross, qty) {
-		return false, nil
+	options, err := pricer.prices(ctx, group, promo)
+	if err != nil || len(options) == 0 {
+		return false, err
 	}
-	e := &row.Estimate
-	if image != "" {
-		row.Image = image
+	e := options[0]
+	row.Estimate = e
+	row.Techniques = options[1:]
+	if e.Image != "" {
+		row.Image = e.Image
 	}
-	e.SKU, e.VariantID, e.Quantity, e.Managed, e.Example = best.SKU, best.ID, qty, row.ManageStock, b.Quantity == 0
-	if b.Printed {
-		request := protocol.Request{Operation: "quote", Catalog: snapshot, Variants: []protocol.Variant{best}, Minimum: row.Minimum, Packs: row.Packs, ManageStock: row.ManageStock, Existing: existing, Currency: tariff.Currency, PriceMode: tariff.PriceMode, DiscountBP: tier.BasisPoints}
-		output, err := engine.Evaluate(ctx, request)
-		if err != nil {
-			return false, err
-		}
-		if output.Issue != nil || len(output.Offers) == 0 {
-			return false, nil
-		}
-		if len(output.Goods) != 1 || output.Goods[0].VariantID != best.ID || output.Goods[0].UnitCents != best.UnitCents || output.Goods[0].Quantity != qty || output.Quantity != qty || output.MerchandiseQuantity != existing+int64(qty) {
-			return false, errors.New("invalid configurator response")
-		}
-		// Packaging and other ancillary services cannot carry the customer's logo.
-		output.Offers = slices.DeleteFunc(output.Offers, func(o protocol.Offer) bool {
-			return !o.AllowsUpload || !strings.Contains(strings.ToLower(o.Technique), b.Technique) || !strings.Contains(strings.ToLower(o.Position), b.Position)
-		})
-		if len(output.Offers) == 0 {
-			return false, nil
-		}
-		if err := customization.Translate(ctx, &output); err != nil {
-			return false, err
-		}
-		offer := slices.MinFunc(output.Offers, func(a, b protocol.Offer) int { return cmp.Compare(a.TotalCents, b.TotalCents) })
-		printing, ok := tariff.CheckedLine(offer.TotalCents, 1)
-		if !ok || offer.TotalCents < 0 || printing.Gross > math.MaxInt64-goods.Gross {
-			return false, nil
-		}
-		e.PrintNet, e.PrintGross, e.Combination, e.Technique, e.Position = printing.Net, printing.Gross, offer.ID, offer.Technique, offer.Position
-	}
-	e.Net, e.Gross = goods.Net+e.PrintNet, goods.Gross+e.PrintGross
-	row.NetCents, row.PriceCents = (e.Net+int64(qty)/2)/int64(qty), (e.Gross+int64(qty)/2)/int64(qty)
-	return b.accepts(e.Net, e.Gross, qty), nil
+	qty := int64(e.Quantity)
+	row.NetCents, row.PriceCents = (e.Net+qty/2)/qty, (e.Gross+qty/2)/qty
+	return true, nil
 }

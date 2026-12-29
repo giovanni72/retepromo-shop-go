@@ -19,9 +19,41 @@ export type ProductEstimate = {
     technique?: string;
     position?: string;
     combination?: number;
+    tier_minimum?: number;
+    image?: string;
 };
 
-export type Proposal = CatalogCard & { estimate: ProductEstimate };
+export type Proposal = CatalogCard & { estimate: ProductEstimate; techniques?: ProductEstimate[] };
+export type QuoteBudget = { unit?: number; total?: number; net: boolean };
+
+export function budgetBalance(budget: QuoteBudget, quantity: number, net: bigint, gross: bigint) {
+    const caps: bigint[] = [];
+    if (Number.isSafeInteger(budget.total) && budget.total! >= 0) caps.push(BigInt(budget.total!));
+    if (Number.isSafeInteger(budget.unit) && budget.unit! >= 0) caps.push(BigInt(budget.unit!) * BigInt(quantity));
+    if (caps.length) return caps.reduce((a, b) => (a < b ? a : b)) - (budget.net ? net : gross);
+}
+
+export function selectedProposal(card: Proposal, combination?: number): Proposal {
+    const alt = card.techniques?.find((e) => e.combination === combination);
+    if (!alt) return card;
+    return {
+        ...card,
+        estimate: alt,
+        image: alt.image || card.image,
+        price_cents: Math.round(alt.gross / alt.quantity),
+        net_cents: Math.round(alt.net / alt.quantity),
+    };
+}
+
+export function mostPieces(items: Proposal[], net: boolean) {
+    return items.reduce<Proposal | undefined>((pick, row) => {
+        const a = row.estimate,
+            b = pick?.estimate;
+        if (!b || a.quantity > b.quantity) return row;
+        if (a.quantity === b.quantity && (net ? a.net < b.net : a.gross < b.gross)) return row;
+        return pick;
+    }, undefined);
+}
 export type Proposals = {
     items: Proposal[];
     total: number;
@@ -34,6 +66,9 @@ export type Proposals = {
     shipping: boolean;
     net_budget: boolean;
     budget: boolean;
+    maximize?: boolean;
+    needs_total?: boolean;
+    recipient?: 'team' | 'clients' | '';
     occasion?: 'event' | 'team' | 'office' | '';
     limits?: { unit?: number; total?: number };
 };

@@ -49,7 +49,14 @@ function edit(message: string) {
             :aria-expanded="editing === 'quantity'"
             @click="editing = editing === 'quantity' ? undefined : 'quantity'"
         >
-            {{ data.quantity ? tr(':count pieces', { count: data.quantity }) : tr('Quantity') }} <span>⌄</span>
+            {{
+                data.maximize
+                    ? tr('Maximum quantity')
+                    : data.quantity
+                      ? tr(':count pieces', { count: data.quantity })
+                      : tr('Quantity')
+            }}
+            <span>⌄</span>
         </button>
         <button
             :disabled="busy"
@@ -78,6 +85,13 @@ function edit(message: string) {
         </button>
         <div v-if="editing" class="choices">
             <template v-if="editing === 'quantity'">
+                <button
+                    v-if="data.limits?.total != null && !data.maximize"
+                    :disabled="busy"
+                    @click="ask(tr('Maximum quantity'))"
+                >
+                    {{ tr('Maximum quantity') }}
+                </button>
                 <button
                     v-for="qty in quantities"
                     :key="qty"

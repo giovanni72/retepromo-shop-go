@@ -19,8 +19,19 @@ const emit = defineEmits<{ choose: [item: Proposal]; alternatives: [first: boole
 const tr = useInterfaceLanguage(messages);
 const { money } = useRegionalFormat();
 const { currency } = useStoreMoney();
-const { visible, picked, comparing, costs, basis, advice, reason, toggle } = props.guide;
+const { visible, picked, comparing, costs, basis, advice, reason, toggle, leader, balance, techniques, chosen } =
+    props.guide;
 const price = (amount: number) => money(amount, currency.value);
+function techniqueAdvice(card: Proposal) {
+    const names = techniques(card).map((e) => e.technique?.toLowerCase() ?? '');
+    if (names.some((name) => name.includes('monocolore')) && names.some((name) => name.includes('quadricromia'))) {
+        return tr('For a single-colour logo I’d use one ink. For a multicolour design, consider four-colour printing.');
+    }
+    if (names.some((name) => name.includes('ricamo')) && names.some((name) => name.includes('stampa'))) {
+        return tr('I’d choose embroidery for a textured logo or printing for a flat design.');
+    }
+    return '';
+}
 const compareLabel = computed(() =>
     picked.value.length ? tr('Compare selected (:count)', { count: picked.value.length }) : tr('Compare all'),
 );
@@ -38,11 +49,12 @@ const compareLabel = computed(() =>
                 {{ compareLabel }}
             </button>
         </div>
-        <div class="advice">
+        <div class="advice" aria-live="polite">
             <strong>{{ tr(':name’s advice', { name }) }}</strong>
             <p>{{ advice }}</p>
         </div>
         <div class="comparison-note">
+            <strong v-if="data.maximize">{{ tr('Maximum per model and technique, one variant per quote.') }}</strong>
             <strong v-if="costs && costs.high > costs.low"
                 >{{ tr('Difference between totals') }} · {{ price(costs.high - costs.low) }} {{ basis }}</strong
             >
@@ -55,7 +67,7 @@ const compareLabel = computed(() =>
                         <CatalogImage
                             v-if="card.image"
                             :url="card.image"
-                            :photo="card.photo"
+                            :photo="card.estimate.image ? undefined : card.photo"
                             slot-size="tile"
                             :alt="card.name"
                         />
@@ -85,6 +97,13 @@ const compareLabel = computed(() =>
                     </span>
                     <span class="estimate">
                         <span
+                            v-if="leader"
+                            class="capacity"
+                            :class="{ best: leader.estimate.quantity === card.estimate.quantity }"
+                        >
+                            {{ tr(':count pieces', { count: card.estimate.quantity }) }}
+                        </span>
+                        <span
                             v-if="costs && costs.high > costs.low && costs.low === costs.amounts[index]"
                             class="best"
                             >{{ tr('Lowest total') }}</span
@@ -102,6 +121,7 @@ const compareLabel = computed(() =>
                         >
                         <strong>{{ price(card.estimate.gross) }} <small>{{ tr('incl. VAT') }}</small></strong>
                         <small>{{ price(card.estimate.net) }} {{ tr('+ VAT') }}</small>
+                        <b v-if="data.maximize" class="balance">{{ balance(card) }} · {{ basis }}</b>
                         <small
                             >{{ price(card.price_cents) }} {{ tr('average per piece') }} · {{ tr('incl. VAT') }}</small
                         >
@@ -111,6 +131,36 @@ const compareLabel = computed(() =>
                         >
                     </span>
                 </button>
+                <details v-if="card.techniques?.length" class="methods">
+                    <summary>{{ tr('Compare printing techniques') }} ({{ card.techniques.length + 1 }})</summary>
+                    <p v-if="techniqueAdvice(card)">{{ techniqueAdvice(card) }}</p>
+                    <div
+                        class="methods-list"
+                        role="group"
+                        :aria-label="tr('Compare printing techniques') + ' · ' + card.model"
+                    >
+                        <button
+                            v-for="opt in techniques(card)"
+                            :key="opt.combination"
+                            type="button"
+                            class="method"
+                            :aria-pressed="opt.combination === card.estimate.combination"
+                            @click="chosen[card.slug] = opt.combination!"
+                        >
+                            <span>
+                                <b>{{ opt.technique }}</b>
+                                <small>{{ opt.position }} · {{ opt.variant || opt.sku }}</small>
+                                <small v-if="opt.tier_minimum">{{
+                                    tr('Print tier from :count pieces', { count: opt.tier_minimum })
+                                }}</small>
+                            </span>
+                            <span>
+                                <b>{{ opt.quantity }} {{ tr('pcs') }}</b>
+                                <small>{{ price(data.net_budget ? opt.net : opt.gross) }} {{ basis }}</small>
+                            </span>
+                        </button>
+                    </div>
+                </details>
                 <button
                     v-if="data.total > 1 && !comparing"
                     class="pick"
@@ -243,6 +293,57 @@ article.picked {
     border-color: var(--a);
     box-shadow: 0 0 0 1px var(--a);
 }
+.balance,
+.capacity {
+    color: #116056;
+    font-size: 12px;
+}
+.methods {
+    margin: 0 14px 12px;
+    color: #15574f;
+    font-size: 13px;
+}
+.methods summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 8px 0;
+}
+.methods p {
+    margin: 0 0 8px;
+    font-size: 12px;
+}
+.methods-list {
+    display: grid;
+    gap: 6px;
+}
+.methods .method {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    font-size: 12px;
+    border: 1px solid var(--line);
+    padding: 9px;
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+    align-items: center;
+}
+.method span {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+.method span:last-child {
+    text-align: right;
+    flex: 0 0 34%;
+}
+.method[aria-pressed='true'] {
+    background: #eaf6f3;
+    border-color: var(--a);
+}
+.method[aria-pressed='true'] span:first-child b::before {
+    content: '✓ ';
+}
 .card {
     display: grid;
     flex: 1;
@@ -366,6 +467,9 @@ small {
     margin-top: auto;
 }
 @container (min-width:690px) {
+    article:has(.pick) .methods {
+        margin-left: calc(18% + 28px);
+    }
     article:has(.pick) .pic {
         align-self: start;
         margin-bottom: 42px;
