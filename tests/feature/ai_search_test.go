@@ -1,10 +1,12 @@
 package feature_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 
 	"app/database/factories"
 	"app/internal/shopmodules"
@@ -13,12 +15,18 @@ import (
 	"app/tests"
 )
 
+func catalogOperatorClient(shop *laraveltest.Client) *laraveltest.Client {
+	return shop.WithContext(func(ctx context.Context) context.Context {
+		return shops.WithCatalogOperator(ctx, shops.CatalogOperator{Name: "Operatore", Panel: "https://admin.example.test/admin", CanEdit: true})
+	})
+}
+
 func TestCommercialConversation(t *testing.T) {
 	shop := tests.New(t)
 	body := map[string]any{"locale": "it", "message": "Consigliami dei gadget con logo"}
 	shop.PostJSON(shops.ConversationPath, body).AssertStatus(404)
 	shop.PostJSON("/assistant/recommendations", map[string]any{"conversation": body}).AssertStatus(404)
-	services.From(shop.Context()).CommercialAssistant = true
+	shop = catalogOperatorClient(shop)
 	forged := map[string]any{"locale": "it", "message": "Gadget", "catalogue": []string{"Fake"}}
 	shop.PostJSON(shops.ConversationPath, forged).AssertStatus(422)
 	shop.PostJSON("/assistant/recommendations", map[string]any{"conversation": forged}).AssertStatus(422)
@@ -48,7 +56,7 @@ func TestCommercialProposals(t *testing.T) {
 	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
 	id := createPrintProduct(t, shop, admin, 21)
 	ctx := shop.Context()
-	services.From(ctx).CommercialAssistant = true
+	shop = catalogOperatorClient(shop)
 	cat, err := db.Table("catalog_categories").InsertGetID(ctx, db.Values{"name": "Maglie", "slug": "maglie", "active": true})
 	if err != nil {
 		t.Fatal(err)

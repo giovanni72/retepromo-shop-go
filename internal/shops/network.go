@@ -636,10 +636,8 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 			return
 		}
 		if _, path := shoplocale.Split(r.URL.Path); strings.HasPrefix(path, "/assistant/") {
-			if !n.assistantEnabled(store) || !n.assistantReady(r.Context(), func(ctx context.Context) (AISettings, error) { return n.searchSettings(ctx, store) }) {
-				http.NotFound(w, r)
-				return
-			}
+			http.NotFound(w, r)
+			return
 		}
 		if backofficePath(r) {
 			if !n.searchEnabled(store) || store.hold != "" || store.Removal != "" {
@@ -649,13 +647,13 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 			n.backoffice(w, r, site.traffic, site, func(ctx context.Context) (AISettings, error) { return n.searchSettings(ctx, store) })
 			return
 		}
-		if r.URL.Path == "/ai-search" || r.URL.Path == ConversationPath {
+		if r.URL.Path == "/ai-search" {
 			if !n.searchEnabled(store) || store.hold != "" || store.Removal != "" {
 				http.NotFound(w, r)
 				return
 			}
 			n.searchRequest(w, r, searchTarget{
-				key: store.ID, origin: n.origin(store.Domain), assistant: n.assistantEnabled(store),
+				key: store.ID, origin: n.origin(store.Domain),
 				settings: func(ctx context.Context) (AISettings, error) { return n.searchSettings(ctx, store) },
 			}, site.traffic, site)
 			return
@@ -723,7 +721,6 @@ func (n *Network) environment(s Store) *config.Env {
 		"SHOP_BACKGROUND_POOL": strconv.Itoa(opts.BackgroundPool),
 		"CATALOG_MEDIA_ROOT":   filepath.Join(n.root, s.ID, "media"),
 		"MANAGED_SHOP":         s.ID, "SHOP_OWNER_EMAIL": s.Email,
-		"SHOP_AI_ASSISTANT":    strconv.FormatBool(n.assistantEnabled(s)),
 		"SHOP_AI_SEARCH":       strconv.FormatBool(n.searchEnabled(s)),
 		"SHOP_ALLOWED_MODULES": strings.Join(difference(effectiveModules(s), []string{shopmodules.Assistant}), ","),
 		"SESSION_DRIVER":       "database", "CACHE_STORE": "database", "QUEUE_CONNECTION": "database",

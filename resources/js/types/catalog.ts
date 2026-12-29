@@ -33,6 +33,7 @@ export type StoreNavigation = {
 export type CatalogReferences = { categories: Choice[]; brands: Choice[]; taxClasses: Choice[] };
 export type CatalogFilters = {
     q: string;
+    product?: boolean;
     category: string;
     brand: string;
     available: boolean;

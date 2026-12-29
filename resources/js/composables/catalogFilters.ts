@@ -36,6 +36,7 @@ export function useCatalogFilters(props: Listing, path: (url: string) => string)
         if (props.scope !== 'category' && next.category) query.set('category', next.category);
         if (props.scope !== 'brand' && next.brand) query.set('brand', next.brand);
         if (next.available) query.set('available', 'true');
+        if (next.product && next.q === props.filters.q) query.set('product', 'true');
         if (next.color) query.set('color', next.color);
         if (explicitView || next.view === 'list') query.set('view', next.view);
         return query;

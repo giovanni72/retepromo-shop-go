@@ -19,6 +19,14 @@ import (
 
 type SearchVocabulary struct{}
 
+// The coordinator has already verified the model and the installed modules.
+func (SearchVocabulary) Index(r *web.Request) *web.Response {
+	if !services.From(r).AISearch {
+		return web.Abort(404)
+	}
+	return web.JSON(map[string]bool{"enabled": true, "assistant": assistantAvailable(r)}).WithHeader("Cache-Control", "private, no-store")
+}
+
 var titleWord = regexp.MustCompile(`[\pL]{2,}(?:-[\pL]+)*|[tT]-[sS][hH][iI][rR][tT]`)
 var nonWord = regexp.MustCompile(`[^\pL\pN]+`)
 
@@ -70,7 +78,7 @@ func (SearchVocabulary) Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if f.Chat != "" && !services.From(r).CommercialAssistant && shops.CurrentCatalogOperator(r) == nil {
+	if f.Chat != "" && !assistantAvailable(r) {
 		return web.Abort(404)
 	}
 	in := shopmodules.SearchInput{Chat: f.Chat, Query: strings.TrimSpace(f.Query), Terms: []string{}}

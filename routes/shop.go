@@ -63,6 +63,7 @@ func ShopBare(route *routing.Router, _ *config.Config) {
 
 func Shop(route *routing.Router, _ *config.Config) {
 	route.Get("/customer-access/{grant}", customeraccess.Show).Middleware(web.MiddlewareFunc(privateNoReferrerPage))
+	route.Get("/ai-search", products.SearchVocabulary{}.Index)
 	route.Post("/ai-search", products.SearchVocabulary{}.Store).Middleware(middleware.ThrottlePerMinute(12).WithBucket("ai-search"))
 	route.Post(shops.ConversationPath, products.AssistantConversation{}.Store).Middleware(middleware.ThrottlePerMinute(12).WithBucket("assistant-conversation"))
 	route.Post("/assistant/recommendations", products.AssistantRecommendations{}.Store).Middleware(web.MiddlewareFunc(privateCustomerPage), middleware.ThrottlePerMinute(12).WithBucket("assistant-recommendations"))

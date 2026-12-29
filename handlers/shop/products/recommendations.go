@@ -15,7 +15,6 @@ import (
 
 	protocol "app/internal/configprotocol"
 	"app/internal/shopmodules"
-	"app/internal/shops"
 	"app/services"
 	"app/support/cart"
 	"app/support/catalog"
@@ -217,7 +216,7 @@ func nextPack(ctx context.Context, b shoppingBrief, names []string) (int, error)
 
 func (AssistantRecommendations) Store(r *web.Request) *web.Response {
 	svc := services.From(r)
-	if !svc.CommercialAssistant && shops.CurrentCatalogOperator(r) == nil {
+	if !assistantAvailable(r) {
 		return web.Abort(404)
 	}
 	in, err := r.Bind[recommendationRequest]()

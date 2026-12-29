@@ -25,6 +25,11 @@ try {
             if (m.type() === 'error') console.error(m.text().slice(0, 200));
         });
         let current;
+        let operator = false;
+        const publicChatRequests = [];
+        page.on('request', (req) => {
+            if (!operator && /\/assistant\/|\/CommercialAssistant-/.test(req.url())) publicChatRequests.push(req.url());
+        });
         const requests = [];
         await page.route('**/*', (route) => {
             const req = route.request();
@@ -82,6 +87,8 @@ try {
                 version: 'test',
                 props: {
                     name: 'Remo',
+                    storeStyle: { assistant_mode: 'full', assistant_name: 'Mia' },
+                    catalogOperator: operator ? { name: 'Operatore', panel: '/admin', canEdit: true } : undefined,
                     aiSearch: true,
                     storeLocale: 'it',
                     errors: {},
@@ -96,6 +103,12 @@ try {
                 body: `<!doctype html><html lang="it"><head><meta name="viewport" content="width=device-width">${app.css.map((file) => `<link rel="stylesheet" href="/build/${file}">`).join('')}</head><body><script data-page="app" type="application/json">${JSON.stringify(home)}</script><div id="app"></div><script type="module" src="/build/${app.file}"></script></body></html>`,
             });
         });
+        // A legacy store can still report both the old mode and an available chat.
+        await page.goto('https://shop.test/');
+        await page.locator('summary[aria-label="Cerca con Mia"]').waitFor();
+        assert.equal(await page.locator('#launch, .remo-panel').count(), 0);
+        assert.deepEqual(publicChatRequests, []);
+        operator = true;
         await page.goto('https://shop.test/');
         await page.locator('#launch').click();
         if (viewport.width > 720) {

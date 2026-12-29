@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/db"
 
+	"app/services"
 	"app/tests"
 )
 
@@ -237,4 +238,57 @@ func TestStorefrontTitleRelevancePrecedesAccessoriesAcrossPages(t *testing.T) {
 	shop.Get("/search/penna").AssertProp("products.data.0.slug", "pen-1")
 	shop.GetJSON("/search-suggestions?q=penna+a+sfera").AssertJSONPath("0.slug", "pen-1")
 	shop.Get("/search/%5Bx%5D%2B").AssertProp("products.total", 1).AssertProp("products.data.0.slug", "literal")
+}
+
+func TestHeaderProductSearchKeepsReferencesAndManualCategories(t *testing.T) {
+	shop := tests.New(t)
+	ctx := shop.Context()
+	services.From(ctx).AISearch = true
+	tax := catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT")
+	category, err := db.Table("catalog_categories").InsertGetID(ctx, db.Values{"name": "Borracce", "slug": "borracce"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_products (name,description,model,slug,status,stock,tax_class_id,sort_order)
+	SELECT name,description,model,slug,'published',10,?,0 FROM (VALUES
+	('BORRACCE - PORTABICCHIERE','Lanyard in poliestere','HOLDER','holder'),
+	('BORRACCE - LIME','Portaborraccia in neoprene','CASE','case'),
+	('Borraccia con porta bicchiere','Borraccia in acciaio','SET','set'),
+	('SPRING','Borraccia termica','SPRING','spring'),
+	('Astuccio per tazze','Astuccio per tazza','BOX','box'),
+	('Borsa','Con tasca per borraccia','BAG','bag'),
+	('Tazza con astuccio','Tazza in ceramica','MUG-1','mug-1'),
+	('TAZZE - SUBLI MUG BOX', 'Tazza in ceramica','MUG-2','mug-2'),
+	('BORSA TERMICA - Outdoor','Zaino con rivestimento termico','OUT','out'),
+	('NOTES - Pocket Pen','160 pagine a righe','NOTES','notes'),
+	('Custodia','Ricambio','bottles','exact-model')
+	) t(name,description,model,slug)`, tax); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_product_categories(product_id,category_id) SELECT id,? FROM catalog_products WHERE model IN ('HOLDER','CASE','SET')`, category); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_products(name,model,slug,status,stock,tax_class_id,sort_order)
+	SELECT 'Borraccia '||n, 'W-'||n,'water-'||n,'published',10,?,20 FROM generate_series(1,20) n`, tax); err != nil {
+		t.Fatal(err)
+	}
+
+	shop.Get("/catalog/borracce").AssertProp("products.total", 3)
+	shop.Get("/search?header=true&q=HOLDER").AssertProp("products.data.0.model", "HOLDER")
+	shop.Get("/search?header=true&q=portabicchiere").AssertProp("products.total", 1).AssertProp("products.data.0.model", "HOLDER")
+	shop.Get("/search?header=true&q=tazze").AssertProp("products.total", 2)
+	shop.Get("/search?header=true&q=penne").AssertProp("products.total", 0)
+	shop.Get("/search?header=true&q=zaini").AssertProp("products.total", 1).AssertProp("products.data.0.model", "OUT")
+	shop.GetJSON("/search-suggestions?q=portabicchiere").AssertJSONCount("", 1).AssertJSONPath("0.model", "HOLDER")
+	shop.Get("/search?header=true&q=astucci+per+tazze").AssertProp("products.total", 1).AssertProp("products.data.0.model", "BOX")
+	shop.Get("/en/search?header=true&q=bottles").AssertProp("products.data.0.model", "bottles")
+	shop.Get("/search?header=true&q=borracce&category=borracce").AssertProp("products.total", 1).AssertProp("products.data.0.model", "SET")
+	first := shop.Get("/search?header=true&q=borracce&available=true").AssertProp("products.total", 22).AssertProp("filters.product", true)
+	next, err := url.Parse(first.Prop[string]("products.next_page_url"))
+	if err != nil || next.Query().Get("product") != "true" {
+		t.Fatal(next, err)
+	}
+	shop.Get(next.RequestURI()).AssertProp("products.from", 22).AssertProp("products.total", 22)
+	shop.Get("/search/borracce?product=true&q=holder").AssertProp("products.total", 22)
+	shop.Get("/search/HOLDER?product=true").AssertProp("products.total", 1).AssertProp("products.data.0.model", "HOLDER")
 }

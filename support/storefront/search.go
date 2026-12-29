@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/db"
 
+	"app/services"
 	"app/support/catalog"
 	"app/support/shoplocale"
 )
@@ -47,8 +48,12 @@ func orderedCards(ctx context.Context, query *db.Query, term string) *db.Query {
 	return q.OrderBy("sort_order").OrderByRaw("lower(" + ProductName(shoplocale.Current(ctx)) + ")").OrderBy("id")
 }
 
-func matchingProducts(ctx context.Context, query *db.Query, term string) *db.Query {
+func searchProducts(ctx context.Context, query *db.Query, f CatalogFilters) *db.Query {
 	locale := shoplocale.Current(ctx)
+	term := f.Search
+	if f.Product && catalog.IsProductTerm(term) {
+		return catalog.ProductMatches(query, term, ProductName(locale), ProductDescription(locale, shoplocale.For(ctx).Primary))
+	}
 	if term != "" {
 		// A literal contains match, including user-entered LIKE metacharacters.
 		pattern := catalog.ContainsPattern(term)
@@ -68,6 +73,9 @@ func DirectSearch(ctx context.Context, term string) (bool, error) {
 		models := db.Table("catalog_products").Select("id").WhereRaw("lower(model)=lower(?)", term)
 		skus := db.Table("catalog_variants").Select("product_id").WhereRaw("active AND lower(sku)=lower(?)", term)
 		return catalog.PublicProducts.WhereIn("id", models.Union(skus)).Exists(ctx)
+	}
+	if services.From(ctx).AISearch && catalog.IsProductTerm(term) {
+		return searchProducts(ctx, catalog.PublicProducts, CatalogFilters{Search: term, Product: true}).Exists(ctx)
 	}
 	_, found, err := resolveTerms(ctx, CatalogFilters{Search: term}, alternatives(term), false)
 	return found, err
@@ -144,16 +152,18 @@ func searchScope(ctx context.Context, f CatalogFilters) (*db.Query, error) {
 		q = q.WhereIn("brand_id", catalog.ActiveBrands.WhereEq("slug", f.Brand).Select("id"))
 	}
 	if f.Color != "" {
-		q = q.WhereRaw(colorFilter, f.Color)
-	}
-	if f.Available {
+		q = q.WhereRaw(f.colorFilter(), f.Color)
+	} else if f.Available {
 		q = q.WhereRaw(catalog.AvailabilityExpression)
 	}
 	return q, nil
 }
 
 func ResolveHeaderSearch(ctx context.Context, f CatalogFilters, inferred bool) (CatalogFilters, error) {
-	terms := alternatives(f.Search)
+	var terms []string
+	if !f.Product {
+		terms = alternatives(f.Search)
+	}
 	if len(terms) == 0 && !inferred {
 		return f, nil
 	}
@@ -180,7 +190,9 @@ func resolveTerms(ctx context.Context, f CatalogFilters, terms []string, inferre
 			continue
 		}
 		// Test the same product term before considering any synonym.
-		ok, err := matchingProducts(ctx, scope, term).Exists(ctx)
+		candidate := f
+		candidate.Search = term
+		ok, err := searchProducts(ctx, scope, candidate).Exists(ctx)
 		if err != nil {
 			return f, false, err
 		}
@@ -189,7 +201,7 @@ func resolveTerms(ctx context.Context, f CatalogFilters, terms []string, inferre
 			return f, true, nil
 		}
 		if wider != nil {
-			ok, err = matchingProducts(ctx, wider, term).Exists(ctx)
+			ok, err = searchProducts(ctx, wider, candidate).Exists(ctx)
 			if err != nil {
 				return f, false, err
 			}
@@ -204,9 +216,9 @@ func resolveTerms(ctx context.Context, f CatalogFilters, terms []string, inferre
 }
 
 func Suggestions(ctx context.Context, term string) ([]Card, error) {
-	f, err := ResolveHeaderSearch(ctx, CatalogFilters{Search: term}, false)
+	f, err := ResolveHeaderSearch(ctx, CatalogFilters{Search: term, Product: services.From(ctx).AISearch && catalog.IsProductTerm(term)}, false)
 	if err != nil {
 		return nil, err
 	}
-	return orderedCards(ctx, matchingProducts(ctx, catalog.PublicProducts, f.Search), f.Search).Limit(5).Get[Card](ctx)
+	return orderedCards(ctx, searchProducts(ctx, catalog.PublicProducts, f), f.Search).Limit(5).Get[Card](ctx)
 }

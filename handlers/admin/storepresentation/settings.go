@@ -50,6 +50,9 @@ func Update(r *web.Request) *web.Response {
 }
 
 func Save(ctx context.Context, input storecontent.Presentation, role adminaccess.Role) error {
+	if input.AssistantMode != "" && (!CanChooseAssistant(ctx, role) || input.AssistantMode != "search") {
+		return catalog.Invalid("assistant_mode", lang.Get(ctx, "Choose one of the available options."))
+	}
 	if (input.AssistantAvatar != "" || input.AssistantName != "") && (!CanChooseAssistant(ctx, role) || !slices.Contains([]string{"remo", "mia", "zeta", "lumo"}, input.AssistantAvatar)) {
 		return catalog.Invalid("assistant_avatar", lang.Get(ctx, "Choose one of the available options."))
 	}

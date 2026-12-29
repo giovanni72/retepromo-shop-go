@@ -1,5 +1,7 @@
 # Remo in vetrina con i prodotti del negozio
 
+> Prova storica del prototipo conversazionale. Le vetrine pubbliche ora offrono la [ricerca AI in testata](README.md#ricerca-ai-nella-vetrina) e il configuratore classico.
+
 Prova locale del 29 dicembre 2026. La [prima fase](conversazioni.md) misurava la qualità del dialogo su 50 conversazioni. Per la seconda fase abbiamo usato 20 scenari mirati per ciascuno dei due modelli oMLX. Il [registro della prova](catalogo-reale-omlx.jsonl) contiene le richieste sintetiche, le proposte del modello e le schede verificate dal negozio. Gli importi sono in centesimi di euro.
 
 ## Esiti

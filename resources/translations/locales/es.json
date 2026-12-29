@@ -477,7 +477,7 @@
     "Queue capacity": "Capacidad de la cola",
     "Maximum wait (s)": "Espera máxima (s)",
     "Search timeout (s)": "Tiempo límite de búsqueda (s)",
-    "Assistant name": "Nombre del asistente",
+    "Name in the search bar": "Nombre en la barra de búsqueda",
     "Leave blank to use :name.": "Deja el campo en blanco para usar :name.",
     "Suggested products": "Productos sugeridos",
     "Tell me about your project. I can suggest ideas or help you find an item.": "Cuéntame tu proyecto. Puedo darte ideas o ayudarte a encontrar un artículo.",
@@ -6464,5 +6464,13 @@
     "Print tier from :count pieces": "Tramo de impresión desde :count unidades",
     "What total budget should I use to find the maximum quantity?": "¿Qué presupuesto total utilizo para calcular la cantidad máxima?",
     "For a single-colour logo I’d use one ink. For a multicolour design, consider four-colour printing.": "Para un logotipo de un solo color elegiría la impresión monocroma. Para diseños a varios colores valoraría la cuatricromía.",
-    "I’d choose embroidery for a textured logo or printing for a flat design.": "Elegiría bordado para un logotipo en relieve o impresión para un diseño plano."
+    "I’d choose embroidery for a textured logo or printing for a flat design.": "Elegiría bordado para un logotipo en relieve o impresión para un diseño plano.",
+    "AI search": "Búsqueda con IA",
+    "Choose the name and character shown in the search bar. Product pages use the classic configurator.": "Elige el nombre y el personaje que se muestran en la barra de búsqueda. Las fichas de producto usan el configurador clásico.",
+    "Search with :name": "Buscar con :name",
+    "Describe a product": "Describe un producto",
+    "Try a description such as “blue water bottles in stock”.": "Prueba con «botellas de agua azules disponibles».",
+    "Try fewer details or remove a filter.": "Prueba con menos detalles o elimina un filtro.",
+    "Narrow the results by adding a colour or brand.": "Añade un color o una marca para acotar los resultados.",
+    "Edit search with :name": "Editar búsqueda con :name"
 }

@@ -186,9 +186,8 @@ func remoLab(t *testing.T) (*laraveltest.Client, *shopmodules.AIClient) {
 	svc := services.From(shop.Context())
 	svc.ModuleConfigurator = engine
 	svc.Configurator = customization.External(engine)
-	svc.CommercialAssistant = true
 	svc.AISearch = true
-	return withRulesVersion(shop), localRemoWorker(t)
+	return catalogOperatorClient(withRulesVersion(shop)), localRemoWorker(t)
 }
 
 func TestRemoCatalogueLab(t *testing.T) {

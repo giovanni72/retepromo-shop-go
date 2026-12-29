@@ -10,6 +10,8 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
+	"app/internal/shops"
+	"app/services"
 	"app/support/cart"
 	"app/support/catalog"
 	"app/support/shoplocale"
@@ -37,6 +39,7 @@ func StartSearch(r *web.Request) *web.Response {
 		return web.Abort(400)
 	}
 	if input.Header && input.Search != "" {
+		input.Product = (services.From(r).AISearch || shops.CurrentCatalogOperator(r) != nil) && catalog.IsProductTerm(input.Search)
 		input.CatalogFilters, err = storefront.ResolveHeaderSearch(r, input.CatalogFilters, input.Inferred && input.Category != "")
 		if err != nil {
 			return web.Fail(err)

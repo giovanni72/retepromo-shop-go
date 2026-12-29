@@ -1,8 +1,8 @@
 {
-    "Assistant name": "Nome dell’assistente",
+    "Name in the search bar": "Nome nella barra di ricerca",
     "Leave blank to use :name.": "Lascia vuoto per usare :name.",
     "AI assistant": "Assistente AI",
-    "Hi, I’m": "Ciao, sono",
+    "Search with :name": "Cerca con :name",
     "1 selected country": "1 paese selezionato",
     "Access to checkout": "Accesso al checkout",
     "Address": "Indirizzo",
@@ -293,5 +293,7 @@
         "it": "Visibilità e sezioni della home"
     },
     "Year-month-day": "Anno-mese-giorno",
-    "Yes": "Sì"
+    "Yes": "Sì",
+    "AI search": "Ricerca AI",
+    "Choose the name and character shown in the search bar. Product pages use the classic configurator.": "Scegli il nome e il personaggio da mostrare nella barra di ricerca. Le schede prodotto usano il configuratore classico."
 }

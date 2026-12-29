@@ -15,8 +15,12 @@ import (
 
 type AssistantConversation struct{}
 
+func assistantAvailable(r *web.Request) bool {
+	return shops.CurrentCatalogOperator(r) != nil
+}
+
 func (AssistantConversation) Store(r *web.Request) *web.Response {
-	if !services.From(r).CommercialAssistant && shops.CurrentCatalogOperator(r) == nil {
+	if !assistantAvailable(r) {
 		return web.Abort(404)
 	}
 	in, err := r.Bind[shopmodules.ConversationInput]()
@@ -38,7 +42,7 @@ func (AssistantConversation) Store(r *web.Request) *web.Response {
 type AssistantProducts struct{}
 
 func (AssistantProducts) Index(r *web.Request) *web.Response {
-	if !services.From(r).CommercialAssistant && shops.CurrentCatalogOperator(r) == nil {
+	if !assistantAvailable(r) {
 		return web.Abort(404)
 	}
 	input, err := r.Query[searchInput]()
@@ -61,7 +65,7 @@ func (AssistantProducts) Index(r *web.Request) *web.Response {
 
 func (AssistantProducts) Show(r *web.Request) *web.Response {
 	svc := services.From(r)
-	if !svc.CommercialAssistant && shops.CurrentCatalogOperator(r) == nil {
+	if !assistantAvailable(r) {
 		return web.Abort(404)
 	}
 	if !svc.ConfiguratorReady(r) {

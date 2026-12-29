@@ -180,6 +180,7 @@ func (input *ListingInput) normalize() bool {
 		return false
 	}
 	input.Search = strings.TrimSpace(input.Search)
+	input.Product = input.Product && catalog.IsProductTerm(input.Search)
 	return true
 }
 

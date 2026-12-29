@@ -3,6 +3,8 @@ package storecontent
 import "go.laravel.com/db"
 
 type Presentation struct {
+	// Older clients can still submit a mode. Never read the former public chat setting.
+	AssistantMode   string `json:"assistant_mode,omitempty" db:"-"`
 	AssistantAvatar string `json:"assistant_avatar"`
 	AssistantName   string `json:"assistant_name"`
 
@@ -32,6 +34,7 @@ type HomeCopy struct {
 }
 
 type StoreStyle struct {
+	AssistantMode   string `json:"assistant_mode"`
 	AssistantAvatar string `json:"assistant_avatar"`
 	AssistantName   string `json:"assistant_name"`
 
@@ -42,7 +45,7 @@ type StoreStyle struct {
 }
 
 func (p Presentation) Style() StoreStyle {
-	return StoreStyle{AssistantAvatar: p.AssistantAvatar, AssistantName: p.AssistantName, ThemeID: p.ThemeID, Palette: p.Palette, Typography: p.Typography, Density: p.Density}
+	return StoreStyle{AssistantMode: "search", AssistantAvatar: p.AssistantAvatar, AssistantName: p.AssistantName, ThemeID: p.ThemeID, Palette: p.Palette, Typography: p.Typography, Density: p.Density}
 }
 
 func (p Presentation) Copy(storeName, locale, primary string) HomeCopy {

@@ -240,6 +240,12 @@ const views = [
             <div class="hidden peer-checked:block lg:block">
                 <input v-if="filters.view === 'list'" name="view" type="hidden" value="list" />
                 <input v-if="filters.color" name="color" type="hidden" :value="filters.color" />
+                <input
+                    v-if="filters.product && filters.q === props.filters.q"
+                    name="product"
+                    type="hidden"
+                    value="true"
+                />
                 <input v-if="filters.category" name="category" type="hidden" :value="filters.category" />
                 <input v-if="filters.brand" name="brand" type="hidden" :value="filters.brand" />
                 <input v-if="scope === 'brand'" name="scope" type="hidden" value="brand" />

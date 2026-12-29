@@ -160,6 +160,72 @@ func TestShopProductColorsPreferBrandOverGeneral(t *testing.T) {
 		AssertOK().AssertProp("selection.photo", keys["https://cdn.example.test/navy-s.jpg"])
 }
 
+func TestShopAvailableColorsRequireOneOrderableVariant(t *testing.T) {
+	shop := tests.New(t)
+	ctx := shop.Context()
+	now := date.Now(ctx)
+	insert := func(table string, data db.Values) int64 {
+		t.Helper()
+		id, err := db.Table(table).InsertGetID(ctx, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	product := insert("catalog_products", db.Values{"name": "T-shirt", "model": "TS", "slug": "t-shirt", "status": "published",
+		"minimum_quantity": 5, "packs": 3, "tax_class_id": catalogID(t, shop, "catalog_tax_classes", "name", "IVA 22% · IT"),
+		"created_at": now, "updated_at": now})
+	size := insert("catalog_options", db.Values{"name": "Taglia"})
+	color := insert("catalog_options", db.Values{"name": "Colore", "kind": "color"})
+	for i, option := range []int64{size, color} {
+		if err := db.Table("catalog_product_options").Insert(ctx, db.Values{"product_id": product, "option_id": option, "position": i + 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	navy := insert("catalog_option_values", db.Values{"option_id": color, "name": "Navy"})
+	white := insert("catalog_option_values", db.Values{"option_id": color, "name": "Bianco"})
+	for id, hex := range map[int64][]string{navy: {"#000080", "#ff0000"}, white: {"#ffffff"}} {
+		insert("catalog_brand_colors", db.Values{"value_id": id, "code": "", "hex_codes": db.NewJSON(hex), "created_at": now, "updated_at": now})
+	}
+	small := insert("catalog_option_values", db.Values{"option_id": size, "name": "S"})
+	large := insert("catalog_option_values", db.Values{"option_id": size, "name": "L"})
+	xl := insert("catalog_option_values", db.Values{"option_id": size, "name": "XL"})
+	variant := func(sku string, size, hue int64, stock int, active bool) {
+		t.Helper()
+		insert("catalog_variants", db.Values{"product_id": product, "sku": sku, "value_ids": db.NewJSON([]int64{size, hue}),
+			"stock": stock, "active": active, "price_cents": 500, "created_at": now, "updated_at": now})
+	}
+	variant("WHITE-S", small, white, 6, true)
+	variant("NAVY-S", small, navy, 1, true)
+	variant("NAVY-L", large, navy, 5, true)
+	variant("NAVY-XL", xl, navy, 60, false)
+
+	// Six pieces must be orderable in one size, even if the other sizes add up to six.
+	const header = "/search?header=true&q=magliette&color=blue&available=true"
+	shop.Get("/products?color=blue").AssertProp("products.total", 1).AssertProp("products.data.0.color_count", 2)
+	shop.Get("/products?color=blue&available=true").AssertProp("products.total", 0).AssertProp("colors", []string{"white", "blue"})
+	shop.Get("/products?available=true").AssertProp("colors", []string{"white"}).
+		AssertProp("products.data.0.color_count", 1).AssertProp("products.data.0.colors.0.name", "Bianco")
+	shop.Get("/search/t-shirt?color=white&available=true").AssertProp("products.total", 1)
+	shop.WithoutRedirects().Get(header).AssertRedirect("/search/magliette?available=true&color=blue")
+
+	if _, err := db.Table("catalog_variants").WhereEq("sku", "NAVY-L").Update(ctx, db.Values{"stock": 6}); err != nil {
+		t.Fatal(err)
+	}
+	shop.WithoutRedirects().Get(header).AssertRedirect("/search/t-shirt?available=true&color=blue")
+	for _, family := range []string{"blue", "red", "multi"} {
+		shop.Get("/products?color="+family+"&available=true").AssertProp("products.total", 1).
+			AssertProp("colors", []string{"white", "red", "blue", "multi"})
+	}
+	if _, err := db.Table("catalog_products").WhereEq("id", product).Update(ctx, db.Values{"manage_stock": false}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("catalog_variants").WhereEq("product_id", product).Update(ctx, db.Values{"stock": 0}); err != nil {
+		t.Fatal(err)
+	}
+	shop.Get("/products?color=blue&available=true").AssertProp("products.total", 1).AssertProp("products.data.0.color_count", 2)
+}
+
 func TestBrandColorsUpsertOnColourValues(t *testing.T) {
 	shop := tests.New(t)
 	ctx := shop.Context()

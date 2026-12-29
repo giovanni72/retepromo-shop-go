@@ -58,7 +58,6 @@ type Services struct {
 	Central             *CentralCatalog
 	ModuleConfigurator  *shopmodules.ConfiguratorClient
 	AISearch            bool
-	CommercialAssistant bool
 	ModuleAI            *shopmodules.AIClient
 	ModuleError         error
 	moduleRoot          string
@@ -74,7 +73,6 @@ func New(env *config.Env, app *laravel.App) Services {
 		SetupComplete:       new(atomic.Bool),
 		CentralInstallation: shopID == "" && env.Bool("SHOPS_ENABLED"),
 		SupplierKey:         appsecrets.FromEnv(env, "supplier-credentials:v1"),
-		CommercialAssistant: shopID != "" && env.Bool("SHOP_AI_SEARCH") && env.Bool("SHOP_AI_ASSISTANT"),
 		AISearch:            shopID != "" && env.Bool("SHOP_AI_SEARCH"),
 		ManagedShopID:       shopID, PaymentBridge: env.String("SHOP_PAYMENT_BRIDGE"),
 		Managed:    shopID != "",

@@ -477,7 +477,7 @@
     "Queue capacity": "Capacité de la file",
     "Maximum wait (s)": "Attente maximale (s)",
     "Search timeout (s)": "Délai de recherche (s)",
-    "Assistant name": "Nom de l’assistant",
+    "Name in the search bar": "Nom dans la barre de recherche",
     "Leave blank to use :name.": "Laissez vide pour utiliser :name.",
     "Suggested products": "Produits suggérés",
     "Tell me about your project. I can suggest ideas or help you find an item.": "Parlez-moi de votre projet. Je peux vous donner des idées ou vous aider à trouver un article.",
@@ -6464,5 +6464,13 @@
     "Print tier from :count pieces": "Palier de marquage dès :count pièces",
     "What total budget should I use to find the maximum quantity?": "Quel budget total utiliser pour calculer la quantité maximale ?",
     "For a single-colour logo I’d use one ink. For a multicolour design, consider four-colour printing.": "Pour un logo d’une seule couleur, je choisirais l’impression monochrome. Pour un visuel multicolore, pensez à la quadrichromie.",
-    "I’d choose embroidery for a textured logo or printing for a flat design.": "Je choisirais la broderie pour un logo en relief ou l’impression pour un visuel plat."
+    "I’d choose embroidery for a textured logo or printing for a flat design.": "Je choisirais la broderie pour un logo en relief ou l’impression pour un visuel plat.",
+    "AI search": "Recherche IA",
+    "Choose the name and character shown in the search bar. Product pages use the classic configurator.": "Choisissez le nom et le personnage à afficher dans la barre de recherche. Les fiches produit utilisent le configurateur classique.",
+    "Search with :name": "Rechercher avec :name",
+    "Describe a product": "Décrivez un produit",
+    "Try a description such as “blue water bottles in stock”.": "Essayez « gourdes bleues en stock ».",
+    "Try fewer details or remove a filter.": "Essayez avec moins de détails ou supprimez un filtre.",
+    "Narrow the results by adding a colour or brand.": "Ajoutez une couleur ou une marque pour affiner les résultats.",
+    "Edit search with :name": "Modifier la recherche avec :name"
 }

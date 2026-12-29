@@ -1,5 +1,7 @@
 # Remo in vetrina · 50 conversazioni commerciali
 
+> Prova storica del prototipo conversazionale. Le vetrine pubbliche ora offrono la [ricerca AI in testata](README.md#ricerca-ai-nella-vetrina) e il configuratore classico.
+
 Prova locale del 29 dicembre 2026 con oMLX. Il [campione](conversazioni.json) contiene 50 dialoghi sintetici di tre turni ciascuno, 47 in italiano e uno ciascuno in inglese, francese e spagnolo. Ogni modello ha ricevuto gli stessi messaggi. Ogni dialogo ha la propria cronologia, alimentata dalle risposte valide di quel modello.
 
 ## Come leggere la prova

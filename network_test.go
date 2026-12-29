@@ -542,7 +542,9 @@ func TestShopNetwork(t *testing.T) {
 			t.Fatal(out)
 		}
 		t.Log("oMLX", current.Model, out.Text)
-		request(store.Domain, "/ai-search", nil, 200)
+		if status := request(store.Domain, "/ai-search", nil, 200); !strings.Contains(status, `"assistant":false`) || !strings.Contains(status, `"enabled":true`) {
+			t.Fatal(status)
+		}
 		query := map[string]any{"q": "Solo prodotti blu disponibili subito", "locale": "it"}
 		result := request(store.Domain, "/ai-search", query, 200)
 		if !strings.Contains(result, `"color":"blue"`) || !strings.Contains(result, `"available":true`) {
@@ -908,53 +910,24 @@ func TestShopNetwork(t *testing.T) {
 			t.Fatal(result)
 		}
 		t.Log("Categoria e marca", result)
-		result = request(store.Domain, "/ai-search", map[string]any{"q": "Cerco 100 borse Alba", "locale": "it", "chat": "browse"}, 200)
-		if !strings.Contains(result, `"quantity":100`) {
-			t.Fatal(result)
+		proposal := map[string]any{"country": "IT", "families": "Borse", "conversation": map[string]string{"locale": "it", "message": "Cerco 4 borse neutre"}}
+		brief := map[string]any{"locale": "it", "message": "Consigliami dei gadget con il mio logo per una fiera, 100 pezzi"}
+		for _, route := range []string{"/assistant/products?category=borse", "/assistant/products/borsa-ai", "/en/assistant/products"} {
+			request(store.Domain, route, nil, 404)
 		}
+		request(store.Domain, "/assistant/recommendations", proposal, 404)
+		request(store.Domain, shops.ConversationPath, brief, 404)
+		for _, chat := range []string{"browse", "selected"} {
+			request(store.Domain, "/ai-search", map[string]any{"q": "Cerco 100 borse Alba", "locale": "it", "chat": chat}, 404)
+		}
+		request(store.Domain, "/ai-search", map[string]any{"q": strings.Repeat("x", 121), "locale": "it"}, 422)
 		if mode == "fixture" {
-			result = request(store.Domain, "/ai-search", map[string]any{"q": "Cerco 1.000 borse Alba", "locale": "it", "chat": "browse"}, 200)
-			if !strings.Contains(result, `"quantity":1000`) {
-				t.Fatal(result)
-			}
 			var stats shopmodules.InferenceStats
 			check(json.Unmarshal([]byte(request("central.test", path+"&stats=true", nil, 200)), &stats))
-			if stats.Completed != 6 || stats.Input != 72 || stats.Output != 24 {
+			if stats.Completed != 4 || stats.Input != 48 || stats.Output != 16 {
 				t.Fatal("cache or usage", stats)
 			}
 		}
-		if list := request(store.Domain, "/assistant/products?category=borse", nil, 200); !strings.Contains(list, `"total":1`) {
-			t.Fatal(list)
-		}
-		request(store.Domain, "/assistant/products/borsa-ai", nil, 200)
-		proposal := map[string]any{"country": "IT", "families": "Borse", "conversation": map[string]string{"locale": "it", "message": "Cerco 4 borse neutre"}}
-		if got := request(store.Domain, "/assistant/recommendations", proposal, 200); !strings.Contains(got, `"sku":"AI-1"`) || !strings.Contains(got, `"quantity":4`) {
-			t.Fatal("proposta del negozio", got)
-		}
-		result = request(store.Domain, "/ai-search", map[string]any{"q": "Ne vorrei 50 oppure 100", "locale": "it", "chat": "selected"}, 200)
-		if !strings.Contains(result, `"quantity":50`) || !strings.Contains(result, `"compare":100`) {
-			t.Fatal(result)
-		}
-
-		request(store.Domain, "/ai-search", map[string]any{"q": strings.Repeat("x", 121), "locale": "it"}, 422)
-		brief := map[string]any{"locale": "it", "message": "Consigliami dei gadget con il mio logo per una fiera, 100 pezzi"}
-		var advice shopmodules.Advice
-		check(json.Unmarshal([]byte(request(store.Domain, shops.ConversationPath, brief, 200)), &advice))
-		if advice.Reply == "" || advice.Search != "" {
-			t.Fatal("consulenza iniziale", advice)
-		}
-		follow := map[string]any{"locale": "it", "message": "Mostrami le borse Alba", "history": []shopmodules.Exchange{{Customer: brief["message"].(string), Answer: advice.Reply}}}
-		check(json.Unmarshal([]byte(request(store.Domain, shops.ConversationPath, follow, 200)), &advice))
-		if !strings.Contains(advice.Search, "100") {
-			t.Fatal("contesto perso", advice)
-		}
-		search := map[string]any{"q": advice.Search, "locale": "it", "chat": "browse"}
-		result = request(store.Domain, "/ai-search", search, 200)
-		if !strings.Contains(result, `"quantity":100`) || !strings.Contains(result, `"category":"borse"`) || !strings.Contains(result, `"brand":"alba"`) {
-			t.Fatal(advice, result)
-		}
-		t.Log("Remo dalla consulenza ai filtri del catalogo", advice.Search, result)
-		request(store.Domain, shops.ConversationPath, map[string]any{"locale": "it", "message": strings.Repeat("a", 501)}, 422)
 		code := created.Code
 		if code == "" {
 			select {
@@ -1023,6 +996,7 @@ func TestShopNetwork(t *testing.T) {
 		}
 		request(catalogHost, "/search-suggestions?q=blu", nil, 200)
 		request(catalogHost, "/assistant/products", nil, 200)
+		request(catalogHost, shops.ConversationPath, map[string]any{"locale": "it", "message": strings.Repeat("a", 501)}, 422)
 		if got := request(catalogHost, "/assistant/recommendations", proposal, 200); strings.Contains(got, `"sku":"AI-1"`) {
 			t.Fatal("tenant product returned in central catalogue")
 		}
@@ -1842,12 +1816,13 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_27_000174_remo_vision",
 		"2026_12_29_000175_essential_pages",
 		"2026_12_29_000176_page_review",
+		"2026_12_29_000177_assistant_mode",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
 DROP TABLE shop_order_terms, store_page_roles, information_templates;
 ALTER TABLE store_pages DROP COLUMN template_kind,DROP COLUMN template_version,DROP COLUMN review_data;
-ALTER TABLE store_identity DROP COLUMN require_information,DROP COLUMN vat_number;
+ALTER TABLE store_identity DROP COLUMN require_information,DROP COLUMN vat_number,DROP COLUMN assistant_mode;
 DROP INDEX shop_payment_refunds_original,shop_payment_refunds_external;
 ALTER TABLE shop_payment_refunds DROP COLUMN inspection_id,DROP COLUMN return_refund_id,DROP COLUMN amount_cents,ADD CONSTRAINT shop_payment_refunds_attempt_id_unique UNIQUE(attempt_id);
 ALTER TABLE shop_order_stock_movements DROP COLUMN return_event_id,ADD UNIQUE(order_id,revision,product_id,variant_id,kind);

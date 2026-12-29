@@ -60,6 +60,7 @@ declare module '@inertiajs/core' {
             storeLanguages?: StoreLanguages;
             storeStyle?: {
                 assistant_avatar?: string;
+                assistant_mode?: 'search';
                 assistant_name?: string;
                 theme_id: string;
                 palette: string;

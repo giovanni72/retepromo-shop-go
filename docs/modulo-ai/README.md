@@ -123,6 +123,14 @@ Il centrale e ciascun negozio hanno un catalogo di stampa indipendente. Per usar
 
 ### Ricerca AI nella vetrina
 
+Nelle vetrine pubbliche l’unica funzione AI per i clienti è la ricerca in testata. In **Impostazioni → Aspetto → Ricerca AI** il proprietario può personalizzare il nome e il personaggio che compaiono nella barra. Sulla scheda prodotto si usa il configuratore classico, se disponibile.
+
+Aprire **Cerca con Remo** o la lente con il simbolo AI sul telefono. Inserire un codice, un nome oppure una descrizione come «borracce blu disponibili». Dopo una ricerca interpretata, **Modifica la ricerca** riapre la frase originale. La ricerca ordinaria resta disponibile anche senza modulo AI o modello.
+
+La vecchia impostazione `assistant_mode` viene ignorata anche se era impostata su `full`. La chat, le proposte conversazionali e la configurazione assistita sono escluse sia dall’interfaccia sia dalle richieste al server dei negozi. Gli operatori autorizzati conservano gli strumenti del catalogo centrale e di Remo in amministrazione.
+
+Per verificare la demo con il catalogo locale, il personaggio Remo, oMLX e Chromium attivi, eseguire `node tests/remo-search-demo.mjs` con Playwright disponibile per Node. Il test apre la vetrina sulla porta 8000, controlla i filtri e apre la fornitura personalizzata per PRM-PC484. Verifica anche che il browser non carichi la chat.
+
 Dalla preview 373 la disponibilità dipende dal modulo e dal modello del singolo negozio. Le vecchie liste `SHOPS_AI_SEARCH_DOMAINS` e `SHOPS_AI_ASSISTANT_DOMAINS` sono ignorate. Prima di aggiornare controllare quali negozi hanno già un modello e il modulo assegnato. I nuovi negozi partono senza modello.
 
 Il proprietario del centrale apre **Impostazioni → Intelligenza artificiale** (`/admin/settings/ai`) per scegliere il modello del catalogo centrale e impostare i limiti delle richieste. Con **Verifica e attiva** conferma la modifica usando la propria password. Nella stessa pagina può provare una descrizione senza salvare il prodotto e aggiornare le statistiche del servizio. Le impostazioni dei singoli negozi restano nelle rispettive schede in **Negozi**.
@@ -131,7 +139,7 @@ Prima del primo salvataggio è possibile indicare il modello iniziale del serviz
 
 **Più VPS**. Installare e attivare il modulo sul nodo che ospita il negozio e predisporre su quel nodo il collegamento privato a oMLX. Il centrale invia il comando al nodo assegnato, che verifica il modello tramite il proprio worker. Il trasferimento completo conserva modello e versione. Le credenziali rimangono sul nodo. Verificare la disponibilità del modello sulla destinazione prima del trasferimento.
 
-**Collaudo**. Con oMLX disponibile eseguire `NETWORK_TEST_OMLX=1 bash scripts/test-shop-network.sh` per provare assegnazione, ricerca, suggerimenti, Remo, revoca e accesso operatore su un registro temporaneo. Eseguire `bash scripts/test-transfer.sh` per controllare il trasporto della configurazione e il rifiuto di riferimenti obsoleti.
+**Collaudo**. Con oMLX disponibile eseguire `NETWORK_TEST_OMLX=1 bash scripts/test-shop-network.sh` per provare assegnazione, ricerca, suggerimenti, blocco della chat pubblica, Remo in amministrazione, revoca e accesso operatore su un registro temporaneo. Eseguire `bash scripts/test-transfer.sh` per controllare il trasporto della configurazione e il rifiuto di riferimenti obsoleti.
 
 La lente nell’intestazione cerca nell’intero negozio, senza ereditare i filtri della pagina precedente. Dopo tre caratteri e 280 ms di pausa mostra fino a cinque prodotti pubblici con immagine, nome, codice e prezzo del gruppo cliente. I suggerimenti usano il catalogo locale. Il controllo rapido all’invio e i suggerimenti condividono il limite di 90 richieste al minuto.
 
@@ -332,7 +340,6 @@ Ogni riga è una funzione assegnabile separatamente. La disponibilità dipende d
 | Ricerca semantica | Embeddings centrali per contenuti condivisi autorizzati, indice separato per modifiche locali | Conservare la ricerca esatta per codice. Filtrare nel dominio prima del recupero e ricontrollare visibilità. Versionare modello, dimensione e lingua, ricostruire prima di cambiare indice. |
 | Assistenza al gestionale | Guide versionate per moduli attivi, diagnostica e report autorizzati | Citare le pagine usate. Interrogazioni predefinite, nessun SQL generato. |
 | Richieste commerciali e preventivi | Testo o trascrizione → quantità, varianti, posizioni, dati mancanti → [bozza ordine](../../handlers/admin/orderdraftconfigurations/configurations.go) | Chiedere chiarimenti su ambiguità. Validare con il configuratore se attivo, chiedere conferma prima di salvare. |
-| Assistente in vetrina | Catalogo visibile, disponibilità e configurazioni consentite per cliente o ospite | Prezzi, gruppi, scaglioni, promozioni, stampa, impianto e imposte calcolati dai servizi esistenti. Ricalcolo al carrello, conferma esplicita, nessun pagamento autonomo. |
 | Grafica e voce | Analisi logo, proposte visive, generazione immagini, trascrizione e sintesi se supportate dallo stesso modello | Allegati privati, convalida tipo e dimensione, autorizzazione alla destinazione. Controlli tecnici file indipendenti dall'AI. |
 
 Per gli agenti futuri, eseguire gli strumenti nel dominio di origine con argomenti tipizzati e permessi ricontrollati a ogni passo. Il modello non ottiene accesso generico a rete, database o file. Le risposte progressive sono anteprime. Ogni azione di scrittura richiede conferma legata ai dati e alla revisione mostrati.
@@ -345,9 +352,11 @@ Per gli agenti futuri, eseguire gli strumenti nel dominio di origine con argomen
 4. **Estensioni indipendenti**. Scegliere dopo i risultati tra traduzioni, lotti, ricerca, assistenza e preventivi. Per più nodi provare revoca e trasferimento prima dell'attivazione remota.
 5. **Cloud facoltativo**. Verificare condizioni SaaS e automazione per lo specifico contratto, dati autorizzati, area di trattamento, cancellazione e tetti di spesa. Provare prima con risposte simulate, poi con consenso esplicito all'attivazione esterna. Nessun abbonamento scelto in questa fase.
 
-## Remo nella vetrina
+## Archivio delle prove dell’assistente conversazionale
 
-Remo richiede il modello configurato, il modulo AI e il configuratore. Nei negozi assegnare entrambi i moduli. La ricerca IA nella barra superiore funziona anche senza configuratore. Nel catalogo centrale gli operatori possono cercare, selezionare varianti e confrontare preventivi. Carrello e checkout restano riservati ai negozi.
+Queste note documentano il prototipo e le verifiche svolte prima del ritiro della chat dalle vetrine pubbliche. Per il funzionamento attuale consultare [Ricerca AI nella vetrina](#ricerca-ai-nella-vetrina).
+
+Il catalogo centrale riservato agli operatori mantiene la possibilità di cercare, selezionare varianti e confrontare preventivi con il modello configurato e i moduli AI e configuratore attivi. La ricerca nella barra superiore funziona anche senza configuratore.
 
 ### Prima della scelta
 
@@ -400,7 +409,7 @@ La scheda del browser conserva filtri e scelte in sessionStorage. Alla riapertur
 
 La [prima prova con oMLX](conversazioni.md) ha misurato 50 conversazioni commerciali per modello. La [prova sul catalogo reale](catalogo-reale.md) verifica le proposte, le varianti e i prezzi con il configuratore. I messaggi di prova sono sintetici.
 
-### Verifica sulla demo
+### Verifica storica sulla demo
 
 Cercare «Cerco 100 magliette bianche Russell», scegliere Adulto e poi CMC-JEZT180. Rispondere «personalizzato», indicare 50 M e 50 L, scegliere serigrafia a un colore lato cuore e confrontare con 200 pezzi. Ripetere senza stampa. Con 101 pezzi verificare il blocco della ripartizione non intera. Le assegnazioni di prova A1–A4 riguardano il solo database demo.
 

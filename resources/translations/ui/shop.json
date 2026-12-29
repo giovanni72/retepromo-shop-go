@@ -816,5 +816,11 @@
     "Print tier from :count pieces": "Scaglione stampa da :count pezzi",
     "What total budget should I use to find the maximum quantity?": "Qual è il budget totale per calcolare la quantità massima?",
     "For a single-colour logo I’d use one ink. For a multicolour design, consider four-colour printing.": "Per un logo a tinta unica sceglierei la stampa monocolore. Per una grafica a più colori valuterei la quadricromia.",
-    "I’d choose embroidery for a textured logo or printing for a flat design.": "Sceglierei il ricamo per un logo in rilievo o la stampa per una grafica piatta."
+    "I’d choose embroidery for a textured logo or printing for a flat design.": "Sceglierei il ricamo per un logo in rilievo o la stampa per una grafica piatta.",
+    "Search with :name": "Cerca con :name",
+    "Describe a product": "Descrivi un prodotto",
+    "Try a description such as “blue water bottles in stock”.": "Prova a scrivere “borracce blu disponibili”.",
+    "Try fewer details or remove a filter.": "Prova con meno dettagli o rimuovi un filtro.",
+    "Narrow the results by adding a colour or brand.": "Per restringere i risultati aggiungi un colore o una marca.",
+    "Edit search with :name": "Modifica la ricerca con :name"
 }

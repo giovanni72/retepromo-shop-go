@@ -28,13 +28,29 @@ type CardColor struct {
 	Look      *string           `json:"-" db:"look"`
 }
 
+// The palette tracks active colours, but stock changes independently. Match the
+// colour at its option position on a single variant meeting the order minimum.
+func productColors(availableOnly bool) string {
+	if !availableOnly {
+		return "catalog_product_colors"
+	}
+	return `(SELECT pc.* FROM catalog_product_colors pc
+		JOIN catalog_products ON catalog_products.id = pc.product_id
+		WHERE EXISTS (
+			SELECT 1 FROM catalog_variants v
+			WHERE v.product_id = pc.product_id AND v.active
+			  AND (v.value_ids ->> (pc.position - 1))::bigint = pc.value_id
+			  AND ` + catalog.VariantAvailable + `
+		))`
+}
+
 // cardColors reads each product's first colour option from catalog_product_colors, which already
 // holds the first variant photo of every colour and the winning swatch, brand first.
-func cardColors(ctx context.Context, products []int64) (map[int64][]CardColor, error) {
+func cardColors(ctx context.Context, products []int64, availableOnly bool) (map[int64][]CardColor, error) {
 	rows, err := db.Select[CardColor](ctx, `SELECT pc.product_id, pc.position, pc.value_id, pc.image, `+shoplocale.Column("ov", "name", "ov.name", shoplocale.Current(ctx))+` AS name, ov.name_en,
 			c.code, COALESCE(c.hex_codes, '[]'::jsonb) AS hex_codes, `+catalog.SwatchImage+` AS look
 		FROM (SELECT *,min(position) OVER (PARTITION BY product_id) AS first_position
-            FROM catalog_product_colors WHERE product_id=ANY(?::bigint[])) pc
+            FROM `+productColors(availableOnly)+` colors WHERE product_id=ANY(?::bigint[])) pc
 		JOIN catalog_option_values ov ON ov.id = pc.value_id
 		LEFT JOIN catalog_brand_colors c ON c.id = pc.color_id
 		WHERE pc.position=pc.first_position

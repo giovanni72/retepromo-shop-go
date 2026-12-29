@@ -15,6 +15,7 @@ import (
 
 	"app/internal/releasefeed"
 	"app/internal/shopmodules"
+	"app/support/catalog"
 )
 
 const ConversationPath = "/assistant/conversation"
@@ -70,10 +71,6 @@ func (c *searchCache) store(key [32]byte, filters shopmodules.SearchFilters, now
 		delete(c.items, oldest)
 	}
 	c.items[key] = cachedSearch{filters, now.Add(5 * time.Minute)}
-}
-
-func (n *Network) assistantEnabled(s Store) bool {
-	return n.searchEnabled(s) && slices.Contains(s.Modules, shopmodules.Configurator)
 }
 
 func (n *Network) searchEnabled(s Store) bool {
@@ -176,7 +173,7 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, target s
 			w.Header().Add("Set-Cookie", cookie)
 		}
 		if rec.Code != 200 {
-			if rec.Code == 429 || rec.Code == 419 {
+			if rec.Code == 429 || rec.Code == 419 || rec.Code == 404 {
 				w.WriteHeader(rec.Code)
 			} else {
 				w.WriteHeader(422)
@@ -249,6 +246,7 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, target s
 		json.NewEncoder(w).Encode(map[string]any{"q": f.Term, "brand": vocab.Brands[f.Brand], "category": vocab.Categories[f.Category], "color": f.Color, "available": f.Available, "partial": f.Partial, "quantity": f.Quantity, "compare": f.Compare, "size": f.Size})
 		return
 	}
+	f.Term, f.Category = catalog.ResolveProductSearch(vocab.Input.Query, f.Term, f.Category)
 	json.NewEncoder(w).Encode(map[string]any{
 		"q":        searchTerm(vocab.Input.Query, f),
 		"inferred": f.Category != "" && !strings.Contains(strings.ToLower(vocab.Input.Query), strings.ToLower(f.Category)),

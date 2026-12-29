@@ -88,7 +88,7 @@ const props = defineProps<{
 }>();
 const quoteText = useInterfaceLanguage(quoteMessages, 'configurator');
 const dock = useRemoDock();
-const dual = computed(() => !!(dock.assist && dock.classic && props.variants.length));
+const dual = computed(() => !!(page.props.catalogOperator && dock.assist && dock.classic && props.variants.length));
 const quoteArea = shallowRef<HTMLElement>();
 watchEffect((cleanup) => {
     const area = quoteArea.value;
@@ -109,7 +109,7 @@ function startRemo() {
     void dock.assist?.({ name, slug, image, model, brand_name: props.brand?.name ?? '' });
 }
 const host = shallowRef<HTMLElement>();
-const assisted = computed(() => !!host.value && dock.selected === props.product.slug);
+const assisted = computed(() => dual.value && !!host.value && dock.selected === props.product.slug);
 const galleryPhoto = shallowRef('');
 watchEffect(() => {
     dock.host = host.value ?? null;

@@ -477,7 +477,7 @@
     "Queue capacity": "Warteschlangenkapazität",
     "Maximum wait (s)": "Maximale Wartezeit (s)",
     "Search timeout (s)": "Suchzeitlimit (s)",
-    "Assistant name": "Name des Assistenten",
+    "Name in the search bar": "Name in der Suchleiste",
     "Leave blank to use :name.": "Leer lassen, um :name zu verwenden.",
     "Suggested products": "Vorgeschlagene Produkte",
     "Tell me about your project. I can suggest ideas or help you find an item.": "Erzähl mir von deinem Vorhaben. Ich kann dir Ideen vorschlagen oder dir bei der Artikelsuche helfen.",
@@ -6464,5 +6464,13 @@
     "Print tier from :count pieces": "Druckstaffel ab :count Stück",
     "What total budget should I use to find the maximum quantity?": "Mit welchem Gesamtbudget soll ich die maximale Menge berechnen?",
     "For a single-colour logo I’d use one ink. For a multicolour design, consider four-colour printing.": "Für ein einfarbiges Logo empfehle ich den einfarbigen Druck, für eine mehrfarbige Grafik den Vierfarbdruck.",
-    "I’d choose embroidery for a textured logo or printing for a flat design.": "Für ein plastisches Logo empfehle ich Stickerei, für ein flaches Motiv einen Druck."
+    "I’d choose embroidery for a textured logo or printing for a flat design.": "Für ein plastisches Logo empfehle ich Stickerei, für ein flaches Motiv einen Druck.",
+    "AI search": "KI-Suche",
+    "Choose the name and character shown in the search bar. Product pages use the classic configurator.": "Wählen Sie den Namen und die Figur für die Suchleiste. Die Produktseiten verwenden den klassischen Konfigurator.",
+    "Search with :name": "Mit :name suchen",
+    "Describe a product": "Produkt beschreiben",
+    "Try a description such as “blue water bottles in stock”.": "Versuche es mit „blaue Trinkflaschen auf Lager“.",
+    "Try fewer details or remove a filter.": "Verwende weniger Details oder entferne einen Filter.",
+    "Narrow the results by adding a colour or brand.": "Grenze die Ergebnisse mit einer Farbe oder Marke ein.",
+    "Edit search with :name": "Suche mit :name bearbeiten"
 }

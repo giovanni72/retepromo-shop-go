@@ -15,9 +15,16 @@ defineProps<{ disabled: boolean; avatarError?: string; nameError?: string }>();
 const selected = computed(() => assistantIdentity({ assistant_avatar: avatar.value }));
 </script>
 <template>
-    <Card :title="tr('AI assistant')">
+    <Card :title="tr('AI search')">
         <fieldset :disabled="disabled" class="grid gap-5">
-            <legend class="sr-only">{{ tr('AI assistant') }}</legend>
+            <legend class="sr-only">{{ tr('AI search') }}</legend>
+            <p class="text-sm text-zinc-600">
+                {{
+                    tr(
+                        'Choose the name and character shown in the search bar. Product pages use the classic configurator.',
+                    )
+                }}
+            </p>
             <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <label
                     v-for="item in assistants"
@@ -47,7 +54,7 @@ const selected = computed(() => assistantIdentity({ assistant_avatar: avatar.val
                     v-model="name"
                     name="presentation[assistant_name]"
                     maxlength="24"
-                    :label="tr('Assistant name')"
+                    :label="tr('Name in the search bar')"
                     :placeholder="selected.name"
                     :hint="tr('Leave blank to use :name.', { name: selected.name })"
                     :error="nameError"
@@ -55,8 +62,7 @@ const selected = computed(() => assistantIdentity({ assistant_avatar: avatar.val
                 <div class="flex items-center gap-4 rounded-xl bg-[#fcf9f4] p-3">
                     <AssistantAvatar :avatar="selected" class="h-28 w-20 shrink-0" />
                     <div class="min-w-0 text-sm wrap-anywhere">
-                        {{ tr('Hi, I’m') }} <strong>{{ name.trim() || selected.name }}.</strong>
-                        <p class="text-zinc-600">{{ tr('AI assistant') }}</p>
+                        <strong>{{ tr('Search with :name', { name: name.trim() || selected.name }) }}</strong>
                     </div>
                 </div>
             </div>

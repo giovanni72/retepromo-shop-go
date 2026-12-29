@@ -22,6 +22,7 @@ type CatalogFilters struct {
 	Category  string `json:"category"`
 	Brand     string `json:"brand"`
 	Available bool   `json:"available"`
+	Product   bool   `json:"product,omitempty"`
 	Color     string `json:"color"`
 	View      string `json:"view"`
 }
@@ -29,8 +30,10 @@ type CatalogFilters struct {
 // ColorFamilies are the hues catalog_color_families can return, in the order the filter shows them.
 var ColorFamilies = []string{"white", "black", "grey", "beige", "brown", "red", "pink", "orange", "yellow", "green", "light-blue", "blue", "purple", "multi"}
 
-// colorFilter keeps products with a colour of the family; a bicolour counts for each of its hues.
-const colorFilter = `EXISTS (SELECT 1 FROM catalog_product_colors pc WHERE pc.product_id = catalog_products.id AND pc.families @> ARRAY[?]::text[])`
+func (filters CatalogFilters) colorFilter() string {
+	return `EXISTS (SELECT 1 FROM ` + productColors(filters.Available) + ` pc
+		WHERE pc.product_id = catalog_products.id AND pc.families @> ARRAY[?]::text[])`
+}
 
 const ListView = "list"
 
@@ -56,6 +59,9 @@ func (filters CatalogFilters) Query(fixed CatalogScope) url.Values {
 	}
 	if filters.Available {
 		values.Set("available", "true")
+	}
+	if filters.Product {
+		values.Set("product", "true")
 	}
 	if filters.Color != "" {
 		values.Set("color", filters.Color)
@@ -106,7 +112,7 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 		}
 		scope = catalog.ProductsInCategories(scope, branch)
 	}
-	query := matchingProducts(ctx, scope, filters.Search)
+	query := searchProducts(ctx, scope, filters)
 	var facetProducts *db.Query
 	if fixed == Search {
 		facetProducts = catalog.PublicProducts
@@ -150,7 +156,7 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 			return result, err
 		}
 	}
-	if err := PrepareCards(ctx, cards, "", tiers); err != nil {
+	if err := prepareCards(ctx, cards, "", tiers, filters.Available); err != nil {
 		return result, err
 	}
 	values := filters.Query(fixed)
@@ -208,7 +214,7 @@ func listingPage(ctx context.Context, query *db.Query, filters CatalogFilters, l
 	if filters.Color == "" {
 		query = query.SelectRaw("true AS selected")
 	} else {
-		query = query.SelectRaw(colorFilter+" AS selected", filters.Color)
+		query = query.SelectRaw(filters.colorFilter()+" AS selected", filters.Color)
 	}
 	sql, args, err := query.ToSQL(ctx)
 	if err != nil {
@@ -237,10 +243,10 @@ func listingPage(ctx context.Context, query *db.Query, filters CatalogFilters, l
  totals AS (SELECT count(*) AS total FROM candidates WHERE selected)
  SELECT total,
    to_json(ARRAY(SELECT DISTINCT unnest(families) FROM (
-      SELECT DISTINCT pc.families FROM catalog_product_colors pc JOIN candidates c ON c.id=pc.product_id
+      SELECT DISTINCT pc.families FROM %s pc JOIN candidates c ON c.id=pc.product_id
       WHERE cardinality(pc.families)>0
    ) palettes)) AS colors,
    to_json(ARRAY(SELECT id FROM candidates WHERE selected ORDER BY priority,sort_order,title,id
       LIMIT %d OFFSET least(%d, greatest(total-1,0)/%d)*%d)) AS ids
- FROM totals`, sql, page.Size, max(0, page.Number-1), page.Size, page.Size), args...)
+ FROM totals`, sql, productColors(filters.Available), page.Size, max(0, page.Number-1), page.Size, page.Size), args...)
 }

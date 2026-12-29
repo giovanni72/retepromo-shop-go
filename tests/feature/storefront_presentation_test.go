@@ -19,6 +19,40 @@ import (
 
 const presentationPath = "/admin/settings/storefront"
 
+func TestStorefrontSearchOnly(t *testing.T) {
+	shop := tests.New(t, laraveltest.Env(map[string]string{"SHOP_AI_ASSISTANT": "true"}))
+	admin := tests.AdminOnSharedDatabase(t, shop)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	services.From(shop.Context()).AISearch = true
+	services.From(admin.Context()).AISearch = true
+	shop.GetJSON("/ai-search").AssertOK().AssertJSONPath("assistant", false)
+	shop.Get("/").AssertProp("storeStyle.assistant_mode", "search")
+	shop.GetJSON("/assistant/products").AssertStatus(404)
+	settings := map[string]any{"theme_id": "default", "palette": "forest", "typography": "modern", "density": "compact", "presentation_revision": 0, "assistant_mode": "unknown"}
+	admin.PutJSON(presentationPath, settings).AssertUnprocessable()
+	settings["assistant_mode"] = "search"
+	admin.PutJSON(presentationPath, settings).AssertRedirect(presentationPath)
+	shop.Get("/").AssertProp("storeStyle.assistant_mode", "search").AssertProp("aiSearch", true)
+	shop.GetJSON("/ai-search").AssertOK().AssertJSONPath("enabled", true).AssertJSONPath("assistant", false)
+	query := map[string]string{"locale": "it", "q": "borracce blu"}
+	shop.PostJSON("/ai-search", query).AssertOK()
+	query["chat"] = "browse"
+	shop.PostJSON("/ai-search", query).AssertStatus(404)
+	shop.PostJSON("/assistant/conversation", map[string]string{"locale": "it", "message": "Vorrei delle penne"}).AssertStatus(404)
+	shop.PostJSON("/assistant/recommendations", map[string]string{}).AssertStatus(404)
+	shop.GetJSON("/assistant/products").AssertStatus(404)
+	shop.GetJSON("/assistant/products/prova").AssertStatus(404)
+	shop.GetJSON("/en/assistant/products").AssertStatus(404)
+	delete(settings, "assistant_mode")
+	settings["presentation_revision"] = 1
+	admin.PutJSON(presentationPath, settings).AssertRedirect(presentationPath)
+	admin.Get(presentationPath).AssertPropMissing("settings.assistant_mode")
+	tests.New(t).Get("/").AssertProp("storeStyle.assistant_mode", "search")
+	settings["presentation_revision"], settings["assistant_mode"] = 2, "full"
+	admin.PutJSON(presentationPath, settings).AssertUnprocessable()
+	shop.GetJSON("/ai-search").AssertOK().AssertJSONPath("assistant", false)
+}
+
 func TestStorefrontPresentationAndLocalizedFeaturedProducts(t *testing.T) {
 	env := laraveltest.Env(map[string]string{"APP_URL": "https://shop.example.test"})
 	shop := tests.New(t, env)
@@ -141,6 +175,10 @@ func TestAssistantAvatarRequiresModuleAndPersistsInStore(t *testing.T) {
 	delegate := admin.NewBrowser().ActingAs(&editor)
 	delegate.Get(presentationPath).AssertProp("canChooseAssistant", false)
 	delegate.PutJSON(presentationPath, settings).AssertUnprocessable()
+	delete(settings, "assistant_avatar")
+	settings["assistant_mode"] = "search"
+	delegate.PutJSON(presentationPath, settings).AssertUnprocessable()
+	delete(settings, "assistant_mode")
 	settings["assistant_avatar"] = "unknown"
 	admin.PutJSON(presentationPath, settings).AssertUnprocessable()
 	settings["assistant_avatar"] = "mia"

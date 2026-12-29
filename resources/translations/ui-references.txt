@@ -294,12 +294,14 @@
     "resources/js/layouts/PublicLayout.vue"
   ],
   "AI assistant": [
-    "resources/js/components/admin/AssistantPicker.vue",
     "resources/js/components/admin/ShopAI.vue",
     "resources/js/components/catalog/CommercialAssistant.vue"
   ],
   "AI catalogue search": [
     "resources/js/layouts/PublicLayout.vue"
+  ],
+  "AI search": [
+    "resources/js/components/admin/AssistantPicker.vue"
   ],
   "AI search filters applied": [
     "resources/js/layouts/PublicLayout.vue"
@@ -1112,9 +1114,6 @@
   "Assignment": [
     "resources/js/pages/Admin/Customers/GroupEditor.vue",
     "resources/js/pages/Admin/Customers/Groups.vue"
-  ],
-  "Assistant name": [
-    "resources/js/components/admin/AssistantPicker.vue"
   ],
   "Assisted by :name": [
     "resources/js/pages/Shop/Products/Show.vue"
@@ -2192,6 +2191,9 @@
   ],
   "Choose the model and request limits for the central catalogue. Each store has its own settings.": [
     "resources/js/pages/Admin/Settings/AI.vue"
+  ],
+  "Choose the name and character shown in the search bar. Product pages use the classic configurator.": [
+    "resources/js/components/admin/AssistantPicker.vue"
   ],
   "Choose the starting list and rewards": [
     "modules/product-configurator/ui/Customizations.vue"
@@ -3426,6 +3428,9 @@
   "Descending": [
     "resources/js/pages/Admin/Catalog/Products.vue"
   ],
+  "Describe a product": [
+    "resources/js/layouts/PublicLayout.vue"
+  ],
   "Describe a visible detail, for example a chest pocket on a polo shirt. Remo checks photos only for matching products.": [
     "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
@@ -3761,6 +3766,9 @@
   ],
   "Edit quantities": [
     "resources/js/components/catalog/CommercialAssistant.vue"
+  ],
+  "Edit search with :name": [
+    "resources/js/layouts/PublicLayout.vue"
   ],
   "Edit the address :value0": [
     "resources/js/pages/Shop/Customer/Addresses.vue"
@@ -4801,7 +4809,6 @@
     "resources/js/pages/Admin/Catalog/Colors.vue"
   ],
   "Hi, I’m": [
-    "resources/js/components/admin/AssistantPicker.vue",
     "resources/js/components/catalog/CommercialAssistant.vue"
   ],
   "Hidden": [
@@ -6470,6 +6477,9 @@
   "Name in Italian": [
     "resources/js/pages/Admin/Orders/StatusEditor.vue"
   ],
+  "Name in the search bar": [
+    "resources/js/components/admin/AssistantPicker.vue"
+  ],
   "Name of the sender": [
     "resources/js/components/admin/SMTPTransport.vue"
   ],
@@ -6504,6 +6514,9 @@
   ],
   "Name, model, SKU or slug": [
     "resources/js/pages/Admin/Catalog/Products.vue"
+  ],
+  "Narrow the results by adding a colour or brand.": [
+    "resources/js/layouts/PublicLayout.vue"
   ],
   "Navigation menu": [
     "resources/js/layouts/PublicLayout.vue"
@@ -10064,6 +10077,10 @@
   "Search timeout (s)": [
     "resources/js/components/admin/ShopAI.vue"
   ],
+  "Search with :name": [
+    "resources/js/components/admin/AssistantPicker.vue",
+    "resources/js/layouts/PublicLayout.vue"
+  ],
   "Secondary": [
     "resources/js/pages/Admin/Components.vue"
   ],
@@ -12128,6 +12145,9 @@
   "Trial days · from plan": [
     "resources/js/components/admin/ShopOffer.vue"
   ],
+  "Try a description such as “blue water bottles in stock”.": [
+    "resources/js/layouts/PublicLayout.vue"
+  ],
   "Try a description without saving a product": [
     "resources/js/components/admin/ShopAI.vue"
   ],
@@ -12139,6 +12159,9 @@
   ],
   "Try again the gearbox": [
     "resources/js/components/admin/ShopContract.vue"
+  ],
+  "Try fewer details or remove a filter.": [
+    "resources/js/layouts/PublicLayout.vue"
   ],
   "Try on real products": [
     "resources/js/pages/Admin/Settings/RemoInstructions.vue"
@@ -14520,14 +14543,17 @@
     "resources/js/components/admin/FirstStepGuide.vue",
     "resources/js/components/admin/ShopAI.vue",
     "resources/js/components/catalog/CatalogOperatorBar.vue",
+    "resources/js/composables/catalogFilters.ts",
     "resources/js/composables/firstSteps.ts",
     "resources/js/composables/translator.ts",
     "resources/js/pages/Admin/Catalog/AttributeForm.vue",
     "resources/js/pages/Admin/Catalog/Central.vue",
     "resources/js/pages/Admin/Catalog/Variants.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
+    "resources/js/pages/Shop/Products/Index.vue",
     "resources/js/pages/Shop/Products/Show.vue",
-    "resources/js/types/adminRemo.ts"
+    "resources/js/types/adminRemo.ts",
+    "support/storefront/listing.go"
   ],
   "products": [
     "handlers/admin/dashboard/dashboard.go",
