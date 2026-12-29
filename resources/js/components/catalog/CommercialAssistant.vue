@@ -30,6 +30,8 @@ const {
     error,
     filter,
     results,
+    proposals,
+    difference,
     resumeCard,
     product,
     detail,
@@ -73,7 +75,7 @@ const {
     edit,
 } = useCommercialAssistant();
 const { money } = useRegionalFormat();
-const { priceParts } = useStoreMoney();
+const { priceParts, currency } = useStoreMoney();
 const dock = useRemoDock();
 const page = usePage();
 const assistant = computed(() => assistantIdentity(page.props.storeStyle));
@@ -325,7 +327,13 @@ function updateComparison(e: Event) {
                 :is="embedded ? 'section' : 'dialog'"
                 ref="panel"
                 class="remo-panel"
-                :class="{ intro, embedded, happy: stage === 4, thinking: busy }"
+                :class="{
+                    intro,
+                    embedded,
+                    consulting: !intro && !product && !results?.total,
+                    happy: stage === 4,
+                    thinking: busy,
+                }"
                 :aria-label="assistant.name + ' · ' + tr('AI assistant')"
                 @close="welcome"
             >
@@ -344,12 +352,14 @@ function updateComparison(e: Event) {
                     ><span class="spark second" aria-hidden="true">✦</span>
                     <AssistantAvatar :avatar="assistant" />
                     <h1>{{ tr('Hi, I’m') }} <em>{{ assistant.name }}.</em></h1>
-                    <p>{{ tr('Ask me a question or tell me which item you need.') }}</p>
+                    <p>{{ tr('Tell me about your project. I can suggest ideas or help you find an item.') }}</p>
                     <form @submit.prevent="submit">
                         <input
                             v-model="message"
-                            maxlength="120"
-                            :aria-label="tr('Ask me a question or tell me which item you need.')"
+                            maxlength="500"
+                            :aria-label="
+                                tr('Tell me about your project. I can suggest ideas or help you find an item.')
+                            "
                             :placeholder="tr('Tell me what you need…')"
                             autocomplete="off"
                         /><button :aria-label="tr('Send')" :disabled="busy">↑</button>
@@ -371,11 +381,23 @@ function updateComparison(e: Event) {
                                 {{ m.text }}
                             </p>
                             <p v-if="question && (!product || embedded)" class="msg guide">{{ question }}</p>
+                            <button
+                                v-if="!product && results?.next_pack"
+                                type="button"
+                                class="link"
+                                :disabled="busy"
+                                @click="
+                                    message = tr('Check :count pieces', { count: results.next_pack });
+                                    submit();
+                                "
+                            >
+                                {{ tr('Check :count pieces', { count: results.next_pack }) }}
+                            </button>
                         </div>
                         <form @submit.prevent="submit">
                             <input
                                 v-model="message"
-                                maxlength="120"
+                                :maxlength="product ? 120 : 500"
                                 :aria-label="tr('Write a message')"
                                 :placeholder="tr('Write a message')"
                                 autocomplete="off"
@@ -385,7 +407,7 @@ function updateComparison(e: Event) {
                             {{ tr('Other models') }} ↗
                         </button>
                     </aside>
-                    <div class="content" ref="body" :aria-busy="busy">
+                    <div v-if="product || results?.total" class="content" ref="body" :aria-busy="busy">
                         <nav v-if="embedded" class="phases" :aria-label="tr('Quote')">
                             <button
                                 v-for="(name, i) in phases"
@@ -426,8 +448,19 @@ function updateComparison(e: Event) {
                                         <button v-if="resumeCard" class="link" @click="selectCard(resumeCard)">
                                             ← {{ tr('Resume quote') }} · {{ resumeCard.model }}
                                         </button>
-                                        <h2>{{ results.total }} {{ tr('Items') }}</h2>
+                                        <h2>
+                                            {{
+                                                proposals ? tr('Suggested products') : results.total + ' ' + tr('Items')
+                                            }}
+                                        </h2>
                                         <strong v-if="target">{{ target }} {{ tr('pcs') }}</strong>
+                                    </div>
+                                    <div v-if="proposals" class="comparison-note">
+                                        <strong v-if="difference"
+                                            >{{ tr('Difference between totals') }} ·
+                                            {{ money(difference.difference, currency) }}</strong
+                                        >
+                                        <span>{{ tr('Estimates for the variant shown. Shipping excluded.') }}</span>
                                     </div>
                                     <p v-if="filter?.partial" class="error">
                                         {{ tr('Some criteria were not applied. Check the selection.') }}
@@ -435,7 +468,7 @@ function updateComparison(e: Event) {
                                     <div v-if="facets.length" class="facets">
                                         <button v-for="k in facets" :key="k" @click="narrow(k)">{{ tags[k] }}</button>
                                     </div>
-                                    <div class="cards">
+                                    <div class="cards" :class="{ proposals }">
                                         <button
                                             v-for="card in results.items"
                                             :key="card.slug"
@@ -443,7 +476,7 @@ function updateComparison(e: Event) {
                                             :class="{ suggested: suggestions.includes(card) }"
                                             @click="selectCard(card)"
                                         >
-                                            <div class="pic">
+                                            <div v-if="card.image || !card.estimate" class="pic">
                                                 <CatalogImage
                                                     v-if="card.image"
                                                     :url="card.image"
@@ -452,14 +485,54 @@ function updateComparison(e: Event) {
                                                     alt=""
                                                 />
                                             </div>
-                                            <small>{{ card.brand_name }} · {{ card.model }}</small
+                                            <small
+                                                >{{ card.brand_name ? card.brand_name + ' · ' : ''
+                                                }}{{ card.model }}</small
                                             ><b>{{ card.name }}</b>
                                             <small v-if="traits(card).length">{{
                                                 traits(card)
                                                     .map((k) => tags[k])
                                                     .join(' · ')
                                             }}</small>
-                                            <strong
+                                            <template v-if="card.estimate">
+                                                <small>{{ card.estimate.family }} · {{ card.estimate.sku }}</small>
+                                                <small class="supply-line">
+                                                    {{ card.estimate.example ? tr('Example') + ' · ' : ''
+                                                    }}{{ card.estimate.quantity }} {{ tr('pcs') }} ·
+                                                    {{
+                                                        card.estimate.managed
+                                                            ? tr('Stock checked')
+                                                            : tr('Stock not tracked')
+                                                    }}
+                                                </small>
+                                                <small v-if="card.estimate.combination">
+                                                    {{ card.estimate.technique }} · {{ card.estimate.position }}
+                                                    <br />{{ tr('Printing incl. setup') }} ·
+                                                    {{ money(card.estimate.print_gross, currency) }}
+                                                    {{ tr('incl. VAT') }}
+                                                </small>
+                                                <small v-else>{{ tr('Without printing') }}</small>
+                                                <div class="estimate">
+                                                    <span
+                                                        v-if="difference && difference.min === card.estimate.gross"
+                                                        class="best"
+                                                        >{{ tr('Lowest total') }}</span
+                                                    >
+                                                    <strong
+                                                        >{{ money(card.estimate.gross, currency) }}
+                                                        <span>{{ tr('incl. VAT') }}</span></strong
+                                                    >
+                                                    <small
+                                                        >{{ money(card.estimate.net, currency) }}
+                                                        {{ tr('+ VAT') }}</small
+                                                    >
+                                                    <small
+                                                        >{{ money(card.price_cents, currency) }}
+                                                        {{ tr('average per piece') }} · {{ tr('incl. VAT') }}</small
+                                                    >
+                                                </div>
+                                            </template>
+                                            <strong v-else
                                                 >{{ tr('From') }}
                                                 <PriceAmount :parts="priceParts(card.net_cents, card.price_cents)" />
                                                 ↗</strong
@@ -483,15 +556,6 @@ function updateComparison(e: Event) {
                                         </button>
                                     </div>
                                 </template>
-                                <h2 v-else>
-                                    {{
-                                        busy
-                                            ? tr('Checking…')
-                                            : error
-                                              ? tr('Try again')
-                                              : tr('Which product are you looking for?')
-                                    }}
-                                </h2>
                             </section>
                             <section v-else-if="product && detail && !embedded && detail.variants.length">
                                 <h2>{{ product.name }}</h2>
@@ -1127,6 +1191,61 @@ form button:hover:enabled {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 15px;
     margin-top: 18px;
+}
+.comparison-note {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    font-size: 13px;
+    color: var(--ink);
+    margin-top: 10px;
+}
+.proposals .card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    overflow-wrap: anywhere;
+    gap: 2px;
+}
+.proposals .card .pic {
+    height: 118px;
+}
+.proposals .card small {
+    line-height: 1.4;
+    font-size: 12px;
+}
+.proposals .supply-line {
+    color: var(--a);
+    font-weight: 600;
+}
+.proposals .estimate {
+    margin-top: auto;
+    padding-top: 12px;
+}
+.proposals .estimate strong {
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+}
+.proposals .estimate strong span {
+    font-size: 11px;
+    font-weight: 500;
+}
+.proposals .best {
+    border-radius: 8px;
+    font-size: 11px;
+    background: var(--p);
+    color: var(--a);
+    font-weight: 700;
+    padding: 4px 7px;
+    margin: 0 6px;
+}
+@media (max-width: 720px) {
+    .cards.proposals {
+        grid-template-columns: 1fr;
+    }
+    .proposals .card .pic {
+        height: 94px;
+    }
 }
 .card {
     display: block;
@@ -2398,5 +2517,48 @@ h3 {
     .embedded .user {
         color: #113f3d;
     }
+}
+dialog.consulting {
+    width: min(760px, 100%);
+}
+.consulting #workspace {
+    display: flex;
+    padding-bottom: 0;
+}
+.consulting aside {
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+    padding: clamp(12px, 3vw, 26px);
+}
+.consulting .identity {
+    display: none;
+}
+.consulting #messages {
+    min-height: 0;
+    max-height: none;
+    padding: 0 0 12px;
+}
+.consulting aside .msg {
+    display: block;
+    background: white;
+    margin: 10px 0;
+    font-size: 15px;
+    padding: 12px 15px;
+    line-height: 1.55;
+    max-width: min(92%, 60ch);
+}
+.consulting aside .user {
+    background: #134b49;
+    color: white;
+    margin-left: auto;
+}
+.consulting aside form {
+    position: static;
+    flex-shrink: 0;
+}
+.consulting aside input {
+    font-size: 16px;
 }
 </style>

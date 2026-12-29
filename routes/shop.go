@@ -42,6 +42,7 @@ import (
 	"app/handlers/shop/sessions"
 	"app/handlers/shop/verification"
 	"app/internal/maintenance"
+	"app/internal/shops"
 	"app/services"
 	"app/support/customerrecords"
 	"app/support/customization"
@@ -63,6 +64,8 @@ func ShopBare(route *routing.Router, _ *config.Config) {
 func Shop(route *routing.Router, _ *config.Config) {
 	route.Get("/customer-access/{grant}", customeraccess.Show).Middleware(web.MiddlewareFunc(privateNoReferrerPage))
 	route.Post("/ai-search", products.SearchVocabulary{}.Store).Middleware(middleware.ThrottlePerMinute(12).WithBucket("ai-search"))
+	route.Post(shops.ConversationPath, products.AssistantConversation{}.Store).Middleware(middleware.ThrottlePerMinute(12).WithBucket("assistant-conversation"))
+	route.Post("/assistant/recommendations", products.AssistantRecommendations{}.Store).Middleware(web.MiddlewareFunc(privateCustomerPage), middleware.ThrottlePerMinute(12).WithBucket("assistant-recommendations"))
 	route.Post("/popup-views", popupviews.Store).Middleware(middleware.ThrottlePerMinute(60).WithBucket("popup-views"))
 	route.Get("/mockup", mockups.Show).Middleware(web.MiddlewareFunc(privateNoReferrerPage), web.MiddlewareFunc(requireConfigurator))
 	route.Get("/mockup/files/{file}", mockups.Download).Middleware(web.MiddlewareFunc(privateNoReferrerPage), web.MiddlewareFunc(requireConfigurator))

@@ -1,5 +1,69 @@
 import type { QuotePrices } from './quoteTransfer';
 
+export type Advice = { reply: string; search: string; families?: string };
+type Exchange = { customer: string; answer: string };
+export type Consultation = { locale: string; message: string; history: Exchange[] };
+export type ProductEstimate = {
+    family: string;
+    sku: string;
+    variant_id: number;
+    quantity: number;
+    example: boolean;
+    managed: boolean;
+    net: number;
+    gross: number;
+    print_net: number;
+    print_gross: number;
+    technique?: string;
+    position?: string;
+    combination?: number;
+};
+
+export function comparison(estimates: ProductEstimate[]) {
+    if (estimates.length < 2 || !estimates.every((e) => e.quantity === estimates[0].quantity)) return;
+    const min = Math.min(...estimates.map((e) => e.gross));
+    const max = Math.max(...estimates.map((e) => e.gross));
+    return max > min ? { min, difference: max - min } : undefined;
+}
+
+// Generic print qualifiers belong to the configurator, not the catalogue query.
+export function catalogueQuery(search: string) {
+    return search
+        .replace(
+            /\b(?:(?:con|senza|with|without|avec|sans|mit|ohne|sin) (?:(?:il|la|un|le|el|a) )?)?(?:logo|personalizzat[aeoi]|personalizzazion[ei]|personali[sz]ed|personalizad[aeo]s?)\b/gi,
+            '',
+        )
+        .replace(/\s+/g, ' ')
+        .replace(/ +,/g, ',')
+        .replace(/,(?: *,)+/g, ',')
+        .replace(/^[, ]+|[, ]+$/g, '');
+}
+
+// Keep the initial brief and the latest exchanges in this mounted assistant only.
+export function createConsultation(
+    request: (input: Consultation) => Promise<Advice>,
+    searchCatalogue: (query: string, message: string) => Promise<string>,
+    recommend?: (input: Consultation, advice: Advice, query: string) => Promise<string | undefined>,
+) {
+    let history: Exchange[] = [];
+    return {
+        async ask(message: string, locale: string) {
+            const input = { locale, message, history };
+            const advice = await request(input);
+            const query = catalogueQuery(advice.search);
+            // Only the catalogue can say whether the search actually found anything.
+            const checked = await recommend?.(input, advice, query);
+            const answer = checked ?? (advice.search ? await searchCatalogue(query, message) : advice.reply);
+            if (history.length >= 8) history = [history[0], ...history.slice(-6)];
+            history = [...history, { customer: message, answer }];
+            return answer;
+        },
+        reset() {
+            history = [];
+        },
+    };
+}
+
 export function helpTopic(text: string) {
     const q = text
         .trim()
@@ -104,7 +168,7 @@ export function printIntent(text: string) {
         .replace(/\b(?:un|uno) colore\b/g, '1 colore')
         .replace(/\ba (\d) color/g, '$1 color');
     const plain =
-        /\b(neutr[aeoi]|senz[ao] (?:la )?(?:stampa|personalizzazion[ei]|logo)|non personalizzat[aeoi]|unprinted|plain|without printing|sans impression|ohne druck|sin impresión)\b/.test(
+        /\b(neutr[aeoi]|(?:senza|niente|togli|rinuncio a(?:l|lla)?) (?:(?:il|la) )?(?:stampa|personalizzazion[ei]|logo)|non personalizzat[aeoi]|unprinted|plain|without printing|sans impression|ohne druck|sin impresión)\b/.test(
             q,
         );
     const technique =

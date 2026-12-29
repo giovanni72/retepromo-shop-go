@@ -4,12 +4,35 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
+	"app/internal/shopmodules"
 	"app/internal/shops"
 	"app/services"
 	"app/support/cart"
 	"app/support/catalog"
+	"app/support/shoplocale"
 	"app/support/storefront"
 )
+
+type AssistantConversation struct{}
+
+func (AssistantConversation) Store(r *web.Request) *web.Response {
+	if !services.From(r).CommercialAssistant && shops.CurrentCatalogOperator(r) == nil {
+		return web.Abort(404)
+	}
+	in, err := r.Bind[shopmodules.ConversationInput]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if len(in.Catalogue) != 0 || !in.Valid() || !shoplocale.Known(in.Locale) {
+		return web.Abort(422)
+	}
+	needs := shoppingNeeds(in)
+	in.Catalogue, err = shoppingFamilies(r, in, needs)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{"conversation": in, "quantity": needs.Quantity}).WithHeader("Cache-Control", "private, no-store")
+}
 
 // The assistant uses the same public listing, variants and price schedule as the store.
 type AssistantProducts struct{}

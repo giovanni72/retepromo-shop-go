@@ -13,8 +13,11 @@ import (
 	"sync"
 	"time"
 
+	"app/internal/releasefeed"
 	"app/internal/shopmodules"
 )
+
+const ConversationPath = "/assistant/conversation"
 
 // A colour alone must not replace a missing product ("black backpacks").
 func searchTerm(query string, filters shopmodules.SearchFilters) string {
@@ -93,6 +96,21 @@ type searchTarget struct {
 	settings    func(context.Context) (AISettings, error)
 }
 
+type storefrontRequest struct {
+	Conversation       *shopmodules.ConversationInput
+	Quantity           int `json:"quantity"`
+	Input              shopmodules.SearchInput
+	Locale             string
+	Categories, Brands map[string]string
+}
+
+func (v storefrontRequest) valid(conversation bool) bool {
+	if conversation {
+		return v.Conversation != nil && v.Conversation.Valid()
+	}
+	return v.Conversation == nil && v.Input.Valid()
+}
+
 func (n *Network) assistantReady(ctx context.Context, settings func(context.Context) (AISettings, error)) bool {
 	if n.SearchClient == nil {
 		return false
@@ -118,15 +136,16 @@ func (n *Network) catalogSearch(w http.ResponseWriter, r *http.Request, t *traff
 }
 
 // The tenant handles CSRF, throttling and its public vocabulary. Only the
-// coordinator can bind a model and return a restricted set of search filters.
+// coordinator binds the model and policy. Conversations bypass the query cache.
 func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, target searchTarget, t *traffic, next http.Handler) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Content-Type", "application/json")
-	if n.SearchClient == nil {
+	conversation := r.URL.Path == ConversationPath
+	if n.SearchClient == nil || conversation && !target.assistant {
 		w.WriteHeader(404)
 		return
 	}
-	if r.Method != "GET" && r.Method != "POST" {
+	if r.Method != "POST" && (conversation || r.Method != "GET") {
 		w.WriteHeader(405)
 		return
 	}
@@ -137,18 +156,18 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, target s
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 52*time.Second)
 	defer cancel()
-	var vocab struct {
-		Input              shopmodules.SearchInput
-		Locale             string
-		Categories, Brands map[string]string
-	}
+	var vocab storefrontRequest
 	if r.Method == "POST" {
 		if r.Header.Get("Origin") != target.origin {
 			w.WriteHeader(403)
 			return
 		}
 		r = r.WithContext(ctx)
-		r.Body = http.MaxBytesReader(w, r.Body, 2048)
+		limit := int64(2048)
+		if conversation {
+			limit = 48 << 10
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		r.Header.Del("Accept-Encoding")
 		r.Header.Set("Accept", "application/json")
 		rec := httptest.NewRecorder()
@@ -164,7 +183,7 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, target s
 			}
 			return
 		}
-		if json.Unmarshal(rec.Body.Bytes(), &vocab) != nil || !vocab.Input.Valid() {
+		if json.Unmarshal(rec.Body.Bytes(), &vocab) != nil || !vocab.valid(conversation) {
 			w.WriteHeader(422)
 			return
 		}
@@ -187,7 +206,22 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, target s
 		w.WriteHeader(404)
 		return
 	}
-	f, err := n.searchCache.interpret(ctx, client, target.key, vocab.Locale, current, vocab.Input)
+	var f shopmodules.SearchFilters
+	var response shopmodules.AIOutput
+	if conversation {
+		if releasefeed.CompareVersion(client.Version(), "1.10.0") < 0 {
+			w.WriteHeader(http.StatusNotImplemented)
+			return
+		}
+		if releasefeed.CompareVersion(client.Version(), "1.11.0") < 0 {
+			vocab.Conversation.Catalogue = nil
+		}
+		response, err = client.Generate(ctx, shopmodules.AIInput{
+			Scope: current.Scope, Policy: current.Policy, Model: current.Model, Conversation: vocab.Conversation,
+		})
+	} else {
+		f, err = n.searchCache.interpret(ctx, client, target.key, vocab.Locale, current, vocab.Input)
+	}
 	if err != nil {
 		w.WriteHeader(503)
 		return
@@ -195,6 +229,15 @@ func (n *Network) searchRequest(w http.ResponseWriter, r *http.Request, target s
 	latest, err := target.settings(ctx)
 	if err != nil || latest != current || n.SearchClient(ctx) != client {
 		w.WriteHeader(409)
+		return
+	}
+	if conversation {
+		response.Advice.KeepQuantity(vocab.Quantity)
+		if releasefeed.CompareVersion(client.Version(), "1.11.0") < 0 {
+			json.NewEncoder(w).Encode(map[string]string{"reply": response.Advice.Reply, "search": response.Advice.Search})
+			return
+		}
+		json.NewEncoder(w).Encode(response.Advice)
 		return
 	}
 	if f.Category != "" && vocab.Categories[f.Category] == "" || f.Brand != "" && vocab.Brands[f.Brand] == "" {

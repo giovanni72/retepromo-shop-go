@@ -6,10 +6,98 @@ import (
 
 	"go.laravel.com/db"
 
+	"app/database/factories"
 	"app/internal/shopmodules"
+	"app/internal/shops"
 	"app/services"
 	"app/tests"
 )
+
+func TestCommercialConversation(t *testing.T) {
+	shop := tests.New(t)
+	body := map[string]any{"locale": "it", "message": "Consigliami dei gadget con logo"}
+	shop.PostJSON(shops.ConversationPath, body).AssertStatus(404)
+	shop.PostJSON("/assistant/recommendations", map[string]any{"conversation": body}).AssertStatus(404)
+	services.From(shop.Context()).CommercialAssistant = true
+	forged := map[string]any{"locale": "it", "message": "Gadget", "catalogue": []string{"Fake"}}
+	shop.PostJSON(shops.ConversationPath, forged).AssertStatus(422)
+	shop.PostJSON("/assistant/recommendations", map[string]any{"conversation": forged}).AssertStatus(422)
+	shop.PostJSON("/assistant/recommendations", map[string]any{"conversation": body, "families": "A|B|C|D|E"}).AssertStatus(422)
+	shop.PostJSON("/assistant/recommendations", map[string]any{"conversation": body, "color": "not-a-color"}).AssertStatus(422)
+	shop.PostJSON(shops.ConversationPath, map[string]string{"locale": "it"}).AssertStatus(422)
+	shop.PostJSON(shops.ConversationPath, map[string]string{"locale": "zzzz", "message": "ciao"}).AssertStatus(422)
+	body["history"] = []shopmodules.Exchange{{Customer: "per la fiera"}}
+	shop.PostJSON(shops.ConversationPath, body).AssertStatus(422)
+	body["history"] = []shopmodules.Exchange{{Customer: "per la fiera", Answer: "Quanti pezzi?"}}
+	body["model"] = "non-ammesso"
+	body["scope"] = "@catalog"
+	data := shop.PostJSON(shops.ConversationPath, body).AssertOK().JSON[struct {
+		Conversation shopmodules.ConversationInput `json:"conversation"`
+		Model        string                        `json:"model"`
+		Scope        string                        `json:"scope"`
+	}]()
+	if data.Model != "" || data.Scope != "" || len(data.Conversation.History) != 1 || data.Conversation.History[0].Customer != "per la fiera" {
+		t.Fatal(data)
+	}
+}
+
+func TestCommercialProposals(t *testing.T) {
+	shop, admin := configuredClients(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	id := createPrintProduct(t, shop, admin, 21)
+	ctx := shop.Context()
+	services.From(ctx).CommercialAssistant = true
+	cat, err := db.Table("catalog_categories").InsertGetID(ctx, db.Values{"name": "Maglie", "slug": "maglie", "active": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Table("catalog_product_categories").Insert(ctx, db.Values{"category_id": cat, "product_id": id}); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(text string) []catalogueHit {
+		t.Helper()
+		request := map[string]any{"conversation": shopmodules.ConversationInput{Locale: "it", Message: text}, "country": "IT", "families": "Borracce"}
+		return shop.PostJSON("/assistant/recommendations", request).AssertOK().JSON[struct {
+			Items []catalogueHit `json:"items"`
+		}]().Items
+	}
+	hits := ask("10 maglie neutre, budget totale 100 euro")
+	if len(hits) != 1 || hits[0].Estimate.Gross != 10000 || hits[0].Estimate.SKU != "MAGLIA-L" {
+		t.Fatal(hits)
+	}
+	checkRemoQuote(t, shop, hits[0])
+	if medium := ask("10 maglie taglia M"); len(medium) != 1 || medium[0].Estimate.SKU != "MAGLIA-M" || medium[0].Estimate.Gross != 12000 {
+		t.Fatal("wrong size or price", medium)
+	}
+	for _, q := range []string{"10 maglie a 9,99 euro ciascuna", "22 maglie", "10 maglie con logo", "11 maglie", "10 maglie spedizione inclusa", "Maglie entro 120 euro"} {
+		if got := ask(q); len(got) != 0 {
+			t.Errorf("%s: %+v", q, got)
+		}
+	}
+	gift, err := db.Table("catalog_categories").InsertGetID(ctx, db.Values{"name": "Shopper", "slug": "shopper", "active": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO catalog_products(name,model,slug,tax_class_id,price_cents,stock,status,created_at,updated_at)
+ SELECT 'Shopper in cotone','GIFT-1','shopper-cotone',tax_class_id,80,40,'published',now(),now() FROM catalog_products WHERE id=?`, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Table("catalog_product_categories").Insert(ctx, db.Values{"category_id": gift, "product_id": catalogID(t, shop, "catalog_products", "slug", "shopper-cotone")}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ask("Gadget per una fiera, 20 pezzi entro 1 euro al pezzo"); len(got) != 1 || got[0].Estimate.SKU != "GIFT-1" {
+		t.Fatal("missing verified alternative", got)
+	}
+	if got := ask("Gadget per una fiera, 20 pezzi entro 1 euro al pezzo. Niente shopper."); len(got) > 0 {
+		t.Fatal("excluded gift", got)
+	}
+	if _, err := db.Table("catalog_products").WhereEq("id", id).Update(ctx, db.Values{"status": "draft"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ask("10 maglie"); len(got) > 0 {
+		t.Fatal("draft product returned")
+	}
+}
 
 func TestAIStoreVocabulary(t *testing.T) {
 	shop := tests.New(t)

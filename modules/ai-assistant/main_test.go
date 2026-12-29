@@ -107,6 +107,46 @@ func TestNoExternalTraffic(t *testing.T) {
 	}
 }
 
+func TestCatalogueFamilies(t *testing.T) {
+	known := []string{"Borracce", "Tazze", "Zaini", "Penne", "Matite"}
+	if got := catalogueFamilies(known, " tazze |Inesistente|Tazze|penne|Zaini|Borracce|Matite"); got != "Tazze|Penne|Zaini|Borracce" {
+		t.Fatal(got)
+	}
+	if got := catalogueFamilies(nil, "Tazze"); got != "" {
+		t.Fatal(got)
+	}
+}
+
+func TestConversationCorrectsUnverifiedClaims(t *testing.T) {
+	c := laraveltest.New(t, laravel.Options{Env: config.NewEnv(map[string]string{"APP_ENV": "testing"})})
+	fake := aitest.New(c).PreventStrayPrompts()
+	bad := shopmodules.Advice{Reply: "Sconto del 30% garantito"}
+	good := shopmodules.Advice{Reply: "Per la fiera prenderei in considerazione delle shopper. Quanti visitatori aspetti?"}
+	fake.Respond(aitest.Structured(bad), aitest.Structured(good), aitest.Structured(bad), aitest.Structured(bad))
+	in := shopmodules.AIInput{Model: shopmodules.Qwen4, Conversation: &shopmodules.ConversationInput{Locale: "it", Message: "Idee per la fiera?"}}
+	out, err := converse(c.Context(), in, endpoint, "fixture")
+	if err != nil || out.Advice == nil || *out.Advice != good {
+		t.Fatal(out, err)
+	}
+	out, err = converse(c.Context(), in, endpoint, "fixture")
+	if err != shopmodules.ErrInferenceInvalid || out.Advice != nil {
+		t.Fatal(out, err)
+	}
+	fake.AssertPromptedCount(4)
+	in.Conversation.Catalogue = []string{"Tazze"}
+	bad.Families = "Tazze"
+	fake.Respond(aitest.Structured(bad), aitest.Structured(bad))
+	out, err = converse(c.Context(), in, endpoint, "fixture")
+	if err != nil || out.Advice == nil || out.Advice.Families != "Tazze" || out.Advice.Reply == bad.Reply {
+		t.Fatal(out, err)
+	}
+	bad.Search = "Tazze 5000 pezzi"
+	fake.Respond(aitest.Structured(bad), aitest.Structured(bad))
+	if _, err = converse(c.Context(), in, endpoint, "fixture"); err != shopmodules.ErrInferenceInvalid {
+		t.Fatal(err)
+	}
+}
+
 func TestDedicatedBackendBoundToOwner(t *testing.T) {
 	c := laraveltest.New(t, laravel.Options{Env: config.NewEnv(map[string]string{"APP_ENV": "testing"})})
 	fake := aitest.New(c).PreventStrayPrompts()

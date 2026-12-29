@@ -44,18 +44,22 @@ func AIModels() []string { return slices.Clone(modelIDs) }
 var ErrAI = errors.New("verifica oMLX non riuscita")
 
 type AIInput struct {
-	Vision       *VisionInput      `json:"vision,omitempty"`
-	Instructions *InstructionInput `json:"instructions,omitempty"`
-	Category     *CategoryInput    `json:"category,omitempty"`
-	Admin        *AdminPrompt      `json:"admin,omitempty"`
-	Scope        string            `json:"scope,omitempty"`
-	Policy       InferencePolicy   `json:"policy"`
-	Model        string            `json:"model"`
-	Search       *SearchInput      `json:"search,omitempty"`
-	Product      string            `json:"product"`
+	Conversation *ConversationInput `json:"conversation,omitempty"`
+	Vision       *VisionInput       `json:"vision,omitempty"`
+	Instructions *InstructionInput  `json:"instructions,omitempty"`
+	Category     *CategoryInput     `json:"category,omitempty"`
+	Admin        *AdminPrompt       `json:"admin,omitempty"`
+	Scope        string             `json:"scope,omitempty"`
+	Policy       InferencePolicy    `json:"policy"`
+	Model        string             `json:"model"`
+	Search       *SearchInput       `json:"search,omitempty"`
+	Product      string             `json:"product"`
 }
 
 func (in AIInput) Valid() bool {
+	if in.Conversation != nil && (!in.Conversation.Valid() || in.Search != nil || in.Admin != nil || in.Vision != nil || in.Instructions != nil || in.Category != nil || in.Product != "") {
+		return false
+	}
 	if in.Vision != nil && (!in.Vision.Valid() || in.Instructions != nil || in.Category != nil || in.Admin != nil || in.Search != nil || in.Product != "") {
 		return false
 	}
@@ -72,6 +76,7 @@ func (in AIInput) Valid() bool {
 }
 
 type AIOutput struct {
+	Advice       *Advice             `json:"advice,omitempty"`
 	Vision       *VisionResult       `json:"vision,omitempty"`
 	Instructions *InstructionPlan    `json:"instructions,omitempty"`
 	Prediction   *CategoryPrediction `json:"prediction,omitempty"`
@@ -134,6 +139,8 @@ func (c *AIClient) Version() string { return c.descriptor.Version }
 
 func (in AIInput) acceptsOutput(out AIOutput) bool {
 	switch {
+	case in.Conversation != nil:
+		return out.Advice != nil && in.Conversation.Accepts(*out.Advice)
 	case in.Vision != nil:
 		return out.Vision != nil && in.Vision.Accepts(*out.Vision)
 	case in.Instructions != nil:

@@ -2,7 +2,7 @@
 
 ## Configurazione multi-negozio
 
-Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.9.1) include il worker compilato con Laravel Go 0.7.0 e comunica su socket Unix per usare oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
+Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.11.0) include il worker compilato con Laravel Go 0.7.0 e comunica su socket Unix per usare oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
 
 ### Configurazione dal centrale
 
@@ -13,7 +13,7 @@ Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.9.1) includ
 
 ### Remo in amministrazione · strumenti guidati
 
-Aggiornare la base con le migrazioni fino alla 174 e il worker **1.9.1** su ogni nodo interessato. Se il modulo è attivo, aprire **Remo** nella barra superiore dell’amministrazione. Servono il permesso di lettura prodotti e una sessione personale. Le sessioni di assistenza aperte dal centrale non accedono alla cronologia del proprietario.
+Aggiornare la base con le migrazioni fino alla 174 e il worker **1.11.0** su ogni nodo interessato. Se il modulo è attivo, aprire **Remo** nella barra superiore dell’amministrazione. Servono il permesso di lettura prodotti e una sessione personale. Le sessioni di assistenza aperte dal centrale non accedono alla cronologia del proprietario.
 
 - Dal centrale e dai negozi, **Remo** apre gli strumenti in basso al centro. Si può usare anche **⌘ K** o **Ctrl K** da fuori dei campi di modifica. **Esc** minimizza il pannello e poi lo chiude. La ricerca libera del cliente in vetrina resta separata.
 - Trascinare la maniglia in alto per spostare la finestra. Un doppio clic sulla maniglia o **Ricentra** ripristina la posizione iniziale. **Espandi** mostra più messaggi. **Minimizza** lascia visibile lo stato del lavoro. Fare clic su **Risultati pronti** per leggere la risposta. La pagina resta utilizzabile anche durante l’elaborazione.
@@ -149,7 +149,7 @@ La ricerca seleziona fino a otto parole della richiesta, cerca i titoli pubblici
 
 ### Worker e verifica
 
-Aggiornare insieme base, worker 1.9.1 e, per OrbStack, entrambe le estremità del ponte. Le richieste al worker includono l’identità dell’inferenza ricavata dal registro del nodo. Il catalogo ha l’identità riservata `@catalog`. In **Configura LLM** il centrale sceglie modello, alias locale, concorrenza, posti in coda, attesa e timeout. L’identità segue il negozio anche dopo un trasferimento. Le credenziali rimangono sul nodo.
+Aggiornare insieme base, worker 1.11.0 e, per OrbStack, entrambe le estremità del ponte. Le richieste al worker includono l’identità dell’inferenza ricavata dal registro del nodo. Il catalogo ha l’identità riservata `@catalog`. In **Configura LLM** il centrale sceglie modello, alias locale, concorrenza, posti in coda, attesa e timeout. L’identità segue il negozio anche dopo un trasferimento. Le credenziali rimangono sul nodo.
 
 Ogni negozio ha una coda separata. Il worker dà precedenza alle richieste della vetrina e alterna i negozi in attesa. I valori iniziali sono 2 richieste simultanee, 10 posti in coda, 5 secondi di attesa e 30 secondi di timeout. All’avvio il nodo prova in background i modelli assegnati e ripete il controllo dopo un riavvio del worker. Una prima ricerca può ancora arrivare durante il caricamento.
 
@@ -163,7 +163,7 @@ Il processo del modulo accetta esclusivamente Chat Completions su loopback. Il s
 
 Il LaunchAgent utente `it.retepromo.preview.omlx` avvia con Python 3 la copia di [orbstack-omlx.py](../../scripts/orbstack-omlx.py) installata in `~/.local/share/retepromo-omlx/bridge.py`. Copiare anche [ai_models.json](../../internal/shopmodules/ai_models.json) accanto a `bridge.py` a ogni aggiornamento. Il file definisce i modelli autorizzati anche per base, worker, interfaccia e laboratorio. Il Mac deve avere una sessione utente attiva, OrbStack e oMLX avviati. Il processo apre un canale standard di input e output con `vps-node-1-centrale`. Nella VM ascolta solo su `127.0.0.1:8200` e genera al primo avvio una credenziale privata del worker. La chiave oMLX viene letta sul Mac a ogni chiamata. Per trasportare le foto il ponte accetta richieste fino a 1 MiB. Il ponte associa ogni risposta alla richiesta, annulla le connessioni scadute e gestisce fino a 16 richieste in parallelo, limitate ai due modelli previsti e senza streaming. Il laboratorio comparativo sulla 8211 è indipendente.
 
-Per installare la 1.9.1 aggiornare anche il ponte e riavviare il LaunchAgent. Il ponte precedente rifiuta con HTTP 422 le richieste sopra 512 token prima di raggiungere oMLX. Il nuovo ponte mantiene questo limite per le risposte ordinarie. Per i due formati strutturati di Remo ammette fino a 3.072 token per interpretare le istruzioni (`rules`) e fino a 2.432 per le osservazioni sulle foto (`observations`). Il worker chiede 128 token più 192 per ciascuna delle 1–12 condizioni visive. I limiti riguardano la risposta, non la lunghezza dei dati inviati.
+Per aggiornamenti da versioni precedenti alla 1.9.1 aggiornare anche il ponte e riavviare il LaunchAgent. Il ponte precedente rifiuta con HTTP 422 le richieste sopra 512 token prima di raggiungere oMLX. Il nuovo ponte mantiene questo limite per le risposte ordinarie. Per i due formati strutturati di Remo ammette fino a 3.072 token per interpretare le istruzioni (`rules`) e fino a 2.432 per le osservazioni sulle foto (`observations`). Il worker chiede 128 token più 192 per ciascuna delle 1–12 condizioni visive. I limiti riguardano la risposta, non la lunghezza dei dati inviati.
 
 Per il collaudo controllare che il worker e il ponte usino lo stesso elenco di modelli. Provare una regola in linguaggio naturale che richiede il modello e una foto con almeno tre condizioni nuove. Con tre condizioni il worker chiede 704 token. Verificare anche la ricerca in vetrina e l’isolamento tra centrale e negozio.
 
@@ -177,7 +177,7 @@ Dalla radice del progetto, per il test HTTP con un negozio temporaneo e oMLX gi�
 NETWORK_TEST_OMLX=1 bash scripts/test-shop-network.sh
 ```
 
-Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.9.1 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
+Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.11.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
 
 Il resto del documento descrive il progetto esteso. API dedicate, provider cloud, crediti, lavorazioni in coda e integrazione nell'editor prodotto sono ancora da implementare. Il selettore locale non richiede al negoziante di configurare nulla.
 
@@ -349,7 +349,23 @@ Per gli agenti futuri, eseguire gli strumenti nel dominio di origine con argomen
 
 Remo richiede il modello configurato, il modulo AI e il configuratore. Nei negozi assegnare entrambi i moduli. La ricerca IA nella barra superiore funziona anche senza configuratore. Nel catalogo centrale gli operatori possono cercare, selezionare varianti e confrontare preventivi. Carrello e checkout restano riservati ai negozi.
 
-1. **Prodotto**. Il cliente apre il modal dal personaggio e scrive una richiesta. Remo risponde localmente a domande frequenti sul preventivo, sulla differenza tra neutro e personalizzato e sul caricamento dei file. Il modello interpreta la ricerca. Il negozio mostra sei schede per pagina con la foto principale di ogni prodotto. Le caratteristiche ricavate dai nomi permettono di evidenziare modelli della pagina corrente. Il cliente sceglie una scheda, ne scrive il codice oppure indica la sua posizione nella griglia.
+### Prima della scelta
+
+Il cliente può partire dall’occasione, dai destinatari o da un’esigenza. Per esempio, «Consigliami dei gadget da regalare con il mio logo». Remo suggerisce famiglie di prodotto presenti in negozio e può fare una domanda mirata. Il cliente può correggere la quantità, escludere un articolo o chiedere un riepilogo.
+
+Il negozio verifica fino a tre proposte. Ogni scheda mostra modello, variante, quantità, gestione della giacenza, totale imponibile e IVA inclusa, costo medio e, per il logo, lavorazione, posizione e costo di stampa con impianto. A parità di quantità evidenzia il totale più basso tra quelli mostrati e la differenza dal più alto. Il cliente sceglie una scheda e controlla i dettagli nel configuratore. Le stime non prenotano merce e non confermano consegne.
+
+Senza quantità, il negozio mostra esempi da 100 pezzi adattati a minimi, confezioni e disponibilità. Il preventivo non eredita la quantità di esempio. Se c’è un budget in euro ma manca la quantità, Remo la chiede. Specificare «in tutto» oppure «al pezzo». Il confronto usa il lordo salvo richiesta esplicita di IVA esclusa. Trasporto e lavorazioni aggiuntive si calcolano separatamente. Se la quantità non rispetta le confezioni, è possibile chiedere un nuovo controllo premendo il pulsante con la quantità suggerita.
+
+Il dialogo richiede sia la base aggiornata sia il worker **1.11.0**. Il browser invia al percorso `POST /assistant/conversation` il messaggio (massimo 500 caratteri), la lingua e fino a otto scambi con il modello. Conserva il primo e i sette più recenti. **Ricomincia** o il ricaricamento azzerano la conversazione. Le risposte alle domande frequenti e le operazioni locali sulla griglia rimangono fuori dalla memoria del modello.
+
+Il negozio aggiunge al messaggio fino a 128 famiglie pubbliche. Il coordinatore usa il modello configurato e ricontrolla l’accesso prima di inviare la risposta. I dialoghi saltano la cache della ricerca. Il worker riprova una volta se la risposta supera i limiti o introduce nuove cifre. Se il secondo testo è inutilizzabile ma la sola famiglia proposta e i filtri sono validi, può sostituirlo con una frase neutra in italiano. Il worker 1.10.0 conserva il dialogo senza proposte verificate. Per versioni precedenti la base restituisce HTTP 501 e il widget può usare la ricerca ordinaria fino a 120 caratteri.
+
+`POST /assistant/recommendations` verifica le famiglie suggerite, rilegge i requisiti dai messaggi del cliente e calcola le proposte nel negozio. Entrambi i percorsi hanno un limite di 12 richieste al minuto ciascuno. I prezzi provengono dal negozio e dal configuratore. La conversazione e i risultati personali non vengono memorizzati nella cache condivisa.
+
+### Dalla scelta al preventivo
+
+1. **Prodotto**. Per una richiesta precisa il widget può usare la ricerca IA anche per marca, colore e taglia. Rimuove i riferimenti generici al logo dalla frase di ricerca e conserva la preferenza di stampa separatamente. Il cliente può scegliere una scheda, scrivere il codice o indicarne la posizione. La ricerca ordinaria, ad esempio per codice, conserva la griglia da sei articoli per pagina.
 2. **Fornitura e quantità**. La scelta chiude il modal e apre la scheda prodotto. Per gli articoli con varianti configurabili, Remo e il configuratore classico occupano lo stesso spazio sotto le informazioni prodotto, con un selettore comune. Su desktop Remo mostra la conversazione a sinistra, le scelte al centro e il riepilogo a destra. Se è disponibile un codice stampa, Remo chiede se la fornitura è neutra o personalizzata, salvo preferenza già espressa. In assenza di stampa propone solo la merce neutra. Il riepilogo aggiorna il costo della merce al variare delle quantità e attende la scelta della personalizzazione per mostrare il totale della fornitura stampata. Chiede poi colore e ripartizione. Le quantità possono essere inserite per variante o con messaggi come «50 M e 50 L». Le disponibilità tengono conto del carrello, dei minimi e delle confezioni.
 3. **Stampa**. Per la merce neutra si passa al preventivo. Per la merce personalizzata si scelgono una tecnica e una posizione tra le combinazioni offerte dal configuratore per la quantità. Se il cliente ha già indicato una combinazione riconosciuta viene proposta per verifica. L’impianto è già incluso nell’importo dell’offerta di stampa.
 4. **Preventivo**. Il configuratore usa il gruppo cliente e il paese predefinito. Il confronto richiede una nuova quotazione alle medesime condizioni di stampa, con quantità proporzionali intere e valide. Il confronto è indicativo per la quantità alternativa. Il pulsante di acquisto indica sempre la quantità principale. La spedizione è esclusa.
@@ -357,7 +373,11 @@ Remo richiede il modello configurato, il modulo AI e il configuratore. Nei negoz
 
 **Assistito da Remo** e **Configuratore classico** condividono fornitura, colore, quantità per variante, tecnica, posizione e formato. Il cambio di modalità ricalcola i prezzi attraverso il negozio. Si può anche partire dal configuratore classico nella scheda prodotto. Le posizioni aggiuntive sono incluse nel totale di Remo e si modificano in entrambe le modalità. Gli allegati delle combinazioni attive sono condivisi in memoria finché la scheda prodotto resta montata e non vengono inviati al modello. **Altri modelli** riapre i risultati di una ricerca. **Riprendi preventivo** recupera le scelte in memoria e permette di ricalcolare i prezzi. Una nuova ricerca azzera queste bozze.
 
-La scheda del browser conserva filtri e scelte in sessionStorage. Alla riapertura dopo un caricamento si rileggono catalogo e varianti. Messaggi e preventivi restano solo in memoria. Qwen interpreta le richieste libere. La guida di Remo, i riferimenti alle schede, le taglie e le preferenze di stampa usano anche regole locali. Il client riprova una sola volta una richiesta di interpretazione in caso di HTTP 503. Nella ricerca iniziale rimuove al secondo tentativo formule introduttive come «Cerco» e «Vorrei», conservando i vincoli della richiesta.
+La scheda del browser conserva filtri e scelte in sessionStorage. Alla riapertura dopo un caricamento si rileggono catalogo e varianti. Messaggi e preventivi restano solo in memoria. Il modello configurato interpreta le richieste libere. La guida di Remo, i riferimenti alle schede, le taglie e le preferenze di stampa usano anche regole locali. Per la sola ricerca IA il client riprova una volta in caso di HTTP 503. Nella ricerca iniziale rimuove al secondo tentativo formule introduttive come «Cerco» e «Vorrei», conservando i vincoli della richiesta.
+
+### Prove della conversazione
+
+La [prima prova con oMLX](conversazioni.md) ha misurato 50 conversazioni commerciali per modello. La [prova sul catalogo reale](catalogo-reale.md) verifica le proposte, le varianti e i prezzi con il configuratore. I messaggi di prova sono sintetici.
 
 ### Verifica sulla demo
 

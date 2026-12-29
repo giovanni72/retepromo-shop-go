@@ -30,6 +30,7 @@
   ],
   "+ VAT": [
     "modules/product-configurator/rules/native.go",
+    "resources/js/components/catalog/CommercialAssistant.vue",
     "resources/js/composables/storeMoney.ts",
     "resources/js/types/priceDisplay.ts"
   ],
@@ -1012,9 +1013,6 @@
   "Ascending": [
     "resources/js/pages/Admin/Catalog/Products.vue"
   ],
-  "Ask me a question or tell me which item you need.": [
-    "resources/js/components/catalog/CommercialAssistant.vue"
-  ],
   "Ask the administrator to fix the public URL for email and payment links.": [
     "resources/js/components/admin/PurchaseChecks.vue"
   ],
@@ -1145,6 +1143,9 @@
   ],
   "Automatic update every 2 seconds": [
     "resources/js/components/admin/NetworkNodes.vue"
+  ],
+  "Availability has changed. Check the variant and quantity again.": [
+    "resources/js/composables/commercialAssistant.ts"
   ],
   "Availability is checked for each combination.": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue"
@@ -1830,6 +1831,10 @@
   "Check": [
     "resources/js/components/admin/NetworkNodes.vue"
   ],
+  "Check :count pieces": [
+    "resources/js/components/catalog/CommercialAssistant.vue",
+    "resources/js/composables/commercialAssistant.ts"
+  ],
   "Check SSH access and fingerprint": [
     "resources/js/components/admin/VpsInstaller.vue"
   ],
@@ -2058,6 +2063,9 @@
   "Choose a model in Remo settings.": [
     "resources/js/components/admin/AdminRemo.vue",
     "resources/js/pages/Admin/Settings/RemoInstructions.vue"
+  ],
+  "Choose a model to review the variant and recalculate the quote.": [
+    "resources/js/composables/commercialAssistant.ts"
   ],
   "Choose a new password for your administrator account.": [
     "resources/js/pages/Admin/ResetPassword.vue"
@@ -3409,6 +3417,9 @@
   "Didn’t get the activation email?": [
     "resources/js/pages/Shop/Auth/Login.vue"
   ],
+  "Difference between totals": [
+    "resources/js/components/catalog/CommercialAssistant.vue"
+  ],
   "Difference from calculated ·": [
     "resources/js/components/admin/ShopOffer.vue"
   ],
@@ -4042,11 +4053,17 @@
   "Estimated origin": [
     "resources/js/components/admin/NetworkNodes.vue"
   ],
+  "Estimates for the variant shown. Shipping excluded.": [
+    "resources/js/components/catalog/CommercialAssistant.vue"
+  ],
   "Every change of status of the order, with date and operator.": [
     "resources/js/pages/Admin/Orders/StatusHistory.vue"
   ],
   "Exact domain": [
     "resources/js/components/admin/NetworkActivity.vue"
+  ],
+  "Example": [
+    "resources/js/components/catalog/CommercialAssistant.vue"
   ],
   "Example with illustrative values": [
     "resources/js/pages/Admin/SEO.vue"
@@ -4318,6 +4335,12 @@
   ],
   "For": [
     "resources/js/components/admin/ShopOffer.vue"
+  ],
+  "For :count pieces the total is :amount including VAT.": [
+    "resources/js/composables/commercialAssistant.ts"
+  ],
+  "For :count pieces the totals range from :low to :high, including VAT.": [
+    "resources/js/composables/commercialAssistant.ts"
   ],
   "For a personalised item you can attach your artwork at the confirmation step, after choosing the printing position.": [
     "resources/js/composables/commercialAssistant.ts"
@@ -4741,6 +4764,9 @@
   "How do the returns work?": [
     "resources/js/pages/Admin/Components.vue"
   ],
+  "How many pieces should I use to check your budget?": [
+    "resources/js/composables/commercialAssistant.ts"
+  ],
   "How many pieces would you like in each size?": [
     "resources/js/composables/commercialAssistant.ts"
   ],
@@ -4761,6 +4787,9 @@
   ],
   "I authorize submission to the payment provider": [
     "resources/js/pages/Admin/Returns/Show.vue"
+  ],
+  "I can check goods and printing. Shipping is calculated separately.": [
+    "resources/js/composables/commercialAssistant.ts"
   ],
   "I can help you choose an item, compare models and prepare a quote. What do you need?": [
     "resources/js/composables/commercialAssistant.ts"
@@ -4838,6 +4867,15 @@
   ],
   "I confirm the removal of the modules indicated to the additive": [
     "resources/js/components/admin/ShopOffer.vue"
+  ],
+  "I couldn’t reply this time. Try sending your message again in a moment.": [
+    "resources/js/composables/commercialAssistant.ts"
+  ],
+  "I found no verified option for these requirements. Shall we change the quantity or the product?": [
+    "resources/js/composables/commercialAssistant.ts"
+  ],
+  "I found options for :families. Choose a model to check the details.": [
+    "resources/js/composables/commercialAssistant.ts"
   ],
   "I have already refunded the customer": [
     "resources/js/pages/Admin/Returns/Show.vue"
@@ -5519,7 +5557,6 @@
   ],
   "Items": [
     "modules/product-configurator/ui/ProductConfigurator.vue",
-    "resources/js/components/catalog/CommercialAssistant.vue",
     "resources/js/components/orders/CommercialSummary.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Admin/Orders/Show.vue",
@@ -5809,6 +5846,9 @@
   ],
   "Loopback without TLS": [
     "resources/js/components/admin/SMTPTransport.vue"
+  ],
+  "Lowest total": [
+    "resources/js/components/catalog/CommercialAssistant.vue"
   ],
   "Main color": [
     "resources/js/components/admin/EmailTemplate.vue"
@@ -6659,11 +6699,11 @@
   "No lot available.": [
     "resources/js/pages/Admin/Catalog/ImportJobs.vue"
   ],
+  "No matches in the catalogue. Shall we try a different idea?": [
+    "resources/js/composables/commercialAssistant.ts"
+  ],
   "No matches. Show all orders": [
     "resources/js/pages/Shop/Orders/Index.vue"
-  ],
-  "No matches. What else can I look for?": [
-    "resources/js/composables/commercialAssistant.ts"
   ],
   "No matching destinations.": [
     "resources/js/pages/Admin/Settings/RemoInstructions.vue"
@@ -9216,6 +9256,7 @@
     "handlers/shop/products/index.go"
   ],
   "Results for “:value0”": [
+    "resources/js/composables/commercialAssistant.ts",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "Resume": [
@@ -10604,11 +10645,15 @@
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "support/suppliers/preview.go"
   ],
+  "Stock checked": [
+    "resources/js/components/catalog/CommercialAssistant.vue"
+  ],
   "Stock not managed": [
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Catalog/Variants.vue"
   ],
   "Stock not tracked": [
+    "resources/js/components/catalog/CommercialAssistant.vue",
     "resources/js/pages/Admin/Returns/Show.vue"
   ],
   "Stop photo checks": [
@@ -10751,6 +10796,10 @@
   ],
   "Suggested": [
     "resources/js/pages/Admin/Returns/Show.vue"
+  ],
+  "Suggested products": [
+    "resources/js/components/catalog/CommercialAssistant.vue",
+    "resources/js/components/catalog/SearchSuggestions.vue"
   ],
   "Suggested redistribution ·": [
     "resources/js/components/admin/NetworkNodes.vue"
@@ -10976,6 +11025,9 @@
     "modules/product-configurator/ui/PrintDirectory.vue",
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue"
+  ],
+  "Tell me about your project. I can suggest ideas or help you find an item.": [
+    "resources/js/components/catalog/CommercialAssistant.vue"
   ],
   "Tell me what you need…": [
     "resources/js/components/catalog/CommercialAssistant.vue"
@@ -11387,6 +11439,9 @@
   "The quote terms changed. Refresh your quote and try again.": [
     "handlers/shop/cartitems/configurations.go"
   ],
+  "The requested quantity does not fit the packs. Shall I check :count pieces?": [
+    "resources/js/composables/commercialAssistant.ts"
+  ],
   "The rescue will only get this store back.": [
     "resources/js/components/admin/ShopManagement.vue"
   ],
@@ -11526,6 +11581,9 @@
   ],
   "This field is required.": [
     "support/customerfields/validation.go"
+  ],
+  "This includes the printing shown on the card.": [
+    "resources/js/composables/commercialAssistant.ts"
   ],
   "This item is no longer available.": [
     "handlers/shop/cartitems/cartitems.go",
@@ -12697,10 +12755,6 @@
   "Which printing technique would you like?": [
     "resources/js/composables/commercialAssistant.ts"
   ],
-  "Which product are you looking for?": [
-    "resources/js/components/catalog/CommercialAssistant.vue",
-    "resources/js/composables/commercialAssistant.ts"
-  ],
   "White": [
     "resources/js/components/admin/EmailTemplate.vue",
     "resources/js/pages/Admin/Content/Popups.vue",
@@ -12943,6 +12997,7 @@
     "handlers/shop/products/assistant.go",
     "handlers/shop/products/draft.go",
     "handlers/shop/products/products.go",
+    "handlers/shop/products/recommendations.go",
     "modules/product-configurator/ui/PrintDirectory.vue",
     "modules/product-configurator/ui/customizations.ts",
     "resources/js/components/LanguageRegistry.vue",
@@ -13570,6 +13625,7 @@
     "support/storefront/products.go"
   ],
   "average per piece": [
+    "resources/js/components/catalog/CommercialAssistant.vue",
     "resources/js/components/orders/OrderItems.vue"
   ],
   "before entering the prices.": [
@@ -13911,6 +13967,7 @@
     "handlers/shop/products/products.go",
     "mails/layout.go",
     "mails/shop_invitation.go",
+    "modules/ai-assistant/conversation.go",
     "modules/product-configurator/pilot.ts",
     "resources/js/app.ts",
     "resources/js/components/FormFile.vue",
@@ -13998,6 +14055,7 @@
     "handlers/admin/orderdrafts/editor.go",
     "handlers/admin/suppliers/index.go",
     "handlers/shop/products/assistant.go",
+    "handlers/shop/products/recommendations.go",
     "modules/product-configurator/ui/QuantityTable.vue",
     "resources/js/composables/draftSearch.ts",
     "resources/js/pages/Admin/Catalog/AttributeForm.vue",

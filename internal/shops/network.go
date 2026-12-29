@@ -649,7 +649,7 @@ func (n *Network) Handler(central http.Handler) http.Handler {
 			n.backoffice(w, r, site.traffic, site, func(ctx context.Context) (AISettings, error) { return n.searchSettings(ctx, store) })
 			return
 		}
-		if r.URL.Path == "/ai-search" {
+		if r.URL.Path == "/ai-search" || r.URL.Path == ConversationPath {
 			if !n.searchEnabled(store) || store.hold != "" || store.Removal != "" {
 				http.NotFound(w, r)
 				return

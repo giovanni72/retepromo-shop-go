@@ -36,7 +36,7 @@ func newInferenceQueue() *inferenceQueue {
 
 func (q *inferenceQueue) acquire(ctx context.Context, in AIInput) (func(), bool) {
 	p := in.Policy.Defaults()
-	j := &inferenceJob{scope: in.Scope, backend: p.Backend, parallel: p.Parallel, preview: in.Search == nil, ready: make(chan struct{})}
+	j := &inferenceJob{scope: in.Scope, backend: p.Backend, parallel: p.Parallel, preview: in.Search == nil && in.Conversation == nil, ready: make(chan struct{})}
 	wait, cancel := context.WithTimeout(ctx, time.Duration(p.Wait)*time.Second)
 	defer cancel()
 	q.Lock()

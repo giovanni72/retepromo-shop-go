@@ -1,5 +1,9 @@
 import { computed, ref, shallowRef, watch, onUnmounted } from 'vue';
 import {
+    createConsultation,
+    comparison,
+    type ProductEstimate,
+    type Consultation,
     helpTopic,
     productFeatures,
     productReference,
@@ -15,6 +19,7 @@ import {
     splitWithPrinting,
     quoteTotals,
     type PrintChoice,
+    type Advice,
 } from '../types/remo';
 import {
     transferPrint,
@@ -28,6 +33,8 @@ import { jsonRequest } from '../types/requests';
 import type { CatalogCard, Swatch } from '../types/catalog';
 import { useStoreLanguage } from './storeLanguage';
 import { useInterfaceLanguage } from './interfaceLanguage';
+import { useRegionalFormat } from './regionalFormat';
+import { useStoreMoney } from './storeMoney';
 import messages from '../../translations/ui/shop.json';
 
 type Search = {
@@ -42,7 +49,22 @@ type Search = {
     compare: number;
     size: string;
 };
-type Results = { items: CatalogCard[]; total: number; page: number; last: number };
+type Results = {
+    items: (CatalogCard & { estimate?: ProductEstimate })[];
+    total: number;
+    page: number;
+    last: number;
+    next_pack?: number;
+};
+type Proposals = Results & {
+    next_pack: number;
+    explicit: boolean;
+    quantity: number;
+    printed: boolean;
+    shipping: boolean;
+    net_budget: boolean;
+    budget: boolean;
+};
 type Variant = { id: number; sku: string; values: number[]; limit: number };
 type Detail = {
     axes: {
@@ -78,6 +100,8 @@ export function useCommercialAssistant() {
     const extras = ref<TransferPrint[]>([]);
     const tr = useInterfaceLanguage(messages);
     const { locale, path } = useStoreLanguage();
+    const { money } = useRegionalFormat();
+    const { currency } = useStoreMoney();
     const page = usePage();
     const key = 'commercial-assistant:' + locale.value + ':' + Boolean(page.props.customer);
     const results = shallowRef<Results>();
@@ -96,6 +120,8 @@ export function useCommercialAssistant() {
     const position = ref('');
     const hints = ref<ReturnType<typeof productFeatures>>([]);
     const cards = computed(() => results.value?.items ?? []);
+    const proposals = computed(() => cards.value.some((c) => c.estimate));
+    const difference = computed(() => comparison(cards.value.flatMap((c) => (c.estimate ? [c.estimate] : []))));
     const tags = computed(() => ({
         junior: tr('Children'),
         women: tr('Women'),
@@ -185,6 +211,7 @@ export function useCommercialAssistant() {
     const question = computed(() => {
         if (busy.value || (!product.value && !results.value?.total)) return '';
         if (!product.value) {
+            if (answered.value) return '';
             if (suggestions.value.length)
                 return (
                     tr('These models match your preference. Which do you prefer?') +
@@ -230,12 +257,124 @@ export function useCommercialAssistant() {
     }
 
     const busy = ref(false);
+    const answered = ref(false);
     const error = ref('');
     const history = ref<{ user: boolean; text: string }[]>([]);
     const say = (text: string, user = false) => {
         history.value = [...history.value.slice(-15), { user, text }];
     };
     const controller = new AbortController();
+    const noMatches = () => tr('No matches in the catalogue. Shall we try a different idea?');
+    async function recommend(input: Consultation, advice: Advice, query: string) {
+        if (advice.families === undefined) return;
+        if (
+            !query &&
+            !advice.families &&
+            /\b(riepilog\w*|riassum\w*|sintesi|recap|summary|summari[sz]e)\b/i.test(input.message)
+        )
+            return;
+        const criteria = query ? await interpret(query) : undefined;
+        const data = await jsonRequest<Proposals>(
+            '/assistant/recommendations',
+            'post',
+            {
+                conversation: input,
+                families: advice.families,
+                brand: criteria?.brand ?? '',
+                color: criteria?.color ?? '',
+                size: criteria?.size ?? '',
+                country: dock.country,
+            },
+            controller.signal,
+        );
+        if (
+            !advice.families &&
+            !data.explicit &&
+            !data.printed &&
+            !data.budget &&
+            !data.shipping &&
+            !data.quantity &&
+            criteria
+        ) {
+            if (!(await showModels(criteria, input.message))) return noMatches();
+            return (
+                tr('Results for “:value0”', { value0: query }) + '. ' + tr('Choose an item to check stock and prices.')
+            );
+        }
+        if (!advice.families && !data.explicit && !query && !data.total && !data.budget && !data.shipping) return;
+        drafts.clear();
+        resumeCard.value = undefined;
+        hints.value = [];
+        results.value = data;
+        filter.value = {
+            q: '',
+            brand: '',
+            category: '',
+            available: true,
+            color: '',
+            quantity: data.quantity,
+            compare: 0,
+            size: '',
+            partial: criteria?.partial ?? false,
+        };
+        back();
+        if (data.shipping) return tr('I can check goods and printing. Shipping is calculated separately.');
+        if (data.budget && !data.quantity) return tr('How many pieces should I use to check your budget?');
+        if (data.next_pack)
+            return tr('The requested quantity does not fit the packs. Shall I check :count pieces?', {
+                count: data.next_pack,
+            });
+        if (!data.total)
+            return tr(
+                'I found no verified option for these requirements. Shall we change the quantity or the product?',
+            );
+        if (data.printed) setMode('printed');
+        else if (supply.value === 'printed') setMode('');
+        const first = data.items[0]?.estimate;
+        if (data.quantity && first) {
+            const range = difference.value;
+            const price = (gross: number) => money(gross, currency.value);
+            const total = range
+                ? tr('For :count pieces the totals range from :low to :high, including VAT.', {
+                      count: data.quantity,
+                      low: price(range.min),
+                      high: price(range.min + range.difference),
+                  })
+                : tr('For :count pieces the total is :amount including VAT.', {
+                      count: data.quantity,
+                      amount: price(first.gross),
+                  });
+            return (
+                total +
+                ' ' +
+                (data.printed ? tr('This includes the printing shown on the card.') : tr('Without printing') + '.')
+            );
+        }
+        const families = [...new Set(data.items.map((item) => item.estimate?.family).filter(Boolean))];
+        if (!query && advice.families && advice.families.split('|').every((name) => families.includes(name)))
+            return advice.reply;
+        if (!query)
+            return tr('I found options for :families. Choose a model to check the details.', {
+                families: families.join(', '),
+            });
+        return (
+            tr('Results for “:value0”', { value0: query }) +
+            '. ' +
+            tr('Choose a model to review the variant and recalculate the quote.')
+        );
+    }
+    const consultation = createConsultation(
+        (input) => jsonRequest<Advice>('/assistant/conversation', 'post', input, controller.signal),
+        async (query, message) => {
+            if (!query) return noMatches();
+            const filters = await interpret(query);
+            if (!(await showModels(filters, message))) return noMatches();
+            return (
+                tr('Results for “:value0”', { value0: query }) + '. ' + tr('Choose an item to check stock and prices.')
+            );
+        },
+        recommend,
+    );
     onUnmounted(() => controller.abort());
     const endpoint = () => path('/assistant/products');
     const colors = computed(() => detail.value?.axes?.find((a) => a.kind === 'color')?.values ?? []);
@@ -268,12 +407,12 @@ export function useCommercialAssistant() {
     const resumeCard = shallowRef<AssistantProduct>();
     function persist() {
         try {
-            if (!filter.value || !results.value) {
+            if (!filter.value || !results.value || (proposals.value && !product.value) || !results.value.total) {
                 sessionStorage.removeItem(key);
                 return;
             }
             const draft: Draft = {
-                filter: filter.value,
+                filter: proposals.value && product.value ? { ...filter.value, q: product.value.model } : filter.value,
                 page: results.value.page,
                 print: print.value,
                 extras: extras.value,
@@ -327,6 +466,7 @@ export function useCommercialAssistant() {
         }
     }
     function back() {
+        answered.value = false;
         if (plainOnly.value) supply.value = previousSupply;
         stage.value = 1;
         print.value = null;
@@ -341,6 +481,7 @@ export function useCommercialAssistant() {
     }
     function reset() {
         restored = true;
+        consultation.reset();
         drafts.clear();
         resumeCard.value = undefined;
         hints.value = [];
@@ -351,6 +492,9 @@ export function useCommercialAssistant() {
         setMode('');
     }
     async function browse(f: Search, n = 1) {
+        if (!(await loadPage(f, n))) say(noMatches());
+    }
+    async function loadPage(f: Search, n: number) {
         const params = new URLSearchParams({ page: String(n) });
         for (const name of ['q', 'brand', 'category', 'color'] as const) if (f[name]) params.set(name, f[name]);
         if (f.available) params.set('available', 'true');
@@ -362,7 +506,7 @@ export function useCommercialAssistant() {
         filter.value = f;
         results.value = data;
         back();
-        if (!data.total) say(tr('No matches. What else can I look for?'));
+        return data.total > 0;
     }
     function pick(id: number) {
         color.value = id;
@@ -410,6 +554,22 @@ export function useCommercialAssistant() {
             color.value = colors.value.some((c) => c.id === draft.color) ? draft.color : 0;
         } else {
             say(card.name, true);
+            const offer = cards.value.find((c) => c.slug === card.slug)?.estimate;
+            if (offer) {
+                const sample = data.variants.find(
+                    (v) => v.id === offer.variant_id && v.sku === offer.sku && v.limit >= offer.quantity,
+                );
+                if (sample) {
+                    pick(colors.value.find((c) => sample.values.includes(c.id))?.id ?? 0);
+                    if (!offer.example) amounts.value = { [sample.id]: offer.quantity };
+                    if (offer.combination && supply.value === 'printed' && !technique.value && !position.value) {
+                        technique.value = offer.technique ?? '';
+                        position.value = offer.position ?? '';
+                    }
+                    return;
+                }
+                if (offer.variant_id) say(tr('Availability has changed. Check the variant and quantity again.'));
+            }
             pick(matches.value.length === 1 ? matches.value[0].id : colors.value.length === 1 ? colors.value[0].id : 0);
         }
     }
@@ -564,7 +724,39 @@ export function useCommercialAssistant() {
         }
         return fromClassic(draft);
     }
+    function interpret(query: string) {
+        return interpretRequest(
+            (retry) =>
+                jsonRequest<Search>(
+                    '/ai-search',
+                    'post',
+                    {
+                        q: retry && !product.value ? retryQuery(query) : query,
+                        locale: locale.value,
+                        chat: product.value ? 'selected' : 'browse',
+                    },
+                    controller.signal,
+                ),
+            controller.signal,
+        );
+    }
+    async function showModels(f: Search, message: string) {
+        if (!f.q && !f.category && !f.brand && (!f.color || f.partial)) {
+            filter.value = undefined;
+            results.value = undefined;
+            back();
+            return false;
+        }
+        f.sizes = requestedSizes(message, locale.value);
+        if (f.sizes) f.quantity = f.sizes.split(', ').reduce((n, s) => n + parseInt(s, 10), 0);
+        const found = await loadPage(f, 1);
+        hints.value = productFeatures(message);
+        return found;
+    }
     async function send(q: string) {
+        if (!product.value && results.value?.next_pack && /^(s[iì]|ok|procedi|yes|oui|ja|sí)[.!]?$/i.test(q.trim()))
+            q = tr('Check :count pieces', { count: results.value.next_pack });
+        answered.value = false;
         const last = history.value.at(-1);
         if (!last?.user || last.text !== q) say(q, true);
         if (!product.value) {
@@ -583,11 +775,11 @@ export function useCommercialAssistant() {
                     ),
                 };
                 say(answers[topic]);
+                answered.value = true;
                 return;
             }
         }
         const intent = printIntent(q);
-        const features = productFeatures(q);
         if (
             product.value &&
             print.value &&
@@ -607,8 +799,10 @@ export function useCommercialAssistant() {
                 await choose(cards.value[index]);
                 return;
             }
+            const features = productFeatures(q);
             if (
                 features.length &&
+                q.trim().split(/\s+/).length === 1 &&
                 cards.value.some((c) => features.every((k) => traits(c).includes(k))) &&
                 !/\d/.test(q)
             ) {
@@ -635,13 +829,9 @@ export function useCommercialAssistant() {
                 return;
             }
         }
-        if (
-            (product.value || results.value?.total) &&
-            intent.mode &&
-            !/\b(?:magliett\w*|t-shirt|felp\w*|polo|bors\w*|pantalon\w*)\b/i.test(q)
-        ) {
+        if (product.value && intent.mode && !/\b(?:magliett\w*|t-shirt|felp\w*|polo|bors\w*|pantalon\w*)\b/i.test(q)) {
             remember(q);
-            if (product.value && total.value && intent.mode === 'printed' && stage.value === 2) await quote(false);
+            if (total.value && intent.mode === 'printed' && stage.value === 2) await quote(false);
             if (!/\b(?:bianc\w*|ner\w*|ross\w*|blu|verd\w*|taglia)\b/i.test(q)) return;
         }
         if (/^(?=.*[a-z])(?=.*[0-9])[a-z0-9-]{5,40}$/i.test(q) && !product.value) {
@@ -667,34 +857,27 @@ export function useCommercialAssistant() {
             await quote(stage.value === 3 || supply.value === 'plain');
             return;
         }
-        const f = await interpretRequest(
-            (retry) =>
-                jsonRequest<Search>(
-                    '/ai-search',
-                    'post',
-                    {
-                        q: retry && !product.value ? retryQuery(q) : q,
-                        locale: locale.value,
-                        chat: product.value ? 'selected' : 'browse',
-                    },
-                    controller.signal,
-                ),
-            controller.signal,
-        );
-        if (f.q || f.category || f.brand || (!product.value && f.color && !f.partial)) {
-            if (results.value?.total) {
-                setMode('');
-            }
-            remember(q);
-            hints.value = features;
-            f.sizes = requestedSizes(q, locale.value);
-            if (f.sizes) f.quantity = f.sizes.split(', ').reduce((n, s) => n + parseInt(s, 10), 0);
-            await browse(f);
-            return;
-        }
         if (!product.value) {
+            try {
+                const answer = await consultation.ask(q, locale.value);
+                remember(q);
+                say(answer);
+                answered.value = true;
+                return;
+            } catch (e) {
+                if (e instanceof Error && (e.cause === 429 || e.cause === 503))
+                    throw new Error(tr('I couldn’t reply this time. Try sending your message again in a moment.'), {
+                        cause: e.cause,
+                    });
+                // Older workers can still handle an ordinary product search.
+                if (!(e instanceof Error && e.cause === 501 && q.length <= 120)) throw e;
+            }
+        }
+        const f = await interpret(q);
+        if (!product.value || f.q || f.category || f.brand) {
+            if (results.value?.total) setMode('');
             remember(q);
-            say(tr('Which product are you looking for?'));
+            if (!(await showModels(f, q))) say(noMatches());
             return;
         }
         if (f.color || f.size) {
@@ -743,6 +926,8 @@ export function useCommercialAssistant() {
         error,
         filter,
         results,
+        proposals,
+        difference,
         resumeCard,
         product,
         detail,

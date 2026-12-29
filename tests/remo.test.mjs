@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { assistantIdentity, assistants } from '../resources/js/types/assistantIdentity.ts';
 import {
+    catalogueQuery,
+    comparison,
+    createConsultation,
     productFeatures,
     requestedSizes,
     productReference,
@@ -15,6 +19,114 @@ import {
     splitWithPrinting,
     quoteTotals,
 } from '../resources/js/types/remo.ts';
+
+test('Remo compares only totals for equal quantities, with ties left unranked', () => {
+    const row = { quantity: 100, gross: 1120 };
+    assert.equal(comparison([]), undefined);
+    assert.equal(comparison([row, row]), undefined);
+    assert.equal(comparison([row, { quantity: 50, gross: 620 }]), undefined);
+    assert.deepEqual(comparison([row, { quantity: 100, gross: 900 }, row]), { min: 900, difference: 220 });
+});
+
+test('Remo remembers the verified response and retries without storing failed checks', async () => {
+    let attempts = 0;
+    const consult = createConsultation(
+        async () => ({ reply: 'Indicazione da verificare', search: 'tazze con logo', families: 'Tazze' }),
+        assert.fail,
+        async (input, advice, query) => {
+            assert.equal(query, 'tazze');
+            assert.equal(advice.families, 'Tazze');
+            if (++attempts === 1) throw new Error('Offline');
+            if (attempts === 2) assert.deepEqual(input.history, []);
+            else assert.deepEqual(input.history, [{ customer: '80 tazze', answer: 'Verifico 96 pezzi?' }]);
+            return attempts === 2 ? 'Verifico 96 pezzi?' : 'Tre alternative';
+        },
+    );
+    await assert.rejects(consult.ask('80 tazze', 'it'), /Offline/);
+    assert.equal(await consult.ask('80 tazze', 'it'), 'Verifico 96 pezzi?');
+    assert.equal(await consult.ask('96 pezzi', 'it'), 'Tre alternative');
+});
+
+test('Remo keeps a bounded private conversation, with the original brief and the latest corrections', async () => {
+    const calls = [];
+    const consult = createConsultation(async (request) => {
+        calls.push(request);
+        return { reply: 'Risposta ' + request.message, search: '' };
+    }, assert.fail);
+    await consult.ask('Gadget con logo', 'it');
+    for (let i = 1; i <= 10; i++) await consult.ask(String(i), 'it');
+    assert.deepEqual(calls[0], { locale: 'it', message: 'Gadget con logo', history: [] });
+    assert.deepEqual(
+        calls.at(-1).history.map((e) => e.customer),
+        ['Gadget con logo', '3', '4', '5', '6', '7', '8', '9'],
+    );
+    assert.equal(calls.at(-1).history.at(-1).answer, 'Risposta 9');
+    consult.reset();
+    await consult.ask('Nuovo progetto', 'it');
+    assert.deepEqual(calls.at(-1).history, []);
+});
+
+test('Remo keeps printing out of the product filters without losing quantities or formats', () => {
+    assert.equal(catalogueQuery('polo verdi, 50 pezzi, personalizzate con logo'), 'polo verdi, 50 pezzi');
+    assert.equal(
+        catalogueQuery('borracce in acciaio, 28 pezzi, personalizzazione logo'),
+        'borracce in acciaio, 28 pezzi',
+    );
+    assert.equal(catalogueQuery('taccuini A5, 85 pezzi, con logo per ufficio'), 'taccuini A5, 85 pezzi, per ufficio');
+    assert.equal(catalogueQuery('shopper in cotone con il logo 200 pezzi'), 'shopper in cotone 200 pezzi');
+    assert.equal(catalogueQuery('magliette nere XL 25 pezzi'), 'magliette nere XL 25 pezzi');
+    assert.equal(catalogueQuery('borracce 1,5 l con logo, 50 pezzi'), 'borracce 1,5 l, 50 pezzi');
+});
+
+test('Both selected oMLX profiles preserve the ten recorded product choices in the catalogue query', () => {
+    const read = (file) => readFileSync(new URL('../docs/modulo-ai/' + file, import.meta.url), 'utf8');
+    const choices = JSON.parse(read('conversazioni.json')).filter((item) => item.search);
+    assert.equal(choices.length, 10);
+    for (const [model, file] of [
+        ['qwen4-35b', 'conversazioni-omlx.jsonl'],
+        ['NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp', 'conversazioni-iniziali-omlx.jsonl'],
+    ]) {
+        const turns = read(file)
+            .trim()
+            .split('\n')
+            .map((line) => JSON.parse(line));
+        for (const choice of choices) {
+            const turn = turns.find((t) => t.id === choice.id && t.model === model && t.turn === 3);
+            const query = catalogueQuery(turn.advice.search);
+            assert.doesNotMatch(query, /logo|personalizza/i);
+            for (const pattern of [choice.search, ...choice.want])
+                assert.match(query, new RegExp(pattern, 'i'), model + ' ' + choice.id);
+        }
+    }
+});
+
+test('Remo commits only the catalogue outcome after an explicit choice and keeps context on error', async () => {
+    let queries = 0;
+    let previous;
+    const consult = createConsultation(
+        async ({ message, history }) => {
+            previous = history;
+            if (message === 'errore') throw new Error('test');
+            if (message === 'Cercami le shopper')
+                return { reply: 'Ci sono 200 shopper disponibili.', search: '200 shopper con logo' };
+            return { reply: 'Per la fiera suggerisco le shopper.', search: '' };
+        },
+        async (query, message) => {
+            assert.equal(query, '200 shopper');
+            assert.equal(message, 'Cercami le shopper');
+            if (!queries++) throw new Error('catalogue offline');
+            return 'Nessun risultato';
+        },
+    );
+    assert.equal(await consult.ask('200 gadget per la fiera', 'it'), 'Per la fiera suggerisco le shopper.');
+    await assert.rejects(consult.ask('errore', 'it'));
+    await assert.rejects(consult.ask('Cercami le shopper', 'it'), /catalogue offline/);
+    assert.equal(await consult.ask('Cercami le shopper', 'it'), 'Nessun risultato');
+    assert.equal(previous.length, 1);
+    await consult.ask('Alternative?', 'it');
+    assert.deepEqual(previous[1], { customer: 'Cercami le shopper', answer: 'Nessun risultato' });
+    assert.equal(queries, 2);
+});
 
 test('Assistant names follow the selected portrait unless the store sets a custom name', () => {
     assert.equal(assistantIdentity().name, 'Remo');
@@ -102,6 +214,14 @@ test('Remo asks only for missing print details and never invents a combination',
     assert.equal(printIntent('Cerco 100 magliette bianche').mode, '');
     assert.equal(printIntent('Magliette neutre').mode, 'plain');
     assert.equal(printIntent('senza personalizzazione').mode, 'plain');
+    for (const change of [
+        'senza il logo',
+        'niente logo',
+        'togli la stampa',
+        'rinuncio al logo',
+        'rinuncio alla stampa',
+    ])
+        assert.equal(printIntent(change).mode, 'plain');
     assert.equal(printIntent('Le voglio personalizzate').mode, 'printed');
     const request = printIntent('Serigrafia a due colori sulla schiena');
     assert.equal(printMatch(options, request.technique, request.position).choice.combination_id, 2);

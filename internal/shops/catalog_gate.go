@@ -120,16 +120,23 @@ func (s *centralSites) catalog(w http.ResponseWriter, r *http.Request, next http
 		}
 		return
 	}
-	_, p := shoplocale.Split(r.URL.Path)
-	section, _, _ := strings.Cut(strings.TrimPrefix(p, "/"), "/")
-	switch section {
-	case "ai-search":
-		if r.URL.Path != "/ai-search" || s.search == nil || (r.Method != "GET" && r.Method != "POST") {
+	current := *operator
+	current.Panel = s.scheme + "admin." + s.base + "/admin"
+	r = r.WithContext(WithCatalogOperator(r.Context(), current))
+	if r.URL.Path == "/ai-search" || r.URL.Path == ConversationPath {
+		if s.search == nil || !(r.Method == "POST" || r.Method == "GET" && r.URL.Path == "/ai-search") {
 			http.NotFound(w, r)
 			return
 		}
+		s.search(&privateCatalogResponse{w}, r, t, next)
+		return
+	}
+	_, p := shoplocale.Split(r.URL.Path)
+	recommendations := r.URL.Path == "/assistant/recommendations" && r.Method == "POST"
+	section, _, _ := strings.Cut(strings.TrimPrefix(p, "/"), "/")
+	switch section {
 	case "assistant":
-		if (p != "/assistant/products" && !strings.HasPrefix(p, "/assistant/products/")) || s.assistantReady == nil || !s.assistantReady(r.Context()) {
+		if (!recommendations && p != "/assistant/products" && !strings.HasPrefix(p, "/assistant/products/")) || s.assistantReady == nil || !s.assistantReady(r.Context()) {
 			http.NotFound(w, r)
 			return
 		}
@@ -138,15 +145,8 @@ func (s *centralSites) catalog(w http.ResponseWriter, r *http.Request, next http
 		http.NotFound(w, r)
 		return
 	}
-	if r.Method != "GET" && r.Method != "HEAD" && !(r.Method == "POST" && (section == "products" || section == "ai-search")) {
+	if r.Method != "GET" && r.Method != "HEAD" && !(r.Method == "POST" && section == "products") && !recommendations {
 		http.NotFound(w, r)
-		return
-	}
-	current := *operator
-	current.Panel = s.scheme + "admin." + s.base + "/admin"
-	r = r.WithContext(WithCatalogOperator(r.Context(), current))
-	if section == "ai-search" {
-		s.search(&privateCatalogResponse{w}, r, t, next)
 		return
 	}
 	t.serve(&privateCatalogResponse{w}, r, next)

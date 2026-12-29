@@ -251,7 +251,7 @@ func TestShopNetwork(t *testing.T) {
 		body, err := json.Marshal(data)
 		check(err)
 		r := httptest.NewRequest(method, "http://"+host+path, strings.NewReader(string(body)))
-		if path == "/ai-search" {
+		if path == "/ai-search" || path == shops.ConversationPath {
 			r.Header.Set("Origin", "http://"+host)
 		}
 		if strings.HasPrefix(path, "/admin/remo/print-") {
@@ -927,12 +927,34 @@ func TestShopNetwork(t *testing.T) {
 			t.Fatal(list)
 		}
 		request(store.Domain, "/assistant/products/borsa-ai", nil, 200)
+		proposal := map[string]any{"country": "IT", "families": "Borse", "conversation": map[string]string{"locale": "it", "message": "Cerco 4 borse neutre"}}
+		if got := request(store.Domain, "/assistant/recommendations", proposal, 200); !strings.Contains(got, `"sku":"AI-1"`) || !strings.Contains(got, `"quantity":4`) {
+			t.Fatal("proposta del negozio", got)
+		}
 		result = request(store.Domain, "/ai-search", map[string]any{"q": "Ne vorrei 50 oppure 100", "locale": "it", "chat": "selected"}, 200)
 		if !strings.Contains(result, `"quantity":50`) || !strings.Contains(result, `"compare":100`) {
 			t.Fatal(result)
 		}
 
 		request(store.Domain, "/ai-search", map[string]any{"q": strings.Repeat("x", 121), "locale": "it"}, 422)
+		brief := map[string]any{"locale": "it", "message": "Consigliami dei gadget con il mio logo per una fiera, 100 pezzi"}
+		var advice shopmodules.Advice
+		check(json.Unmarshal([]byte(request(store.Domain, shops.ConversationPath, brief, 200)), &advice))
+		if advice.Reply == "" || advice.Search != "" {
+			t.Fatal("consulenza iniziale", advice)
+		}
+		follow := map[string]any{"locale": "it", "message": "Mostrami le borse Alba", "history": []shopmodules.Exchange{{Customer: brief["message"].(string), Answer: advice.Reply}}}
+		check(json.Unmarshal([]byte(request(store.Domain, shops.ConversationPath, follow, 200)), &advice))
+		if !strings.Contains(advice.Search, "100") {
+			t.Fatal("contesto perso", advice)
+		}
+		search := map[string]any{"q": advice.Search, "locale": "it", "chat": "browse"}
+		result = request(store.Domain, "/ai-search", search, 200)
+		if !strings.Contains(result, `"quantity":100`) || !strings.Contains(result, `"category":"borse"`) || !strings.Contains(result, `"brand":"alba"`) {
+			t.Fatal(advice, result)
+		}
+		t.Log("Remo dalla consulenza ai filtri del catalogo", advice.Search, result)
+		request(store.Domain, shops.ConversationPath, map[string]any{"locale": "it", "message": strings.Repeat("a", 501)}, 422)
 		code := created.Code
 		if code == "" {
 			select {
@@ -965,6 +987,8 @@ func TestShopNetwork(t *testing.T) {
 		request(store.Domain, "/admin/remo/messages", nil, 404)
 		request(store.Domain, "/ai-search", query, 404)
 		request(store.Domain, "/assistant/products", nil, 404)
+		request(store.Domain, shops.ConversationPath, brief, 404)
+		request(store.Domain, "/assistant/recommendations", proposal, 404)
 		// A separate model binding survives tenant revocation. Exercise the
 		// real central kernel and worker behind a simulated operator session.
 		perform("PUT", "central.test", "/admin/remo/settings", map[string]any{"enabled": true, "model": shopmodules.Qwen4}, 200)
@@ -985,6 +1009,8 @@ func TestShopNetwork(t *testing.T) {
 		}}))
 		const catalogHost = "catalogo.central.test"
 		request(catalogHost, "/ai-search", nil, 403)
+		request(catalogHost, shops.ConversationPath, brief, 403)
+		request(catalogHost, "/assistant/recommendations", proposal, 403)
 		target, _ := url.Parse("http://" + catalogHost)
 		jar.SetCookies(target, []*http.Cookie{{Name: "test-operator", Value: "valid", Path: "/"}})
 		page := request(catalogHost, "/products", nil, 200)
@@ -997,6 +1023,12 @@ func TestShopNetwork(t *testing.T) {
 		}
 		request(catalogHost, "/search-suggestions?q=blu", nil, 200)
 		request(catalogHost, "/assistant/products", nil, 200)
+		if got := request(catalogHost, "/assistant/recommendations", proposal, 200); strings.Contains(got, `"sku":"AI-1"`) {
+			t.Fatal("tenant product returned in central catalogue")
+		}
+		if result := request(catalogHost, shops.ConversationPath, brief, 200); !strings.Contains(result, `"reply":`) {
+			t.Fatal(result)
+		}
 		result = request(catalogHost, "/ai-search", query, 200)
 		if !strings.Contains(result, `"color":"blue"`) {
 			t.Fatal(result)
