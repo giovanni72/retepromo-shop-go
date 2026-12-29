@@ -51,7 +51,7 @@ async function update(action: string) {
         aria-labelledby="first-steps-title"
         class="surface-frame overflow-hidden text-sm"
     >
-        <div class="grid gap-4 bg-linear-to-r from-mare-500/10 to-white p-5 sm:p-6">
+        <div class="grid gap-4 border-b border-zinc-100 p-5 sm:p-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 id="first-steps-title" class="text-lg font-semibold text-zinc-900">{{ tr('First steps') }}</h2>

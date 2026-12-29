@@ -89,12 +89,12 @@ function track(event: PointerEvent) {
 </script>
 
 <template>
-    <figure
-        class="grid min-w-0 gap-4 rounded-xl border border-mare-600/15 bg-linear-to-b from-mare-500/8 to-white p-4 sm:p-5"
-    >
+    <figure class="grid min-w-0 gap-4 border-t border-zinc-100 pt-5">
         <figcaption class="grid gap-1">
             <span class="text-sm font-medium text-zinc-700">{{ chartTitle }}</span>
-            <strong class="text-3xl font-semibold tracking-tight text-zinc-950">{{ valueLabel(chart.total) }}</strong>
+            <strong class="text-3xl font-semibold tracking-tight wrap-anywhere text-zinc-950 tabular-nums">{{
+                valueLabel(chart.total)
+            }}</strong>
         </figcaption>
 
         <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
@@ -135,7 +135,7 @@ function track(event: PointerEvent) {
                         v-for="point in chart.points.filter((point) => point.height)"
                         :key="point.date"
                         :d="column(point.x - chart.barWidth / 2, chart.barWidth, point.height)"
-                        :class="point === activePoint ? 'fill-mare-800' : 'fill-mare-500'"
+                        :class="point === activePoint ? 'fill-mare-600' : 'fill-mare-800'"
                     />
                 </svg>
                 <div
@@ -162,7 +162,7 @@ function track(event: PointerEvent) {
         </div>
         <details class="text-sm text-zinc-700">
             <summary
-                class="w-fit cursor-pointer font-semibold text-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2"
+                class="w-fit cursor-pointer text-[13px] font-medium text-mare-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
             >
                 {{ tr('Data table') }}{{ currency ? ` · ${currency}` : '' }}
             </summary>

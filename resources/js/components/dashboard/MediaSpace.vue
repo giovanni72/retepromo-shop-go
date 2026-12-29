@@ -27,31 +27,21 @@ function refresh() {
 
 <template>
     <section
-        class="rounded-xl border border-zinc-200 bg-white p-5 shadow-xs"
+        class="surface-frame @container/media min-w-0 p-5"
         aria-labelledby="media-space-title"
         :aria-busy="space === undefined || refreshing"
     >
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="media-space-title" class="flex items-center gap-2 font-semibold text-zinc-900">
-                <Icon name="folder" class="text-mare-700" /> {{ tr('Media storage') }}
-            </h2>
-            <div class="flex flex-wrap items-center gap-4">
-                <Link
-                    v-if="can('media.read')"
-                    href="/admin/media"
-                    class="text-sm font-semibold text-mare-800 hover:underline"
-                    >{{ tr('Media library') }}</Link
-                >
-                <Button
-                    size="sm"
-                    variant="secondary"
-                    icon="refresh"
-                    :disabled="refreshing || space === undefined"
-                    @click="refresh"
-                >
-                    {{ refreshing ? tr('Update…') : tr('Update') }}
-                </Button>
-            </div>
+            <h2 id="media-space-title" class="text-sm font-semibold text-zinc-900">{{ tr('Media storage') }}</h2>
+            <Button
+                size="sm"
+                variant="secondary"
+                icon="refresh"
+                :disabled="refreshing || space === undefined"
+                @click="refresh"
+            >
+                {{ refreshing ? tr('Update…') : tr('Update') }}
+            </Button>
         </div>
         <div class="mt-4 text-sm" aria-live="polite">
             <p v-if="space === undefined" class="text-zinc-600">{{ tr('Calculation of space in progress…') }}</p>
@@ -59,20 +49,23 @@ function refresh() {
                 {{ tr('Temporarily unavailable space. Try again shortly.') }}
             </p>
             <template v-else>
-                <dl class="grid grid-cols-2 gap-3 tabular-nums sm:grid-cols-3">
+                <dl
+                    class="grid grid-cols-2 gap-3 tabular-nums"
+                    :class="space.limit > 0 && '@min-[20rem]/media:grid-cols-3'"
+                >
                     <div>
                         <dt class="text-zinc-600">{{ tr('Used') }}</dt>
-                        <dd class="text-lg font-semibold">{{ mediaSize(space.used) }}</dd>
+                        <dd class="font-semibold text-zinc-900">{{ mediaSize(space.used) }}</dd>
                     </div>
                     <div>
                         <dt class="text-zinc-600">{{ tr('In stock') }}</dt>
-                        <dd class="text-lg font-semibold">
+                        <dd class="font-semibold text-zinc-900">
                             {{ summary.available === null ? tr('Without limit') : mediaSize(summary.available) }}
                         </dd>
                     </div>
                     <div v-if="space.limit">
                         <dt class="text-zinc-600">{{ tr('Total') }}</dt>
-                        <dd class="text-lg font-semibold">{{ mediaSize(space.limit) }}</dd>
+                        <dd class="font-semibold text-zinc-900">{{ mediaSize(space.limit) }}</dd>
                     </div>
                 </dl>
                 <div v-if="summary.percent !== null" class="mt-3 flex items-center gap-3">
@@ -110,7 +103,7 @@ function refresh() {
                         {{ tr('Clear space by emptying the basket or request an increase in the share.') }}
                     </span>
                 </p>
-                <p class="mt-3 text-xs text-zinc-600">
+                <p class="mt-3 text-xs leading-relaxed text-zinc-600">
                     {{
                         tr(
                             'The count includes the basket and the formats generated. Shared photos of the central catalog are excluded.',
@@ -119,5 +112,12 @@ function refresh() {
                 </p>
             </template>
         </div>
+        <Link
+            v-if="can('media.read')"
+            href="/admin/media"
+            class="mt-3 flex w-fit items-center gap-1.5 text-[13px] font-medium text-mare-800 hover:underline"
+        >
+            {{ tr('Media library') }} <Icon name="arrow-right" size="sm" class="rtl:rotate-180" />
+        </Link>
     </section>
 </template>

@@ -48,10 +48,10 @@ watch(
 </script>
 
 <template>
-    <Card :title="tr('Sales trend')" icon="trend-up">
+    <Card :title="tr('Sales trend')" class="@container/sales min-w-0">
         <FilterForm
             action="/admin"
-            class="grid items-end gap-3 md:grid-cols-[1fr_1fr_1.2fr_auto]"
+            class="grid items-end gap-3 @min-[28rem]/sales:grid-cols-2 @min-[44rem]/sales:grid-cols-[1fr_1fr_1.2fr_auto]"
             :only="['sales', 'storeRegional']"
             :results="sales"
             preserve-state
@@ -70,7 +70,7 @@ watch(
                         >
                     </summary>
                     <div
-                        class="z-10 mt-1 grid max-h-56 gap-2 overflow-y-auto rounded-md border border-zinc-200 bg-white p-3 shadow-md md:absolute md:w-full"
+                        class="z-10 mt-1 grid max-h-56 gap-2 overflow-y-auto rounded-md border border-zinc-200 bg-white p-3 shadow-md @min-[28rem]/sales:absolute @min-[28rem]/sales:w-full"
                     >
                         <label
                             v-for="status in sales.statuses"
