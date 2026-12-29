@@ -1797,11 +1797,12 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_27_000173_remo_instructions",
 		"2026_12_27_000174_remo_vision",
 		"2026_12_29_000175_essential_pages",
+		"2026_12_29_000176_page_review",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
 DROP TABLE shop_order_terms, store_page_roles, information_templates;
-ALTER TABLE store_pages DROP COLUMN template_kind,DROP COLUMN template_version;
+ALTER TABLE store_pages DROP COLUMN template_kind,DROP COLUMN template_version,DROP COLUMN review_data;
 ALTER TABLE store_identity DROP COLUMN require_information,DROP COLUMN vat_number;
 DROP INDEX shop_payment_refunds_original,shop_payment_refunds_external;
 ALTER TABLE shop_payment_refunds DROP COLUMN inspection_id,DROP COLUMN return_refund_id,DROP COLUMN amount_cents,ADD CONSTRAINT shop_payment_refunds_attempt_id_unique UNIQUE(attempt_id);

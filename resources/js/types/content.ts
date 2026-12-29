@@ -40,6 +40,8 @@ export type Requirement = {
     version: number;
     published: boolean;
     missing: string[];
+    changes?: string[];
+    images?: boolean;
 };
 export type InformationCoverage = { items: Requirement[]; ready: number; required: boolean };
 export type SaleTerms = {

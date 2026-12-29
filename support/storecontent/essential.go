@@ -23,6 +23,8 @@ type Binding struct {
 	Revision int64  `json:"revision"`
 }
 type Requirement struct {
+	Changes   []string `json:"changes,omitempty"`
+	Images    bool     `json:"images,omitempty"`
 	Kind      string   `json:"kind"`
 	PageID    int64    `json:"page_id"`
 	Revision  int64    `json:"revision"`
@@ -32,6 +34,7 @@ type Requirement struct {
 	Version   int64    `json:"version"`
 }
 type Coverage struct {
+	Review   bool          `json:"review"`
 	Items    []Requirement `json:"items"`
 	Ready    int           `json:"ready"`
 	Required bool          `json:"required"`
@@ -41,7 +44,7 @@ func (c Coverage) Complete() bool { return c.Ready == len(Definitions) }
 
 func (c Coverage) ReadyFor(code string) bool {
 	for _, item := range c.Items {
-		if !item.Published || slices.Contains(item.Missing, code) {
+		if !item.Published || item.Images || slices.Contains(item.Missing, code) {
 			return false
 		}
 	}
@@ -96,10 +99,29 @@ func Invalid(field, message string) error {
 	return &web.InputError{Fields: fields}
 }
 
-func CheckPublication(ctx context.Context, p Page, primary string) error {
+func (p Page) Topics(ctx context.Context) ([]string, error) {
+	return Roles.WhereEq("page_id", p.ID).Pluck[string](ctx, "kind")
+}
+
+func (p Page) IsTerms(topics []string) bool {
+	return p.TemplateKind == "terms" || slices.Contains(topics, "terms")
+}
+
+func CheckPublication(ctx context.Context, p, current Page) error {
+	store, err := IdentityTable.SharedLock().Find[Identity](ctx, 1)
+	if err != nil {
+		return err
+	}
+	if current.Published {
+		for _, code := range store.Ordered() {
+			if current.CompleteFor(code) && !p.CompleteFor(code) {
+				return Invalid("published", fmt.Sprintf(lang.Get(ctx, "Complete the title and text of %s in %s to keep this edition available."), p.Name, strings.ToUpper(code)))
+			}
+		}
+	}
 	it := PageText{Name: p.Name, Body: p.Body, Rich: p.Rich, SEOTitle: p.SEOTitle, SEODescription: p.SEODescription}
 	en := PageText{Name: p.NameEN, Body: p.BodyEN, Rich: p.RichEN, SEOTitle: p.SEOTitleEN, SEODescription: p.SEODescriptionEN}
-	if !p.CompleteFor(primary) || it.unfinished() || en.unfinished() {
+	if !p.CompleteFor(store.Primary) || it.unfinished() || en.unfinished() {
 		return Invalid("published", lang.Get(ctx, "Complete the primary text and replace all placeholders before publishing."))
 	}
 	for _, v := range p.Localized.V {
@@ -123,6 +145,13 @@ func Inspect(ctx context.Context) (Coverage, error) {
 	if err != nil {
 		return Coverage{}, err
 	}
+	var data PageData
+	if len(pages) > 0 {
+		data, err = CurrentData(ctx, identity)
+		if err != nil {
+			return Coverage{}, err
+		}
+	}
 	byKind := make(map[string]Binding, len(links))
 	for _, link := range links {
 		byKind[link.Kind] = link
@@ -138,6 +167,9 @@ func Inspect(ctx context.Context) (Coverage, error) {
 		item := Requirement{Kind: d.Kind, PageID: link.PageID, Revision: link.Revision, Missing: []string{}}
 		if page, ok := byID[link.PageID]; ok {
 			item.PageName, item.Published = page.Name, page.Published
+			item.Changes = page.Changed(data)
+			item.Images = d.Kind == "terms" && page.HasImages()
+			c.Review = c.Review || len(item.Changes) > 0
 			if page.TemplateKind == d.Kind {
 				item.Version = page.TemplateVersion
 			}
@@ -147,7 +179,7 @@ func Inspect(ctx context.Context) (Coverage, error) {
 				}
 			}
 		}
-		if item.Published && len(item.Missing) == 0 {
+		if item.Published && !item.Images && len(item.Missing) == 0 {
 			c.Ready++
 		}
 		c.Items = append(c.Items, item)
@@ -178,13 +210,13 @@ func AddDraft(ctx context.Context, t Template, store Identity, assign bool) (int
 		slug = fmt.Sprintf("%s-%d", d.Slug, i)
 	}
 	if !store.English {
-		t.BodyEN = ""
+		t.BodyEN, d.NameEN = "", ""
 	}
 	if !store.Italian {
 		t.Body = ""
 	}
 	now := date.Now(ctx)
-	id, err := Pages.InsertGetID(ctx, db.Values{"slug": slug, "name": d.Name, "name_en": d.NameEN, "body": t.Body, "body_en": t.BodyEN, "template_kind": d.Kind, "template_version": t.Version, "created_at": now, "updated_at": now})
+	id, err := Pages.InsertGetID(ctx, db.Values{"slug": slug, "name": d.Name, "name_en": d.NameEN, "body": t.Body, "body_en": t.BodyEN, "template_kind": d.Kind, "template_version": t.Version, "review_data": db.NewJSON(t.reviewData), "created_at": now, "updated_at": now})
 	if err != nil {
 		return 0, err
 	}

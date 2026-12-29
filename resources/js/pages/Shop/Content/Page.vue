@@ -13,15 +13,13 @@ const props = defineProps<{
     seoTitle: string;
     seoDescription: string;
     language: StoreLocale;
-    hasEnglish: boolean;
+    pageEditions: StoreLocale[];
+    fallback: boolean;
     publicOrigin: string;
 }>();
-const { enabled, primary, path } = useStoreLanguage();
+const { path } = useStoreLanguage();
 const local = computed(() => '/pages/' + props.slug);
-const available = computed(() =>
-    enabled.value.filter((code) => code !== 'en' || props.hasEnglish || primary.value === 'en'),
-);
-const other = computed(() => available.value.find((code) => code !== props.language));
+const other = computed(() => props.pageEditions.find((code) => code !== props.language));
 </script>
 <template>
     <article :lang="language" class="grid w-full max-w-3xl gap-5">
@@ -36,6 +34,7 @@ const other = computed(() => available.value.find((code) => code !== props.langu
                 {{ languageNames[other] }}
             </Link>
         </div>
+        <p v-if="fallback" class="text-sm font-semibold text-zinc-600">{{ languageNames[language] }}</p>
         <RichContent :body="body" :rich="rich" />
     </article>
 </template>

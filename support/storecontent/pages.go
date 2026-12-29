@@ -19,6 +19,7 @@ type PageText struct {
 	SEODescription string `json:"seoDescription"`
 }
 type Page struct {
+	ReviewData       db.JSON[PageData]            `json:"-"`
 	TemplateKind     string                       `json:"template_kind"`
 	TemplateVersion  int64                        `json:"template_version"`
 	Localized        db.JSON[map[string]PageText] `json:"-" db:"localized_text"`
@@ -50,7 +51,30 @@ type NavigationPage struct {
 	FooterMenu bool   `json:"footer_menu"`
 }
 
-func (page Page) HasEnglish() bool {
+type PublicPage struct {
+	Page
+	Linked bool
+}
+
+func PublishedPages() *db.Query {
+	return Pages.WhereEq("published", true).SelectRaw("EXISTS (SELECT 1 FROM store_page_roles WHERE page_id=store_pages.id) AS linked")
+}
+
+func (page PublicPage) Essential() bool {
+	return page.Linked || page.TemplateKind != ""
+}
+
+func (page PublicPage) Available(code, primary string) bool {
+	if page.Essential() {
+		return page.CompleteFor(code)
+	}
+	return code == primary || code == "it" || code == "en" && page.HasEnglish() || page.Localized.V[code].Body != ""
+}
+
+func (page PublicPage) HasEnglish() bool {
+	if page.Essential() {
+		return page.CompleteFor("en")
+	}
 	return page.NameEN != "" || page.BodyEN != "" || page.SEOTitleEN != "" || page.SEODescriptionEN != ""
 }
 

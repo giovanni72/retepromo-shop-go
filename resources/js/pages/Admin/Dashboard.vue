@@ -28,7 +28,8 @@ const formats = useRegionalFormat();
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
-    informationProgress?: { ready: number; total: number; required: boolean };
+    informationTemplates?: number;
+    informationProgress?: { ready: number; total: number; required: boolean; review: boolean };
     setupProgress?: SetupProgress;
     purchaseCheck?: CheckSummary;
     mediaSpace?: Space | null;
@@ -204,7 +205,17 @@ const completed = computed(
 
     <PurchaseStatus v-if="purchaseCheck" :check="purchaseCheck" dashboard :completed="completed" />
     <Link
-        v-if="informationProgress"
+        v-if="informationTemplates"
+        href="/admin/content/templates"
+        class="surface-frame flex flex-wrap items-center gap-4 px-5 py-3 text-sm hover:border-mare-600"
+    >
+        <Icon name="document" class="text-mare-800" />
+        <strong>{{ tr('Information templates') }}</strong>
+        <span class="tabular-nums">{{ informationTemplates }}</span>
+        <span class="ms-auto font-medium text-mare-800">{{ tr('Manage templates') }} →</span>
+    </Link>
+    <Link
+        v-else-if="informationProgress"
         href="/admin/content/pages"
         class="surface-frame flex flex-wrap items-center gap-4 px-5 py-3 text-sm hover:border-mare-600"
     >
@@ -220,6 +231,7 @@ const completed = computed(
         <span v-if="informationProgress.ready < informationProgress.total" class="text-amber-900">{{
             tr('To complete')
         }}</span>
+        <span v-if="informationProgress.review" class="text-amber-900">{{ tr('Review needed') }}</span>
         <span class="ms-auto font-medium text-mare-800">{{ tr('Store pages') }} →</span>
     </Link>
     <FirstSteps v-if="setupProgress && page.props.firstSteps" :progress="setupProgress" />

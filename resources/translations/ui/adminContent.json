@@ -206,5 +206,12 @@
     "Privacy policy": "Informativa privacy",
     "Cookie policy": "Informativa sui cookie",
     "Shipping and delivery": "Spedizioni e consegne",
-    "Returns, refunds and withdrawal": "Resi, rimborsi e recesso"
+    "Returns, refunds and withdrawal": "Resi, rimborsi e recesso",
+    "Images are not allowed in the terms of sale. Remove them from all languages.": "Le condizioni di vendita non possono contenere immagini. Rimuovile da tutte le lingue.",
+    "Store data changed. Review the affected pages.": "I dati del negozio sono cambiati. Verifica le pagine interessate.",
+    "Review needed": "Da rivedere",
+    "Use text only for the terms of sale. Formatting and tables are allowed.": "Per le condizioni di vendita usa solo testo, anche formattato o in tabella.",
+    "I have checked the updated data in all languages.": "Ho verificato i dati aggiornati in tutte le lingue.",
+    "Store domain": "Dominio del negozio",
+    "Payment methods": "Metodi di pagamento"
 }

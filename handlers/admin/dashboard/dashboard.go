@@ -20,10 +20,15 @@ import (
 func Show(r *web.Request) *web.Response {
 	actor := adminaccess.Current(r)
 	props := inertia.Props{}
-	if actor.Has(adminaccess.PagesRead) {
+	if services.From(r).Network != nil && actor.Owner() {
+		props["informationTemplates"] = inertia.Lazy(func(ctx context.Context) (int, error) {
+			templates, err := storecontent.LatestTemplates(ctx)
+			return len(templates), err
+		})
+	} else if services.From(r).Network == nil && actor.Has(adminaccess.PagesRead) {
 		props["informationProgress"] = inertia.Lazy(func(ctx context.Context) (inertia.Props, error) {
 			coverage, err := storecontent.Inspect(ctx)
-			return inertia.Props{"ready": coverage.Ready, "total": len(coverage.Items), "required": coverage.Required}, err
+			return inertia.Props{"ready": coverage.Ready, "total": len(coverage.Items), "required": coverage.Required, "review": coverage.Review}, err
 		})
 	}
 	if actor.Has(adminaccess.OperationsRead) && services.From(r).Network == nil {

@@ -89,10 +89,14 @@ const topics = useInformationTopics();
                             </template>
                         </p>
                     </div>
+                    <Badge v-if="row.changes?.length" variant="sabbia">{{ tr('Review needed') }}</Badge>
+                    <Alert v-if="row.images" tone="error">{{
+                        tr('Images are not allowed in the terms of sale. Remove them from all languages.')
+                    }}</Alert>
                     <Badge v-if="row.version && row.template.version > row.version" variant="primary"
                         >{{ tr('New version') }} · {{ row.template.version }}</Badge
                     >
-                    <Badge dot :variant="row.published && !row.missing.length ? 'cielo' : 'sabbia'">{{
+                    <Badge dot :variant="row.published && !row.images && !row.missing.length ? 'cielo' : 'sabbia'">{{
                         !row.page_id ? tr('Missing') : row.published ? tr('Published') : tr('Draft')
                     }}</Badge>
                     <Link

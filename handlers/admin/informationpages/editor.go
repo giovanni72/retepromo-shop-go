@@ -18,6 +18,7 @@ import (
 
 type editorInput struct {
 	storecontent.Page
+	ReviewToken    string `json:"review_token"`
 	ActiveLanguage string `json:"active_language"`
 	PickerAction   string `json:"picker_action"`
 	PickerLocale   string `json:"picker_locale"`
@@ -63,7 +64,7 @@ func submit(r *web.Request, id int64) *web.Response {
 	}
 	var savedID int64
 	if err == nil {
-		savedID, err = save(r, id, input.Page)
+		savedID, err = save(r, id, input.Page, input.ReviewToken)
 	}
 	if invalid, ok := errors.AsType[*web.InputError](err); ok {
 		return renderEditor(r, id, &input, invalid.Fields)
@@ -85,12 +86,18 @@ func renderEditor(r *web.Request, id int64, draft *editorInput, issues validatio
 		return web.Fail(err)
 	}
 	var current storecontent.Page
+	var topics []string
 	if id != 0 {
 		current, err = storecontent.Pages.Find[storecontent.Page](ctx, id)
 		if err != nil {
 			return web.Fail(err)
 		}
+		topics, err = current.Topics(ctx)
+		if err != nil {
+			return web.Fail(err)
+		}
 	}
+	terms := current.IsTerms(topics)
 	role := adminaccess.Current(r)
 	query, err := r.Query[struct {
 		Language string `json:"language"`
@@ -99,7 +106,7 @@ func renderEditor(r *web.Request, id int64, draft *editorInput, issues validatio
 		return web.Fail(err)
 	}
 	props := inertia.Props{"entry": current, "action": editorPath(id), "csrfToken": r.Session().Token(),
-		"canWrite": role.Has(adminaccess.PagesWrite), "canReadMedia": role.Has(adminaccess.MediaRead),
+		"canWrite": role.Has(adminaccess.PagesWrite), "termsPage": terms, "canReadMedia": !terms && role.Has(adminaccess.MediaRead),
 		"notice": r.Session().Get("page_notice")}
 	focus := languages.Primary
 	if focus != "en" {
@@ -116,6 +123,9 @@ func renderEditor(r *web.Request, id int64, draft *editorInput, issues validatio
 		stale := id != 0 && (draft.Revision == nil || *draft.Revision != *current.Revision)
 		if stale && len(issues.Messages("revision")) == 0 {
 			issues.Add("revision", lang.Get(r, stalePageMessage))
+		}
+		if draft.PickerAction != "" && terms {
+			issues.Add("published", lang.Get(r, "Images are not allowed in the terms of sale. Remove them from all languages."))
 		}
 		if draft.PickerAction != "" && len(issues) == 0 {
 			picker, err := draft.applyPicker(r)
@@ -141,25 +151,19 @@ func renderEditor(r *web.Request, id int64, draft *editorInput, issues validatio
 		}
 	}
 	if id > 0 {
-		linked, err := storecontent.Roles.WhereEq("page_id", id).Exists(ctx)
-		if err != nil {
-			return web.Fail(err)
-		}
+		linked := len(topics) != 0
 		props["linked"] = linked
 		if current.TemplateKind != "" || linked {
-			store, err := storecontent.LoadIdentity(ctx)
+			review, err := current.Review(ctx)
 			if err != nil {
 				return web.Fail(err)
 			}
-			filled, err := storecontent.Populate(ctx, store, []storecontent.Template{{Body: form.Body, BodyEN: form.BodyEN}})
-			if err != nil {
-				return web.Fail(err)
-			}
+			props["changes"], props["reviewToken"] = review.Changes, review.Token
 			if !form.Rich {
-				form.Body = filled[0].Body
+				form.Body = review.Italian.Fill(form.Body)
 			}
 			if !form.RichEN {
-				form.BodyEN = filled[0].BodyEN
+				form.BodyEN = review.English.Fill(form.BodyEN)
 			}
 		}
 	}

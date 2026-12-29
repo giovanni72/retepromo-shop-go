@@ -51,6 +51,9 @@ func (Templates) Store(r *web.Request) *web.Response {
 	if _, ok := storecontent.DefinitionFor(input.Kind); !ok || !storecontent.ValidTemplate(input.Body) || !storecontent.ValidTemplate(input.BodyEN) {
 		return web.Invalid("kind", lang.Get(r, "Check the information template."))
 	}
+	if input.Kind == "terms" && (storecontent.Page{Body: input.Body, BodyEN: input.BodyEN, Rich: true, RichEN: true}).HasImages() {
+		return web.Fail(storecontent.InvalidTermsImages(r, "kind"))
+	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
 		role, err := adminaccess.LockActor(ctx, models.CurrentUser(r), adminaccess.PagesWrite)
 		if err != nil {
@@ -59,14 +62,15 @@ func (Templates) Store(r *web.Request) *web.Response {
 		if !role.Owner() {
 			return &web.Error{Status: 403}
 		}
-		last, err := storecontent.Templates.WhereEq("kind", input.Kind).SelectRaw("COALESCE(MAX(version),1)").First[int64](ctx)
+		templates, err := storecontent.LatestTemplates(ctx)
 		if err != nil {
 			return err
 		}
-		if last != input.Version {
+		i := slices.IndexFunc(templates, func(t storecontent.Template) bool { return t.Kind == input.Kind })
+		if i < 0 || templates[i].Version != input.Version {
 			return stalePage(ctx)
 		}
-		return storecontent.Templates.Insert(ctx, db.Values{"actor": models.CurrentUser(r).ID, "kind": input.Kind, "version": last + 1, "body": input.Body, "body_en": input.BodyEN})
+		return storecontent.Templates.Insert(ctx, db.Values{"actor": models.CurrentUser(r).ID, "kind": input.Kind, "version": input.Version + 1, "body": input.Body, "body_en": input.BodyEN})
 	})
 	if db.IsUniqueViolation(err) {
 		err = stalePage(r)
@@ -121,24 +125,29 @@ func (Assignments) Store(r *web.Request) *web.Response {
 		if input.PageRevision == nil || *input.PageRevision != *page.Revision {
 			return stalePage(ctx)
 		}
-		if page.Published {
-			store, err := storecontent.LoadIdentity(ctx)
+		if input.Kind == "terms" && page.HasImages() {
+			return storecontent.InvalidTermsImages(ctx, "page_id")
+		}
+		var current storecontent.Page
+		if link.PageID != 0 {
+			current, err = storecontent.Pages.Find[storecontent.Page](ctx, link.PageID)
 			if err != nil {
 				return err
 			}
-			if err = storecontent.CheckPublication(ctx, page, store.Primary); err != nil {
+			if current.Published && !page.Published {
+				return protectPage(ctx)
+			}
+		}
+		if page.Published {
+			if err := storecontent.CheckPublication(ctx, page, current); err != nil {
 				return err
 			}
 		}
-		if link.PageID == 0 {
-			return storecontent.Roles.Insert(ctx, db.Values{"kind": input.Kind, "page_id": page.ID})
-		}
-		active, err := storecontent.Pages.WhereEq("id", link.PageID).Value[bool](ctx, "published")
-		if err != nil {
+		if err := page.StartReview(ctx); err != nil {
 			return err
 		}
-		if active && !page.Published {
-			return protectPage(ctx)
+		if link.PageID == 0 {
+			return storecontent.Roles.Insert(ctx, db.Values{"kind": input.Kind, "page_id": page.ID})
 		}
 		_, err = storecontent.Roles.WhereEq("kind", input.Kind).Update(ctx, db.Values{"page_id": page.ID, "revision": link.Revision + 1})
 		return err

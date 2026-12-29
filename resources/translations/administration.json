@@ -1051,5 +1051,10 @@
     "Check the information template.": "Verifica il modello e le variabili utilizzate.",
     "Assign another published page before removing this information.": "Associa un’altra pagina pubblicata prima di rimuovere questa informativa.",
     "Essential information": "Informative essenziali",
-    "%d of %d topics published in all store languages.": "%d argomenti su %d pubblicati in tutte le lingue del negozio."
+    "%d of %d topics published in all store languages.": "%d argomenti su %d pubblicati in tutte le lingue del negozio.",
+    "Complete the title and text of %s in %s to keep this edition available.": "Completa titolo e testo di «%s» in %s per mantenere disponibile questa versione.",
+    "Images are not allowed in the terms of sale. Remove them from all languages.": "Le condizioni di vendita non possono contenere immagini. Rimuovile da tutte le lingue.",
+    "Information templates": "Modelli delle informative",
+    "%d templates available for stores.": "%d modelli disponibili per i negozi.",
+    "Store data changed. Review the affected pages.": "I dati del negozio sono cambiati. Verifica le pagine interessate."
 }

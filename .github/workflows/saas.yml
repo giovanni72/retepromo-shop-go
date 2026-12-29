@@ -89,6 +89,7 @@ jobs:
                   npm run build
                   node tests/base-contrast.mjs
                   node tests/shop-console.mjs
+                  node tests/essential-pages.mjs
                   npm run build:configurator
                   export CONFIGURATOR_UI_DIR="$(mktemp -d)"
                   go test -count=1 -run '^TestConfiguratorUnavailableProtectsShopAndAdmin$' ./tests/feature

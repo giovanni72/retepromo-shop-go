@@ -47,6 +47,7 @@ declare module '@inertiajs/core' {
             cartLineCount?: number;
             storeRegional?: RegionalDateOptions;
             contentNavigation?: NavigationPage[];
+            pageEditions?: StoreLocale[];
             aiSearch?: boolean;
             catalogNavigation?: StoreNavigation;
             storeBranding?: { logo: string; favicon: string; logo_photo?: PhotoPresentation };

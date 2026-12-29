@@ -17,6 +17,7 @@ const props = defineProps<{
     name?: string;
     rich: boolean;
     canPick: boolean;
+    allowImages?: boolean;
     readonly?: boolean;
     error?: string;
 }>();
@@ -83,9 +84,9 @@ watch(
         :readonly="readonly"
         :rows="12"
         :limit="limit"
-        page-images
+        :page-images="allowImages !== false"
     />
-    <div v-if="rich && canPick" class="grid gap-3">
+    <div v-if="rich && canPick && allowImages !== false" class="grid gap-3">
         <Button
             v-if="!selected"
             type="button"

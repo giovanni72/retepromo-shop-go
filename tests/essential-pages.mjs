@@ -14,6 +14,7 @@ const topics = ['terms', 'privacy', 'cookies', 'shipping', 'returns'].map((kind,
     version: i === 0 ? 1 : 0,
     revision: i === 0 ? 4 : 0,
     published: i === 0,
+    changes: i === 0 ? ['partita_iva'] : [],
     missing: i === 0 ? ['en', 'fr'] : [],
 }));
 const templates = topics.map(({ kind }) => ({ kind, version: 2, body: 'Nuovo testo', body_en: 'New text' }));
@@ -21,7 +22,7 @@ const admin = {
     admin: { name: 'Anna', owner: true },
     adminPermissions: ['pages.read', 'pages.write', 'settings.read'],
     adminLocale: 'it',
-    shopNetwork: true,
+    shopNetwork: false,
     templates,
 };
 const publicProps = {
@@ -73,6 +74,7 @@ try {
         await page.getByText('Testo vigente', { exact: true }).waitFor();
         await page.getByText('Nuovo testo', { exact: true }).waitFor();
         const terms = page.locator('#topic-terms');
+        await terms.getByText('Da rivedere', { exact: true }).waitFor();
         assert.equal(
             await terms.getByText('EN', { exact: true }).getAttribute('href'),
             '/admin/content/pages/8?language=en',
@@ -85,8 +87,49 @@ try {
         await sent;
         assert.equal(submitted.path, '/admin/content/pages/assignments');
         assert.deepEqual(submitted.data, { kind: 'privacy', revision: 0, page_id: 7, page_revision: 0 });
+        const entry = {
+            id: 8,
+            revision: 1,
+            name: 'Contratto',
+            slug: 'vendita',
+            body: '<p>Condizioni</p>',
+            rich: true,
+            name_en: 'Terms',
+            body_en: '<p>Terms</p>',
+            rich_en: true,
+            sort_order: 0,
+            published: true,
+        };
+        await visit('Admin/Content/PageForm', '/admin/content/pages/8', {
+            ...admin,
+            entry,
+            form: entry,
+            canWrite: true,
+            canReadMedia: false,
+            termsPage: true,
+            changes: ['partita_iva'],
+            reviewToken: 'revision-data',
+            activeLanguage: 'it',
+            action: '/admin/content/pages/8',
+            linked: true,
+            csrfToken: 'test',
+        });
+        await page.getByText('Partita IVA', { exact: true }).waitFor();
+        assert.equal(await page.locator('button[name="picker_action"]').count(), 0);
+        const verify = page.getByRole('checkbox', { name: /Ho verificato i dati/ });
+        assert.ok(!(await verify.isChecked()));
+        await verify.check();
+        assert.equal(await verify.getAttribute('value'), 'revision-data');
+        await visit('Admin/Content/Pages', '/admin/content/pages', {
+            ...admin,
+            shopNetwork: true,
+            pages: { data: [], total: 0, last_page: 1, current_page: 1 },
+        });
+        await page.locator('a[href="/admin/content/templates"]').first().waitFor();
+        assert.equal(await page.locator('#topic-terms').count(), 0);
         await visit('Admin/Content/Templates', '/admin/content/templates', {
             ...admin,
+            shopNetwork: true,
             variables: ['nome_negozio'],
         });
         await page.getByRole('button', { name: /Informativa privacy/ }).click();

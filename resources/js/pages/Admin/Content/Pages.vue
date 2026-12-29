@@ -22,19 +22,19 @@ import type { Page } from '../../../types/catalog';
 
 const tr = useInterfaceLanguage(messagesIT);
 const props = defineProps<{
-    coverage: InformationCoverage;
-    templates: InformationTemplate[];
+    coverage?: InformationCoverage;
+    templates?: InformationTemplate[];
     comparison?: InformationTemplate;
-    offline: boolean;
+    offline?: boolean;
     pages: Page<PageBody>;
     notice?: string | null;
 }>();
 
-const central = usePage().props.shopNetwork;
+const managesTemplates = usePage().props.shopNetwork;
 const selected = reactive<Record<number, string>>({});
 const assign = useForm({ kind: '', revision: 0, page_id: 0, page_revision: 0 });
 function associate(page: PageBody) {
-    const row = props.coverage.items.find((item) => item.kind === selected[page.id]);
+    const row = props.coverage?.items.find((item) => item.kind === selected[page.id]);
     if (!row || page.revision == null) return;
     assign.kind = row.kind;
     assign.revision = row.revision;
@@ -59,7 +59,7 @@ const topics = useInformationTopics();
         :description="tr('Storefront information pages, such as About us or Terms of sale.')"
     >
         <template #actions>
-            <ButtonLink v-if="central" href="/admin/content/templates" variant="secondary" icon="document">{{
+            <ButtonLink v-if="managesTemplates" href="/admin/content/templates" variant="secondary" icon="document">{{
                 tr('Information templates')
             }}</ButtonLink>
             <ButtonLink v-if="allowed('pages.write')" href="/admin/content/pages/new" icon="plus">
@@ -68,7 +68,13 @@ const topics = useInformationTopics();
         </template>
     </PageHeader>
     <PageNotices :notice="notice" />
-    <EssentialPages :coverage="coverage" :templates="templates" :offline="offline" :comparison="comparison" />
+    <EssentialPages
+        v-if="coverage && templates"
+        :coverage="coverage"
+        :templates="templates"
+        :offline="!!offline"
+        :comparison="comparison"
+    />
     <Card :title="tr('Store pages')" icon="document">
         <Alert v-if="assign.hasErrors" tone="error">{{ Object.values(assign.errors)[0] }}</Alert>
         <p v-if="!pages.data.length" class="text-sm text-zinc-600">
@@ -98,7 +104,7 @@ const topics = useInformationTopics();
                     </p>
                 </div>
                 <form
-                    v-if="allowed('pages.write')"
+                    v-if="coverage && allowed('pages.write')"
                     class="flex flex-wrap items-center gap-2"
                     @submit.prevent="associate(page)"
                 >

@@ -90,7 +90,14 @@ func ReviewTerms(ctx context.Context, lock bool) (*Terms, bool, error) {
 		if p.ID != termsID || !p.Published {
 			continue
 		}
-		edition, locale, err := p.Render(ctx, language, store.Primary)
+		if p.HasImages() {
+			return nil, false, nil
+		}
+		display := language
+		if !store.RequireInformation && !p.CompleteFor(language) && p.CompleteFor(store.Primary) {
+			display = store.Primary
+		}
+		edition, locale, err := p.Render(ctx, display, store.Primary)
 		if err != nil {
 			return nil, false, err
 		}

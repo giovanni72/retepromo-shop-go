@@ -205,6 +205,8 @@ Audit con MariaDB e FTPS isolati, test di sincronizzazione selettiva e ripristin
 
 In Marketing → SEO selezionare la lingua del registro. Il modello generale può escludere le schede senza nome tradotto. La lingua principale e il testo italiano originale rimangono raggiungibili. Le pagine informative aggiuntive prive di corpo tradotto non entrano nella sitemap. Le regole sono condivise tra canonical, alternate, x-default e mappe XML.
 
+Per le cinque informative essenziali servono titolo e testo completi in ogni lingua da indicizzare. Quando manca una traduzione, la vetrina indica la lingua del testo disponibile ed esclude l’edizione incompleta dalla sitemap e dai collegamenti alle traduzioni. Nei nuovi negozi il checkout si apre separatamente per ogni lingua, appena tutte e cinque le informative sono pronte. Il pannello impedisce di perdere una traduzione già completa durante una modifica o una sostituzione di pagina.
+
 Per un prodotto specifico si può indicare uno slug tradotto. Il campo vuoto mantiene lo slug condiviso. Gli indirizzi precedenti vengono riservati allo stesso prodotto e reindirizzati con 301 conservando la query. I percorsi operativi di configurazione restano invariati. La migrazione 159 abilita le lingue del registro e protegge le collisioni. Verificati cambio alias, esclusione, metadati social, sitemap, dati strutturati e regressioni linguistiche con test HTTP e build SSR.
 
 ### Fase 24 — Guide e sito pubblico

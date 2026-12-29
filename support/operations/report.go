@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/lang"
 	"go.laravel.com/storage"
 
+	"app/services"
 	"app/support/catalog"
 	"app/support/checkout"
 	"app/support/customerregistration"
@@ -34,7 +35,12 @@ func Inspect(ctx context.Context) Report {
 	report.Infrastructure = append(report.Infrastructure, mediaStorage(ctx))
 	report.Commerce = []Check{storeAvailability(ctx), catalogAvailability(ctx)}
 	report.Commerce = append(report.Commerce, checkoutCoverage(ctx)...)
-	report.Commerce = append(report.Commerce, accountConfirmation(ctx), informationCheck(ctx))
+	report.Commerce = append(report.Commerce, accountConfirmation(ctx))
+	if services.From(ctx).Network == nil {
+		report.Commerce = append(report.Commerce, informationCheck(ctx))
+	} else {
+		report.Commerce = append(report.Commerce, templateCheck(ctx))
+	}
 	return report
 }
 
@@ -121,11 +127,23 @@ func accountConfirmation(ctx context.Context) Check {
 	return Check{label, OK, lang.Get(ctx, "The configuration for mandatory confirmation is available.")}
 }
 
+func templateCheck(ctx context.Context) Check {
+	label := lang.Get(ctx, "Information templates")
+	templates, err := storecontent.LatestTemplates(ctx)
+	if err != nil {
+		return Check{label, Error, lang.Get(ctx, "The store settings could not be read.")}
+	}
+	return Check{label, OK, fmt.Sprintf(lang.Get(ctx, "%d templates available for stores."), len(templates))}
+}
+
 func informationCheck(ctx context.Context) Check {
 	label := lang.Get(ctx, "Essential information")
 	coverage, err := storecontent.Inspect(ctx)
 	if err != nil {
 		return Check{label, Error, lang.Get(ctx, "The store settings could not be read.")}
+	}
+	if coverage.Complete() && coverage.Review {
+		return Check{label, Attention, lang.Get(ctx, "Store data changed. Review the affected pages.")}
 	}
 	status := OK
 	if !coverage.Complete() {

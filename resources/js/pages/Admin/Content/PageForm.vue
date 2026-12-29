@@ -32,6 +32,9 @@ const props = defineProps<{
     activeLanguage: 'it' | 'en';
     csrfToken: string;
     linked?: boolean;
+    termsPage?: boolean;
+    changes?: string[];
+    reviewToken?: string;
     canWrite: boolean;
     canReadMedia: boolean;
     notice?: string | null;
@@ -69,6 +72,16 @@ const fields = {
     it: { name: 'name', body: 'body', rich: 'rich', title: 'seo_title', description: 'seo_description' },
     en: { name: 'name_en', body: 'body_en', rich: 'rich_en', title: 'seo_title_en', description: 'seo_description_en' },
 } as const;
+const dataLabels = computed<Record<string, string>>(() => ({
+    nome_negozio: tr('Store name'),
+    ragione_sociale: tr('Social reasons'),
+    partita_iva: tr('VAT registration number'),
+    indirizzo: tr('Address'),
+    email: tr('Contact Email'),
+    telefono: tr('Phone'),
+    dominio: tr('Store domain'),
+    metodi_pagamento: tr('Payment methods'),
+}));
 const publicationError = computed(() => error('published') || error('header_menu') || error('footer_menu'));
 </script>
 
@@ -86,12 +99,25 @@ const publicationError = computed(() => error('published') || error('header_menu
             'Linked pages appear automatically in the footer. Replace all placeholders and review the text before publication.',
         )
     }}</Alert>
+    <Alert v-if="termsPage">{{ tr('Use text only for the terms of sale. Formatting and tables are allowed.') }}</Alert>
     <Card :title="title" icon="document">
         <form id="page-editor" :action="action" method="post" class="grid gap-5">
             <input type="hidden" name="_token" :value="csrfToken" />
             <input v-if="entry.id" type="hidden" name="revision" :value="form.revision" />
             <input type="hidden" name="active_language" :value="active" />
             <fieldset :disabled="!canWrite || !!stale" class="grid gap-5">
+                <Alert v-if="changes?.length" tone="warning">
+                    <div class="grid gap-2">
+                        <strong>{{ tr('Store data changed. Review the affected pages.') }}</strong>
+                        <ul class="ms-5 list-disc">
+                            <li v-for="key in changes" :key="key">{{ dataLabels[key] ?? key }}</li>
+                        </ul>
+                        <label class="flex items-center gap-2">
+                            <FormCheckbox name="review_token" :value="reviewToken" />
+                            {{ tr('I have checked the updated data in all languages.') }}
+                        </label>
+                    </div>
+                </Alert>
                 <fieldset class="grid gap-3 rounded-lg border border-zinc-200 p-4">
                     <legend class="px-1 text-sm font-semibold">{{ tr('Publication') }}</legend>
                     <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
@@ -162,6 +188,7 @@ const publicationError = computed(() => error('published') || error('header_menu
                                 :name="fields[language].body"
                                 v-model="form[fields[language].body]"
                                 :rich="form[fields[language].rich]"
+                                :allow-images="!termsPage"
                                 :can-pick="enhanced && !picker && canWrite && canReadMedia && !stale"
                                 :readonly="!canWrite || !!stale"
                                 :error="error(fields[language].body)"

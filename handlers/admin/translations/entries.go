@@ -211,16 +211,19 @@ func (Entries) Update(r *web.Request) *web.Response {
 			if err := storecontent.LockPages(ctx); err != nil {
 				return err
 			}
-			linked, err := storecontent.Roles.WhereEq("page_id", in.ID).Exists(ctx)
+			current, err := storecontent.Pages.Find[storecontent.Page](ctx, in.ID)
 			if err != nil {
 				return err
 			}
-			if linked {
-				published, err := storecontent.Pages.WhereEq("id", in.ID).Value[bool](ctx, "published")
-				if err != nil {
-					return err
-				}
-				if published && (!storecontent.Usable(in.Name, in.Description, in.Rich) || storecontent.Pending(in.SEOTitle) || storecontent.Pending(in.SEODescription)) {
+			topics, err := current.Topics(ctx)
+			if err != nil {
+				return err
+			}
+			if current.IsTerms(topics) && page.HasImages() {
+				return storecontent.InvalidTermsImages(ctx, "description")
+			}
+			if len(topics) != 0 || current.TemplateKind != "" {
+				if current.Published && (!storecontent.Usable(in.Name, in.Description, in.Rich) || storecontent.Pending(in.SEOTitle) || storecontent.Pending(in.SEODescription)) {
 					return catalog.Invalid("description", lang.Get(ctx, "Complete the primary text and replace all placeholders before publishing."))
 				}
 			}

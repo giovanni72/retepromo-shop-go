@@ -526,8 +526,9 @@ della dashboard. La lista indica quali pagine coprono condizioni di vendita,
 privacy, cookie, spedizioni e resi e quali lingue richiedono ancora un testo.
 Una stessa pagina può coprire più argomenti.
 
-Nel centrale il proprietario può aprire **Modelli delle informative** e pubblicare
-una nuova versione in italiano e inglese. I negozi ricevono il modello anche
+Nel centrale la dashboard e la diagnostica indicano quanti modelli sono disponibili.
+Il proprietario può aprire **Modelli delle informative** e pubblicare una nuova
+versione in italiano e inglese. I negozi ricevono il modello anche
 senza il modulo del catalogo centrale. Ogni negozio mantiene le proprie pagine.
 Se il centrale è irraggiungibile restano disponibili i modelli di base.
 
@@ -537,11 +538,26 @@ Se il centrale è irraggiungibile restano disponibili i modelli di base.
    rimaste in sospeso. I valori già inseriti restano invariati.
 2. Associa una pagina esistente oppure crea una bozza dal modello. Controlla
    il testo, sostituisci le istruzioni tra `[[...]]` e completa le traduzioni
-   seguendo i collegamenti alle lingue mancanti. La pagina sui cookie è
-   informativa e non configura banner o preferenze di consenso.
+   seguendo i collegamenti alle lingue mancanti. Il modello cookie v2 descrive
+   sessione, carrello ospite, preferenze del catalogo, popup e memoria temporanea
+   dell’assistente. Verifica le funzioni attive e gli eventuali servizi aggiuntivi.
+   La pagina non configura banner o preferenze di consenso.
 3. Pubblica la pagina per renderla visibile nel footer. Per sostituirla usa
    **Confronta**, crea una bozza separata, pubblicala e associala. La versione
-   attuale resta attiva fino alla nuova associazione.
+   attuale resta attiva fino alla nuova associazione. Le modifiche e le sostituzioni
+   devono conservare titolo e testo nelle lingue attive già complete.
+
+Se cambiano i dati usati dal modello, la dashboard e la lista mostrano **Da rivedere**.
+Apri la pagina, verifica i campi segnalati in tutte le lingue, seleziona la conferma
+e salva. Un salvataggio senza conferma lascia l’avviso visibile. Questo controllo
+non modifica i testi e non sospende gli ordini. Per le pagine scritte a mano o
+basate su vecchi modelli personalizzati si controllano tutte le variabili disponibili.
+Per le pagine esistenti il confronto parte dai dati presenti all’aggiornamento.
+
+Le condizioni di vendita ammettono formattazione e tabelle. Le immagini, anche
+esterne, sono escluse in tutte le lingue perché il testo accettato deve restare
+leggibile indipendentemente dalla libreria. Se una pagina già collegata contiene
+immagini, rimuovile dalle condizioni e dalle traduzioni prima di ricevere nuovi ordini.
 
 Nei nuovi negozi il setup crea cinque bozze. Il checkout accetta ordini
 in ciascuna lingua quando tutti gli argomenti sono pubblicati in quella lingua.

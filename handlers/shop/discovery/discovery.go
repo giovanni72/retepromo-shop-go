@@ -68,8 +68,8 @@ func Catalog(r *web.Request) *web.Response {
 	if origin == "" {
 		return unavailable()
 	}
-	pages, err := storecontent.Pages.WhereEq("published", true).OrderBy("id").Limit(maxEntries-1).
-		Select("localized_text", "slug", "name_en", "body_en", "seo_title_en", "seo_description_en").Get[storecontent.Page](r)
+	pages, err := storecontent.PublishedPages().OrderBy("id").Limit(maxEntries-1).
+		Select("localized_text", "slug", "template_kind", "name", "body", "rich", "rich_en", "name_en", "body_en", "seo_title_en", "seo_description_en").Get[storecontent.PublicPage](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -105,7 +105,7 @@ func Catalog(r *web.Request) *web.Response {
 	for _, page := range pages {
 		path := "/pages/" + url.PathEscape(page.Slug)
 		for _, locale := range enabled {
-			if locale == "it" || locale == languages.Primary || locale == "en" && page.HasEnglish() || page.Localized.V[locale].Body != "" {
+			if page.Available(locale, languages.Primary) {
 				urls = append(urls, location{URL: origin + languages.Path(locale, path)})
 			}
 		}

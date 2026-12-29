@@ -101,7 +101,7 @@ const alternates = computed(() => {
         /^(\/|\/(?:products|catalog|brands|search)(?:\/[^/]+)?|\/promotions|\/pages\/[^/]+|\/(?:cart|checkout|login|forgot-password|verify-email|register(?:\/confirmation)?|account(?:\/(?:profile|email|password|billing|orders|addresses(?:\/(?:create|\d+\/edit))?))?))$/;
     if (!ordinaryPage.test(current) && !orderPage.test(current)) return [];
     return enabled.value
-        .filter((code) => code !== locale.value)
+        .filter((code) => code !== locale.value && (!page.props.pageEditions || page.props.pageEditions.includes(code)))
         .map((code) => ({ code, href: path(suffixStart < 0 ? current : current + page.url.slice(suffixStart), code) }));
 });
 const content = computed(() =>

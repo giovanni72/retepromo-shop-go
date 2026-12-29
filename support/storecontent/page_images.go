@@ -215,3 +215,38 @@ func invalidBody(locale, message string) error {
 	fields.Add(field, message)
 	return &web.InputError{Fields: fields}
 }
+
+func InvalidTermsImages(ctx context.Context, field string) error {
+	return Invalid(field, lang.Get(ctx, "Images are not allowed in the terms of sale. Remove them from all languages."))
+}
+
+// Inspect the HTML itself: remote images have no entry in the media library.
+func (p Page) HasImages() bool {
+	if hasImage(p.Body, p.Rich) || hasImage(p.BodyEN, p.RichEN) {
+		return true
+	}
+	for _, v := range p.Localized.V {
+		if hasImage(v.Body, v.Rich) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasImage(body string, rich bool) bool {
+	if !rich {
+		return false
+	}
+	tokens := html.NewTokenizer(strings.NewReader(body))
+	for {
+		switch tokens.Next() {
+		case html.ErrorToken:
+			return false
+		case html.StartTagToken, html.SelfClosingTagToken:
+			name, _ := tokens.TagName()
+			if string(name) == "img" {
+				return true
+			}
+		}
+	}
+}

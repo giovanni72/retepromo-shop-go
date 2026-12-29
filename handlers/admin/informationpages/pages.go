@@ -31,6 +31,9 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if services.From(r).Network != nil {
+		return inertia.Render("Admin/Content/Pages", inertia.Props{"pages": page.WithQueryString(), "notice": r.Session().Get("page_notice")})
+	}
 	coverage, err := storecontent.Inspect(db.Writer(r))
 	if err != nil {
 		return web.Fail(err)
@@ -87,11 +90,11 @@ func Update(r *web.Request) *web.Response {
 }
 
 func saveLegacy(r *web.Request, id int64) *web.Response {
-	input, err := r.Bind[storecontent.Page]()
+	input, err := r.Bind[editorInput]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	id, err = save(r, id, input)
+	id, err = save(r, id, input.Page, input.ReviewToken)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -99,7 +102,7 @@ func saveLegacy(r *web.Request, id int64) *web.Response {
 	return web.RedirectRoute("content.pages.edit", "page", id)
 }
 
-func save(r *web.Request, id int64, input storecontent.Page) (int64, error) {
+func save(r *web.Request, id int64, input storecontent.Page, reviewToken string) (int64, error) {
 	if input.Slug == "" {
 		input.Slug = str.Slug(input.Name)
 	}
@@ -118,6 +121,7 @@ func save(r *web.Request, id int64, input storecontent.Page) (int64, error) {
 		if err := storecontent.LockPages(ctx); err != nil {
 			return err
 		}
+		var reviewed storecontent.PageData
 		if id != 0 {
 			current, err := storecontent.Pages.Find[storecontent.Page](ctx, id)
 			if err != nil {
@@ -126,20 +130,30 @@ func save(r *web.Request, id int64, input storecontent.Page) (int64, error) {
 			if input.Revision == nil || *input.Revision != *current.Revision {
 				return stalePage(ctx)
 			}
-			linked, err := storecontent.Roles.WhereEq("page_id", id).Exists(ctx)
+			topics, err := current.Topics(ctx)
 			if err != nil {
 				return err
+			}
+			linked := len(topics) > 0
+			input.Localized = current.Localized
+			if current.IsTerms(topics) && input.HasImages() {
+				return storecontent.InvalidTermsImages(ctx, "published")
 			}
 			if linked && current.Published && !input.Published {
 				return protectPage(ctx)
 			}
-			if (linked || current.TemplateKind != "") && input.Published {
-				store, err := storecontent.LoadIdentity(ctx)
+			if reviewToken != "" {
+				review, err := current.Review(ctx)
 				if err != nil {
 					return err
 				}
-				input.Localized = current.Localized
-				if err = storecontent.CheckPublication(ctx, input, store.Primary); err != nil {
+				if review.Token != reviewToken {
+					return stalePage(ctx)
+				}
+				reviewed = review.Data
+			}
+			if (linked || current.TemplateKind != "") && input.Published {
+				if err = storecontent.CheckPublication(ctx, input, current); err != nil {
 					return err
 				}
 			}
@@ -174,6 +188,9 @@ func save(r *web.Request, id int64, input storecontent.Page) (int64, error) {
 			values["created_at"] = now
 			id, err = storecontent.Pages.InsertGetID(ctx, values)
 		} else {
+			if reviewed != nil {
+				values["review_data"] = db.NewJSON(reviewed)
+			}
 			values["revision"] = *input.Revision + 1
 			_, err = storecontent.Pages.WhereEq("id", id).Update(ctx, values)
 		}

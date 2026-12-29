@@ -6343,5 +6343,14 @@
     "Terms of sale": "Condiciones de venta",
     "Cookie policy": "Política de cookies",
     "Shipping and delivery": "Envíos y entregas",
-    "Returns, refunds and withdrawal": "Devoluciones, reembolsos y desistimiento"
+    "Returns, refunds and withdrawal": "Devoluciones, reembolsos y desistimiento",
+    "Complete the title and text of %s in %s to keep this edition available.": "Completa el título y el texto de «%s» en %s para mantener disponible esta versión.",
+    "Images are not allowed in the terms of sale. Remove them from all languages.": "Las condiciones de venta no pueden contener imágenes. Elimínalas en todos los idiomas.",
+    "%d templates available for stores.": "%d plantillas disponibles para las tiendas.",
+    "Store data changed. Review the affected pages.": "Los datos de la tienda han cambiado. Revisa las páginas afectadas.",
+    "Manage templates": "Gestionar plantillas",
+    "Review needed": "Requiere revisión",
+    "Use text only for the terms of sale. Formatting and tables are allowed.": "Utiliza solo texto para las condiciones de venta. Se permiten el formato y las tablas.",
+    "I have checked the updated data in all languages.": "He comprobado los datos actualizados en todos los idiomas.",
+    "Payment methods": "Métodos de pago"
 }
