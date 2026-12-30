@@ -34,7 +34,7 @@ class BridgeTest(unittest.TestCase):
             response.read.return_value = b'{}'
             for field, tokens in [(None, 256), (None, 384), (None, 512), ("observations", 320),
                                   ("observations", 512), ("observations", 704),
-                                  ("observations", 2432), ("rules", 3072)]:
+                                  ("observations", 2432), ("rules", 3072), ("colors", 768)]:
                 for param in ("max_tokens", "max_completion_tokens"):
                     with self.subTest(field=field, tokens=tokens, param=param):
                         data = self.payload(field, **{param: tokens})
@@ -45,6 +45,8 @@ class BridgeTest(unittest.TestCase):
     def test_rejects_excessive_or_ambiguous_limits_before_credentials(self):
         invalid = [self.payload(max_tokens=value) for value in (0, -1, 513, True, 1.5, "512", None)]
         invalid += [self.payload(), self.payload("rules", max_tokens=3073),
+                    self.payload("colors", max_tokens=769),
+                    self.payload("colors", max_completion_tokens=769),
                     self.payload("observations", max_completion_tokens=2433),
                     self.payload("other", max_tokens=704),
                     self.payload(max_tokens=384, max_completion_tokens=4000),

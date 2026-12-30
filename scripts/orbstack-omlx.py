@@ -20,11 +20,11 @@ if not MODEL_FILE.exists():
 LIMIT = 1024 * 1024
 MAX_ACTIVE = 16
 DEFAULT_OUTPUT_LIMIT = 512
-REMO_OUTPUT_LIMITS = {"rules": 3072, "observations": 192 * 12 + 128}
+REMO_OUTPUT_LIMITS = {"rules": 3072, "observations": 192 * 12 + 128, "colors": 768}
 
 
 def output_limit(payload):
-    # Only Remo's two structured responses need more than the ordinary budget.
+    # Only specific structured responses from Remo need a larger budget.
     fmt = payload.get("response_format")
     if not isinstance(fmt, dict) or fmt.get("type") != "json_schema":
         return DEFAULT_OUTPUT_LIMIT
