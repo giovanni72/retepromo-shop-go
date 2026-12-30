@@ -58,6 +58,7 @@ watchEffect(() => {
                 <slot />
 
                 <AuthForm
+                    v-if="accessTarget !== 'login'"
                     action="/admin/language"
                     :csrf-token="csrfToken"
                     class="flex flex-wrap items-end gap-3 border-t border-zinc-200 pt-4"
