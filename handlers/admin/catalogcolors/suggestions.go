@@ -46,7 +46,7 @@ func suggest(ctx context.Context, brand int64, targets []matchTarget, withImages
 var (
 	supplierLabel = regexp.MustCompile(`^[A-Z0-9]{1,5}\s*\(([^()]+)\)$`)
 	separators    = regexp.MustCompile(`[[:space:]/_.+-]+`)
-	pattern       = regexp.MustCompile(`(?i)\b(camo|camouflage|mimetic[oa]|fantasi[ae]|texture|pattern|animalier|pois|floreale|floral|tartan|maculat[oa]|stampa|print)\b`)
+	pattern       = regexp.MustCompile(`(?i)\b(camo|camouflage|mimetic[oa]|fantasi[ae]|texture|pattern|animalier|leopard|leopardat[oa]|geometric[oa]|multicolou?red|pois|floreale|floral|tartan|maculat[oa]|stampa|print)\b`)
 )
 
 func words(name string) []string {

@@ -44,6 +44,7 @@ func AIModels() []string { return slices.Clone(modelIDs) }
 var ErrAI = errors.New("verifica oMLX non riuscita")
 
 type AIInput struct {
+	Colors       *ColorInput        `json:"colors,omitempty"`
 	Conversation *ConversationInput `json:"conversation,omitempty"`
 	Vision       *VisionInput       `json:"vision,omitempty"`
 	Instructions *InstructionInput  `json:"instructions,omitempty"`
@@ -57,6 +58,9 @@ type AIInput struct {
 }
 
 func (in AIInput) Valid() bool {
+	if in.Colors != nil && (!in.Colors.Valid() || in.Conversation != nil || in.Vision != nil || in.Instructions != nil || in.Search != nil || in.Category != nil || in.Admin != nil || in.Product != "") {
+		return false
+	}
 	if in.Conversation != nil && (!in.Conversation.Valid() || in.Search != nil || in.Admin != nil || in.Vision != nil || in.Instructions != nil || in.Category != nil || in.Product != "") {
 		return false
 	}
@@ -76,6 +80,7 @@ func (in AIInput) Valid() bool {
 }
 
 type AIOutput struct {
+	Colors       *ColorPlan          `json:"colors,omitempty"`
 	Advice       *Advice             `json:"advice,omitempty"`
 	Vision       *VisionResult       `json:"vision,omitempty"`
 	Instructions *InstructionPlan    `json:"instructions,omitempty"`
@@ -139,6 +144,8 @@ func (c *AIClient) Version() string { return c.descriptor.Version }
 
 func (in AIInput) acceptsOutput(out AIOutput) bool {
 	switch {
+	case in.Colors != nil:
+		return out.Colors != nil && in.Colors.Accepts(*out.Colors)
 	case in.Conversation != nil:
 		return out.Advice != nil && in.Conversation.Accepts(*out.Advice)
 	case in.Vision != nil:

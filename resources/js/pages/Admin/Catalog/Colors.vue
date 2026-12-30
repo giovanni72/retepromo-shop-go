@@ -103,8 +103,8 @@ function remove(value: Value) {
 
 const listProps = ['values', 'filter'];
 
-function applied(ids: number[]) {
-    reviewOpen.value = false;
+function applied(ids: number[], more: boolean) {
+    reviewOpen.value = more;
     if (editing.value && ids.includes(editing.value.id)) editing.value = undefined;
     router.reload({ only: listProps });
 }

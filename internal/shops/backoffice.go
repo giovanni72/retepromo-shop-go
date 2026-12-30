@@ -46,7 +46,8 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 	printing := r.URL.Path == "/admin/remo/print-analysis"
 	analysis := printing || r.URL.Path == "/admin/remo/category-analysis"
 	compile := r.URL.Path == "/admin/remo/instructions/interpret"
-	if (!compile && !analysis && r.URL.Path != "/admin/remo/interpret") || r.Method != "POST" {
+	colors := r.URL.Path == "/admin/remo/color-analysis"
+	if (!colors && !compile && !analysis && r.URL.Path != "/admin/remo/interpret") || r.Method != "POST" {
 		t.serve(w, r, next)
 		return
 	}
@@ -69,7 +70,19 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 	var prompt shopmodules.AdminPrompt
 	var review shopmodules.CategoryPrompt
 	var notes shopmodules.InstructionPrompt
-	if compile {
+	var swatches shopmodules.ColorPrompt
+	if colors {
+		if releasefeed.CompareVersion(client.Version(), shopmodules.ColorWorkerVersion) < 0 {
+			w.WriteHeader(http.StatusUpgradeRequired)
+			return
+		}
+		if json.Unmarshal(rec.Body.Bytes(), &swatches) != nil || !swatches.Input.Valid() || len(swatches.IDs) != len(swatches.Input.Rows) {
+			w.WriteHeader(422)
+			return
+		}
+		input.Colors = &swatches.Input
+		prompt.Model = swatches.Model
+	} else if compile {
 		if releasefeed.CompareVersion(client.Version(), shopmodules.InstructionWorkerVersion) < 0 {
 			w.WriteHeader(426)
 			return
@@ -105,7 +118,7 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 		input.Model = prompt.Model
 	}
 	if input.Model == "" {
-		if analysis || compile {
+		if analysis || compile || colors {
 			w.WriteHeader(http.StatusPreconditionFailed)
 			return
 		}
@@ -132,6 +145,18 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if colors {
+		type estimate struct {
+			ID       int64    `json:"id"`
+			HexCodes []string `json:"hex_codes"`
+		}
+		rows := make([]estimate, len(swatches.IDs))
+		for i, color := range out.Colors.Colors {
+			rows[i] = estimate{swatches.IDs[i], color.HexCodes}
+		}
+		json.NewEncoder(w).Encode(map[string]any{"rows": rows, "model": input.Model})
+		return
+	}
 	if compile {
 		json.NewEncoder(w).Encode(shopmodules.InstructionResult{Token: notes.Token, Plan: *out.Instructions, Proof: out.Instructions.Proof(notes.Key)})
 		return

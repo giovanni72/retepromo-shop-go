@@ -21,6 +21,7 @@ try {
     ];
     const writes = [];
     const previews = [];
+    const analyses = [];
     await page.route('**/*', (route) => {
         const request = route.request();
         const url = new URL(request.url());
@@ -46,11 +47,41 @@ try {
                 contentType: 'image/svg+xml',
                 body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="20" fill="#012478"/></svg>',
             });
+        if (url.pathname === '/admin/remo/color-analysis') {
+            const data = request.postDataJSON();
+            analyses.push(data);
+            if (data.token === 'all' && analyses.length === 2) return route.fulfill({ status: 503 });
+            const rows =
+                data.token === 'all'
+                    ? [{ id: 45, hex_codes: ['#9CAF88'] }]
+                    : [
+                          { id: 13, hex_codes: ['#002299', '#FDFDFD'] },
+                          { id: 22, hex_codes: ['#012478'] },
+                      ];
+            return route.fulfill({ json: { model: 'qwen4-35b', rows } });
+        }
         if (url.pathname === '/admin/remo/color-matches') {
             if (request.method() === 'POST') {
-                previews.push(Object.fromEntries(url.searchParams));
+                const { scope, after } = request.postDataJSON();
+                previews.push({ ...Object.fromEntries(url.searchParams), scope, after });
+                if (scope === 'all' && after)
+                    return route.fulfill({
+                        json: { token: 'last', rows: [proposals[0]], next: 0, remaining: 1, ai_count: 0 },
+                    });
+                if (scope === 'all')
+                    return route.fulfill({
+                        json: {
+                            token: 'all',
+                            rows: [{ id: 45, name: 'Verde salvia', source: '', hex_codes: [], photo_id: 0 }],
+                            next: 45,
+                            remaining: 2,
+                            ai_count: 1,
+                        },
+                    });
                 const rows = proposals.map((p) => ({ photo_id: 0, ...p }));
-                return route.fulfill({ json: { token: 'preview', rows, next: 0 } });
+                return route.fulfill({
+                    json: { token: 'preview', rows, next: 0, remaining: rows.length, ai_count: 2 },
+                });
             }
             writes.push(request.postDataJSON());
             return route.fulfill({ json: { count: writes.at(-1).selected.length } });
@@ -86,11 +117,31 @@ try {
     await check('Blu rosso').waitFor();
     assert.ok(await check('Blu rosso').isChecked());
     assert.ok(!(await check('Blu bianco').isChecked()));
-    await button('Seleziona da palette e nome').click();
+    await page.getByText('#fdfdfd').waitFor();
+    await button('Seleziona proposte').click();
     assert.ok(await check('Blu bianco').isChecked());
     assert.ok(!(await check('Blu X99').isChecked()));
     assert.ok(await check('Blu fantasia').isDisabled());
     if (process.env.REMO_SCREENSHOTS) await page.screenshot({ path: process.env.REMO_SCREENSHOTS + '/colors.png' });
+    await button('Deseleziona proposte').click();
+    await button('Tutti i mancanti').click();
+    await page.getByText(/AI locale non disponibile/).waitFor();
+    await button('Riprova con AI').click();
+    await page.getByText('#9caf88').waitFor();
+    assert.ok(!(await check('Verde salvia').isChecked()));
+    assert.deepEqual(analyses, [
+        { token: 'preview', offset: 0 },
+        { token: 'all', offset: 0 },
+        { token: 'all', offset: 0 },
+    ]);
+    await check('Verde salvia').check();
+    await button('Rivedi selezione').click();
+    assert.equal(writes.length, 0);
+    await button('Conferma e applica').click();
+    await check('Blu rosso').waitFor();
+    assert.equal(await button('Tutti i mancanti').getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(writes, [{ token: 'all', confirm: true, selected: [{ id: 45, hex_codes: ['#9caf88'] }] }]);
+    writes.length = 0;
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
     assert.equal(writes.length, 0);
@@ -124,8 +175,10 @@ try {
     await button('Conferma e applica').click();
     await dialog.waitFor({ state: 'hidden' });
     assert.deepEqual(previews, [
-        { brand: '7', q: 'blu' },
-        { brand: '7', q: 'blu' },
+        { brand: '7', q: 'blu', scope: 'used', after: 0 },
+        { brand: '7', q: 'blu', scope: 'all', after: 0 },
+        { brand: '7', q: 'blu', scope: 'all', after: 45 },
+        { brand: '7', q: 'blu', scope: 'used', after: 0 },
     ]);
     assert.deepEqual(writes, [
         {

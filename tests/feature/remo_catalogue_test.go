@@ -98,7 +98,7 @@ func localRemoWorker(t *testing.T) *shopmodules.AIClient {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { cmd.Process.Signal(os.Interrupt); cmd.Wait() })
-	client, err := shopmodules.NewAIClient(root, shopmodules.Entry{ID: shopmodules.Assistant, Version: "1.11.0", Enabled: true})
+	client, err := shopmodules.NewAIClient(root, shopmodules.Entry{ID: shopmodules.Assistant, Version: shopmodules.ColorWorkerVersion, Enabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,4 +437,46 @@ func checkNextPack(t *testing.T, shop *laraveltest.Client, slug string, e catalo
 	if price <= ceiling && (!unit || price <= 400*int64(next)) {
 		t.Error("another pack fits", slug, next, price, ceiling)
 	}
+}
+
+func TestRemoLocalColorEstimates(t *testing.T) {
+	if os.Getenv("REMO_REAL_COLORS") != "1" {
+		t.Skip("set REMO_REAL_COLORS=1 to test the local oMLX worker")
+	}
+	client := localRemoWorker(t)
+	input := shopmodules.ColorInput{Brand: "Example", Rows: []shopmodules.ColorName{
+		{Number: 1, Name: "Verde salvia"},
+		{Number: 2, Name: "Blu petrolio"},
+		{Number: 3, Name: "Avorio / Verde bosco"},
+		{Number: 4, Name: "Antracite melange"},
+		{Number: 5, Name: "LM+", PhotoHex: "#7ac667"},
+		{Number: 6, Name: "C12", NameEN: "Dusty rose"},
+		{Number: 7, Name: "Rosso bianco blu"},
+		{Number: 8, Name: "Non specificato"},
+	}}
+	out, err := client.Generate(t.Context(), shopmodules.AIInput{Model: shopmodules.Qwen4, Scope: "@catalog", Colors: &input})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, n := range []int{1, 1, 2, 1, 1, 1, 3, 0} {
+		codes := out.Colors.Colors[i].HexCodes
+		t.Logf("%s %v", input.Rows[i].Name, codes)
+		if len(codes) != n {
+			t.Errorf("expected %d codes for %s", n, input.Rows[i].Name)
+		}
+	}
+	t.Logf("oMLX input %d output %d", out.InputTokens, out.OutputTokens)
+	for i, name := range []string{"Ecrù blu", "Rosso bianco", "Bianco arancio", "Bianco blu", "Bianco giallo", "Bianco rosso", "Bianco verde", "Bianco nero"} {
+		input.Rows[i] = shopmodules.ColorName{Number: i + 1, Name: name}
+	}
+	out, err = client.Generate(t.Context(), shopmodules.AIInput{Model: shopmodules.Qwen4, Scope: "@catalog", Colors: &input})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, row := range out.Colors.Colors {
+		if len(row.HexCodes) != 2 {
+			t.Errorf("expected two codes for %s, got %v", input.Rows[i].Name, row.HexCodes)
+		}
+	}
+	t.Logf("oMLX two-tone input %d output %d", out.InputTokens, out.OutputTokens)
 }

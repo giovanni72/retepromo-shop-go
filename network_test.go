@@ -597,6 +597,32 @@ func TestShopNetwork(t *testing.T) {
 			}
 			request(host, "/admin/remo/orders?work=shipment", nil, 200)
 			t.Log("Analisi Remo", host, answer)
+			request(host, "/admin/catalog/options", map[string]any{"name": "Colore", "sort_order": 1, "values": []string{"Verde salvia"}}, 302)
+			const missingColors = "/admin/remo/color-matches?q=salvia"
+			var batch struct {
+				Token string
+				Rows  []struct{ ID int64 }
+			}
+			check(json.Unmarshal([]byte(request(host, missingColors, map[string]any{"scope": "used"}, 200)), &batch))
+			if len(batch.Rows) != 0 {
+				t.Fatal("colour has no variants")
+			}
+			check(json.Unmarshal([]byte(request(host, missingColors, map[string]any{"scope": "all"}, 200)), &batch))
+			if len(batch.Rows) != 1 || batch.Token == "" {
+				t.Fatal("missing colour not offered")
+			}
+			var colors struct {
+				Model string
+				Rows  []struct {
+					ID       int64
+					HexCodes []string `json:"hex_codes"`
+				}
+			}
+			check(json.Unmarshal([]byte(request(host, "/admin/remo/color-analysis", map[string]any{"token": batch.Token}, 200)), &colors))
+			if colors.Model != shopmodules.Qwen4 || len(colors.Rows) != 1 || colors.Rows[0].ID != batch.Rows[0].ID || len(colors.Rows[0].HexCodes) != 1 {
+				t.Fatalf("unexpected local colour estimate on %s: %+v", host, colors)
+			}
+			t.Log("Remo HEX", host, colors)
 			const matchPath = "/admin/remo/category-matches"
 			request(host, "/admin/catalog/references/categories", map[string]any{"name": "Taccuini aziendali", "slug": "taccuini-remo"}, 302)
 			request(host, "/admin/catalog/products", map[string]any{"name": "Taccuini aziendali A5", "slug": "taccuini-remo", "model": "TEST-REMO", "price": "1,00", "stock": 1, "status": "draft", "minimum_quantity": 1, "packs": 1}, 302)

@@ -18,14 +18,16 @@ type Proposal = {
     name: string;
     hex_codes: string[];
     photo_id: number;
-    source: 'palette' | 'photo' | 'name' | 'pattern' | '';
+    source: 'palette' | 'photo' | 'name' | 'ai' | 'pattern' | '';
     example: string;
 };
 type Row = Proposal & { selected: boolean; modified: boolean; chosenImage: number };
-type Preview = { rows: Proposal[]; token: string; next: number };
+type Scope = 'used' | 'all';
+type Preview = { rows: Proposal[]; token: string; next: number; remaining: number; ai_count: number };
+type Analysis = { rows: Pick<Proposal, 'id' | 'hex_codes'>[]; model: string };
 
 const props = defineProps<{ palette: string; brand: number; search: string }>();
-const emit = defineEmits<{ close: []; applied: [ids: number[]] }>();
+const emit = defineEmits<{ close: []; applied: [ids: number[], more: boolean] }>();
 const can = useAdminPermissions();
 const tr = useInterfaceLanguage({});
 const dialog = useTemplateRef<HTMLDialogElement>('dialog');
@@ -34,6 +36,14 @@ const title = useId();
 const endpoint = '/admin/remo/color-matches';
 const controller = new AbortController();
 const rows = ref<Row[]>([]);
+const scope = ref<Scope>('used');
+const remaining = ref(0);
+const aiCount = ref(0);
+const processed = ref(0);
+const model = ref('');
+const generating = ref(false);
+const aiError = ref('');
+let inference: AbortController | undefined;
 const token = ref('');
 const next = ref(0);
 const loading = ref(false);
@@ -57,6 +67,7 @@ function source(row: Row) {
     if (!valid(row)) return tr('Da completare', 'Needs input');
     if (row.modified) return tr('Modificato a mano', 'Edited manually');
     if (row.source === 'palette') return tr('Da palette · :name', 'From palette · :name', { name: row.example });
+    if (row.source === 'ai') return tr('AI locale', 'Local AI');
     if (row.source === 'photo') return tr('Stima dalla foto · da verificare', 'Photo estimate · check first');
     return tr('Stima dal nome', 'Name estimate');
 }
@@ -77,14 +88,99 @@ function confirmSelection(value: boolean) {
     confirming.value = value;
     if (list.value) list.value.scrollTop = 0;
 }
+function stop() {
+    inference?.abort();
+    generating.value = false;
+}
+
+async function generate() {
+    if (generating.value || processed.value >= aiCount.value || !token.value) return;
+    inference = new AbortController();
+    const { signal } = inference;
+    generating.value = true;
+    aiError.value = '';
+    try {
+        while (processed.value < aiCount.value && !signal.aborted) {
+            const result = await jsonRequest<Analysis>(
+                '/admin/remo/color-analysis',
+                'post',
+                { token: token.value, offset: processed.value },
+                signal,
+            );
+            if (signal.aborted) return;
+            if (!result.rows?.length || !result.model) throw new Error();
+            model.value = result.model;
+            for (const estimate of result.rows) {
+                const row = rows.value.find((item) => item.id === estimate.id);
+                if (!row || row.modified || row.selected || editing.value === row.id || !estimate.hex_codes.length)
+                    continue;
+                const codes = estimate.hex_codes.map((hex) => hex.toLowerCase());
+                if (row.source === 'photo' && codes.length === 1 && row.hex_codes[0] === codes[0]) continue;
+                row.hex_codes = codes;
+                row.source = 'ai';
+            }
+            processed.value += result.rows.length;
+        }
+    } catch (e) {
+        if (signal.aborted) return;
+        const status = (e as Error).cause;
+        if (status === 409) {
+            error.value = tr(
+                'Anteprima scaduta o dati cambiati. Nessun colore salvato.',
+                'Preview expired or data changed. No colours saved.',
+            );
+            token.value = '';
+        } else if (status === 412) {
+            aiError.value = tr('Scegli un modello nelle impostazioni di Remo.', 'Choose a model in Remo settings.');
+        } else if (status === 426) {
+            aiError.value = tr(
+                'Aggiorna il modulo AI alla versione 1.12.0 o successiva.',
+                'Update the AI module to version 1.12.0 or later.',
+            );
+        } else {
+            aiError.value = tr(
+                'AI locale non disponibile. Puoi usare le stime già presenti.',
+                'Local AI unavailable. You can use the existing estimates.',
+            );
+        }
+    } finally {
+        if (!signal.aborted) generating.value = false;
+    }
+}
+
+function changeScope(value: Scope) {
+    if (value === scope.value || loading.value || saving.value) return;
+    if (
+        rows.value.some((row) => row.modified || (row.selected && row.source !== 'palette')) &&
+        !window.confirm(
+            tr('Cambiare gruppo e scartare le modifiche non salvate?', 'Change group and discard unsaved changes?'),
+        )
+    )
+        return;
+    scope.value = value;
+    void load();
+}
+
 async function load(after = 0) {
     if (loading.value || saving.value) return;
+    stop();
     loading.value = true;
     error.value = '';
+    aiError.value = '';
+    processed.value = 0;
+    model.value = '';
     confirmSelection(false);
     const params = new URLSearchParams({ brand: String(props.brand), q: props.search });
     try {
-        const data = await jsonRequest<Preview>(endpoint + '?' + params, 'post', { after }, controller.signal);
+        const data = await jsonRequest<Preview>(
+            endpoint + '?' + params,
+            'post',
+            { after, scope: scope.value },
+            controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        remaining.value = data.remaining;
+        aiCount.value = data.ai_count;
         token.value = data.token;
         next.value = data.next;
         rows.value = data.rows.map((row) => ({
@@ -93,6 +189,7 @@ async function load(after = 0) {
             selected: row.source === 'palette' && row.hex_codes.length > 0 && row.hex_codes.every(isHex),
             modified: false,
         }));
+        void generate();
     } catch (e) {
         error.value = (e as Error).message;
     } finally {
@@ -117,7 +214,12 @@ async function apply() {
         emit(
             'applied',
             choices.map((item) => item.id),
+            !!next.value,
         );
+        if (next.value) {
+            saving.value = false;
+            await load(next.value);
+        }
     } catch (e) {
         error.value =
             (e as Error).cause === 409
@@ -137,6 +239,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
     controller.abort();
+    stop();
     dialog.value?.close();
 });
 </script>
@@ -168,6 +271,26 @@ onBeforeUnmount(() => {
                     @click="emit('close')"
                 />
             </header>
+            <div v-if="!confirming" class="flex flex-wrap gap-2 px-4 pt-3 sm:px-6">
+                <Button
+                    size="sm"
+                    :variant="scope === 'used' ? 'primary' : 'secondary'"
+                    :aria-pressed="scope === 'used'"
+                    :disabled="loading"
+                    @click="changeScope('used')"
+                >
+                    {{ tr('Colori utilizzati', 'Colours in use') }}
+                </Button>
+                <Button
+                    size="sm"
+                    :variant="scope === 'all' ? 'primary' : 'secondary'"
+                    :aria-pressed="scope === 'all'"
+                    :disabled="loading"
+                    @click="changeScope('all')"
+                >
+                    {{ tr('Tutti i mancanti', 'All missing colours') }}
+                </Button>
+            </div>
             <div v-if="loading" role="status" class="p-6">
                 {{ tr('Cerco i colori senza campione…', 'Looking for colours without a swatch…') }}
             </div>
@@ -179,14 +302,11 @@ onBeforeUnmount(() => {
             </div>
             <p v-else-if="!rows.length" role="status" class="p-6">
                 {{
-                    tr(
-                        'Nessun colore usato da completare con questi filtri.',
-                        'No colours in use need a swatch for these filters.',
-                    )
+                    tr('Nessun colore da completare con questi filtri.', 'No colours need a swatch for these filters.')
                 }}
             </p>
             <template v-else>
-                <div class="space-y-2 bg-zinc-50 px-4 py-3 sm:px-6">
+                <div class="space-y-1 px-4 py-2 sm:px-6">
                     <p v-if="confirming" class="font-medium">
                         {{
                             tr(
@@ -205,15 +325,45 @@ onBeforeUnmount(() => {
                                 )
                             }}
                         </p>
+                        <div
+                            v-if="aiCount"
+                            class="flex flex-wrap items-center justify-between gap-1 rounded-lg bg-mare-50 px-3 py-1 text-mare-900"
+                        >
+                            <span role="status" class="min-w-0 break-words font-medium">
+                                {{
+                                    tr('AI locale · :current di :total', 'Local AI · :current of :total', {
+                                        current: processed,
+                                        total: aiCount,
+                                    })
+                                }}
+                                <span v-if="model" class="text-xs"> · {{ model }}</span>
+                            </span>
+                            <Button v-if="generating" variant="text" size="sm" @click="stop">{{
+                                tr('Interrompi analisi', 'Stop analysis')
+                            }}</Button>
+                            <Button v-else-if="processed < aiCount" variant="text" size="sm" @click="generate">{{
+                                tr('Riprova con AI', 'Retry with AI')
+                            }}</Button>
+                        </div>
+                        <p v-if="aiError" role="alert" class="text-amber-800">{{ aiError }}</p>
                         <div class="flex flex-wrap items-center justify-between gap-1">
                             <strong>{{
-                                tr('Colori in questo gruppo · :n', 'Colours in this batch · :n', { n: rows.length })
+                                tr('Nel lotto · :n di :total rimanenti', 'In this batch · :n of :total remaining', {
+                                    n: rows.length,
+                                    total: remaining,
+                                })
                             }}</strong>
-                            <Button v-if="suggested.length" variant="text" @click="toggleSuggestions">
+                            <Button
+                                v-if="suggested.length"
+                                :disabled="generating"
+                                variant="text"
+                                size="sm"
+                                @click="toggleSuggestions"
+                            >
                                 {{
                                     allSuggested
                                         ? tr('Deseleziona proposte', 'Deselect suggestions')
-                                        : tr('Seleziona da palette e nome', 'Select palette and name matches')
+                                        : tr('Seleziona proposte', 'Select suggestions')
                                 }}
                             </Button>
                         </div>
@@ -372,7 +522,7 @@ onBeforeUnmount(() => {
                             <Button v-if="next" variant="secondary" :disabled="!!selected.length" @click="load(next)">{{
                                 tr('Lotto successivo', 'Next batch')
                             }}</Button>
-                            <Button :disabled="!ready" @click="confirmSelection(true)">{{
+                            <Button :disabled="!ready || generating" @click="confirmSelection(true)">{{
                                 tr('Rivedi selezione', 'Review selection')
                             }}</Button>
                         </template>

@@ -21,7 +21,7 @@ import (
 	"app/internal/shopmodules"
 )
 
-var version = "1.11.0"
+var version = shopmodules.ColorWorkerVersion
 
 const endpoint = "http://127.0.0.1:8200/v1"
 
@@ -105,6 +105,9 @@ func generate(ctx context.Context, in shopmodules.AIInput) (shopmodules.AIOutput
 		return shopmodules.AIOutput{}, shopmodules.ErrInferenceConfig
 	}
 	ctx = context.WithValue(ctx, routeKey{}, url)
+	if in.Colors != nil {
+		return estimateColors(ctx, in, url, key)
+	}
 	if in.Conversation != nil {
 		return converse(ctx, in, url, key)
 	}

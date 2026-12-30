@@ -191,3 +191,39 @@ func TestRemoIsolatesTermsImportedFromAnotherInstruction(t *testing.T) {
 	}
 	fake.AssertPromptedCount(2)
 }
+
+func TestLocalColorEstimatesValidateEachNumberAndHex(t *testing.T) {
+	c := laraveltest.New(t, laravel.Options{Env: config.NewEnv(map[string]string{"APP_ENV": "testing"})})
+	fake := aitest.New(c).PreventStrayPrompts()
+	input := shopmodules.ColorInput{Rows: []shopmodules.ColorName{{Number: 1, Name: "Salvia"}, {Number: 2, Name: "X"}}}
+	in := shopmodules.AIInput{Model: shopmodules.Qwen4, Colors: &input}
+	if !in.Valid() {
+		t.Fatal("valid colour request rejected")
+	}
+	mixed := in
+	mixed.Product = "Other"
+	if mixed.Valid() {
+		t.Fatal("mixed prompt accepted")
+	}
+	good := shopmodules.ColorPlan{Colors: []shopmodules.ColorEstimate{{Number: 1, HexCodes: []string{"#A3B18A"}}, {Number: 2, HexCodes: []string{}}}}
+	fake.Respond(aitest.Structured(good))
+	out, err := estimateColors(c.Context(), in, endpoint, "fixture")
+	if err != nil || out.Colors == nil || out.Colors.Colors[0].HexCodes[0] != "#A3B18A" {
+		t.Fatal(out, err)
+	}
+	for _, invalid := range []shopmodules.ColorEstimate{
+		{Number: 1, HexCodes: []string{"#123456"}},
+		{Number: 2, HexCodes: []string{"#xyz"}},
+		{Number: 2, HexCodes: []string{"#ffffff", "/catalog-media/8/original"}},
+		{Number: 2, HexCodes: []string{"#ffffff", "#000000", "#223344", "#334455"}},
+	} {
+		bad := shopmodules.ColorPlan{Colors: []shopmodules.ColorEstimate{good.Colors[0], invalid}}
+		if input.Accepts(bad) {
+			t.Fatalf("invalid response accepted: %+v", bad)
+		}
+	}
+	fake.Respond(aitest.Structured(shopmodules.ColorPlan{Colors: good.Colors[:1]}))
+	if _, err := estimateColors(c.Context(), in, endpoint, "fixture"); err != shopmodules.ErrInferenceInvalid {
+		t.Fatal("invalid batch", err)
+	}
+}

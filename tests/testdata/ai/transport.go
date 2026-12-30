@@ -82,6 +82,8 @@ func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	text := ""
 	switch {
+	case strings.Contains(prompt, `"name":"Verde salvia"`):
+		text = `{"colors":[{"number":1,"hex_codes":["#A3B18A"]}]}`
 	case strings.Contains(prompt, "Consigliami dei gadget con il mio logo"):
 		text = `{"families":"","reply":"Valuterei shopper o taccuini per dare visibilità al logo. Per quale occasione?","search":""}`
 		if strings.Contains(prompt, "Mostrami le borse") && strings.Contains(prompt, "100") && strings.Contains(prompt, "shopper") {
@@ -138,7 +140,7 @@ func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	default:
 		return nil, fmt.Errorf("unknown synthetic query")
 	}
-	if strings.HasPrefix(text, "{") && !strings.Contains(text, `"reply"`) && !strings.Contains(text, `"tool"`) && !strings.Contains(text, "evidence") && !strings.Contains(text, `"rules"`) {
+	if strings.HasPrefix(text, "{") && !strings.Contains(text, `"reply"`) && !strings.Contains(text, `"tool"`) && !strings.Contains(text, "evidence") && !strings.Contains(text, `"rules"`) && !strings.Contains(text, `"colors"`) {
 		fields := map[string]any{"term": "", "category": "", "brand": "", "quantity": 0, "size": "", "compare": 0, "partial": false, "available": false, "color": ""}
 		if err := json.Unmarshal([]byte(text), &fields); err != nil {
 			return nil, err

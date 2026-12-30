@@ -37,21 +37,32 @@ aggiornano la vista mentre scrivi.
 ### Completare i colori con Remo
 
 In **Catalogo → Colori**, scegli la palette generale o un marchio e applica
-l’eventuale ricerca. **Remo · Completa colori** cerca fino a 50 colori per volta
-fra le varianti attive senza campione. Salta quelli già coperti dalla palette
-generale o dal marchio e conserva i campioni disattivati. Servono Remo attivo
-e i permessi di modifica e modifica massiva dei prodotti.
+l’eventuale ricerca. Apri **Remo · Completa colori**. Servono Remo attivo
+e i permessi di lettura, modifica e modifica massiva dei prodotti.
 
-Remo propone solo esadecimali. Preseleziona le corrispondenze con la palette
-e indica le stime dal nome o, quando il nome non basta, dalla foto della variante.
-La luce e lo sfondo possono alterare la stima. Con **Modifica** puoi correggere
-fino a tre esadecimali. Se una fantasia richiede un’immagine, puoi sceglierla
-dalla libreria o usare una foto della variante con il permesso di accesso ai media.
-Remo non genera immagini.
+- **Colori utilizzati** è la scelta iniziale. Cerca i colori delle varianti
+  attive che in vetrina non hanno un campione generale o del marchio.
+- **Tutti i mancanti** cerca tutti i valori senza campione generale, inclusi
+  quelli ancora inutilizzati o coperti solo da un marchio. Con un marchio
+  selezionato, considera le sue varianti anche inattive e rispetta la palette
+  generale. In entrambi i casi i campioni disattivati restano invariati.
+
+Remo mostra fino a 50 colori per lotto. Preseleziona le corrispondenze con la
+palette e avvia l’AI locale sui nomi restanti, escluse le fantasie riconosciute.
+Il contatore indica quanti nomi ha analizzato nel lotto. Puoi interrompere
+l’analisi e riprenderla con **Riprova con AI**. Se il modello non risponde
+restano disponibili le stime dal nome o dalla foto della variante.
+
+Verifica i codici proposti, soprattutto se la foto ha luci o sfondi colorati.
+**Seleziona proposte** include le stime AI e dal nome. Le stime dalla foto
+richiedono una spunta individuale. Con **Modifica** puoi correggere fino a
+tre esadecimali. Per una fantasia puoi scegliere un’immagine dalla libreria
+o una foto della variante se hai accesso ai media. Remo non genera immagini.
 
 Controlla i colori spuntati con **Rivedi selezione**. Solo **Conferma e applica**
 salva i campioni e li attiva in vetrina. Se nel frattempo qualcuno ha già
-impostato uno dei colori selezionati, ripeti la ricerca.
+impostato uno dei colori selezionati, ripeti la ricerca. Dopo la conferma
+Remo passa al lotto successivo se disponibile.
 
 ### Come far controllare le foto a Remo
 

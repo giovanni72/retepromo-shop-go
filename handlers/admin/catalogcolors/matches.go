@@ -32,23 +32,28 @@ type matchTarget struct {
 }
 
 type review struct {
-	Brand   int64
-	Targets []matchTarget
+	Brand int64
+	All   bool
+	Rows  []suggestion
 }
 
 func reviewKey(r *web.Request, token string) string {
 	return "remo:colors:" + adminaccess.SessionBinding(r, models.CurrentUser(r)) + ":" + token
 }
 
-// A missing general swatch alone does not mean a product is uncovered.
-// Respect the resolved brand fallback and never replace a disabled sample.
-func uncovered(f filter) *db.Query {
-	return colorValues(f).
-		WhereRaw(`EXISTS (SELECT 1 FROM catalog_product_colors pc JOIN catalog_products p ON p.id=pc.product_id
-			WHERE pc.value_id=v.id AND pc.color_id IS NULL AND (?=0 OR p.brand_id=?))`, f.Brand, f.Brand).
-		WhereRaw(`NOT EXISTS (SELECT 1 FROM catalog_brand_colors c WHERE c.value_id=v.id
-			AND (c.brand_id IS NULL OR c.brand_id=?))`, f.Brand).
-		Select("v.id", "v.name", "v.name_en").OrderBy("v.id")
+func uncovered(f filter, all bool) *db.Query {
+	q := colorValues(f).WhereRaw(`NOT EXISTS (SELECT 1 FROM catalog_brand_colors c WHERE c.value_id=v.id
+		AND (c.brand_id IS NULL OR c.brand_id=?))`, f.Brand)
+	if !all {
+		return q.WhereRaw(`EXISTS (SELECT 1 FROM catalog_product_colors pc JOIN catalog_products p ON p.id=pc.product_id
+			WHERE pc.value_id=v.id AND pc.color_id IS NULL AND (?=0 OR p.brand_id=?))`, f.Brand, f.Brand)
+	}
+	// Include inactive variants of this brand, never unrelated colours.
+	if f.Brand != 0 {
+		q = q.WhereRaw(`v.id IN (SELECT jsonb_array_elements_text(cv.value_ids)::bigint FROM catalog_variants cv
+			JOIN catalog_products p ON p.id=cv.product_id WHERE p.brand_id=?)`, f.Brand)
+	}
+	return q
 }
 
 func (Matches) Store(r *web.Request) *web.Response {
@@ -64,15 +69,22 @@ func (Matches) Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	in, err := r.Bind[struct {
-		After int64 `json:"after"`
+		After int64  `json:"after"`
+		Scope string `json:"scope"`
 	}]()
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !f.valid() || in.After < 0 {
+	if !f.valid() || in.After < 0 || !slices.Contains([]string{"", "used", "all"}, in.Scope) {
 		return web.Abort(422)
 	}
-	targets, err := uncovered(f).WhereGt("v.id", in.After).Limit(perPage + 1).Get[matchTarget](r)
+	all := in.Scope == "all"
+	missing := uncovered(f, all).WhereGt("v.id", in.After)
+	remaining, err := missing.Count(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	targets, err := missing.Select("v.id", "v.name", "v.name_en").OrderBy("v.id").Limit(perPage + 1).Get[matchTarget](r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -81,19 +93,19 @@ func (Matches) Store(r *web.Request) *web.Response {
 		targets = targets[:perPage]
 		next = targets[perPage-1].ID
 	}
-	rows := []suggestion{}
+	batch := review{Brand: f.Brand, All: all, Rows: []suggestion{}}
 	token := ""
 	if len(targets) > 0 {
-		rows, err = suggest(r, f.Brand, targets, adminaccess.Current(r).Has(adminaccess.MediaRead))
+		batch.Rows, err = suggest(r, f.Brand, targets, adminaccess.Current(r).Has(adminaccess.MediaRead))
 		if err != nil {
 			return web.Fail(err)
 		}
 		token = rand.Text()
-		if err := cache.Put(r, reviewKey(r, token), review{Brand: f.Brand, Targets: targets}, 30*time.Minute); err != nil {
+		if err := cache.Put(r, reviewKey(r, token), batch, 30*time.Minute); err != nil {
 			return web.Fail(err)
 		}
 	}
-	return web.JSON(map[string]any{"rows": rows, "next": next, "token": token})
+	return web.JSON(map[string]any{"rows": batch.Rows, "next": next, "token": token, "remaining": remaining, "ai_count": len(batch.candidates())})
 }
 
 type approval struct {
@@ -188,9 +200,9 @@ func (batch review) apply(ctx context.Context, selected []choice, canReadMedia b
 			return err
 		}
 	}
-	original := make(map[int64]matchTarget, len(batch.Targets))
-	for _, target := range batch.Targets {
-		original[target.ID] = target
+	original := make(map[int64]matchTarget, len(batch.Rows))
+	for _, row := range batch.Rows {
+		original[row.ID] = row.matchTarget
 	}
 	ids := make([]int64, 0, len(selected))
 	images := []int64{}
@@ -213,7 +225,8 @@ func (batch review) apply(ctx context.Context, selected []choice, canReadMedia b
 		rows = append(rows, db.Values{"value_id": item.ID, "brand_id": brand, "hex_codes": db.NewJSON(item.HexCodes),
 			"media_id": item.MediaID, "active": true, "edited_at": now, "created_at": now, "updated_at": now})
 	}
-	current, err := uncovered(filter{Brand: batch.Brand}).WhereIn("v.id", ids).SharedLock().Get[matchTarget](ctx)
+	current, err := uncovered(filter{Brand: batch.Brand}, batch.All).WhereIn("v.id", ids).
+		Select("v.id", "v.name", "v.name_en").SharedLock().Get[matchTarget](ctx)
 	if err != nil {
 		return err
 	}

@@ -2129,6 +2129,7 @@
   ],
   "Choose a model in Remo settings.": [
     "resources/js/components/admin/AdminRemo.vue",
+    "resources/js/components/admin/RemoColorReview.vue",
     "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Choose a model to review the variant and recalculate the quote.": [
