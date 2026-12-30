@@ -1255,6 +1255,7 @@
     "modules/product-configurator/ui/ProductConfigurator.vue",
     "resources/js/components/PageHeader.vue",
     "resources/js/components/admin/AdminRemo.vue",
+    "resources/js/components/admin/RemoColorReview.vue",
     "resources/js/components/admin/RemoMatchReview.vue"
   ],
   "Back to": [
@@ -2274,6 +2275,7 @@
     "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/admin/EssentialPages.vue",
     "resources/js/components/admin/PaymentConnections.vue",
+    "resources/js/components/admin/RemoColorReview.vue",
     "resources/js/components/admin/RemoMatchReview.vue",
     "resources/js/components/admin/RemoteShop.vue",
     "resources/js/components/admin/RichEditor.vue",
@@ -3717,6 +3719,7 @@
   ],
   "Edit": [
     "modules/product-configurator/ui/PrintDirectory.vue",
+    "resources/js/components/admin/RemoColorReview.vue",
     "resources/js/components/admin/ShopOffer.vue",
     "resources/js/components/dashboard/FirstSteps.vue",
     "resources/js/pages/Admin/Access/Roles.vue",
@@ -5162,6 +5165,7 @@
     "resources/js/components/admin/EmailTemplate.vue"
   ],
   "Image": [
+    "resources/js/components/admin/RemoColorReview.vue",
     "resources/js/components/catalog/VariantFields.vue",
     "resources/js/pages/Admin/Catalog/Central.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
@@ -7452,6 +7456,7 @@
     "resources/js/pages/Admin/CustomerFields.vue"
   ],
   "Optional image": [
+    "resources/js/components/admin/RemoColorReview.vue",
     "resources/js/pages/Admin/Content/Popups.vue"
   ],
   "Optional, a value per line": [
@@ -9194,6 +9199,7 @@
     "resources/js/pages/Admin/Catalog/AttributeForm.vue"
   ],
   "Remove image": [
+    "resources/js/components/admin/RemoColorReview.vue",
     "resources/js/components/media/ImageField.vue"
   ],
   "Remove link": [
@@ -9993,6 +9999,7 @@
     "resources/js/pages/Admin/Plans.vue"
   ],
   "Saving…": [
+    "resources/js/components/admin/RemoColorReview.vue",
     "resources/js/pages/Admin/AssistedReset.vue",
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/ResetPassword.vue",
@@ -13335,6 +13342,7 @@
   "active": [
     "handlers/admin/administrators/administrators.go",
     "handlers/admin/catalogcolors/catalogcolors.go",
+    "handlers/admin/catalogcolors/matches.go",
     "handlers/admin/catalogreferences/catalogreferences.go",
     "handlers/admin/catalogreferences/directory.go",
     "handlers/admin/catalogreferences/editor.go",

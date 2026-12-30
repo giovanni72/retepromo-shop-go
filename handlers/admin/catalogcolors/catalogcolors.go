@@ -118,9 +118,7 @@ func Index(r *web.Request) *web.Response {
 func listing(f filter) *db.Query {
 	const used = `EXISTS (SELECT 1 FROM catalog_product_colors pc JOIN catalog_products p ON p.id = pc.product_id
 		WHERE pc.value_id = v.id AND (? = 0 OR p.brand_id = ?))`
-	query := db.Table("catalog_option_values AS v").Join("catalog_options AS o", "o.id", "=", "v.option_id").
-		WhereEq("o.kind", catalog.OptionColor).
-		WhereRaw("(? = '' OR strpos(lower(v.name), lower(?)) > 0 OR strpos(lower(v.name_en), lower(?)) > 0)", f.Search, f.Search, f.Search).
+	query := colorValues(f).
 		Select("v.id", "v.name", "v.name_en").SelectRaw(used+" AS in_use", f.Brand, f.Brand)
 	if f.Brand != 0 {
 		query = query.WhereRaw("("+used+" OR EXISTS (SELECT 1 FROM catalog_brand_colors c WHERE c.value_id = v.id AND c.brand_id = ?))",
@@ -132,6 +130,12 @@ func listing(f filter) *db.Query {
 	}
 	// Koala creates every colour it knows ahead of the products, so the used ones come first.
 	return query.OrderByRaw(used+" DESC", f.Brand, f.Brand).OrderByRaw("lower(v.name)").OrderBy("v.id")
+}
+
+func colorValues(f filter) *db.Query {
+	return db.Table("catalog_option_values AS v").Join("catalog_options AS o", "o.id", "=", "v.option_id").
+		WhereEq("o.kind", catalog.OptionColor).
+		WhereRaw("(? = '' OR strpos(lower(v.name), lower(?)) > 0 OR strpos(lower(v.name_en), lower(?)) > 0)", f.Search, f.Search, f.Search)
 }
 
 func attachColors(ctx context.Context, brand int64, rows []row) error {

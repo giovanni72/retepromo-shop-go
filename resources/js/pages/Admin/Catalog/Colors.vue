@@ -6,10 +6,11 @@ import messagesIT from '../../../../translations/ui/adminCatalog.json';
 
 import Alert from '../../../components/Alert.vue';
 import FormCheckbox from '../../../components/FormCheckbox.vue';
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import PageHeader from '../../../components/PageHeader.vue';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 
+import RemoColorReview from '../../../components/admin/RemoColorReview.vue';
 import Button from '../../../components/Button.vue';
 import Card from '../../../components/Card.vue';
 import FormSelect from '../../../components/FormSelect.vue';
@@ -28,6 +29,10 @@ type Filter = { brand: number; q: string; missing: boolean };
 
 const props = defineProps<{ values: Page<Value>; brands: { id: number; name: string }[]; filter: Filter }>();
 const can = useAdminPermissions();
+const remoAvailable = inject('remoAvailable', ref(false));
+const reviewOpen = inject('remoColorsOpen', ref(false));
+const canMatch = computed(() => remoAvailable.value && can('products.bulk') && can('products.write'));
+onBeforeUnmount(() => (reviewOpen.value = false));
 const base = '/admin/catalog/colors';
 const search = ref(props.filter.q);
 const editing = ref<Value>();
@@ -97,6 +102,12 @@ function remove(value: Value) {
 }
 
 const listProps = ['values', 'filter'];
+
+function applied(ids: number[]) {
+    reviewOpen.value = false;
+    if (editing.value && ids.includes(editing.value.id)) editing.value = undefined;
+    router.reload({ only: listProps });
+}
 </script>
 
 <template>
@@ -106,6 +117,25 @@ const listProps = ['values', 'filter'];
         back-href="/admin/catalog/options"
         :back-label="tr('Opzioni prodotto', 'Product options')"
         :description="tr('Pallini color shown in showcase, general or specific for brand.')"
+    >
+        <template v-if="canMatch" #actions>
+            <Button
+                icon="sparkles"
+                aria-haspopup="dialog"
+                :disabled="form.processing || removal.processing"
+                @click="reviewOpen = true"
+            >
+                {{ tr('Remo · Completa colori', 'Remo · Fill colours') }}
+            </Button>
+        </template>
+    </PageHeader>
+    <RemoColorReview
+        v-if="canMatch && reviewOpen"
+        :palette="paletteName"
+        :brand="filter.brand"
+        :search="filter.q"
+        @close="reviewOpen = false"
+        @applied="applied"
     />
     <Card :title="tr('Palette')" icon="image">
         <FilterForm class="flex flex-wrap items-end gap-3" :action="base" :only="listProps" v-slot="actions">

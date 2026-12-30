@@ -1,0 +1,230 @@
+package feature_test
+
+import (
+	"bytes"
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"testing"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/factory"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/webtest"
+
+	"app/database/factories"
+	"app/models"
+	"app/services"
+	"app/support/catalog"
+	"app/support/media"
+	"app/tests"
+)
+
+const colorMatches = "/admin/remo/color-matches"
+
+type colorReview struct {
+	Token string `json:"token"`
+	Next  int64  `json:"next"`
+	Rows  []struct {
+		ID       int64    `json:"id"`
+		HexCodes []string `json:"hex_codes"`
+		PhotoID  int64    `json:"photo_id"`
+		Source   string   `json:"source"`
+	} `json:"rows"`
+}
+
+func colorVariants(t *testing.T, admin *laraveltest.Client, names ...string) (int64, int64, map[string]int64) {
+	t.Helper()
+	ctx := admin.Context()
+	admin.PostJSON("/admin/catalog/options", map[string]any{"name": "Colore", "sort_order": 1, "values": names}).AssertRedirect("/admin/catalog/options")
+	option := catalogID(t, admin, "catalog_options", "name", "Colore")
+	brand, err := db.Table("catalog_brands").InsertGetID(ctx, db.Values{"name": "Example", "slug": "example"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := date.Now(ctx)
+	product, err := db.Table("catalog_products").InsertGetID(ctx, db.Values{"name": "Polo", "model": "PL", "slug": "polo", "brand_id": brand,
+		"tax_class_id": catalogID(t, admin, "catalog_tax_classes", "name", "IVA 22% · IT"), "created_at": now, "updated_at": now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Table("catalog_product_options").Insert(ctx, db.Values{"product_id": product, "option_id": option, "position": 1}); err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]int64{}
+	variants := []db.Values{}
+	for _, name := range names {
+		id := catalogID(t, admin, "catalog_option_values", "name", name)
+		ids[name] = id
+		variants = append(variants, db.Values{"product_id": product, "sku": fmt.Sprintf("PL-%d", id), "price_cents": 500,
+			"value_ids": db.NewJSON([]int64{id}), "created_at": now, "updated_at": now})
+	}
+	if err = db.Table("catalog_variants").Insert(ctx, variants...); err != nil {
+		t.Fatal(err)
+	}
+	return brand, product, ids
+}
+
+func TestAdminRemoColorsUsesActualMissingSwatchesAndRespectsBrand(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	owner := admin.Create(factories.User.State(factories.Admin))
+	admin = admin.ActingAs(&owner)
+	ctx := admin.Context()
+	services.From(ctx).AISearch = true
+	brand, product, ids := colorVariants(t, admin, "FU (fucsia)", "blu rosso", "Verde", "Nero", "NavY", "X99")
+	if _, err := catalog.SaveBrandColors(ctx, nil, []catalog.BrandColor{
+		{Name: "Fucsia", HexCodes: []string{"#ab3974"}}, {Name: "Blu/Rosso", HexCodes: []string{"#1111ac", "#fa0000"}},
+		{Name: "Verde", HexCodes: []string{"#88bb11"}}, {Name: "Nero", HexCodes: []string{"#000000"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := catalog.SaveBrandColors(ctx, &brand, []catalog.BrandColor{
+		{Name: "Fucsia", HexCodes: []string{"#dd1188"}}, {Name: "Navy", HexCodes: []string{"#000018"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	admin.DeleteJSON(fmt.Sprintf("/admin/catalog/colors/%d", ids["Nero"]), nil).AssertRedirect("/admin/catalog/colors")
+	admin.PostJSON(colorMatches, nil).AssertOK().AssertJSONCount("rows", 3).
+		AssertJSONPath("rows.0.hex_codes.0", "#ab3974").AssertJSONPath("rows.1.hex_codes.1", "#fa0000").
+		AssertJSONCount("rows.2.hex_codes", 0)
+	admin.PostJSON(colorMatches+"?q=blu", nil).AssertOK().AssertJSONCount("rows", 1).AssertJSONPath("rows.0.id", ids["blu rosso"])
+	admin.PostJSON(colorMatches+"?brand=999999", nil).AssertOK().AssertJSONCount("rows", 0)
+	path := fmt.Sprintf("%s?brand=%d&q=fucsia", colorMatches, brand)
+	batch := admin.PostJSON(path, nil).AssertOK().AssertJSONCount("rows", 1).AssertJSONPath("rows.0.hex_codes.0", "#dd1188").JSON[colorReview]()
+	admin.AssertDatabaseMissing("catalog_brand_colors", db.Values{"value_id": ids["FU (fucsia)"]})
+	approval := map[string]any{"token": batch.Token, "confirm": true, "selected": []db.Values{{"id": ids["FU (fucsia)"], "hex_codes": []string{"#DD1188"}}}}
+	admin.NewBrowser().ActingAs(&owner).PutJSON(colorMatches, approval).AssertStatus(409)
+	admin.PutJSON(colorMatches, approval).AssertOK().AssertJSONPath("count", 1)
+	admin.PutJSON(colorMatches, approval).AssertStatus(409)
+	admin.AssertDatabaseHas("catalog_brand_colors", db.Values{"value_id": ids["FU (fucsia)"], "brand_id": brand, "active": true, "imported": false}).
+		AssertDatabaseMissing("catalog_brand_colors", db.Values{"value_id": ids["FU (fucsia)"], "brand_id": nil}).
+		AssertDatabaseHas("catalog_brand_colors", db.Values{"value_id": ids["Nero"], "active": false})
+	if _, err := catalog.SaveBrandColors(ctx, &brand, []catalog.BrandColor{{Name: "FU (fucsia)", HexCodes: []string{"#ffffff"}}}); err != nil {
+		t.Fatal(err)
+	}
+	swatches, err := catalog.ProductSwatches(ctx, product)
+	if err != nil || swatches[ids["FU (fucsia)"]] == nil || swatches[ids["FU (fucsia)"]].HexCodes[0] != "#dd1188" {
+		t.Fatalf("swatches %v, %v", swatches, err)
+	}
+	admin.PostJSON(path, nil).AssertOK().AssertJSONCount("rows", 0)
+}
+
+func TestAdminRemoColorsPhotoSuggestionAndOptionalImage(t *testing.T) {
+	admin := tests.NewAdmin(t, laraveltest.Env(map[string]string{"CATALOG_MEDIA_ROOT": t.TempDir()}))
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	ctx := admin.Context()
+	services.From(ctx).AISearch = true
+	_, product, ids := colorVariants(t, admin, "LM+", "Verde Bianco Rosso", "Texture", "Blu rosso", "Blu/Rosso")
+	img := image.NewRGBA(image.Rect(0, 0, 90, 90))
+	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
+	draw.Draw(img, image.Rect(20, 20, 70, 70), image.NewUniform(color.RGBA{31, 99, 150, 255}), image.Point{}, draw.Src)
+	var data bytes.Buffer
+	if err := png.Encode(&data, img); err != nil {
+		t.Fatal(err)
+	}
+	file := admin.WithHeader("Accept", "application/json").Upload(mediaFilesPath, nil, webtest.File{Field: "image", Name: "variante.png", Content: data.Bytes()}).AssertStatus(201).JSON[media.File]()
+	if _, err := db.Table("catalog_variants").WhereIn("sku", []string{fmt.Sprintf("PL-%d", ids["LM+"]), fmt.Sprintf("PL-%d", ids["Texture"])}).Update(ctx, db.Values{"media_id": file.ID}); err != nil {
+		t.Fatal(err)
+	}
+	admin.PutJSON(fmt.Sprintf("/admin/catalog/colors/%d", ids["Blu/Rosso"]), db.Values{
+		"hex_codes": []string{"#1111ac", "#fa0000"}, "image": fmt.Sprintf("media:%d", file.ID), "active": true,
+	}).AssertRedirect("/admin/catalog/colors")
+	batch := admin.PostJSON(colorMatches, nil).AssertOK().AssertJSONPath("rows.0.source", "photo").AssertJSONPath("rows.0.photo_id", file.ID).
+		AssertJSONPath("rows.0.hex_codes.0", "#1f6396").AssertJSONMissingPath("rows.0.media_id").
+		AssertJSONCount("rows.1.hex_codes", 3).
+		AssertJSONPath("rows.2.source", "pattern").AssertJSONCount("rows.2.hex_codes", 0).
+		AssertJSONPath("rows.3.source", "palette").AssertJSONMissingPath("rows.3.media_id").JSON[colorReview]()
+	admin.PutJSON(colorMatches, map[string]any{"token": batch.Token, "confirm": true, "selected": []db.Values{
+		{"id": ids["LM+"], "hex_codes": []string{"#1f6396"}, "media_id": file.ID},
+	}}).AssertUnprocessable()
+	admin.PutJSON(colorMatches, map[string]any{"token": batch.Token, "confirm": true, "selected": []db.Values{
+		{"id": ids["LM+"], "hex_codes": []string{"#1f6396"}},
+		{"id": ids["Texture"], "use_image": true, "media_id": file.ID},
+		{"id": ids["Blu rosso"], "hex_codes": batch.Rows[3].HexCodes},
+	}}).AssertOK().AssertJSONPath("count", 3)
+	swatches, err := catalog.ProductSwatches(ctx, product)
+	if err != nil || len(swatches) != 4 || swatches[ids["LM+"]].Image != "" || swatches[ids["Blu rosso"]].Image != "" ||
+		swatches[ids["Texture"]].Image != fmt.Sprintf("/catalog-media/%d/thumbnail", file.ID) || len(swatches[ids["Texture"]].HexCodes) != 0 {
+		t.Fatalf("swatches %v, %v", swatches, err)
+	}
+	admin.AssertDatabaseHas("operation_events", db.Values{"resource": "catalog_brand_colors", "action": "INSERT"})
+}
+
+func TestAdminRemoColorsPaginatesMissingValues(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	services.From(admin.Context()).AISearch = true
+	names := make([]string, 51)
+	for i := range names {
+		names[i] = fmt.Sprintf("Tinta %02d", i)
+	}
+	_, _, ids := colorVariants(t, admin, names...)
+	first := admin.PostJSON(colorMatches, nil).AssertOK().AssertJSONCount("rows", 50).JSON[colorReview]()
+	if first.Next != first.Rows[49].ID {
+		t.Fatal("wrong cursor")
+	}
+	admin.PostJSON(colorMatches, db.Values{"after": first.Next}).AssertOK().AssertJSONCount("rows", 1).
+		AssertJSONPath("rows.0.id", ids[names[50]]).AssertJSONPath("next", 0)
+	items := make([]db.Values, len(first.Rows))
+	for i, row := range first.Rows {
+		items[i] = db.Values{"id": row.ID, "hex_codes": []string{"#112233", "#445566", "#778899"}}
+	}
+	admin.PutJSON(colorMatches, db.Values{"token": first.Token, "confirm": true, "selected": items}).AssertOK().AssertJSONPath("count", 50)
+	admin.PostJSON(colorMatches, nil).AssertOK().AssertJSONCount("rows", 1).AssertJSONPath("rows.0.id", ids[names[50]])
+}
+
+func TestAdminRemoColorsRejectsInvalidOrStaleApprovalAtomically(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	services.From(admin.Context()).AISearch = true
+	_, _, ids := colorVariants(t, admin, "Rosso", "Blu")
+	red, blue := ids["Rosso"], ids["Blu"]
+	admin.PostJSON(colorMatches+"?brand=-1", nil).AssertUnprocessable()
+	admin.PostJSON(colorMatches, map[string]any{"after": -1}).AssertUnprocessable()
+	batch := admin.PostJSON(colorMatches, nil).AssertOK().JSON[colorReview]()
+	item := db.Values{"id": red, "hex_codes": []string{"#ff0000"}}
+	admin.PutJSON(colorMatches, map[string]any{"token": batch.Token, "selected": []db.Values{item}}).AssertUnprocessable()
+	for _, rows := range [][]db.Values{nil, {item, item}, {{"id": red}}, {{"id": red, "hex_codes": []string{"#fff"}}}, {{"id": red, "hex_codes": []string{"#111111", "#222222", "#333333", "#444444"}}}} {
+		admin.PutJSON(colorMatches, map[string]any{"token": batch.Token, "confirm": true, "selected": rows}).AssertUnprocessable()
+	}
+	admin.PutJSON(colorMatches, map[string]any{"token": batch.Token, "confirm": true, "selected": []db.Values{{"id": red, "use_image": true, "media_id": 999999}}}).AssertStatus(409)
+	restricted := admin.PostJSON(colorMatches+"?q=Blu", nil).AssertOK().JSON[colorReview]()
+	admin.PutJSON(colorMatches, map[string]any{"token": restricted.Token, "confirm": true, "selected": []db.Values{item}}).AssertStatus(409)
+	batch = admin.PostJSON(colorMatches, nil).AssertOK().JSON[colorReview]()
+	admin.PutJSON(fmt.Sprintf("/admin/catalog/colors/%d", blue), db.Values{"hex_codes": []string{"#000001"}, "active": true}).AssertRedirect("/admin/catalog/colors")
+	admin.PutJSON(colorMatches, map[string]any{"token": batch.Token, "confirm": true, "selected": []db.Values{item, {"id": blue, "hex_codes": []string{"#0000ff"}}}}).AssertStatus(409)
+	admin.AssertDatabaseMissing("catalog_brand_colors", db.Values{"value_id": red}).
+		AssertDatabaseHas("catalog_brand_colors", db.Values{"value_id": blue, "hex_codes": db.NewJSON([]string{"#000001"})})
+}
+
+func TestAdminRemoColorsPermissions(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	admin.PostJSON(colorMatches, nil).AssertNotFound()
+	services.From(admin.Context()).AISearch = true
+	admin.NewBrowser().PostJSON(colorMatches, nil).AssertUnauthorized()
+	admin.NewBrowser().PutJSON(colorMatches, nil).AssertUnauthorized()
+	_, _, ids := colorVariants(t, admin, "Verde")
+	for _, permissions := range [][]string{{"products.read", "products.write"}, {"products.read", "products.bulk"}, {"products.read", "products.bulk", "products.write"}} {
+		name := "Operatore " + permissions[1] + fmt.Sprint(len(permissions))
+		const roles = "/admin/settings/roles"
+		admin.PostJSON(roles, db.Values{"name": name, "permissions": permissions}).AssertRedirect(roles)
+		role := catalogID(t, admin, "admin_roles", "name", name)
+		user := admin.Create(factories.User.State(func(_ *factory.Faker, u *models.User) { u.IsAdmin, u.AdminActive, u.AdminRoleID = true, true, &role }))
+		operator := admin.NewBrowser().ActingAs(&user)
+		if len(permissions) == 2 {
+			operator.PostJSON(colorMatches, nil).AssertForbidden()
+			operator.PutJSON(colorMatches, nil).AssertForbidden()
+			continue
+		}
+		batch := operator.PostJSON(colorMatches, nil).AssertOK().JSON[colorReview]()
+		operator.PutJSON(colorMatches, map[string]any{"token": batch.Token, "confirm": true, "selected": []db.Values{{"id": ids["Verde"], "use_image": true, "media_id": 999999}}}).AssertForbidden()
+	}
+	batch := admin.PostJSON(colorMatches, nil).AssertOK().JSON[colorReview]()
+	admin.PutJSON("/admin/remo/settings", map[string]any{"enabled": false}).AssertOK()
+	admin.PostJSON(colorMatches, nil).AssertForbidden()
+	admin.PutJSON(colorMatches, map[string]any{"token": batch.Token, "confirm": true, "selected": []db.Values{{"id": ids["Verde"], "hex_codes": []string{"#00aa00"}}}}).AssertForbidden()
+}

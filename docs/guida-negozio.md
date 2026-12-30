@@ -34,6 +34,25 @@ aggiornano la vista mentre scrivi.
   Acquisto diretto, configuratore e carrello controllano le quantità al
   salvataggio. In caso di errore il cliente può correggere il valore immesso.
 
+### Completare i colori con Remo
+
+In **Catalogo → Colori**, scegli la palette generale o un marchio e applica
+l’eventuale ricerca. **Remo · Completa colori** cerca fino a 50 colori per volta
+fra le varianti attive senza campione. Salta quelli già coperti dalla palette
+generale o dal marchio e conserva i campioni disattivati. Servono Remo attivo
+e i permessi di modifica e modifica massiva dei prodotti.
+
+Remo propone solo esadecimali. Preseleziona le corrispondenze con la palette
+e indica le stime dal nome o, quando il nome non basta, dalla foto della variante.
+La luce e lo sfondo possono alterare la stima. Con **Modifica** puoi correggere
+fino a tre esadecimali. Se una fantasia richiede un’immagine, puoi sceglierla
+dalla libreria o usare una foto della variante con il permesso di accesso ai media.
+Remo non genera immagini.
+
+Controlla i colori spuntati con **Rivedi selezione**. Solo **Conferma e applica**
+salva i campioni e li attiva in vetrina. Se nel frattempo qualcuno ha già
+impostato uno dei colori selezionati, ripeti la ricerca.
+
 ### Come far controllare le foto a Remo
 
 Se il negozio ha il modulo Assistente AI, il titolare può aprire **Remo → Impostazioni → Istruzioni di Remo**. Scegli **Abbinamento categorie** oppure **Abbinamento codici stampa**. Scrivi una riga per criterio, usando il nome o il codice esatto del negozio.

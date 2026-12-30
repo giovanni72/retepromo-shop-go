@@ -54,7 +54,7 @@ type History = { settings: Settings; messages: Message[] | null; tools: string[]
 type Tool = 'guided_search' | 'analyze_products' | 'explain_categories';
 type References = { brands: Choice[]; categories: Choice[]; printCodes?: Choice[] };
 type OrderSummary = { total: number; cents: string; currency: string };
-const emit = defineEmits<{ available: [enabled: boolean] }>();
+const emit = defineEmits<{ available: [enabled: boolean]; colors: [] }>();
 const props = defineProps<{ selection: number[] }>();
 const page = usePage<{ products?: Page<{ id: number }> }>();
 const can = useAdminPermissions();
@@ -1150,6 +1150,19 @@ function showResults(url: string) {
                                     </div>
                                 </div>
                                 <div v-else-if="!busy" class="space-y-2.5 px-1.5 pt-1.5 pb-1">
+                                    <button
+                                        v-if="path === '/admin/catalog/colors' && canMatch && can('products.write')"
+                                        type="button"
+                                        class="tool w-full"
+                                        @click="
+                                            change('closed');
+                                            emit('colors');
+                                        "
+                                    >
+                                        <Icon name="palette" />{{
+                                            tr('Completa colori mancanti', 'Fill missing colours')
+                                        }}
+                                    </button>
                                     <div
                                         v-if="tools.length"
                                         class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,196px),1fr))] gap-2.5"

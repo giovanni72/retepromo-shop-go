@@ -44,6 +44,8 @@ const remoAvailable = ref(false);
 provide('remoAvailable', remoAvailable);
 const remoSelection = ref<number[]>([]);
 provide('remoSelection', remoSelection);
+const remoColorsOpen = ref(false);
+provide('remoColorsOpen', remoColorsOpen);
 
 const page = usePage();
 const { locale } = useAdminLanguage();
@@ -624,6 +626,7 @@ watch(
                     v-if="can('products.read') && !page.props.supportShop"
                     :selection="remoSelection"
                     @available="remoAvailable = $event"
+                    @colors="remoColorsOpen = true"
                 />
                 <a
                     v-if="page.props.centralSite && can('products.read')"
