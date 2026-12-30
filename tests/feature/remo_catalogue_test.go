@@ -479,4 +479,21 @@ func TestRemoLocalColorEstimates(t *testing.T) {
 		}
 	}
 	t.Logf("oMLX two-tone input %d output %d", out.InputTokens, out.OutputTokens)
+	input.Brand = ""
+	for i, name := range []string{"camouflage bianco", "rainbow", "design", "test1", "test2", "test3", "ecru blu", "rosso bianco"} {
+		input.Rows[i] = shopmodules.ColorName{Number: i + 1, Name: name}
+	}
+	out, err = client.Generate(t.Context(), shopmodules.AIInput{Model: shopmodules.Qwen4, Scope: "@catalog", Colors: &input})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, row := range out.Colors.Colors {
+		t.Logf("%s %v", input.Rows[i].Name, row.HexCodes)
+		if i == 1 && len(row.HexCodes) != 0 {
+			t.Error("rainbow must stay unassigned")
+		}
+		if i >= 6 && len(row.HexCodes) != 2 {
+			t.Errorf("missing two-tone estimate for %s", input.Rows[i].Name)
+		}
+	}
 }

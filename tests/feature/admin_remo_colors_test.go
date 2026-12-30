@@ -272,12 +272,16 @@ func TestAdminRemoColorsAnalysisUsesOnlySessionRowsAndConfiguredModel(t *testing
 	ctx := admin.Context()
 	services.From(ctx).AISearch = true
 	admin.PutJSON("/admin/remo/settings", db.Values{"enabled": true, "model": shopmodules.Qwen4}).AssertOK()
-	names := []string{"FU (fucsia)", "Mimetico", "Sabbia", "Verde salvia", "Blu oltremare", "Cobalto", "Ocra", "Ametista", "Grafite", "Borgogna", "Ardesia"}
+	names := []string{"FU (fucsia)", "Mimetico", "Sabbia", "Verde salvia", "Blu oltremare", "Cobalto", "Ocra", "Ametista", "Grafite", "Borgogna", "Ardesia", "camouflage blu", "rainbow"}
 	_, _, ids := colorVariants(t, admin, names...)
-	if _, err := catalog.SaveBrandColors(ctx, nil, []catalog.BrandColor{{Name: "Fucsia", HexCodes: []string{"#ee4491"}}}); err != nil {
+	if _, err := catalog.SaveBrandColors(ctx, nil, []catalog.BrandColor{
+		{Name: "Fucsia", HexCodes: []string{"#ee4491"}}, {Name: "Camouflage", HexCodes: []string{"#678252"}},
+	}); err != nil {
 		t.Fatal(err)
 	}
-	batch := admin.PostJSON(colorMatches, nil).AssertOK().AssertJSONPath("ai_count", 9).JSON[colorReview]()
+	batch := admin.PostJSON(colorMatches, nil).AssertOK().AssertJSONPath("ai_count", 9).
+		AssertJSONPath("rows.11.source", "pattern").AssertJSONCount("rows.11.hex_codes", 0).
+		AssertJSONPath("rows.12.source", "pattern").JSON[colorReview]()
 	request := db.Values{"token": batch.Token, "model": shopmodules.Mistral, "name": "altra richiesta"}
 	admin.NewBrowser().PostJSON(colorAnalysis, request).AssertUnauthorized()
 	admin.NewBrowser().ActingAs(&owner).PostJSON(colorAnalysis, request).AssertStatus(409)

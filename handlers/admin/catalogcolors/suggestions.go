@@ -46,7 +46,7 @@ func suggest(ctx context.Context, brand int64, targets []matchTarget, withImages
 var (
 	supplierLabel = regexp.MustCompile(`^[A-Z0-9]{1,5}\s*\(([^()]+)\)$`)
 	separators    = regexp.MustCompile(`[[:space:]/_.+-]+`)
-	pattern       = regexp.MustCompile(`(?i)\b(camo|camouflage|mimetic[oa]|fantasi[ae]|texture|pattern|animalier|leopard|leopardat[oa]|geometric[oa]|multicolou?red|pois|floreale|floral|tartan|maculat[oa]|stampa|print)\b`)
+	pattern       = regexp.MustCompile(`(?i)\b(camo|camouflage|mimetic[oa]|fantasi[ae]|texture|pattern|animalier|leopard|leopardat[oa]|geometric[oa]|multicolou?red|rainbow|arcobaleno|pois|floreale|floral|tartan|maculat[oa]|stampa|print)\b`)
 )
 
 func words(name string) []string {
@@ -111,6 +111,10 @@ var hues = map[string]string{
 
 func byName(target matchTarget, palette map[string]sample) suggestion {
 	row := suggestion{matchTarget: target, HexCodes: []string{}}
+	if pattern.MatchString(target.Name) || pattern.MatchString(target.NameEN) {
+		row.Source = "pattern"
+		return row
+	}
 	for _, name := range []string{target.Name, target.NameEN} {
 		parts := words(name)
 		key := strings.Join(parts, "")
@@ -139,9 +143,6 @@ func byName(target matchTarget, palette map[string]sample) suggestion {
 			row.HexCodes, row.Source = hex, "name"
 			return row
 		}
-	}
-	if pattern.MatchString(target.Name) || pattern.MatchString(target.NameEN) {
-		row.Source = "pattern"
 	}
 	return row
 }

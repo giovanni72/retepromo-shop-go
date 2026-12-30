@@ -134,8 +134,8 @@ async function generate() {
             aiError.value = tr('Scegli un modello nelle impostazioni di Remo.', 'Choose a model in Remo settings.');
         } else if (status === 426) {
             aiError.value = tr(
-                'Aggiorna il modulo AI alla versione 1.12.0 o successiva.',
-                'Update the AI module to version 1.12.0 or later.',
+                'Aggiorna il modulo AI alla versione 1.12.1 o successiva.',
+                'Update the AI module to version 1.12.1 or later.',
             );
         } else {
             aiError.value = tr(

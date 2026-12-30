@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-const ColorWorkerVersion = "1.12.0"
+const ColorWorkerVersion = "1.12.1"
 const ColorBatchSize = 8
 
 // Database IDs stay with the coordinator. The model sees only numbered names.
@@ -56,13 +56,20 @@ func (in ColorInput) Accepts(plan ColorPlan) bool {
 		return false
 	}
 	for i, color := range plan.Colors {
-		if color.Number != i+1 || color.HexCodes == nil || len(color.HexCodes) > 3 {
+		if color.Number != i+1 || !color.ValidCodes() {
 			return false
 		}
-		for _, hex := range color.HexCodes {
-			if !swatchHex.MatchString(hex) {
-				return false
-			}
+	}
+	return true
+}
+
+func (color ColorEstimate) ValidCodes() bool {
+	if color.HexCodes == nil || len(color.HexCodes) > 3 {
+		return false
+	}
+	for _, hex := range color.HexCodes {
+		if !swatchHex.MatchString(hex) {
+			return false
 		}
 	}
 	return true

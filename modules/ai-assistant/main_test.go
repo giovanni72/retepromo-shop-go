@@ -226,4 +226,10 @@ func TestLocalColorEstimatesValidateEachNumberAndHex(t *testing.T) {
 	if _, err := estimateColors(c.Context(), in, endpoint, "fixture"); err != shopmodules.ErrInferenceInvalid {
 		t.Fatal("invalid batch", err)
 	}
+	malformed := shopmodules.ColorEstimate{Number: 2, HexCodes: []string{"#FF0000", "#FFFF00','#00FF00"}}
+	fake.Respond(aitest.Structured(shopmodules.ColorPlan{Colors: []shopmodules.ColorEstimate{good.Colors[0], malformed}}))
+	out, err = estimateColors(c.Context(), in, endpoint, "fixture")
+	if err != nil || out.Colors == nil || !input.Accepts(*out.Colors) || out.Colors.Colors[0].HexCodes[0] != "#A3B18A" || len(out.Colors.Colors[1].HexCodes) != 0 {
+		t.Fatal("invalid estimate must be isolated", out, err)
+	}
 }
