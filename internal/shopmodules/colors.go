@@ -1,18 +1,24 @@
 package shopmodules
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
-const ColorWorkerVersion = "1.12.1"
+const ColorWorkerVersion = "1.13.0"
 const ColorBatchSize = 8
 
 // Database IDs stay with the coordinator. The model sees only numbered names.
 type ColorPrompt struct {
-	Model string     `json:"model"`
-	IDs   []int64    `json:"ids"`
-	Input ColorInput `json:"input"`
+	Key        string     `json:"key"`
+	References [][]string `json:"references"`
+	Model      string     `json:"model"`
+	IDs        []int64    `json:"ids"`
+	Input      ColorInput `json:"input"`
 }
 
 type ColorInput struct {
@@ -34,6 +40,7 @@ type ColorPlan struct {
 type ColorEstimate struct {
 	Number   int      `json:"number"`
 	HexCodes []string `json:"hex_codes" ai:"max=3"`
+	Certain  bool     `json:"certain"`
 }
 
 var swatchHex = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -70,6 +77,43 @@ func (color ColorEstimate) ValidCodes() bool {
 	for _, hex := range color.HexCodes {
 		if !swatchHex.MatchString(hex) {
 			return false
+		}
+	}
+	return true
+}
+
+// A proof binds a confident estimate to one preview, colour and ordered set of HEX codes.
+func ColorProof(key string, id int64, codes []string) string {
+	mac := hmac.New(sha256.New, []byte(key))
+	mac.Write([]byte(strconv.FormatInt(id, 10) + ":" + strings.ToLower(strings.Join(codes, ","))))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// A known hue is an independent check on the model. Leave substantial
+// differences or a different number of tones for the operator.
+func (color ColorEstimate) Reliable(reference []string) bool {
+	if !color.Certain || !color.ValidCodes() || len(color.HexCodes) == 0 || len(reference) > 0 && len(reference) != len(color.HexCodes) {
+		return false
+	}
+	seen := map[string]bool{}
+	for i, code := range color.HexCodes {
+		code = strings.ToLower(code)
+		if seen[code] {
+			return false
+		}
+		seen[code] = true
+		if len(reference) == 0 {
+			continue
+		}
+		if !swatchHex.MatchString(reference[i]) {
+			return false
+		}
+		for j := 1; j < 7; j += 2 {
+			a, _ := strconv.ParseInt(code[j:j+2], 16, 16)
+			b, _ := strconv.ParseInt(reference[i][j:j+2], 16, 16)
+			if a-b > 48 || b-a > 48 {
+				return false
+			}
 		}
 	}
 	return true

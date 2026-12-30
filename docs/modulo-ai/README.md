@@ -2,7 +2,7 @@
 
 ## Configurazione multi-negozio
 
-Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.12.1) include il worker compilato con Laravel Go 0.7.0 e comunica su socket Unix per usare oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
+Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.13.0) include il worker compilato con Laravel Go 0.7.0 e comunica su socket Unix per usare oMLX. Il modello scelto per ciascun negozio serve la ricerca, Remo e l’anteprima delle descrizioni. Il [laboratorio comparativo](collaudo.md) usa dati di prova separati.
 
 ### Configurazione dal centrale
 
@@ -13,7 +13,7 @@ Il pacchetto opzionale **Assistente AI** (`ai-assistant`, versione 1.12.1) inclu
 
 ### Remo in amministrazione · strumenti guidati
 
-Aggiornare la base con le migrazioni fino alla 174 e il worker **1.12.1** su ogni nodo interessato. Se il modulo è attivo, aprire **Remo** nella barra superiore dell’amministrazione. Servono il permesso di lettura prodotti e una sessione personale. Le sessioni di assistenza aperte dal centrale non accedono alla cronologia del proprietario.
+Aggiornare la base con le migrazioni fino alla 174 e il worker **1.13.0** su ogni nodo interessato. Se il modulo è attivo, aprire **Remo** nella barra superiore dell’amministrazione. Servono il permesso di lettura prodotti e una sessione personale. Le sessioni di assistenza aperte dal centrale non accedono alla cronologia del proprietario.
 
 - Dal centrale e dai negozi, **Remo** apre gli strumenti in basso al centro. Si può usare anche **⌘ K** o **Ctrl K** da fuori dei campi di modifica. **Esc** minimizza il pannello e poi lo chiude. La ricerca libera del cliente in vetrina resta separata.
 - Trascinare la maniglia in alto per spostare la finestra. Un doppio clic sulla maniglia o **Ricentra** ripristina la posizione iniziale. **Espandi** mostra più messaggi. **Minimizza** lascia visibile lo stato del lavoro. Fare clic su **Risultati pronti** per leggere la risposta. La pagina resta utilizzabile anche durante l’elaborazione.
@@ -21,7 +21,8 @@ Aggiornare la base con le migrazioni fino alla 174 e il worker **1.12.1** su ogn
 - Nel pannello centrale il proprietario può scegliere **Remo → Impostazioni → Modello amministrativo** anche prima di configurare la vetrina del catalogo. Senza modello ereditabile occorre sceglierne uno.
 - Nel negozio occorrono assegnazione e modello verificato nel modulo AI. Le impostazioni del pannello valgono per quel negozio. Inizialmente Remo è abilitato e usa il modello del modulo. Il proprietario può disattivare il pannello o scegliere un altro modello locale. La coda, i limiti e il server di inferenza restano quelli del dominio.
 - Nell’elenco prodotti, **Cerca in** usa tutti i risultati dei filtri attuali oppure le righe spuntate, se presenti. Scegliere **Prodotti della pagina corrente** per lavorare solo sulle righe mostrate, senza spuntarle. Cambiando pagina, Remo segue le nuove righe. Le anteprime già aperte conservano il gruppo di partenza. Sono disponibili anche il prodotto aperto, i risultati precedenti e l’intero catalogo.
-- In **Catalogo → Colori**, [Completa colori mancanti](../guida-negozio.md#completare-i-colori-con-remo) cerca i colori usati senza campione o tutti quelli mancanti. Il worker **1.12.1** interroga il modello locale di Remo per gruppi di massimo otto nomi italiani e inglesi, con l’eventuale marchio selezionato e la stima HEX ricavata localmente dalla miniatura. Il modello non riceve foto né identificativi di catalogo. Il gestionale verifica ordine, numero delle risposte e formato dei codici, fino a tre HEX per colore. I valori già presenti nella palette hanno la precedenza. Solo una scelta esplicita associa un’immagine esistente.
+- In **Catalogo → Colori**, [Completa colori mancanti](../guida-negozio.md#completare-i-colori-con-remo) cerca i colori usati senza campione o tutti quelli mancanti. Il worker **1.13.0** interroga il modello locale di Remo per gruppi di massimo otto nomi italiani e inglesi, con l’eventuale marchio selezionato e la stima HEX ricavata localmente dalla miniatura. Il modello non riceve foto né identificativi di catalogo. Il gestionale verifica ordine, numero delle risposte e formato dei codici, fino a tre HEX per colore. I valori già presenti nella palette hanno la precedenza. Solo una scelta esplicita associa un’immagine esistente.
+- **Elabora in automatico** fissa gli ID del gruppo selezionato e richiede una sola conferma. La scheda aperta coordina i lotti da 50. Ogni lotto ricontrolla filtri, permessi e assenza di campioni prima della scrittura. Il modello segnala con `certain` le tinte univoche. Il coordinatore scarta le risposte dubbie, i duplicati, le stime da foto e le divergenze dalla stima del nome (numero di tinte diverso o scarto maggiore di 48 su un canale RGB). Per gli altri risultati rilascia una firma legata all’anteprima, al colore e agli HEX. Il server accetta in automatico solo proposte firmate o corrispondenze esatte con la palette e tiene separati i casi ambigui. Le anteprime per la revisione degli incerti vengono rinnovate alla lettura senza ripetere l’inferenza.
 - Appena si apre Remo, i contatori mostrano quanti prodotti del gruppo sono senza codice stampa, categoria o immagine, in bozza o esauriti. Cambiando pagina, filtri o selezione i conteggi si aggiornano. Per gli esauriti si considerano solo le scorte gestite e, sui prodotti con opzioni, le varianti attive.
 - Con **Cerca prodotti** scegliere marca, stato, categoria, codice stampa o anomalie. Il testo cerca nome, modello o SKU e, se selezionato, anche la descrizione. **Altri filtri** include tipologia, modello, prezzo, scorte e data di modifica. Il numero di risultati si aggiorna prima di premere **Mostra risultati**. **Azzera filtri** mantiene gli ID selezionati. Per ricominciare dall’intero catalogo scegliere **Tutto il catalogo** in alto.
 - Con **Analizza catalogo**, **Verifica selezione** o **Verifica scheda** si salva un riepilogo del gruppo. Se ci sono prodotti senza categoria, il collegamento apre quel sottoinsieme. Nella scheda Remo può proporre prodotti correlati, della stessa categoria o marca. Dalle pagine categorie e codici stampa evidenzia l’abbinamento pertinente. In sola lettura **Mostra prodotti** apre i risultati senza modificare il catalogo.
@@ -158,7 +159,7 @@ La ricerca seleziona fino a otto parole della richiesta, cerca i titoli pubblici
 
 ### Worker e verifica
 
-Aggiornare insieme base, worker 1.12.1 e, per OrbStack, entrambe le estremità del ponte. Le richieste al worker includono l’identità dell’inferenza ricavata dal registro del nodo. Il catalogo ha l’identità riservata `@catalog`. In **Configura LLM** il centrale sceglie modello, alias locale, concorrenza, posti in coda, attesa e timeout. L’identità segue il negozio anche dopo un trasferimento. Le credenziali rimangono sul nodo.
+Aggiornare insieme base, worker 1.13.0 e, per OrbStack, entrambe le estremità del ponte. Le richieste al worker includono l’identità dell’inferenza ricavata dal registro del nodo. Il catalogo ha l’identità riservata `@catalog`. In **Configura LLM** il centrale sceglie modello, alias locale, concorrenza, posti in coda, attesa e timeout. L’identità segue il negozio anche dopo un trasferimento. Le credenziali rimangono sul nodo.
 
 Ogni negozio ha una coda separata. Il worker dà precedenza alle richieste della vetrina e alterna i negozi in attesa. I valori iniziali sono 2 richieste simultanee, 10 posti in coda, 5 secondi di attesa e 30 secondi di timeout. All’avvio il nodo prova in background i modelli assegnati e ripete il controllo dopo un riavvio del worker. Una prima ricerca può ancora arrivare durante il caricamento.
 
@@ -186,7 +187,7 @@ Dalla radice del progetto, per il test HTTP con un negozio temporaneo e oMLX gi�
 NETWORK_TEST_OMLX=1 bash scripts/test-shop-network.sh
 ```
 
-Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.12.1 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
+Per costruire i pacchetti firmati con una chiave autorizzata usare `scripts/build-ai-assistant.sh 1.13.0 PERCORSO_CHIAVE DIRECTORY_OUTPUT all`. La compilazione non installa né attiva il modulo. La prova di firma usa chiavi temporanee separate dalla distribuzione.
 
 Il resto del documento descrive il progetto esteso. API dedicate, provider cloud, crediti, lavorazioni in coda e integrazione nell'editor prodotto sono ancora da implementare. Il selettore locale non richiede al negoziante di configurare nulla.
 

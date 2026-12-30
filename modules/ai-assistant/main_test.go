@@ -233,3 +233,26 @@ func TestLocalColorEstimatesValidateEachNumberAndHex(t *testing.T) {
 		t.Fatal("invalid estimate must be isolated", out, err)
 	}
 }
+
+func TestAutomaticColorConfidence(t *testing.T) {
+	reference := []string{"#0000ff", "#ffffff"}
+	for _, tc := range []struct {
+		codes             []string
+		certain, reliable bool
+	}{
+		{[]string{"#1122EE", "#fffEFA"}, true, true},
+		{[]string{"#1122EE", "#fffEFA"}, false, false},
+		{[]string{"#ff0000", "#ffffff"}, true, false},
+		{[]string{"#1122ee"}, true, false},
+		{[]string{"#1122ee", "#xxxxxx"}, true, false},
+		{[]string{}, true, false},
+	} {
+		color := shopmodules.ColorEstimate{HexCodes: tc.codes, Certain: tc.certain}
+		if color.Reliable(reference) != tc.reliable {
+			t.Errorf("unexpected confidence for %+v", color)
+		}
+	}
+	if (shopmodules.ColorEstimate{HexCodes: []string{"#abcdef", "#ABCDEF"}, Certain: true}).Reliable(nil) {
+		t.Error("repeated colour")
+	}
+}

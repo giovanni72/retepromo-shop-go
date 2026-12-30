@@ -460,7 +460,11 @@ func TestRemoLocalColorEstimates(t *testing.T) {
 	}
 	for i, n := range []int{1, 1, 2, 1, 1, 1, 3, 0} {
 		codes := out.Colors.Colors[i].HexCodes
-		t.Logf("%s %v", input.Rows[i].Name, codes)
+		certain := out.Colors.Colors[i].Certain
+		t.Logf("%s %v certain=%t", input.Rows[i].Name, codes, certain)
+		if (i == 0 && !certain) || (i == 4 || i == 7) && certain {
+			t.Errorf("unexpected confidence for %s", input.Rows[i].Name)
+		}
 		if len(codes) != n {
 			t.Errorf("expected %d codes for %s", n, input.Rows[i].Name)
 		}

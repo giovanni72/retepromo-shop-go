@@ -83,7 +83,7 @@ func (fixtureTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	text := ""
 	switch {
 	case strings.Contains(prompt, `"name":"Verde salvia"`):
-		text = `{"colors":[{"number":1,"hex_codes":["#A3B18A"]}]}`
+		text = `{"colors":[{"number":1,"hex_codes":["#A3B18A"],"certain":true}]}`
 	case strings.Contains(prompt, "Consigliami dei gadget con il mio logo"):
 		text = `{"families":"","reply":"Valuterei shopper o taccuini per dare visibilità al logo. Per quale occasione?","search":""}`
 		if strings.Contains(prompt, "Mostrami le borse") && strings.Contains(prompt, "100") && strings.Contains(prompt, "shopper") {

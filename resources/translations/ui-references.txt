@@ -1256,6 +1256,7 @@
     "resources/js/components/PageHeader.vue",
     "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/admin/RemoColorReview.vue",
+    "resources/js/components/admin/RemoColorRun.vue",
     "resources/js/components/admin/RemoMatchReview.vue"
   ],
   "Back to": [
@@ -2129,7 +2130,7 @@
   ],
   "Choose a model in Remo settings.": [
     "resources/js/components/admin/AdminRemo.vue",
-    "resources/js/components/admin/RemoColorReview.vue",
+    "resources/js/composables/remoColors.ts",
     "resources/js/pages/Admin/Settings/RemoInstructions.vue"
   ],
   "Choose a model to review the variant and recalculate the quote.": [
@@ -2277,6 +2278,7 @@
     "resources/js/components/admin/EssentialPages.vue",
     "resources/js/components/admin/PaymentConnections.vue",
     "resources/js/components/admin/RemoColorReview.vue",
+    "resources/js/components/admin/RemoColorRun.vue",
     "resources/js/components/admin/RemoMatchReview.vue",
     "resources/js/components/admin/RemoteShop.vue",
     "resources/js/components/admin/RichEditor.vue",
@@ -7908,6 +7910,7 @@
     "resources/js/components/admin/RichEditor.vue"
   ],
   "Pause": [
+    "resources/js/components/admin/RemoColorRun.vue",
     "resources/js/components/admin/SupplierBatchControls.vue",
     "resources/js/components/catalog/StoreBanners.vue"
   ],
@@ -9529,6 +9532,7 @@
   ],
   "Resume": [
     "resources/js/components/admin/NetworkNodes.vue",
+    "resources/js/components/admin/RemoColorRun.vue",
     "resources/js/components/admin/SupplierBatchControls.vue",
     "resources/js/components/catalog/StoreBanners.vue",
     "resources/js/pages/Admin/Catalog/ImportJob.vue"
@@ -12039,7 +12043,9 @@
     "resources/js/types/returns.ts"
   ],
   "To review": [
-    "resources/js/components/admin/PurchaseChecks.vue"
+    "resources/js/components/admin/PurchaseChecks.vue",
+    "resources/js/components/admin/RemoColorReview.vue",
+    "resources/js/components/admin/RemoColorRun.vue"
   ],
   "To save you need ID accounts, secret key and webhook secret.": [
     "resources/js/components/admin/ShopManagement.vue"

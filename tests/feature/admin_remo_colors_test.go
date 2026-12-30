@@ -133,7 +133,7 @@ func TestAdminRemoColorsPhotoSuggestionAndOptionalImage(t *testing.T) {
 	admin.PutJSON(fmt.Sprintf("/admin/catalog/colors/%d", ids["Blu/Rosso"]), db.Values{
 		"hex_codes": []string{"#1111ac", "#fa0000"}, "image": fmt.Sprintf("media:%d", file.ID), "active": true,
 	}).AssertRedirect("/admin/catalog/colors")
-	batch := admin.PostJSON(colorMatches, nil).AssertOK().AssertJSONPath("rows.0.source", "photo").AssertJSONPath("rows.0.photo_id", file.ID).
+	batch := admin.PostJSON(colorMatches, nil).AssertOK().AssertJSONPath("rows.0.source", "photo").AssertJSONPath("rows.0.review_only", true).AssertJSONPath("rows.0.photo_id", file.ID).
 		AssertJSONPath("rows.0.hex_codes.0", "#1f6396").AssertJSONMissingPath("rows.0.media_id").
 		AssertJSONCount("rows.1.hex_codes", 3).
 		AssertJSONPath("rows.2.source", "pattern").AssertJSONCount("rows.2.hex_codes", 0).
@@ -294,4 +294,62 @@ func TestAdminRemoColorsAnalysisUsesOnlySessionRowsAndConfiguredModel(t *testing
 	admin.PutJSON("/admin/remo/settings", db.Values{"enabled": false}).AssertOK()
 	admin.PostJSON(colorAnalysis, request).AssertForbidden()
 	admin.AssertDatabaseMissing("catalog_brand_colors", db.Values{"value_id": ids["Ardesia"]})
+}
+
+func TestAdminRemoColorsAutomaticScopeAndApproval(t *testing.T) {
+	admin := tests.NewAdmin(t)
+	admin = admin.ActingAs(new(admin.Create(factories.User.State(factories.Admin))))
+	ctx := admin.Context()
+	services.From(ctx).AISearch = true
+	_, _, ids := colorVariants(t, admin, "FU (fucsia)", "Verde salvia", "LM+", "Fantasia", "Non specificato")
+	if _, err := catalog.SaveBrandColors(ctx, nil, []catalog.BrandColor{{Name: "Fucsia", HexCodes: []string{"#ab3974"}}}); err != nil {
+		t.Fatal(err)
+	}
+	salvia, fucsia := ids["Verde salvia"], ids["FU (fucsia)"]
+	admin.PostJSON(colorMatches+"?q=salvia", db.Values{"scope": "all", "snapshot": true}).AssertOK().AssertJSONCount("ids", 1).AssertJSONPath("ids.0", salvia).AssertJSONMissingPath("token")
+	admin.PostJSON(colorMatches, db.Values{"snapshot": true}).AssertOK().AssertJSONCount("ids", 5)
+	for _, body := range []db.Values{{"ids": []int64{}}, {"ids": []int64{-1}}, {"ids": make([]int64, 51)}, {"ids": []int64{salvia}, "after": 1}, {"ids": []int64{salvia}, "snapshot": true}} {
+		admin.PostJSON(colorMatches, body).AssertUnprocessable()
+	}
+	admin.PostJSON(colorMatches+"?q=salvia", db.Values{"ids": []int64{salvia, fucsia}}).AssertOK().AssertJSONCount("rows", 1).AssertJSONPath("rows.0.id", salvia)
+	getBatch := func() colorReview {
+		return admin.PostJSON(colorMatches, db.Values{"ids": []int64{fucsia, salvia, ids["LM+"], ids["Fantasia"], ids["Non specificato"]}}).AssertOK().
+			AssertJSONPath("rows.0.review_only", false).AssertJSONPath("rows.1.review_only", false).AssertJSONPath("rows.2.review_only", true).AssertJSONPath("rows.3.review_only", true).AssertJSONPath("rows.4.review_only", true).JSON[colorReview]()
+	}
+	proof := func(token string, id int64) string {
+		// In the network integration test the coordinator alone sees this prompt.
+		prompt := admin.PostJSON(colorAnalysis, db.Values{"token": token}).AssertOK().JSON[shopmodules.ColorPrompt]()
+		return shopmodules.ColorProof(prompt.Key, id, []string{"#A3B18A"})
+	}
+	approve := func(token string, items ...db.Values) db.Values {
+		return db.Values{"token": token, "confirm": true, "automatic": true, "selected": items}
+	}
+	palette := db.Values{"id": fucsia, "hex_codes": []string{"#ab3974"}}
+	b := getBatch()
+	admin.PutJSON(colorMatches, approve(b.Token, db.Values{"id": fucsia, "hex_codes": []string{"#ffeecc"}})).AssertUnprocessable()
+	b = getBatch()
+	admin.PutJSON(colorMatches, approve(b.Token, db.Values{"id": salvia, "use_image": true, "media_id": 1})).AssertUnprocessable()
+	for _, id := range []int64{ids["LM+"], ids["Fantasia"], ids["Non specificato"]} {
+		b = getBatch()
+		admin.PutJSON(colorMatches, approve(b.Token, palette, db.Values{"id": id, "hex_codes": []string{"#a3b18a"}, "proof": proof(b.Token, id)})).AssertUnprocessable()
+	}
+	b = getBatch()
+	estimate := db.Values{"id": salvia, "hex_codes": []string{"#ff0000"}, "proof": proof(b.Token, salvia)}
+	admin.PutJSON(colorMatches, approve(b.Token, palette, estimate)).AssertUnprocessable()
+	b = getBatch()
+	estimate["hex_codes"] = []string{"#a3b18a"}
+	admin.PutJSON(colorMatches, approve(b.Token, palette, estimate)).AssertUnprocessable()
+	admin.AssertDatabaseMissing("catalog_brand_colors", db.Values{"value_id": fucsia})
+	b = getBatch()
+	estimate["proof"] = proof(b.Token, salvia)
+	ok := approve(b.Token, palette, estimate)
+	admin.PutJSON(colorMatches, ok).AssertOK().AssertJSONPath("count", 2)
+	admin.PutJSON(colorMatches, ok).AssertStatus(409)
+	admin.AssertDatabaseHas("catalog_brand_colors", db.Values{"value_id": salvia, "media_id": nil, "active": true})
+	admin.PostJSON(colorMatches, db.Values{"ids": []int64{fucsia, salvia, ids["LM+"]}}).AssertOK().AssertJSONCount("rows", 1).AssertJSONPath("rows.0.id", ids["LM+"])
+	admin.PostJSON(colorMatches, db.Values{"snapshot": true}).AssertOK().AssertJSONCount("ids", 3)
+	if _, err := db.Table("catalog_option_values").WhereEq("id", ids["LM+"]).Update(ctx, db.Values{"name": "Blu", "name_en": "Red"}); err != nil {
+		t.Fatal(err)
+	}
+	admin.PostJSON(colorMatches, db.Values{"scope": "all", "ids": []int64{ids["LM+"]}}).AssertOK().AssertJSONPath("rows.0.review_only", true)
 }

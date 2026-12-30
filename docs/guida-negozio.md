@@ -47,7 +47,23 @@ e i permessi di lettura, modifica e modifica massiva dei prodotti.
   selezionato, considera le sue varianti anche inattive e rispetta la palette
   generale. In entrambi i casi i campioni disattivati restano invariati.
 
-Remo mostra fino a 50 colori per lotto. Preseleziona le corrispondenze con la
+Per completare l’intero gruppo scegli **Elabora in automatico**. Controlla la
+palette, la ricerca e il totale. Con **Avvia e salva gli HEX affidabili** autorizzi
+una sola volta la pubblicazione dei campioni per quel gruppo. Per esempio,
+1.082 colori passano in 22 lotti senza altre conferme. Remo riusa i campioni
+univoci della palette e chiede all’AI locale di valutare le altre tinte.
+I codici proposti sono approssimazioni per la vetrina.
+
+Lascia aperta la scheda. **Pausa** si ferma dopo il lotto in corso. **Riprendi**
+continua dall’ultimo lotto completato. Se chiudi la pagina, i salvataggi restano
+attivi e una nuova ricerca trova i colori ancora mancanti. I colori aggiunti
+dopo l’avvio restano fuori dall’elaborazione.
+
+Alla fine **Verifica incerti** mostra solo i casi da controllare, senza spunte
+iniziali. Fra questi ci sono le stime da foto, le fantasie, i nomi ambigui e
+le proposte discordanti. In automatico Remo salva esclusivamente codici HEX.
+
+Per procedere a mano, Remo mostra fino a 50 colori per lotto. Preseleziona le corrispondenze con la
 palette e avvia l’AI locale sui nomi restanti, escluse le fantasie riconosciute.
 Il contatore indica quanti nomi ha analizzato nel lotto. Puoi interrompere
 l’analisi e riprenderla con **Riprova con AI**. Se il modello non risponde
@@ -59,7 +75,7 @@ richiedono una spunta individuale. Con **Modifica** puoi correggere fino a
 tre esadecimali. Per una fantasia puoi scegliere un’immagine dalla libreria
 o una foto della variante se hai accesso ai media. Remo non genera immagini.
 
-Controlla i colori spuntati con **Rivedi selezione**. Solo **Conferma e applica**
+Controlla i colori spuntati con **Rivedi selezione**. **Conferma e applica**
 salva i campioni e li attiva in vetrina. Se nel frattempo qualcuno ha già
 impostato uno dei colori selezionati, ripeti la ricerca. Dopo la conferma
 Remo passa al lotto successivo se disponibile.

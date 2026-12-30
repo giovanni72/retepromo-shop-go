@@ -19,10 +19,29 @@ try {
         { id: 22, name: 'Blu X99', source: 'photo', hex_codes: ['#012478'], photo_id: 7 },
         { id: 32, name: 'Blu fantasia', source: 'pattern', hex_codes: [] },
     ];
+    const sample = Array.from({ length: 1082 }, (_, i) => ({
+        id: i + 1,
+        name: 'Blu ' + (i + 1),
+        name_en: '',
+        source: '',
+        hex_codes: [],
+        photo_id: 0,
+        review_only: false,
+    }));
+    Object.assign(sample[0], { source: 'palette', hex_codes: ['#098765'] });
+    Object.assign(sample[1], { source: 'photo', hex_codes: ['#012478'], photo_id: 7 });
+    Object.assign(sample[2], { source: 'pattern' });
+    Object.assign(sample[3], { review_only: true });
+    const groups = [];
+    const estimates = new Map();
+    let automatic = false;
+    let usedOnly = false;
+    let pauseTrial = false;
+    let failTrial = false;
     const writes = [];
     const previews = [];
     const analyses = [];
-    await page.route('**/*', (route) => {
+    await page.route('**/*', async (route) => {
         const request = route.request();
         const url = new URL(request.url());
         if (url.origin !== 'https://shop.test') return route.abort();
@@ -50,6 +69,14 @@ try {
         if (url.pathname === '/admin/remo/color-analysis') {
             const data = request.postDataJSON();
             analyses.push(data);
+            if (automatic && estimates.has(data.token)) {
+                if (pauseTrial && data.offset === 0 && data.token === 'group1')
+                    await new Promise((resolve) => setTimeout(resolve, 350));
+                if (failTrial && data.token === 'group2') return route.fulfill({ status: 503 });
+                return route.fulfill({
+                    json: { model: 'qwen4-35b', rows: estimates.get(data.token).slice(data.offset, data.offset + 8) },
+                });
+            }
             if (data.token === 'all' && analyses.length === 2) return route.fulfill({ status: 503 });
             const rows =
                 data.token === 'all'
@@ -62,7 +89,28 @@ try {
         }
         if (url.pathname === '/admin/remo/color-matches') {
             if (request.method() === 'POST') {
-                const { scope, after } = request.postDataJSON();
+                const { scope, after, ids, snapshot } = request.postDataJSON();
+                if (automatic && (ids || snapshot)) {
+                    assert.equal(url.searchParams.get('brand'), '7');
+                    assert.equal(url.searchParams.get('q'), 'blu');
+                    assert.equal(scope, usedOnly ? 'used' : 'all');
+                    if (snapshot) return route.fulfill({ json: { ids: sample.map((row) => row.id) } });
+                    groups.push(ids);
+                    const token = 'group' + groups.length;
+                    const rows = ids.map((id) => sample[id - 1]);
+                    const candidates = rows.filter((row) => !['pattern', 'palette'].includes(row.source));
+                    estimates.set(
+                        token,
+                        candidates.map(({ id }) => ({
+                            id,
+                            hex_codes: id === 1082 ? [] : ['#9CAF88'],
+                            proof: id === 51 ? '' : 'ok-' + id,
+                        })),
+                    );
+                    return route.fulfill({
+                        json: { token, rows, next: 0, remaining: rows.length, ai_count: candidates.length },
+                    });
+                }
                 previews.push({ ...Object.fromEntries(url.searchParams), scope, after });
                 if (scope === 'all' && after)
                     return route.fulfill({
@@ -191,6 +239,107 @@ try {
             ],
         },
     ]);
+    automatic = true;
+    writes.length = 0;
+    async function prepare() {
+        await button('Remo · Completa colori').click();
+        await check('Blu rosso').waitFor();
+        await button('Tutti i mancanti').click();
+        await check('Verde salvia').waitFor();
+        await button('Elabora in automatico').click();
+        await page.getByText('Elabora 1082 colori in «Example»').waitFor();
+        assert.equal(writes.length, 0);
+    }
+    await prepare();
+    await button('Indietro').click();
+    assert.equal(writes.length, 0);
+    await button('Elabora in automatico').click();
+    await button('Avvia e salva gli HEX affidabili').click();
+    await page.getByText('Elaborazione completata').waitFor({ timeout: 20000 });
+    assert.equal(groups.length, 22);
+    assert.deepEqual(
+        groups.flat(),
+        sample.map((row) => row.id),
+    );
+    assert.equal(groups.at(-1).length, 32);
+    assert.equal(writes.length, 22);
+    assert.ok(writes.every((w) => w.automatic && w.confirm && w.selected.length <= 50));
+    const uncertainIds = [2, 3, 4, 51, 1082];
+    const automaticChoices = writes.flatMap((w) => w.selected);
+    assert.deepEqual(
+        automaticChoices.map((item) => item.id),
+        sample.map((row) => row.id).filter((id) => !uncertainIds.includes(id)),
+    );
+    assert.ok(
+        automaticChoices.every(
+            (c) =>
+                !c.media_id &&
+                !c.use_image &&
+                (c.id === 1 ? c.hex_codes[0] === '#098765' : c.proof === 'ok-' + c.id && c.hex_codes[0] === '#9caf88'),
+        ),
+    );
+    await page.getByText('1077', { exact: true }).waitFor();
+    if (process.env.REMO_SCREENSHOTS) await page.screenshot({ path: process.env.REMO_SCREENSHOTS + '/complete.png' });
+    const calls = analyses.length;
+    await button('Verifica incerti').click();
+    await check('Blu 51').waitFor();
+    assert.deepEqual(groups.at(-1), uncertainIds);
+    assert.equal(analyses.length, calls);
+    assert.equal(await dialog.getByRole('listitem').count(), 5);
+    for (const id of uncertainIds) assert.ok(!(await check('Blu ' + id).isChecked()));
+    await check('Blu 51').check();
+    await button('Rivedi selezione').click();
+    await button('Conferma e applica').click();
+    await dialog.waitFor({ state: 'hidden' });
+    assert.deepEqual(writes.at(-1), {
+        token: 'group23',
+        confirm: true,
+        selected: [{ id: 51, hex_codes: ['#9caf88'] }],
+    });
+    // A pause and a failed inference must not repeat a committed batch.
+    await page.setViewportSize({ width: 1150, height: 840 });
+    groups.length = writes.length = 0;
+    pauseTrial = failTrial = true;
+    await prepare();
+    await button('Avvia e salva gli HEX affidabili').click();
+    await button('Pausa').click();
+    await page.getByText('In pausa', { exact: true }).waitFor();
+    assert.equal(writes.length, 1);
+    await button('Riprendi').click();
+    await page.getByText(/Elaborazione sospesa/).waitFor();
+    assert.equal(writes.length, 1);
+    failTrial = false;
+    await button('Riprendi').click();
+    await page.getByText('Elaborazione completata').waitFor({ timeout: 20000 });
+    assert.equal(writes.length, 22);
+    assert.deepEqual(groups[1], groups[2]);
+    assert.deepEqual(
+        writes.flatMap((w) => w.selected),
+        automaticChoices,
+    );
+    // Even a full batch without any eligible choice must advance to the next one.
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    groups.length = writes.length = 0;
+    usedOnly = true;
+    sample.length = 51;
+    for (const row of sample) Object.assign(row, { source: 'pattern', hex_codes: [], review_only: true });
+    await button('Remo · Completa colori').click();
+    await check('Blu rosso').waitFor();
+    await button('Elabora in automatico').click();
+    await page.getByText('Elabora 51 colori in «Example»').waitFor();
+    await button('Avvia e salva gli HEX affidabili').click();
+    await page.getByText('Elaborazione completata').waitFor();
+    assert.equal(writes.length, 0);
+    assert.deepEqual(
+        groups.map((g) => g.length),
+        [50, 1],
+    );
+    await button('Verifica incerti').click();
+    await check('Blu 50').waitFor();
+    await button('Lotto successivo').click();
+    await check('Blu 51').waitFor();
+    assert.equal(writes.length, 0);
     assert.deepEqual(errors, []);
 } finally {
     await browser.close();

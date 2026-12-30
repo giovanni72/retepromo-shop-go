@@ -14,10 +14,11 @@ import (
 
 type suggestion struct {
 	matchTarget
-	HexCodes []string `json:"hex_codes"`
-	PhotoID  int64    `json:"photo_id"`
-	Source   string   `json:"source"`
-	Example  string   `json:"example"`
+	HexCodes   []string `json:"hex_codes"`
+	PhotoID    int64    `json:"photo_id"`
+	Source     string   `json:"source"`
+	Example    string   `json:"example"`
+	ReviewOnly bool     `json:"review_only"`
 }
 
 type sample struct {
@@ -40,14 +41,48 @@ func suggest(ctx context.Context, brand int64, targets []matchTarget, withImages
 			return nil, err
 		}
 	}
+	for i, row := range rows {
+		rows[i].ReviewOnly = needsReview(row, palette)
+	}
 	return rows, nil
 }
 
 var (
+	descriptive   = regexp.MustCompile(`\p{L}{3}`)
+	unclear       = regexp.MustCompile(`(?i)\b(assortit[oi]|assorted|multicolou?re?|mist[oi]|mixed|trasparent[ei]|transparent|non specificat[oa]|unspecified|nessuno|unknown|vari[ioe]|senza colore)\b`)
 	supplierLabel = regexp.MustCompile(`^[A-Z0-9]{1,5}\s*\(([^()]+)\)$`)
 	separators    = regexp.MustCompile(`[[:space:]/_.+-]+`)
 	pattern       = regexp.MustCompile(`(?i)\b(camo|camouflage|mimetic[oa]|fantasi[ae]|texture|pattern|animalier|leopard|leopardat[oa]|geometric[oa]|multicolou?red|rainbow|arcobaleno|pois|floreale|floral|tartan|maculat[oa]|stampa|print)\b`)
 )
+
+func needsReview(row suggestion, palette map[string]sample) bool {
+	if row.Source == "pattern" || row.Source == "photo" {
+		return true
+	}
+	named := false
+	var known string
+	for _, name := range []string{row.Name, row.NameEN} {
+		parts := words(name)
+		key := strings.Join(parts, "")
+		if key == "" {
+			continue
+		}
+		if unclear.MatchString(name) {
+			return true
+		}
+		if hue := hues[key]; hue != "" {
+			if known != "" && known != hue {
+				return true
+			}
+			known = hue
+		}
+		if s, found := palette[key]; found && (len(s.HexCodes.V) == 0 || len(row.HexCodes) > 0 && !slices.EqualFunc(s.HexCodes.V, row.HexCodes, strings.EqualFold)) {
+			return true
+		}
+		named = named || slices.ContainsFunc(parts, descriptive.MatchString)
+	}
+	return !named
+}
 
 func words(name string) []string {
 	name = strings.TrimSpace(name)

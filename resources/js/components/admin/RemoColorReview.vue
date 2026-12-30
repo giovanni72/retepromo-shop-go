@@ -2,6 +2,15 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue';
 import { useAdminPermissions } from '../../composables/adminPermissions';
 import { useInterfaceLanguage } from '../../composables/interfaceLanguage';
+import {
+    useRemoColors,
+    applyEstimate,
+    colorEndpoint,
+    isHex,
+    type Proposal,
+    type Scope,
+} from '../../composables/remoColors';
+import RemoColorRun from './RemoColorRun.vue';
 import { assistantIdentity } from '../../types/assistantIdentity';
 import { mediaRef, previewUrl } from '../../types/media';
 import { jsonRequest } from '../../types/requests';
@@ -13,19 +22,7 @@ import ColorSwatch from '../catalog/ColorSwatch.vue';
 import ImagePickerButton from '../media/ImagePickerButton.vue';
 import { toast } from '../toast';
 
-type Proposal = {
-    id: number;
-    name: string;
-    hex_codes: string[];
-    photo_id: number;
-    source: 'palette' | 'photo' | 'name' | 'ai' | 'pattern' | '';
-    example: string;
-};
 type Row = Proposal & { selected: boolean; modified: boolean; chosenImage: number };
-type Scope = 'used' | 'all';
-type Preview = { rows: Proposal[]; token: string; next: number; remaining: number; ai_count: number };
-type Analysis = { rows: Pick<Proposal, 'id' | 'hex_codes'>[]; model: string };
-
 const props = defineProps<{ palette: string; brand: number; search: string }>();
 const emit = defineEmits<{ close: []; applied: [ids: number[], more: boolean] }>();
 const can = useAdminPermissions();
@@ -33,8 +30,11 @@ const tr = useInterfaceLanguage({});
 const dialog = useTemplateRef<HTMLDialogElement>('dialog');
 const list = useTemplateRef<HTMLElement>('list');
 const title = useId();
-const endpoint = '/admin/remo/color-matches';
 const controller = new AbortController();
+const { preview, analyze, aiFailure } = useRemoColors(props.brand, props.search, controller.signal);
+const automatic = ref(false);
+const running = ref(false);
+const pending = ref<Proposal[]>([]);
 const rows = ref<Row[]>([]);
 const scope = ref<Scope>('used');
 const remaining = ref(0);
@@ -56,7 +56,6 @@ const ready = computed(() => selected.value.length > 0 && selected.value.every(v
 const suggested = computed(() => rows.value.filter((row) => row.source !== 'photo' && !row.modified && valid(row)));
 const allSuggested = computed(() => suggested.value.every((row) => row.selected));
 const image = (id: number) => (id ? previewUrl(mediaRef(id)) : '');
-const isHex = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
 
 function valid(row: Row) {
     return !!(row.chosenImage || row.hex_codes.length) && row.hex_codes.every(isHex);
@@ -101,23 +100,14 @@ async function generate() {
     aiError.value = '';
     try {
         while (processed.value < aiCount.value && !signal.aborted) {
-            const result = await jsonRequest<Analysis>(
-                '/admin/remo/color-analysis',
-                'post',
-                { token: token.value, offset: processed.value },
-                signal,
-            );
+            const result = await analyze(token.value, processed.value, signal);
             if (signal.aborted) return;
-            if (!result.rows?.length || !result.model) throw new Error();
             model.value = result.model;
             for (const estimate of result.rows) {
                 const row = rows.value.find((item) => item.id === estimate.id);
                 if (!row || row.modified || row.selected || editing.value === row.id || !estimate.hex_codes.length)
                     continue;
-                const codes = estimate.hex_codes.map((hex) => hex.toLowerCase());
-                if (row.source === 'photo' && codes.length === 1 && row.hex_codes[0] === codes[0]) continue;
-                row.hex_codes = codes;
-                row.source = 'ai';
+                applyEstimate(row, estimate);
             }
             processed.value += result.rows.length;
         }
@@ -130,24 +120,24 @@ async function generate() {
                 'Preview expired or data changed. No colours saved.',
             );
             token.value = '';
-        } else if (status === 412) {
-            aiError.value = tr('Scegli un modello nelle impostazioni di Remo.', 'Choose a model in Remo settings.');
-        } else if (status === 426) {
-            aiError.value = tr(
-                'Aggiorna il modulo AI alla versione 1.12.1 o successiva.',
-                'Update the AI module to version 1.12.1 or later.',
-            );
         } else {
-            aiError.value = tr(
-                'AI locale non disponibile. Puoi usare le stime già presenti.',
-                'Local AI unavailable. You can use the existing estimates.',
-            );
+            aiError.value = aiFailure(status);
         }
     } finally {
         if (!signal.aborted) generating.value = false;
     }
 }
 
+function startAutomatic() {
+    stop();
+    editing.value = 0;
+    automatic.value = true;
+}
+function reviewUncertain(items: Proposal[]) {
+    pending.value = items;
+    automatic.value = false;
+    void load();
+}
 function changeScope(value: Scope) {
     if (value === scope.value || loading.value || saving.value) return;
     if (
@@ -170,26 +160,36 @@ async function load(after = 0) {
     processed.value = 0;
     model.value = '';
     confirmSelection(false);
-    const params = new URLSearchParams({ brand: String(props.brand), q: props.search });
     try {
-        const data = await jsonRequest<Preview>(
-            endpoint + '?' + params,
-            'post',
-            { after, scope: scope.value },
-            controller.signal,
-        );
+        const reviewing = pending.value.length > 0;
+        const group = pending.value.slice(after, after + 50);
+        const data = await preview(scope.value, reviewing ? { ids: group.map((row) => row.id) } : { after });
         if (controller.signal.aborted) return;
-        remaining.value = data.remaining;
-        aiCount.value = data.ai_count;
+        remaining.value = reviewing ? pending.value.length - after : data.remaining;
+        aiCount.value = reviewing ? 0 : data.ai_count;
         token.value = data.token;
-        next.value = data.next;
-        rows.value = data.rows.map((row) => ({
-            ...row,
-            chosenImage: 0,
-            selected: row.source === 'palette' && row.hex_codes.length > 0 && row.hex_codes.every(isHex),
-            modified: false,
-        }));
-        void generate();
+        next.value = reviewing ? (remaining.value > group.length ? after + group.length : 0) : data.next;
+        rows.value = data.rows.map((row) => {
+            const previous = group.find(
+                (item) =>
+                    item.id === row.id &&
+                    item.name === row.name &&
+                    item.name_en === row.name_en &&
+                    item.photo_id === row.photo_id,
+            );
+            if (previous?.source === 'ai') {
+                row.hex_codes = [...previous.hex_codes];
+                row.source = 'ai';
+            }
+            return {
+                ...row,
+                chosenImage: 0,
+                selected:
+                    !reviewing && row.source === 'palette' && row.hex_codes.length > 0 && row.hex_codes.every(isHex),
+                modified: false,
+            };
+        });
+        if (!reviewing) void generate();
     } catch (e) {
         error.value = (e as Error).message;
     } finally {
@@ -205,7 +205,7 @@ async function apply() {
         ...(chosenImage ? { use_image: true, media_id: chosenImage } : {}),
     }));
     try {
-        const result = await jsonRequest<{ count: number }>(endpoint, 'put', {
+        const result = await jsonRequest<{ count: number }>(colorEndpoint, 'put', {
             token: token.value,
             confirm: true,
             selected: choices,
@@ -250,7 +250,7 @@ onBeforeUnmount(() => {
             ref="dialog"
             :aria-labelledby="title"
             class="m-auto max-h-[92dvh] w-[min(94vw,51rem)] max-w-none flex-col overflow-hidden rounded-2xl bg-white text-sm text-zinc-900 shadow-xl backdrop:bg-zinc-950/50 open:flex"
-            @cancel.prevent="!saving && emit('close')"
+            @cancel.prevent="!saving && !running && emit('close')"
         >
             <header class="flex items-center gap-3 border-b border-zinc-200 p-4 sm:px-6">
                 <AssistantAvatar class="size-11 shrink-0" :avatar="assistantIdentity()" />
@@ -267,11 +267,11 @@ onBeforeUnmount(() => {
                     size="sm"
                     variant="secondary"
                     :aria-label="tr('Chiudi', 'Close')"
-                    :disabled="saving"
+                    :disabled="saving || running"
                     @click="emit('close')"
                 />
             </header>
-            <div v-if="!confirming" class="flex flex-wrap gap-2 px-4 pt-3 sm:px-6">
+            <div v-if="!automatic && !confirming && !pending.length" class="flex flex-wrap gap-2 px-4 pt-3 sm:px-6">
                 <Button
                     size="sm"
                     :variant="scope === 'used' ? 'primary' : 'secondary'"
@@ -290,8 +290,31 @@ onBeforeUnmount(() => {
                 >
                     {{ tr('Tutti i mancanti', 'All missing colours') }}
                 </Button>
+                <Button
+                    v-if="rows.length && !loading && !error"
+                    size="sm"
+                    class="sm:ms-auto"
+                    :disabled="rows.some((row) => row.modified)"
+                    @click="startAutomatic"
+                    >{{ tr('Elabora in automatico', 'Process automatically') }}</Button
+                >
             </div>
-            <div v-if="loading" role="status" class="p-6">
+            <RemoColorRun
+                v-if="automatic"
+                :scope="scope"
+                :brand="brand"
+                :search="search"
+                :palette="palette"
+                @busy="running = $event"
+                @back="
+                    automatic = false;
+                    generate();
+                "
+                @close="emit('close')"
+                @applied="emit('applied', $event, true)"
+                @review="reviewUncertain"
+            />
+            <div v-else-if="loading" role="status" class="p-6">
                 {{ tr('Cerco i colori senza campione…', 'Looking for colours without a swatch…') }}
             </div>
             <div v-else-if="error" class="space-y-4 p-5">
@@ -304,6 +327,9 @@ onBeforeUnmount(() => {
                 {{
                     tr('Nessun colore da completare con questi filtri.', 'No colours need a swatch for these filters.')
                 }}
+                <Button v-if="next" variant="secondary" @click="load(next)">{{
+                    tr('Lotto successivo', 'Next batch')
+                }}</Button>
             </p>
             <template v-else>
                 <div class="space-y-1 px-4 py-2 sm:px-6">
@@ -317,7 +343,10 @@ onBeforeUnmount(() => {
                         }}
                     </p>
                     <template v-else>
-                        <p class="text-zinc-600">
+                        <p v-if="pending.length" class="font-medium text-amber-800">
+                            {{ tr('Da verificare', 'To review') }}
+                        </p>
+                        <p v-else class="text-zinc-600">
                             {{
                                 tr(
                                     'Remo propone solo esadecimali. Verifica le stime. Se serve un’immagine, sceglila in Modifica.',

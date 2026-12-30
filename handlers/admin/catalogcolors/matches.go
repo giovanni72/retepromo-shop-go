@@ -2,6 +2,7 @@ package catalogcolors
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	"database/sql"
 	"errors"
@@ -17,6 +18,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/internal/shopmodules"
 	"app/models"
 	"app/support/adminaccess"
 	"app/support/media"
@@ -32,6 +34,7 @@ type matchTarget struct {
 }
 
 type review struct {
+	Key   string
 	Brand int64
 	All   bool
 	Rows  []suggestion
@@ -69,8 +72,10 @@ func (Matches) Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	in, err := r.Bind[struct {
-		After int64  `json:"after"`
-		Scope string `json:"scope"`
+		After    int64   `json:"after"`
+		Scope    string  `json:"scope"`
+		Snapshot bool    `json:"snapshot"`
+		IDs      []int64 `json:"ids"`
 	}]()
 	if err != nil {
 		return web.Fail(err)
@@ -79,7 +84,23 @@ func (Matches) Store(r *web.Request) *web.Response {
 		return web.Abort(422)
 	}
 	all := in.Scope == "all"
+	if in.Snapshot && (in.After != 0 || in.IDs != nil) {
+		return web.Abort(422)
+	}
+	if in.IDs != nil && (in.After != 0 || len(in.IDs) == 0 || len(in.IDs) > perPage || slices.Min(in.IDs) <= 0) {
+		return web.Abort(422)
+	}
 	missing := uncovered(f, all).WhereGt("v.id", in.After)
+	if in.Snapshot {
+		ids, err := missing.OrderBy("v.id").Pluck[int64](r, "v.id")
+		if err != nil {
+			return web.Fail(err)
+		}
+		return web.JSON(map[string]any{"ids": ids})
+	}
+	if in.IDs != nil {
+		missing = missing.WhereIn("v.id", in.IDs)
+	}
 	remaining, err := missing.Count(r)
 	if err != nil {
 		return web.Fail(err)
@@ -93,7 +114,7 @@ func (Matches) Store(r *web.Request) *web.Response {
 		targets = targets[:perPage]
 		next = targets[perPage-1].ID
 	}
-	batch := review{Brand: f.Brand, All: all, Rows: []suggestion{}}
+	batch := review{Key: rand.Text(), Brand: f.Brand, All: all, Rows: []suggestion{}}
 	token := ""
 	if len(targets) > 0 {
 		batch.Rows, err = suggest(r, f.Brand, targets, adminaccess.Current(r).Has(adminaccess.MediaRead))
@@ -109,15 +130,17 @@ func (Matches) Store(r *web.Request) *web.Response {
 }
 
 type approval struct {
-	Token    string   `json:"token"`
-	Confirm  bool     `json:"confirm"`
-	Selected []choice `json:"selected"`
+	Token     string   `json:"token"`
+	Confirm   bool     `json:"confirm"`
+	Automatic bool     `json:"automatic"`
+	Selected  []choice `json:"selected"`
 }
 
 type choice struct {
 	ID       int64    `json:"id"`
 	HexCodes []string `json:"hex_codes"`
 	UseImage bool     `json:"use_image"`
+	Proof    string   `json:"proof"`
 	MediaID  *int64   `json:"media_id"`
 }
 
@@ -137,7 +160,7 @@ func (a approval) valid() bool {
 		if item.ID <= 0 || seen[item.ID] || len(item.HexCodes) > 3 || len(item.HexCodes) == 0 && !item.UseImage {
 			return false
 		}
-		if item.UseImage != (item.MediaID != nil) || item.MediaID != nil && *item.MediaID <= 0 {
+		if a.Automatic && item.UseImage || item.UseImage != (item.MediaID != nil) || item.MediaID != nil && *item.MediaID <= 0 {
 			return false
 		}
 		seen[item.ID] = true
@@ -169,6 +192,9 @@ func (Matches) Update(r *web.Request) *web.Response {
 	if !found {
 		return web.Abort(409)
 	}
+	if in.Automatic && !batch.reliable(in.Selected) {
+		return web.Abort(422)
+	}
 	err = operationlog.Transaction(r, func(ctx context.Context) error {
 		role, err := adminaccess.CheckActor(ctx, adminaccess.ProductsWrite)
 		if err != nil {
@@ -190,6 +216,27 @@ func (Matches) Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return web.JSON(map[string]int{"count": len(in.Selected)})
+}
+
+func (batch review) reliable(selected []choice) bool {
+	byID := make(map[int64]suggestion, len(batch.Rows))
+	for _, row := range batch.Rows {
+		byID[row.ID] = row
+	}
+	for _, item := range selected {
+		row, ok := byID[item.ID]
+		if !ok || row.ReviewOnly {
+			return false
+		}
+		if row.Source == "palette" {
+			if !slices.EqualFunc(row.HexCodes, item.HexCodes, strings.EqualFold) {
+				return false
+			}
+		} else if batch.Key == "" || !hmac.Equal([]byte(item.Proof), []byte(shopmodules.ColorProof(batch.Key, item.ID, item.HexCodes))) {
+			return false
+		}
+	}
+	return true
 }
 
 func (batch review) apply(ctx context.Context, selected []choice, canReadMedia bool) error {

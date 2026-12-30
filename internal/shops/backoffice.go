@@ -76,7 +76,7 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 			w.WriteHeader(http.StatusUpgradeRequired)
 			return
 		}
-		if json.Unmarshal(rec.Body.Bytes(), &swatches) != nil || !swatches.Input.Valid() || len(swatches.IDs) != len(swatches.Input.Rows) {
+		if json.Unmarshal(rec.Body.Bytes(), &swatches) != nil || !swatches.Input.Valid() || len(swatches.IDs) != len(swatches.Input.Rows) || len(swatches.References) != len(swatches.IDs) {
 			w.WriteHeader(422)
 			return
 		}
@@ -149,10 +149,14 @@ func (n *Network) backoffice(w http.ResponseWriter, r *http.Request, t *traffic,
 		type estimate struct {
 			ID       int64    `json:"id"`
 			HexCodes []string `json:"hex_codes"`
+			Proof    string   `json:"proof,omitempty"`
 		}
 		rows := make([]estimate, len(swatches.IDs))
 		for i, color := range out.Colors.Colors {
-			rows[i] = estimate{swatches.IDs[i], color.HexCodes}
+			rows[i] = estimate{ID: swatches.IDs[i], HexCodes: color.HexCodes}
+			if swatches.Key != "" && color.Reliable(swatches.References[i]) && swatches.Input.Rows[i].PhotoHex == "" {
+				rows[i].Proof = shopmodules.ColorProof(swatches.Key, swatches.IDs[i], color.HexCodes)
+			}
 		}
 		json.NewEncoder(w).Encode(map[string]any{"rows": rows, "model": input.Model})
 		return

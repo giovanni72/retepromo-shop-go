@@ -53,7 +53,7 @@ func (ColorAnalysis) Store(r *web.Request) *web.Response {
 	if in.Offset >= len(rows) {
 		return web.Abort(422)
 	}
-	prompt := shopmodules.ColorPrompt{Model: settings.Model}
+	prompt := shopmodules.ColorPrompt{Model: settings.Model, Key: batch.Key}
 	if batch.Brand != 0 {
 		prompt.Input.Brand, err = db.Table("catalog_brands").WhereEq("id", batch.Brand).Value[string](r, "name")
 		if err != nil {
@@ -67,6 +67,7 @@ func (ColorAnalysis) Store(r *web.Request) *web.Response {
 			name.PhotoHex = row.HexCodes[0]
 		}
 		prompt.IDs = append(prompt.IDs, row.ID)
+		prompt.References = append(prompt.References, row.HexCodes)
 		prompt.Input.Rows = append(prompt.Input.Rows, name)
 	}
 	return web.JSON(prompt)

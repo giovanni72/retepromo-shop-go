@@ -38,8 +38,8 @@ func adminCatalog(route *routing.Router) {
 		route.Get("/overview", products.RemoOverview{}.Index).Middleware(middleware.ThrottlePerMinute(90).WithBucket("remo-overview"))
 		route.Get("/references", products.RemoReferences{}.Index).Middleware(middleware.ThrottlePerMinute(30).WithBucket("remo-references"))
 		route.Post("/color-analysis", catalogcolors.ColorAnalysis{}.Store).Middleware(adminaccess.RequireAny(adminaccess.ProductsBulk), adminaccess.RequireAny(adminaccess.ProductsWrite), middleware.ThrottlePerMinute(90).WithBucket("remo-color-analysis")).Limits(web.Limits{Body: 512})
-		route.Prefix("/color-matches").Middleware(adminaccess.RequireAny(adminaccess.ProductsBulk), adminaccess.RequireAny(adminaccess.ProductsWrite), middleware.ThrottlePerMinute(20).WithBucket("remo-color-matches")).Group(func(route *routing.Router) {
-			route.Post("/", catalogcolors.Matches{}.Store).Limits(web.Limits{Body: 512})
+		route.Prefix("/color-matches").Middleware(adminaccess.RequireAny(adminaccess.ProductsBulk), adminaccess.RequireAny(adminaccess.ProductsWrite), middleware.ThrottlePerMinute(90).WithBucket("remo-color-matches")).Group(func(route *routing.Router) {
+			route.Post("/", catalogcolors.Matches{}.Store).Limits(web.Limits{Body: 2048})
 			route.Put("/", catalogcolors.Matches{}.Update).Limits(web.Limits{Body: 16384, Fields: 512})
 		})
 		route.Prefix("/category-matches").Middleware(adminaccess.RequireAny(adminaccess.ProductsBulk), middleware.ThrottlePerMinute(20).WithBucket("remo-category-matches")).Group(func(route *routing.Router) {
