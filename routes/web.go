@@ -32,6 +32,7 @@ import (
 	"app/handlers/admin/emailsettings"
 	"app/handlers/admin/errorlogs"
 	"app/handlers/admin/homebanners"
+	"app/handlers/admin/homepages"
 	"app/handlers/admin/informationpages"
 	"app/handlers/admin/koalaftpsettings"
 	"app/handlers/admin/koalasettings"
@@ -244,6 +245,8 @@ func AdminEndpoints(route *routing.Router) {
 			route.Get("/settings/regional", regionalsettings.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("settings.regional")
 			route.Put("/settings/regional", regionalsettings.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
 			route.Get("/settings/translations", translations.Index).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead))
+			route.Get("/settings/translations/home", translations.Home{}.Index).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead), adminaccess.RequireAny(adminaccess.PagesRead))
+			route.Put("/settings/translations/home", translations.Home{}.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite), adminaccess.RequireAny(adminaccess.PagesWrite)).Limits(web.Limits{Body: 512 << 10, Fields: 8192})
 			route.Get("/settings/translations/entries", translations.Entries{}.Index).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead))
 			route.Put("/settings/translations/entries", translations.Entries{}.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
 			route.Put("/settings/translations/registry", translations.Registry{}.Update).Middleware(owner)
@@ -287,6 +290,14 @@ func AdminEndpoints(route *routing.Router) {
 			route.Delete("/settings/order-statuses/{status}", orderstatuses.Destroy).Middleware(adminaccess.RequireAny(adminaccess.StatusesWrite))
 			route.Get("/content/identity", storeidentity.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("content.identity")
 			route.Put("/content/identity", storeidentity.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
+			route.Get("/content/home", homepages.Edit).Middleware(adminaccess.RequireAny(adminaccess.PagesRead)).Name("content.home")
+			route.Get("/content/home/products", homepages.Products{}.Index).Middleware(adminaccess.RequireAny(adminaccess.PagesRead))
+			route.Post("/content/home/preview", homepages.Preview{}.Store).Middleware(adminaccess.RequireAny(adminaccess.PagesRead)).Limits(web.Limits{Body: 512 << 10, Fields: 8192})
+			route.Get("/content/home/versions", homepages.Versions{}.Index).Middleware(adminaccess.RequireAny(adminaccess.PagesRead))
+			route.Delete("/content/home/archive", homepages.Archive{}.Destroy).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
+			route.Get("/content/home/versions/{version}", homepages.Versions{}.Show).Middleware(adminaccess.RequireAny(adminaccess.PagesRead))
+			route.Post("/content/home/versions", homepages.Versions{}.Store).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite)).Limits(web.Limits{Body: 512 << 10, Fields: 8192})
+			route.Delete("/content/home/versions/{version}", homepages.Versions{}.Destroy).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))
 			route.Get("/content/banners", homebanners.Index).Middleware(adminaccess.RequireAny(adminaccess.PagesRead)).Name("content.banners")
 			route.Get("/content/popups", popups.Index).Middleware(adminaccess.RequireAny(adminaccess.PagesRead))
 			route.Post("/content/popups", popups.Store).Middleware(adminaccess.RequireAny(adminaccess.PagesWrite))

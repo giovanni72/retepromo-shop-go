@@ -12,6 +12,7 @@ import (
 	"app/internal/shopmodules"
 	"app/support/catalog"
 	"app/support/catalogimport"
+	"app/support/homepage"
 	"app/support/media"
 	"app/support/storecontent"
 )
@@ -82,6 +83,8 @@ func (c *CentralCatalog) PublicFeed() http.Handler {
 		ctx, done := c.read(r.Context())
 		defer done()
 		switch {
+		case q.Action == "home_templates":
+			result, err = homepage.Templates(ctx)
 		case q.Action == "information_templates":
 			result, err = storecontent.LatestTemplates(ctx)
 		case q.Action == "menu":

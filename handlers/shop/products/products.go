@@ -19,6 +19,7 @@ import (
 	"app/support/cart"
 	"app/support/catalog"
 	"app/support/fiscal"
+	"app/support/homepage"
 	"app/support/media"
 	"app/support/shoplocale"
 	"app/support/storecontent"
@@ -411,6 +412,7 @@ func Image(r *web.Request) *web.Response {
 		UnionAll(db.Table("catalog_product_images").Select("media_id").WhereEq("media_id", id).WhereIn("product_id", productIDs)).
 		UnionAll(db.Table("catalog_variants").Select("media_id").WhereEq("media_id", id).WhereEq("active", true).WhereIn("product_id", productIDs))
 	visible = visible.UnionAll(storecontent.Banners.Select("media_id").WhereEq("active", true).WhereEq("media_id", id)).
+		UnionAll(homepage.PublicMedia(r, id)).
 		UnionAll(storecontent.ActivePopups(r).Select("media_id").WhereEq("media_id", id)).
 		UnionAll(catalog.ActiveBrands.Select("logo_media_id AS media_id").WhereEq("logo_media_id", id)).
 		UnionAll(storecontent.IdentityTable.Select("logo_media_id AS media_id").WhereEq("logo_media_id", id)).

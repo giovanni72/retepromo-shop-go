@@ -109,6 +109,12 @@ const listProps = ['rows', 'filters', 'more'];
             :href="url(k)"
             >{{ labels[k] }}</Link
         >
+        <Link
+            v-if="'pages' in kinds"
+            class="rounded-lg border bg-white p-2 text-sm"
+            :href="base + '/home?locale=' + filters.locale"
+            >{{ t('Sezioni della home', 'Home page sections') }}</Link
+        >
     </nav>
     <Card :title="labels[filters.kind]">
         <FilterForm

@@ -2,6 +2,15 @@ import { translator } from '../composables/translator';
 import { HttpResponseError } from '@inertiajs/core';
 import { http } from '@inertiajs/vue3';
 
+export class JsonFieldError extends Error {
+    readonly field: string;
+
+    constructor(field: string, message: string) {
+        super(message);
+        this.field = field;
+    }
+}
+
 export async function jsonRequest<T>(
     path: string,
     method: 'get' | 'post' | 'put' | 'delete' = 'get',
@@ -36,9 +45,11 @@ export async function jsonRequest<T>(
             if (error.response.status === 404)
                 throw new Error(text('La risorsa non è più disponibile.', 'This item is no longer available.'));
             if (error.response.status === 422 && error.response.headers['content-type']?.includes('application/json')) {
-                const { errors } = JSON.parse(error.response.data) as { errors?: Record<string, string[]> };
-                const message = Object.values(errors ?? {}).flat()[0];
-                if (message) throw new Error(message);
+                const { errors } = JSON.parse(error.response.data) as { errors?: Record<string, string[] | string> };
+                for (const [field, messages] of Object.entries(errors ?? {})) {
+                    const message = Array.isArray(messages) ? messages[0] : messages;
+                    if (message) throw new JsonFieldError(field, message);
+                }
             }
         }
         throw new Error(text('Operazione non riuscita. Riprova.', 'The operation failed. Try again.'), {

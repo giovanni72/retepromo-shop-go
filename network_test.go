@@ -1817,9 +1817,12 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_29_000175_essential_pages",
 		"2026_12_29_000176_page_review",
 		"2026_12_29_000177_assistant_mode",
+		"2026_12_30_000178_home_pages",
+		"2026_12_30_000179_home_revisions",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+DROP TABLE store_home_media, store_home_versions, store_home_editor;
 DROP TABLE shop_order_terms, store_page_roles, information_templates;
 ALTER TABLE store_pages DROP COLUMN template_kind,DROP COLUMN template_version,DROP COLUMN review_data;
 ALTER TABLE store_identity DROP COLUMN require_information,DROP COLUMN vat_number,DROP COLUMN assistant_mode;

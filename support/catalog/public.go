@@ -115,6 +115,10 @@ func ReadPublicCategory(ctx context.Context, query *db.Query, locale string) (*P
 	return &category, nil
 }
 
+func CategoryName(locale string) string {
+	return taxonomyName("catalog_categories", locale)
+}
+
 func BrandName(locale string) string {
 	return taxonomyName("catalog_brands", locale)
 }
@@ -148,6 +152,7 @@ const AvailabilityExpression = `(
 )`
 
 type TaxonomyChoice struct {
+	ID         int64  `json:"-"`
 	Name       string `json:"name"`
 	Slug       string `json:"slug"`
 	Depth      int    `json:"depth"`
@@ -176,12 +181,12 @@ func navigationCategories(ctx context.Context, locale, selected string, relevant
    SELECT child.id,child.name,child.slug,parent.slug::text,parent.depth+1,parent.ordering || child.rank
    FROM ranked child JOIN branches parent ON parent.id=child.parent_id
  ), choices AS (
-   SELECT name,slug,parent_slug,depth,ordering FROM branches
+   SELECT id,name,slug,parent_slug,depth,ordering FROM branches
    UNION ALL
-   SELECT name,slug,'',0,NULL FROM localized c
+   SELECT id,name,slug,'',0,NULL FROM localized c
    WHERE (? OR c.slug=?) AND NOT EXISTS (SELECT 1 FROM branches b WHERE b.id=c.id)
  )
- SELECT name,slug,parent_slug,depth FROM choices ORDER BY ordering NULLS LAST,lower(name),slug LIMIT NULLIF(?,0)`, relevant, locale, relevant == nil, relevant != nil, selected, limit)
+ SELECT id,name,slug,parent_slug,depth FROM choices ORDER BY ordering NULLS LAST,lower(name),slug LIMIT NULLIF(?,0)`, relevant, locale, relevant == nil, relevant != nil, selected, limit)
 }
 
 func CategoryBranch(ctx context.Context, slug string) ([]int64, error) {

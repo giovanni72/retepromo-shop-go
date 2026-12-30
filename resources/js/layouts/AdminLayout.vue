@@ -338,6 +338,26 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
         permission: ['operations.read'],
     },
     {
+        label: tr('Vetrina', 'Storefront'),
+        icon: 'window',
+        children: [
+            { label: 'Home page', icon: 'homePage', href: '/admin/content/home', permission: ['pages.read'] },
+            { label: tr('Home banners'), icon: 'flag', href: '/admin/content/banners', permission: ['pages.read'] },
+            {
+                label: tr('Menu vetrina', 'Storefront menu'),
+                icon: 'menu',
+                href: '/admin/catalog/menu',
+                permission: ['categories.write'],
+            },
+            {
+                label: tr('Aspetto e lingue', 'Appearance and languages'),
+                icon: 'paintRoller',
+                href: '/admin/settings/storefront',
+                permission: ['settings.read'],
+            },
+        ],
+    },
+    {
         label: 'Utility',
         icon: 'folder',
         children: [
@@ -348,7 +368,6 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
                 href: '/admin/content/popups',
                 permission: ['pages.read'],
             },
-            { label: tr('Home banners'), icon: 'flag', href: '/admin/content/banners', permission: ['pages.read'] },
             { label: tr('Store pages'), icon: 'document', href: '/admin/content/pages', permission: ['pages.read'] },
             { label: tr('Diagnostics'), icon: 'pulse', href: '/admin/diagnostics', permission: ['operations.read'] },
             ...(page.props.errorJournalEnabled

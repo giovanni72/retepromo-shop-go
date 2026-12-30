@@ -231,6 +231,9 @@ async function load(e: Event) {
         @click="leave"
         >{{ t('Catalogo e contenuti', 'Catalog and content') }}</Link
     >
+    <Link v-if="can('pages.read')" :href="path + '/home?locale=' + language" class="text-sm underline" @click="leave">{{
+        t('Sezioni della home', 'Home page sections')
+    }}</Link>
     <LanguageRegistry
         v-if="definitions && registryVersion !== undefined"
         :definitions="definitions"

@@ -61,7 +61,7 @@ func (s *Services) CatalogHandler(scope func(context.Context) context.Context) h
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		if !s.CentralEnabled() && !((q.Action == "categories" || q.Action == "menu" || q.Action == "information_templates") && s.Managed && s.Central != nil) {
+		if !s.CentralEnabled() && !((q.Action == "categories" || q.Action == "menu" || q.Action == "information_templates" || q.Action == "home_templates") && s.Managed && s.Central != nil) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
@@ -69,6 +69,8 @@ func (s *Services) CatalogHandler(scope func(context.Context) context.Context) h
 		var result any
 		var err error
 		switch {
+		case q.Action == "home_templates":
+			result, err = s.Central.HomeTemplates(ctx)
 		case q.Action == "information_templates":
 			result, err = s.Central.InformationTemplates(ctx)
 		case q.Action == "menu":

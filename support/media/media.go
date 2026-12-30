@@ -161,6 +161,8 @@ func useQuery() *db.Query {
 			Select("v.media_id", "v.product_id", "p.name").SelectRaw("'variant' AS role, v.sku AS variant_sku, NULL::text AS admin_url")).
 		UnionAll(db.Table("store_home_banners").Select("media_id").
 			SelectRaw("0::bigint AS product_id, label AS name, 'banner' AS role, NULL::text AS variant_sku, '/admin/content/banners'::text AS admin_url")).
+		UnionAll(db.Table("store_home_media AS h").Join("store_home_versions AS v", "v.revision", "=", "h.revision").Select("h.media_id").
+			SelectRaw("0::bigint AS product_id, (CASE WHEN v.mode='draft' THEN 'Home page' ELSE v.name END) || ' · v' || v.revision AS name, 'Home page' AS role, NULL::text AS variant_sku, '/admin/content/home'::text AS admin_url")).
 		UnionAll(db.Table("store_popups").Select("media_id").
 			SelectRaw("0::bigint AS product_id, title AS name, 'popup' AS role, NULL::text AS variant_sku, '/admin/content/popups'::text AS admin_url")).
 		UnionAll(db.Table("catalog_brand_colors AS c").Join("catalog_option_values AS v", "v.id", "=", "c.value_id").Select("c.media_id").

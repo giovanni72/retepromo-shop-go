@@ -111,7 +111,7 @@ func (f File) Presentation() Presentation {
 
 func Presentations(ctx context.Context, urls []string) (map[string]Presentation, error) {
 	result := map[string]Presentation{}
-	byID := map[int64]string{}
+	byID := map[int64][]string{}
 	var ids []int64
 	for _, url := range urls {
 		middle, ok := strings.CutPrefix(url, "/catalog-media/")
@@ -126,10 +126,10 @@ func Presentations(ctx context.Context, urls []string) (map[string]Presentation,
 		if err != nil || id < 1 || strconv.FormatInt(id, 10) != number {
 			continue
 		}
-		if _, loaded := byID[id]; !loaded {
-			byID[id] = url
+		if len(byID[id]) == 0 {
 			ids = append(ids, id)
 		}
+		byID[id] = append(byID[id], url)
 	}
 	if len(ids) == 0 {
 		return result, nil
@@ -140,7 +140,10 @@ func Presentations(ctx context.Context, urls []string) (map[string]Presentation,
 		return nil, err
 	}
 	for _, file := range files {
-		result[byID[file.ID]] = file.Presentation()
+		presentation := file.Presentation()
+		for _, url := range byID[file.ID] {
+			result[url] = presentation
+		}
 	}
 	return result, nil
 }

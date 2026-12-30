@@ -518,7 +518,24 @@ const timeZones = (props.timeZones ?? []).map((value) => ({ value, label: value.
                         :avatar-error="error('presentation.assistant_avatar')"
                         :name-error="error('presentation.assistant_name')"
                     />
-                    <Card :title="tr('Visibility and sections of the home')" icon="home">
+                    <Card :title="tr('Visibilità e home standard', 'Visibility and default home')" icon="home">
+                        <template #actions>
+                            <ButtonLink
+                                v-if="modulePage.props.adminPermissions?.includes('pages.read')"
+                                href="/admin/content/home"
+                                variant="secondary"
+                                size="sm"
+                                >{{ tr('Personalizza home', 'Customise home') }}</ButtonLink
+                            >
+                        </template>
+                        <p class="text-sm text-zinc-600">
+                            {{
+                                tr(
+                                    'Le opzioni di banner e prodotti valgono per la home standard.',
+                                    'Banner and product switches apply to the default home page.',
+                                )
+                            }}
+                        </p>
                         <fieldset :disabled="!allowGeneral || stale" class="grid gap-4 sm:grid-cols-2">
                             <input
                                 type="hidden"

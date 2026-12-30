@@ -129,6 +129,71 @@ Per le operazioni di evasione servono anche `tracking_revision` e `request_key`.
 In caso di revisione superata, ricarica e ricontrolla quantità e stato prima
 di confermare di nuovo. Aggiorna insieme il backend e gli asset del pannello.
 
+## Home page di ogni negozio
+
+Dopo le migrazioni `000178_home_pages` e `000179_home_revisions`, apri **Vetrina → Home page**
+in `/admin/content/home`. Ogni negozio mantiene la home standard fino alla
+prima pubblicazione o all'inizio di una campagna. Il menu e il tema si
+gestiscono separatamente. Servono `pages.read` per vedere l'editor,
+`pages.write` per salvare e `media.read` per usare immagini della libreria.
+
+1. Parti dalla home attuale, da una pagina vuota o da una copia in **Modelli**.
+   Aggiungi sezioni e trascinale oppure usa le frecce. Puoi inserire fino a
+   32 sezioni e 96 prodotti nelle sezioni non nascoste, con un massimo di
+   24 prodotti per sezione. Il prezzo massimo confronta il prezzo base di
+   catalogo prima di promozioni e sconti. Per le varianti usa il minimo tra
+   quelle disponibili, o il minimo tra quelle attive se sono tutte esaurite.
+   **Richiedi un preventivo** precompila un pulsante modificabile. Inserisci
+   il percorso della tua pagina o un indirizzo web come destinazione.
+2. Controlla l'anteprima per dispositivo e lingua. Mostra i prezzi ospite e
+   ignora le date delle singole sezioni. La vetrina applica le date e i prezzi
+   del cliente. Ogni testo mancante usa nell'ordine la lingua principale,
+   quella d'origine della sezione e l'italiano.
+   La pubblicazione controlla i contenuti nelle lingue attive. Puoi lasciare
+   incompleti i testi delle sezioni nascoste. In bozza una destinazione
+   incompleta rimane modificabile e il link resta inattivo. Per pubblicare
+   occorre completarla. I link pericolosi sono respinti anche in bozza.
+   Se nessuna sezione ha contenuti per il dispositivo, resta un collegamento
+   al catalogo.
+3. Usa **Salva bozza** per riprendere il lavoro in seguito, **Pubblica** per
+   cambiare la home permanente o **Programma** per una campagna temporanea.
+   Le date usano il fuso orario del dispositivo. Le campagne hanno la precedenza,
+   non possono sovrapporsi e alla scadenza torna l'ultima home permanente.
+   Almeno una sezione di contenuto deve poter comparire durante il periodo
+   di pubblicazione. L’editor aggiorna l’indicazione **In vetrina** all’inizio
+   e alla fine delle campagne già caricate.
+4. Le bozze sono personali. In caso di conflitto scegli **Salva come bozza
+   personale** prima di confrontare le versioni. Il browser tenta il recupero
+   delle modifiche dopo una ricarica nella stessa scheda. Salva prima di chiuderla.
+5. In **Versioni** apri una copia e pubblicala per ripristinarla. Per correggere
+   una campagna attiva o futura scegli **Modifica campagna**. Controlla le
+   date precompilate e conferma per sostituirla in un'unica operazione. Eliminare
+   una campagna ne annulla anche la programmazione. **Modelli → Ripristina la
+   home standard** riattiva le preferenze originali e conserva le campagne.
+   Le versioni salvate mantengono in uso le immagini della libreria. Se elimini
+   la versione aperta, la copia nell’editor resta disponibile come modifica
+   da salvare. Lo storico mostra 20 versioni per pagina. **Elimina versioni
+   precedenti** chiede conferma e conserva le 20 più recenti, la home
+   permanente, le campagne in corso e future, i modelli e l'ultima bozza.
+   Le immagini liberate rimangono in libreria.
+6. In **Lingue e traduzioni → Sezioni della home** seleziona la home permanente
+   o una campagna, verifica la lingua e pubblica le traduzioni in una nuova
+   versione. Servono i permessi di lettura e scrittura su impostazioni e pagine.
+
+Le selezioni di prodotti, categorie e marchi seguono gli ID del negozio
+anche dopo la modifica dello slug. La migrazione recupera gli slug storici
+ancora disponibili e segnala nell'editor le voci irrisolte. I modelli
+condivisi usano gli slug per abbinare il catalogo di destinazione.
+
+Dal centrale il proprietario può condividere fino a 20 modelli. Includono
+testi e struttura, senza immagini locali, banner specifici, prodotti manuali,
+sezioni nascoste o date. Ogni negozio sceglie quali copiare. Le modifiche
+successive al modello centrale lasciano intatte le copie locali.
+
+Per provare il flusso completo esegui `bash tests/home-editor.sh` dopo
+`npm run build` con Docker e Playwright disponibili. La prova avvia PostgreSQL
+temporaneo e un negozio isolato su una porta locale casuale.
+
 ## Libreria media
 
 La libreria amministrativa è disponibile in `/admin/media`. Gli originali e

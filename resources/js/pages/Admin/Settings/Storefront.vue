@@ -115,6 +115,9 @@ function saveLanguages() {
     <Head :title="tr('Storefront')" />
     <PageHeader :title="tr('Storefront')" :description="tr('Languages and presentation of the public showcase.')">
         <template #actions>
+            <ButtonLink v-if="can('pages.read')" href="/admin/content/home" icon="home">{{
+                tr('Personalizza home', 'Customise home')
+            }}</ButtonLink>
             <ButtonLink v-if="can('pages.read')" href="/admin/content/banners" variant="secondary">{{
                 tr('Banners')
             }}</ButtonLink>
@@ -215,7 +218,16 @@ function saveLanguages() {
                 />
             </fieldset>
         </Card>
-        <Card :title="tr('Content of the home')" icon="home">
+        <Card
+            :title="tr('Contenuti home', 'Home content')"
+            icon="home"
+            :description="
+                tr(
+                    'Le opzioni di banner e prodotti valgono per la home standard.',
+                    'Banner and product switches apply to the default home page.',
+                )
+            "
+        >
             <fieldset :disabled="!can('settings.write') || form.processing" class="grid gap-3">
                 <label class="flex items-center gap-2 text-sm font-medium">
                     <FormCheckbox v-model="form.show_hero" /> {{ tr('Show banners in home') }}

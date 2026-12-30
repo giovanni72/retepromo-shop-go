@@ -6,20 +6,12 @@ import { Link } from '@inertiajs/vue3';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 
 import CatalogImage from './CatalogImage.vue';
-import type { PhotoPresentation } from './photos';
+import type { Slide } from '../../types/homepage';
+export type { Slide } from '../../types/homepage';
 import Icon from '../Icon.vue';
 import { useStoreLanguage } from '../../composables/storeLanguage';
 
 const tr = useInterfaceLanguage(messagesIT);
-export type Slide = {
-    id: number;
-    image: string;
-    alt: string;
-    href: string;
-    width: number;
-    height: number;
-    photo: PhotoPresentation;
-};
 const props = defineProps<{ slides: Slide[] }>();
 const { bannerPath } = useStoreLanguage();
 const current = ref(0);

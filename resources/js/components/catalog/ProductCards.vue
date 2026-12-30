@@ -20,7 +20,13 @@ const { priceParts } = useStoreMoney();
 const { text, path } = useStoreLanguage();
 
 const props = withDefaults(
-    defineProps<{ cards: CatalogCard[]; country?: string; view?: 'grid' | 'list'; columns?: 3 | 4 }>(),
+    defineProps<{
+        cards: CatalogCard[];
+        country?: string;
+        view?: 'grid' | 'list';
+        columns?: 3 | 4;
+        eagerFirstRow?: boolean;
+    }>(),
     { view: 'grid', columns: 4 },
 );
 const previews = reactive<Record<string, CardColor | undefined>>({});
@@ -69,7 +75,7 @@ function cardPrice(product: CatalogCard) {
         "
     >
         <li
-            v-for="product in cards"
+            v-for="(product, index) in cards"
             :key="product.slug"
             class="store-product-card group relative grid overflow-hidden rounded-2xl border border-zinc-200 bg-white transition-colors focus-within:border-brand-600 hover:border-brand-600"
             :class="
@@ -96,7 +102,7 @@ function cardPrice(product: CatalogCard) {
                     slot-size="tile"
                     :alt="product.name"
                     class="absolute inset-0 size-full object-contain p-3 motion-safe:transition-transform motion-safe:group-hover:scale-[1.02]"
-                    loading="lazy"
+                    :loading="eagerFirstRow && index < columns ? 'eager' : 'lazy'"
                 />
                 <Icon v-else name="image" class="text-sabbia-700" />
                 <ProductBadges

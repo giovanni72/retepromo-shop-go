@@ -520,6 +520,7 @@
     "modules/product-configurator/ui/PrintDirectory.vue",
     "resources/js/components/admin/CartSimulator.vue",
     "resources/js/components/catalog/RelatedFields.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Admin/Plans.vue"
   ],
@@ -884,9 +885,11 @@
     "resources/js/pages/Admin/Catalog/Central.vue"
   ],
   "Alternative text": [
+    "resources/js/components/admin/HomeCopyFields.vue",
     "resources/js/components/admin/PageBodyEditor.vue",
     "resources/js/pages/Admin/Content/BannerEditor.vue",
-    "resources/js/pages/Admin/Content/PageForm.vue"
+    "resources/js/pages/Admin/Content/PageForm.vue",
+    "resources/js/pages/Admin/Settings/HomeTranslations.vue"
   ],
   "Alternative text in English": [
     "resources/js/pages/Admin/Content/BannerEditor.vue"
@@ -1310,6 +1313,7 @@
     "resources/js/components/admin/ShopManagement.vue"
   ],
   "Background": [
+    "resources/js/components/admin/HomeSectionEditor.vue",
     "resources/js/pages/Admin/Content/Popups.vue"
   ],
   "Backup and restore manual": [
@@ -1336,6 +1340,7 @@
     "resources/js/pages/Admin/Content/Banners.vue"
   ],
   "Banners": [
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Settings/Storefront.vue"
   ],
   "Base price": [
@@ -1447,6 +1452,7 @@
   ],
   "Brands": [
     "handlers/shop/brands/brands.go",
+    "resources/js/components/admin/HomeSectionEditor.vue",
     "resources/js/components/catalog/StoreCatalogMobileMenu.vue",
     "resources/js/components/catalog/StoreCatalogNavigation.vue",
     "resources/js/components/catalog/TaxonomyBranch.vue",
@@ -1459,6 +1465,7 @@
     "resources/js/pages/Admin/Catalog/References.vue",
     "resources/js/pages/Admin/Catalog/Taxonomy.vue",
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/SEO.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
@@ -1487,6 +1494,8 @@
     "resources/js/pages/Shop/Orders/Index.vue"
   ],
   "Browse the catalogue": [
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
+    "resources/js/pages/Home.vue",
     "resources/js/pages/Promotions/Index.vue"
   ],
   "Budget": [
@@ -1575,6 +1584,7 @@
     "resources/js/pages/Admin/Catalog/ProductBatch.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/References.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Modules.vue",
     "resources/js/pages/Admin/Plans.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
@@ -1714,6 +1724,7 @@
     "resources/js/layouts/PublicLayout.vue"
   ],
   "Categories": [
+    "resources/js/components/admin/HomeSectionEditor.vue",
     "resources/js/components/catalog/StoreCatalogMobileMenu.vue",
     "resources/js/components/catalog/TaxonomyBranch.vue",
     "resources/js/layouts/AdminLayout.vue",
@@ -1726,6 +1737,7 @@
     "resources/js/pages/Admin/Catalog/References.vue",
     "resources/js/pages/Admin/Catalog/Taxonomy.vue",
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/SEO.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue"
@@ -2380,6 +2392,7 @@
     "resources/js/components/catalog/CommercialAssistant.vue"
   ],
   "Columns": [
+    "resources/js/components/admin/HomeSectionEditor.vue",
     "resources/js/pages/Admin/Catalog/Products.vue"
   ],
   "Combed cotton is a good choice for a team polo worn regularly.": [
@@ -2747,13 +2760,11 @@
     "resources/js/pages/Admin/Access/Roles.vue"
   ],
   "Content language": [
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Content/PageForm.vue"
   ],
   "Content no longer available": [
     "resources/js/pages/errorText.ts"
-  ],
-  "Content of the home": [
-    "resources/js/pages/Admin/Settings/Storefront.vue"
   ],
   "Content remains white. The title band uses a clear shade of the main color.": [
     "resources/js/components/admin/EmailTemplate.vue"
@@ -3281,6 +3292,7 @@
     "resources/js/pages/Admin/Catalog/OptionForm.vue",
     "resources/js/pages/Admin/Catalog/References.vue",
     "resources/js/pages/Admin/Components.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Content/Popups.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Admin/Taxes/Index.vue",
@@ -3476,8 +3488,10 @@
   "Destination": [
     "modules/product-configurator/ui/Customizations.vue",
     "modules/product-configurator/ui/PrintDuplicates.vue",
+    "resources/js/components/admin/HomeCopyFields.vue",
     "resources/js/components/admin/NetworkNodes.vue",
-    "resources/js/pages/Admin/Content/BannerEditor.vue"
+    "resources/js/pages/Admin/Content/BannerEditor.vue",
+    "resources/js/pages/Admin/Settings/HomeTranslations.vue"
   ],
   "Destination [2]": [
     "resources/js/components/admin/PaymentConnections.vue"
@@ -3655,6 +3669,7 @@
     "resources/js/pages/Admin/Catalog/Products.vue",
     "resources/js/pages/Admin/Catalog/Variants.vue",
     "resources/js/pages/Admin/Components.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Content/Pages.vue",
     "resources/js/pages/Admin/Orders/Drafts.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
@@ -3667,7 +3682,8 @@
   "Duplicate": [
     "modules/product-configurator/ui/Customizations.vue",
     "resources/js/components/admin/PlanDetail.vue",
-    "resources/js/pages/Admin/Components.vue"
+    "resources/js/pages/Admin/Components.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue"
   ],
   "Duplicate version": [
     "resources/js/components/admin/PlanDetail.vue"
@@ -3956,6 +3972,7 @@
   ],
   "End": [
     "resources/js/components/admin/BackupReports.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Content/Popups.vue"
   ],
   "End assistance": [
@@ -4567,6 +4584,7 @@
     "resources/js/components/admin/ShopOffer.vue"
   ],
   "From the catalogue": [
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Home.vue"
   ],
   "From the panel": [
@@ -4816,6 +4834,7 @@
   ],
   "Hide": [
     "resources/js/components/admin/PaymentConnections.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Shops.vue"
   ],
   "Hide ": [
@@ -5375,6 +5394,7 @@
     "resources/js/pages/Shop/Products/Show.vue"
   ],
   "In stock only": [
+    "resources/js/components/admin/HomeSectionEditor.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "In the Matrix": [
@@ -5712,6 +5732,7 @@
   ],
   "Items": [
     "modules/product-configurator/ui/ProductConfigurator.vue",
+    "resources/js/components/admin/HomeSectionEditor.vue",
     "resources/js/components/orders/CommercialSummary.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Admin/Orders/Show.vue",
@@ -5901,7 +5922,8 @@
     "resources/js/components/media/MediaLibraryForms.vue"
   ],
   "Light grey": [
-    "resources/js/components/admin/EmailTemplate.vue"
+    "resources/js/components/admin/EmailTemplate.vue",
+    "resources/js/components/admin/HomeSectionEditor.vue"
   ],
   "Limit": [
     "resources/js/pages/Admin/Plans.vue"
@@ -5925,6 +5947,7 @@
   ],
   "Line": [
     "resources/js/components/admin/EmailTemplate.vue",
+    "resources/js/components/admin/HomeSectionEditor.vue",
     "resources/js/components/cart/ConfigurationDetails.vue",
     "resources/js/components/orders/CommercialSummary.vue",
     "resources/js/components/orders/OrderItems.vue"
@@ -6036,6 +6059,7 @@
     "resources/js/components/admin/EmailTemplate.vue"
   ],
   "Main image": [
+    "resources/js/components/admin/HomeSectionEditor.vue",
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "support/media/media.go"
   ],
@@ -6728,11 +6752,13 @@
     "resources/js/components/admin/NetworkMediaSpace.vue",
     "resources/js/components/catalog/CatalogPager.vue",
     "resources/js/components/catalog/CommercialAssistant.vue",
+    "resources/js/components/catalog/HomeSections.vue",
     "resources/js/components/catalog/StoreBanners.vue",
     "resources/js/components/catalog/VariantFields.vue",
     "resources/js/components/media/MediaBrowser.vue",
     "resources/js/pages/Admin/Catalog/Central.vue",
     "resources/js/pages/Admin/Content/BannerEditor.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
     "resources/js/pages/Admin/Returns/Index.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
@@ -7731,6 +7757,7 @@
     "resources/js/components/catalog/PurchaseQuantity.vue"
   ],
   "Page": [
+    "resources/js/components/admin/HomeSectionEditor.vue",
     "resources/js/components/catalog/CatalogPager.vue",
     "resources/js/pages/Admin/Components.vue",
     "resources/js/pages/Admin/Operations.vue",
@@ -8210,6 +8237,7 @@
     "resources/js/components/admin/AdminRemo.vue",
     "resources/js/components/orders/CustomerProof.vue",
     "resources/js/pages/Admin/Catalog/Colors.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Content/Popups.vue",
     "resources/js/pages/Admin/Orders/StatusEditor.vue",
     "resources/js/pages/Admin/Plans.vue",
@@ -8241,10 +8269,12 @@
     "resources/js/components/admin/NetworkMediaSpace.vue",
     "resources/js/components/catalog/CatalogPager.vue",
     "resources/js/components/catalog/CommercialAssistant.vue",
+    "resources/js/components/catalog/HomeSections.vue",
     "resources/js/components/catalog/StoreBanners.vue",
     "resources/js/components/catalog/VariantFields.vue",
     "resources/js/components/media/MediaBrowser.vue",
     "resources/js/pages/Admin/Content/BannerEditor.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
     "resources/js/pages/Admin/Returns/Index.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
@@ -8579,6 +8609,7 @@
     "resources/js/pages/Admin/Catalog/ProductBatch.vue",
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/SEO.vue",
     "resources/js/pages/Admin/Settings/Koala.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
@@ -8696,8 +8727,10 @@
   ],
   "Publication": [
     "resources/js/components/admin/PlanDetail.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
-    "resources/js/pages/Admin/Content/Popups.vue"
+    "resources/js/pages/Admin/Content/Popups.vue",
+    "resources/js/pages/Admin/Settings/HomeTranslations.vue"
   ],
   "Publish a product or check stock against minimums and pack sizes, including variants.": [
     "resources/js/components/admin/PurchaseChecks.vue"
@@ -9115,6 +9148,7 @@
     "modules/product-configurator/ui/OrderMockup.vue",
     "resources/js/components/FormFile.vue",
     "resources/js/components/admin/CartSimulator.vue",
+    "resources/js/components/admin/HomeSelection.vue",
     "resources/js/components/cart/PendingGuestCart.vue",
     "resources/js/components/catalog/AttributeFields.vue",
     "resources/js/components/catalog/CategoryPicker.vue",
@@ -9831,6 +9865,7 @@
     "modules/product-configurator/ui/ProductCustomizations.vue"
   ],
   "Save draft": [
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Settings/Translations.vue"
   ],
   "Save entry": [
@@ -9975,6 +10010,7 @@
   "Search": [
     "modules/product-configurator/ui/PrintDirectory.vue",
     "resources/js/components/admin/CartSimulator.vue",
+    "resources/js/components/admin/HomeSelection.vue",
     "resources/js/components/catalog/RelatedFields.vue",
     "resources/js/components/errors/ErrorShop.vue",
     "resources/js/layouts/PublicLayout.vue",
@@ -9984,6 +10020,7 @@
     "resources/js/pages/Admin/Customers/Index.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
     "resources/js/pages/Admin/Returns/Index.vue",
+    "resources/js/pages/Admin/Settings/HomeTranslations.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue"
   ],
   "Search SKU": [
@@ -10009,6 +10046,7 @@
     "resources/js/pages/Admin/Taxes/Directory.vue"
   ],
   "Search by name or code": [
+    "resources/js/components/admin/HomeSelection.vue",
     "resources/js/components/catalog/RelatedFields.vue",
     "resources/js/layouts/PublicLayout.vue"
   ],
@@ -10101,7 +10139,8 @@
     "resources/js/components/admin/ShopManagement.vue"
   ],
   "Section": [
-    "resources/js/pages/Admin/SEO.vue"
+    "resources/js/pages/Admin/SEO.vue",
+    "resources/js/pages/Admin/Settings/HomeTranslations.vue"
   ],
   "Secure connection verification": [
     "resources/js/components/admin/SMTPTransport.vue"
@@ -10549,6 +10588,7 @@
   ],
   "Show": [
     "resources/js/components/admin/PaymentConnections.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "Show ": [
@@ -10785,6 +10825,7 @@
   ],
   "Start": [
     "resources/js/components/admin/NodeHistory.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Content/Popups.vue"
   ],
   "Start [2]": [
@@ -10966,6 +11007,7 @@
     "resources/js/components/admin/LocalShopDetail.vue",
     "resources/js/components/admin/RemoteShop.vue",
     "resources/js/components/admin/RemoteShopDetail.vue",
+    "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Dashboard.vue",
     "resources/js/pages/Admin/Settings/Index.vue",
     "resources/js/pages/Admin/Settings/Storefront.vue",
@@ -11323,8 +11365,10 @@
     "resources/js/pages/Admin/Settings/Email.vue"
   ],
   "Text": [
+    "resources/js/components/admin/HomeCopyFields.vue",
     "resources/js/pages/Admin/Components.vue",
-    "resources/js/pages/Admin/Settings/EntryTranslations.vue"
+    "resources/js/pages/Admin/Settings/EntryTranslations.vue",
+    "resources/js/pages/Admin/Settings/HomeTranslations.vue"
   ],
   "Text and photos": [
     "resources/js/pages/Admin/Settings/RemoInstructions.vue"
@@ -11910,8 +11954,10 @@
     "resources/js/components/admin/SMTPTransport.vue"
   ],
   "Title": [
+    "resources/js/components/admin/HomeCopyFields.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
-    "resources/js/pages/Admin/Content/Popups.vue"
+    "resources/js/pages/Admin/Content/Popups.vue",
+    "resources/js/pages/Admin/Settings/HomeTranslations.vue"
   ],
   "Title of the home": [
     "resources/js/pages/Admin/Settings/Index.vue",
@@ -12877,7 +12923,8 @@
     "resources/js/components/admin/ShopDatabaseHistory.vue",
     "resources/js/components/admin/TemplateEditor.vue",
     "resources/js/components/orders/CustomerProof.vue",
-    "resources/js/pages/Admin/Modules.vue"
+    "resources/js/pages/Admin/Modules.vue",
+    "resources/js/pages/Admin/Settings/HomeTranslations.vue"
   ],
   "Version history": [
     "resources/js/pages/Admin/Settings/RemoInstructions.vue"
@@ -12934,11 +12981,9 @@
     "resources/js/layouts/AdminLayout.vue"
   ],
   "Visibility": [
+    "resources/js/components/admin/HomeSectionEditor.vue",
     "resources/js/components/orders/ReturnTimeline.vue",
     "resources/js/composables/subscriptionPlans.ts"
-  ],
-  "Visibility and sections of the home": [
-    "resources/js/pages/Admin/Settings/Index.vue"
   ],
   "Visibility of the showcase": [
     "resources/js/pages/Admin/SEO.vue"
@@ -13304,6 +13349,7 @@
     "handlers/admin/customizations/combinations.go",
     "handlers/admin/customizations/directory.go",
     "handlers/admin/homebanners/banners.go",
+    "handlers/admin/homepages/homepages.go",
     "handlers/admin/orderdrafts/lookups.go",
     "handlers/admin/paymentconnections/connections.go",
     "handlers/admin/popups/popups.go",
@@ -13548,8 +13594,10 @@
   "adminContent.destination": [
     "modules/product-configurator/ui/Customizations.vue",
     "modules/product-configurator/ui/PrintDuplicates.vue",
+    "resources/js/components/admin/HomeCopyFields.vue",
     "resources/js/components/admin/NetworkNodes.vue",
-    "resources/js/pages/Admin/Content/BannerEditor.vue"
+    "resources/js/pages/Admin/Content/BannerEditor.vue",
+    "resources/js/pages/Admin/Settings/HomeTranslations.vue"
   ],
   "adminContent.details": [
     "modules/product-configurator/pilot.ts",
@@ -13773,8 +13821,10 @@
   "adminPanel.destination": [
     "modules/product-configurator/ui/Customizations.vue",
     "modules/product-configurator/ui/PrintDuplicates.vue",
+    "resources/js/components/admin/HomeCopyFields.vue",
     "resources/js/components/admin/NetworkNodes.vue",
-    "resources/js/pages/Admin/Content/BannerEditor.vue"
+    "resources/js/pages/Admin/Content/BannerEditor.vue",
+    "resources/js/pages/Admin/Settings/HomeTranslations.vue"
   ],
   "adminPanel.details": [
     "modules/product-configurator/pilot.ts",
@@ -13953,6 +14003,7 @@
     "resources/js/pages/Admin/Plans.vue",
     "resources/js/pages/Shop/Products/Index.vue",
     "support/appupdates/updates.go",
+    "support/homepage/layout.go",
     "support/shoplocale/registry.go",
     "support/storefront/listing.go",
     "support/storefront/products.go"
@@ -13977,6 +14028,7 @@
     "handlers/admin/catalogreferences/catalogreferences.go",
     "handlers/admin/catalogreferences/directory.go",
     "handlers/admin/catalogreferences/menu.go",
+    "handlers/admin/homepages/homepages.go",
     "handlers/admin/productbatches/preview.go",
     "handlers/admin/products/category_matches.go",
     "handlers/admin/products/instruction_rules.go",
@@ -13984,7 +14036,9 @@
     "handlers/shop/products/ai_search.go",
     "handlers/shop/products/index.go",
     "modules/ai-assistant/instructions.go",
+    "resources/js/components/admin/HomeSectionEditor.vue",
     "resources/js/components/catalog/CategoryBrowser.vue",
+    "resources/js/components/catalog/HomeSections.vue",
     "resources/js/components/catalog/StoreCatalogNavigation.vue",
     "resources/js/components/catalog/catalogMenu.ts",
     "resources/js/pages/Admin/Access/Roles.vue",
@@ -13995,15 +14049,19 @@
     "resources/js/pages/Admin/Catalog/References.vue",
     "resources/js/pages/Admin/Catalog/Taxonomy.vue",
     "resources/js/pages/Admin/Catalog/TaxonomyForm.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Settings/EntryTranslations.vue",
     "resources/js/pages/Admin/Settings/RemoInstructions.vue",
     "resources/js/pages/Shop/Products/Index.vue",
     "resources/js/types/catalog-import.ts",
     "resources/js/types/catalog.ts",
+    "resources/js/types/homepage.ts",
     "support/catalog/catalog.go",
     "support/catalog/menu.go",
     "support/catalog/navigation.go",
-    "support/catalogimport/jobs.go"
+    "support/catalogimport/jobs.go",
+    "support/homepage/layout.go",
+    "support/storefront/home.go"
   ],
   "category": [
     "handlers/admin/products/list.go",
@@ -14292,6 +14350,7 @@
   "it": [
     "handlers/admin/catalogreferences/menu.go",
     "handlers/admin/emailsettings/notifications.go",
+    "handlers/admin/homepages/homepages.go",
     "handlers/admin/informationpages/editor.go",
     "handlers/admin/informationpages/picker.go",
     "handlers/admin/koalaimports/texts.go",
@@ -14313,6 +14372,7 @@
     "resources/js/components/ModuleView.vue",
     "resources/js/components/PopupMessage.vue",
     "resources/js/components/admin/EssentialPages.vue",
+    "resources/js/components/admin/HomeCopyFields.vue",
     "resources/js/components/admin/TemplateEditor.vue",
     "resources/js/composables/adminLanguage.ts",
     "resources/js/composables/guideLanguage.ts",
@@ -14323,6 +14383,7 @@
     "resources/js/pages/Admin/Catalog/Central.vue",
     "resources/js/pages/Admin/Catalog/KoalaImport.vue",
     "resources/js/pages/Admin/Catalog/ProductForm.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Content/Identity.vue",
     "resources/js/pages/Admin/Content/PageForm.vue",
     "resources/js/pages/Admin/Orders/Editor.vue",
@@ -14355,6 +14416,7 @@
     "support/checkout/returns.go",
     "support/checkout/statuses.go",
     "support/customization/labels.go",
+    "support/homepage/layout.go",
     "support/paymentgateways/gateway.go",
     "support/paymentgateways/stripe/stripe.go",
     "support/shoplocale/locale.go",
@@ -14557,6 +14619,7 @@
   ],
   "products": [
     "handlers/admin/dashboard/dashboard.go",
+    "handlers/admin/homepages/homepages.go",
     "handlers/admin/productbatches/preview.go",
     "handlers/admin/productbatches/productbatches.go",
     "handlers/admin/products/list.go",
@@ -14565,23 +14628,30 @@
     "handlers/shop/products/index.go",
     "handlers/shop/products/products.go",
     "resources/js/components/admin/AdminRemo.vue",
+    "resources/js/components/admin/HomeSectionEditor.vue",
     "resources/js/components/admin/PurchaseChecks.vue",
     "resources/js/composables/translator.ts",
     "resources/js/pages/Admin/Access/Roles.vue",
     "resources/js/pages/Admin/Catalog/Products.vue",
+    "resources/js/pages/Admin/Content/HomeEditor.vue",
     "resources/js/pages/Admin/Plans.vue",
     "resources/js/pages/Admin/SEO.vue",
     "resources/js/pages/Admin/Settings/Translations.vue",
     "resources/js/pages/Admin/Suppliers/Index.vue",
     "resources/js/pages/Shop/Products/Index.vue",
     "resources/js/types/catalog-import.ts",
+    "resources/js/types/homepage.ts",
     "support/catalogimport/jobs.go",
+    "support/homepage/layout.go",
+    "support/homepage/references.go",
+    "support/storefront/home.go",
     "support/storefront/seo.go",
     "support/storefront/visibility.go"
   ],
   "promotion": [
     "handlers/admin/homebanners/banners.go",
     "handlers/admin/products/products.go",
+    "resources/js/components/catalog/HomeSections.vue",
     "resources/js/composables/productTabs.ts",
     "resources/js/pages/Admin/Content/BannerEditor.vue",
     "resources/js/pages/Admin/Plans.vue",

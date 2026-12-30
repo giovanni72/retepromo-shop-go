@@ -55,6 +55,7 @@ type CardTier struct {
 }
 
 const ImageColumn = catalog.ProductImageColumn
+const cardBasePrice = "COALESCE((SELECT COALESCE(min(v.price_cents) FILTER (WHERE " + catalog.VariantAvailable + "), min(v.price_cents)) FROM catalog_variants v WHERE v.product_id=catalog_products.id AND v.active), catalog_products.price_cents)"
 
 func Cards(ctx context.Context, query *db.Query) *db.Query {
 	locale := shoplocale.Current(ctx)
@@ -67,7 +68,7 @@ func Cards(ctx context.Context, query *db.Query) *db.Query {
 			WHERE b.id=catalog_products.brand_id AND b.active), '') AS brand_logo`).
 		SelectRaw("EXISTS (SELECT 1 FROM catalog_product_options o WHERE o.product_id=catalog_products.id) AS configured").
 		SelectRaw("CASE WHEN promotion_enabled AND promotion_mode='fixed' THEN COALESCE((SELECT max(v.price_cents) FROM catalog_variants v WHERE v.product_id=catalog_products.id AND v.active AND " + catalog.VariantAvailable + "), price_cents) ELSE 0 END AS maximum_price").
-		SelectRaw("COALESCE((SELECT COALESCE(min(v.price_cents) FILTER (WHERE " + catalog.VariantAvailable + "), min(v.price_cents)) FROM catalog_variants v WHERE v.product_id=catalog_products.id AND v.active), price_cents) AS price_cents").
+		SelectRaw(cardBasePrice + " AS price_cents").
 		SelectRaw(catalog.AvailabilityExpression + " AS available")
 }
 

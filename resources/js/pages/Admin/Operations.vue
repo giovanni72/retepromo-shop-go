@@ -90,6 +90,7 @@ const resources: Record<string, string> = {
     information_templates: tr('Information templates'),
     store_seo: tr('Configurazione SEO', 'SEO configuration'),
     store_home_banners: 'Banner',
+    store_home_versions: 'Home page',
     shop_orders: tr('Ordine', 'Order'),
     shop_order_events: tr('Evento ordine', 'Order event'),
     shop_order_status_history: tr('Stato dell’ordine', 'Status of the order'),

@@ -185,4 +185,6 @@ var All = []db.Migration{
 	{Name: "2026_12_29_000175_essential_pages", Run: essentialPages},
 	{Name: "2026_12_29_000176_page_review", Run: pageReview},
 	{Name: "2026_12_29_000177_assistant_mode", Run: assistantMode},
+	{Name: "2026_12_30_000178_home_pages", Run: homePages},
+	{Name: "2026_12_30_000179_home_revisions", Run: homeRevisions},
 }
