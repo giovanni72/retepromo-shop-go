@@ -34,6 +34,8 @@ export type CatalogReferences = { categories: Choice[]; brands: Choice[]; taxCla
 export type CatalogFilters = {
     q: string;
     product?: boolean;
+    words?: boolean;
+    size?: string;
     category: string;
     brand: string;
     available: boolean;

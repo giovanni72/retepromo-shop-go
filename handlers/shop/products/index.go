@@ -120,6 +120,11 @@ func renderListing(r *web.Request, input ListingInput, basePath string, fixed st
 	if listing.Page == nil {
 		return storefront.MissingSlug(r, kind, nil)
 	}
+	if listing.Page.Total() == 0 && r.Session().ValueOr("header_target", "") == r.URL.RequestURI() {
+		if term := r.Session().ValueOr("header_query", ""); term != "" {
+			_ = catalog.CountSearchMiss(r, term)
+		}
+	}
 	meta, err := storefront.SEO(r, kind, r.PathValue("slug"), name, brand, storefront.Metadata{})
 	if err != nil {
 		return web.Fail(err)
@@ -173,7 +178,7 @@ func renderListing(r *web.Request, input ListingInput, basePath string, fixed st
 }
 
 func (input *ListingInput) normalize() bool {
-	if !utf8.ValidString(input.Search) || utf8.RuneCountInString(input.Search) > 120 || strings.ContainsFunc(input.Search, unicode.IsControl) ||
+	if !storefront.ValidSize(input.Size) || !utf8.ValidString(input.Search) || utf8.RuneCountInString(input.Search) > 120 || strings.ContainsFunc(input.Search, unicode.IsControl) ||
 		(input.Category != "" && !catalog.ValidSlug(input.Category)) || (input.Brand != "" && !catalog.ValidSlug(input.Brand)) ||
 		(input.View != "" && input.View != "grid" && input.View != storefront.ListView) ||
 		(input.Color != "" && !slices.Contains(storefront.ColorFamilies, input.Color)) {

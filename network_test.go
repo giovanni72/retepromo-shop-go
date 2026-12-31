@@ -1052,6 +1052,10 @@ func TestShopNetwork(t *testing.T) {
 		t.Log("catalogo centrale: ricerca, suggerimenti, Remo e isolamento verificati")
 		return
 	}
+	const searchSettings = "/admin/settings/search"
+	perform("PUT", "central.test", searchSettings, map[string]any{
+		"revision": 0, "entries": []map[string]string{{"alias": "sinonimoprova", "term": "terminecentrale"}},
+	}, 302)
 	startPlan := shops.InitialPlanDrafts()["start"]
 	startID, err := n.SavePlanDraft(ctx, "start", 0, startPlan, 1)
 	check(err)
@@ -1487,6 +1491,18 @@ func TestShopNetwork(t *testing.T) {
 
 		request(host, "/products", nil, 200)
 	}
+	request("uno.central.test", "/search?header=true&q=sinonimoprova", nil, 303)
+	if redirect != "/search/terminecentrale" {
+		t.Fatal("sinonimo non ricevuto dalla vetrina senza modulo catalogo", redirect)
+	}
+	request("uno.central.test", redirect, nil, 200)
+	for _, host := range []string{"uno.central.test", "secondo.test"} {
+		page := request("central.test", searchSettings+"?store="+host, nil, 200)
+		if strings.Contains(page, `"term":"sinonimoprova","hits":1`) != (host == "uno.central.test") {
+			t.Fatalf("statistiche di ricerca errate per %s", host)
+		}
+	}
+	request("uno.central.test", searchSettings+"?store=secondo.test", nil, 404)
 	if _, _, err := n.Create(ctx, shops.Store{Domain: "secondo.test"}, nil); !errors.Is(err, shops.ErrTaken) {
 		t.Fatal("dominio duplicato")
 	}
@@ -1855,9 +1871,12 @@ func TestShopNetwork(t *testing.T) {
 		"2026_12_29_000177_assistant_mode",
 		"2026_12_30_000178_home_pages",
 		"2026_12_30_000179_home_revisions",
+		"2026_12_31_000180_catalog_search",
 	}
 	downgrade := func() {
 		_, err = tenant.Exec(ctx, `
+DROP TABLE store_search_dictionary, store_search_misses;
+DROP INDEX catalog_search_words, catalog_search_reference, catalog_search_variant_reference, catalog_search_variant_exact;
 DROP TABLE store_home_media, store_home_versions, store_home_editor;
 DROP TABLE shop_order_terms, store_page_roles, information_templates;
 ALTER TABLE store_pages DROP COLUMN template_kind,DROP COLUMN template_version,DROP COLUMN review_data;
@@ -2013,6 +2032,10 @@ DROP INDEX catalog_products_admin_name, catalog_products_admin_search, catalog_p
 		t.Fatalf("upgrade: %+v", updated)
 	}
 	var checkCount int
+	check(tenant.QueryRow(ctx, "SELECT count(*) FROM store_search_dictionary WHERE id=1 AND revision=0 AND entries='[]'").Scan(&checkCount))
+	if checkCount != 1 {
+		t.Fatal("il dizionario di ricerca deve partire senza sinonimi personalizzati")
+	}
 	check(tenant.QueryRow(ctx, "SELECT count(*) FROM store_pages WHERE NOT published AND NOT (SELECT require_information FROM store_identity WHERE id=1) AND NOT EXISTS (SELECT FROM store_page_roles)").Scan(&checkCount))
 	if checkCount != 5 {
 		t.Fatal("le pagine esistenti devono rimanere invariate senza attivare nuovi vincoli al checkout")

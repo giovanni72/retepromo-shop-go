@@ -118,9 +118,16 @@ const activeFilters = computed(() => {
         active.push({ label: chosenCategory.value, clear: { category: '' } });
     }
     if (props.scope !== 'brand' && brand) active.push({ label: chosenBrand.value, clear: { brand: '' } });
+    if (props.filters.size) active.push({ label: tr('Size :size', { size: props.filters.size }), clear: { size: '' } });
     if (color) active.push({ label: familyName(color), clear: { color: '' } });
     if (available) active.push({ label: tr('In stock only'), clear: { available: false } });
     return active;
+});
+const clearedPath = computed(() => {
+    const flags = new URLSearchParams();
+    if (props.filters.product) flags.set('product', 'true');
+    if (props.filters.words) flags.set('words', 'true');
+    return path(props.basePath) + (flags.size && props.scope === 'search' ? '?' + flags : '');
 });
 const productCount = computed(() => choice(':count products', props.products.total));
 const families: Record<string, { label: [string, string]; background: string }> = {
@@ -232,13 +239,15 @@ const views = [
                 </label>
                 <Link
                     v-if="activeFilters.length"
-                    :href="path(basePath)"
+                    :href="clearedPath"
                     class="text-sm font-medium text-brand-800 hover:underline"
                     >{{ tr('Clear') }}</Link
                 >
             </header>
             <div class="hidden peer-checked:block lg:block">
                 <input v-if="filters.view === 'list'" name="view" type="hidden" value="list" />
+                <input v-if="filters.words && filters.q === props.filters.q" name="words" type="hidden" value="true" />
+                <input v-if="filters.size" name="size" type="hidden" :value="filters.size" />
                 <input v-if="filters.color" name="color" type="hidden" :value="filters.color" />
                 <input
                     v-if="filters.product && filters.q === props.filters.q"
@@ -409,7 +418,7 @@ const views = [
                     </a>
                 </li>
                 <li v-if="activeFilters.length > 1">
-                    <Link :href="path(basePath)" class="px-1 text-sm font-medium text-brand-800 hover:underline">{{
+                    <Link :href="clearedPath" class="px-1 text-sm font-medium text-brand-800 hover:underline">{{
                         tr('Clear all')
                     }}</Link>
                 </li>
@@ -423,7 +432,7 @@ const views = [
             >
                 <ButtonLink
                     v-if="activeFilters.length || scope"
-                    :href="path(activeFilters.length ? basePath : '/products')"
+                    :href="activeFilters.length ? clearedPath : path('/products')"
                     variant="secondary"
                     >{{ activeFilters.length ? tr('Clear filters') : tr('See all products') }}</ButtonLink
                 >

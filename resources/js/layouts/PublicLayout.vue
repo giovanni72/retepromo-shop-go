@@ -4,8 +4,9 @@ import messagesIT from '../../translations/ui/shop.json';
 
 import { useCatalogAISearch } from '../composables/catalogAISearch';
 import { Form, Link, usePage } from '@inertiajs/vue3';
-import { defineAsyncComponent, computed, ref, useTemplateRef, watch } from 'vue';
+import { defineAsyncComponent, computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 
+import { recentQueries } from '../components/catalog/headerSearch';
 import SearchSuggestions from '../components/catalog/SearchSuggestions.vue';
 import AssistantAvatar from '../components/catalog/AssistantAvatar.vue';
 import { assistantIdentity } from '../types/assistantIdentity';
@@ -65,13 +66,62 @@ const searchResults = computed(() => (searchFilters.value ? (page.props.products
 const searchPageSize = computed(() => searchResults.value?.per_page);
 const searchQuery = ref('');
 const suggestionQuery = ref('');
+const recent = ref<string[]>([]);
+const historyKey = computed(() => 'rp-search:' + locale.value);
+const searchOpen = ref(false);
+function rememberSearch(term: string) {
+    recent.value = term ? recentQueries(recent.value, term) : [];
+    try {
+        if (recent.value.length) sessionStorage.setItem(historyKey.value, JSON.stringify(recent.value));
+        else sessionStorage.removeItem(historyKey.value);
+    } catch {
+        /* Private browsing may disable storage. */
+    }
+}
+function submitHeader(event: Event) {
+    if (searchQuery.value.trim()) rememberSearch(searchQuery.value);
+    suggestionQuery.value = '';
+    void submitAI(event);
+}
+async function runSuggestion(value: string) {
+    cancelAI();
+    searchQuery.value = value;
+    await nextTick();
+    searchInput.value?.form?.requestSubmit();
+}
+function navigateSearch(event: KeyboardEvent) {
+    if (
+        event.isComposing ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        !search.value?.open ||
+        !searchInput.value
+    )
+        return;
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const items = [searchInput.value, ...search.value.querySelectorAll<HTMLElement>('[data-search-choice]')];
+    if (items.length === 1) return;
+    const index = items.indexOf(event.target as HTMLElement);
+    if (index < 0) return;
+    event.preventDefault();
+    items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+}
 function editSearch(event: Event) {
     cancelAI();
     suggestionQuery.value = (event.target as HTMLInputElement).value;
 }
 function toggleSearch() {
-    if (search.value?.open) searchInput.value?.focus();
-    else {
+    searchOpen.value = !!search.value?.open;
+    if (searchOpen.value) {
+        try {
+            recent.value = recentQueries(JSON.parse(sessionStorage.getItem(historyKey.value) ?? '[]'));
+        } catch {
+            recent.value = [];
+        }
+        suggestionQuery.value = searchQuery.value;
+        searchInput.value?.focus();
+    } else {
         cancelAI();
         suggestionQuery.value = '';
     }
@@ -205,6 +255,7 @@ watch(
                         ref="catalogSearch"
                         name="store-header-controls"
                         @toggle="toggleSearch"
+                        @keydown="navigateSearch"
                         @keydown.esc.stop="closeSearch(true)"
                     >
                         <summary
@@ -241,10 +292,7 @@ watch(
                             >
                         </summary>
                         <div
-                            @submit.capture="
-                                suggestionQuery = '';
-                                submitAI($event);
-                            "
+                            @submit.capture="submitHeader"
                             class="absolute inset-x-0 top-full border-b border-zinc-200 bg-white shadow-sm"
                         >
                             <div
@@ -275,7 +323,9 @@ watch(
                                     type="search"
                                     maxlength="120"
                                     class="form-field min-w-0 flex-1"
-                                    :placeholder="namedSearch ? tr('Describe a product') : tr('Product name or code')"
+                                    :placeholder="
+                                        namedSearch ? tr('Describe a product') : tr('Product, code, brand or colour')
+                                    "
                                 />
                                 <input type="hidden" name="header" value="true" />
                                 <input v-if="searchPageSize" type="hidden" name="per_page" :value="searchPageSize" />
@@ -288,7 +338,10 @@ watch(
                                 {{ tr('Try a description such as “blue water bottles in stock”.') }}
                             </p>
                             <SearchSuggestions
-                                v-if="suggestionQuery"
+                                v-if="searchOpen && !aiPending"
+                                :recent="recent"
+                                @clear="rememberSearch('')"
+                                @run="runSuggestion"
                                 :query="suggestionQuery"
                                 @resolved="recordSuggestions"
                                 @choose="closeSearch()"

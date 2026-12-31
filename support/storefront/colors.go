@@ -30,31 +30,46 @@ type CardColor struct {
 
 // The palette tracks active colours, but stock changes independently. Match the
 // colour at its option position on a single variant meeting the order minimum.
-func productColors(availableOnly bool) string {
-	if !availableOnly {
+func productColors(availableOnly bool, sizeParameter string) string {
+	if !availableOnly && sizeParameter == "" {
 		return "catalog_product_colors"
+	}
+	joins, conditions := "", ""
+	if sizeParameter != "" {
+		joins = sizeJoins
+		conditions = sizeCondition + sizeParameter + ")"
+	}
+	if availableOnly {
+		conditions += " AND " + catalog.VariantAvailable
 	}
 	return `(SELECT pc.* FROM catalog_product_colors pc
 		JOIN catalog_products ON catalog_products.id = pc.product_id
 		WHERE EXISTS (
-			SELECT 1 FROM catalog_variants v
+			SELECT 1 FROM catalog_variants v` + joins + `
 			WHERE v.product_id = pc.product_id AND v.active
-			  AND (v.value_ids ->> (pc.position - 1))::bigint = pc.value_id
-			  AND ` + catalog.VariantAvailable + `
+			  AND (v.value_ids ->> (pc.position - 1))::bigint = pc.value_id` + conditions + `
 		))`
+}
+
+func (f CatalogFilters) palettes() (string, []any) {
+	if f.Size != "" {
+		return productColors(f.Available, "?"), []any{f.Size}
+	}
+	return productColors(f.Available, ""), nil
 }
 
 // cardColors reads each product's first colour option from catalog_product_colors, which already
 // holds the first variant photo of every colour and the winning swatch, brand first.
-func cardColors(ctx context.Context, products []int64, availableOnly bool) (map[int64][]CardColor, error) {
+func cardColors(ctx context.Context, products []int64, filters CatalogFilters) (map[int64][]CardColor, error) {
+	source, args := filters.palettes()
 	rows, err := db.Select[CardColor](ctx, `SELECT pc.product_id, pc.position, pc.value_id, pc.image, `+shoplocale.Column("ov", "name", "ov.name", shoplocale.Current(ctx))+` AS name, ov.name_en,
 			c.code, COALESCE(c.hex_codes, '[]'::jsonb) AS hex_codes, `+catalog.SwatchImage+` AS look
 		FROM (SELECT *,min(position) OVER (PARTITION BY product_id) AS first_position
-            FROM `+productColors(availableOnly)+` colors WHERE product_id=ANY(?::bigint[])) pc
+            FROM `+source+` colors WHERE product_id=ANY(?::bigint[])) pc
 		JOIN catalog_option_values ov ON ov.id = pc.value_id
 		LEFT JOIN catalog_brand_colors c ON c.id = pc.color_id
 		WHERE pc.position=pc.first_position
-		ORDER BY pc.product_id, ov.sort_order, lower(ov.name), ov.id`, products)
+		ORDER BY pc.product_id, ov.sort_order, lower(ov.name), ov.id`, append(args, products)...)
 	if err != nil {
 		return nil, err
 	}

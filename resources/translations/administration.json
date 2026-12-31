@@ -1,4 +1,6 @@
 {
+    "Enter unique synonyms and distinct target terms without chains.": "Inserisci sinonimi univoci e termini diversi, senza collegare un sinonimo a un altro.",
+    "Search dictionary saved.": "Dizionario di ricerca salvato.",
     "Temporary error. Retrying in %d min.": "Errore temporaneo. Nuovo tentativo tra %d min.",
     "A manual backup or restore is already running.": "È già in corso un backup manuale o un ripristino.",
     "Preview replaced by batch %d.": "Anteprima sostituita dal lotto %d.",

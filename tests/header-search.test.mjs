@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { headerSearchMode } from '../resources/js/components/catalog/headerSearch.ts';
+import { headerSearchMode, recentQueries, searchHighlights } from '../resources/js/components/catalog/headerSearch.ts';
 
 test('Single words use the current suggestion result or check the catalogue on immediate submit', () => {
     assert.equal(headerSearchMode('biro'), 'probe');
@@ -20,4 +20,30 @@ test('Codes stay literal, phrases check exact references even when suggestions m
     for (const term of ['penna a sfera', 'cerco una biro', 'SKU 42', 'magliette rosse Russell']) {
         assert.equal(headerSearchMode(term, { term, found: true }), 'probe');
     }
+});
+
+test('Search history keeps only five normalized, distinct and non-contact queries', () => {
+    assert.deepEqual(
+        recentQueries(
+            [
+                'Felpe',
+                4,
+                'borracce blu',
+                'felpe',
+                'test@example.org',
+                '123 456 789',
+                'polo',
+                'shopper',
+                'penne',
+                'tazze',
+            ],
+            ' Borracce    Blu ',
+        ),
+        ['Borracce Blu', 'Felpe', 'polo', 'shopper', 'penne'],
+    );
+    assert.deepEqual(recentQueries({}), []);
+});
+test('Highlights preserve punctuation and treat the query as plain text', () => {
+    assert.deepEqual(searchHighlights('Polo & tazza [blu]', '[blu] (polo)+'), ['', 'Polo', ' & tazza [', 'blu', ']']);
+    assert.deepEqual(searchHighlights('Tè verde', 'TÈ'), ['', 'Tè', ' verde']);
 });

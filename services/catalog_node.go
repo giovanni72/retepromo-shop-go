@@ -83,6 +83,10 @@ func (c *CentralCatalog) PublicFeed() http.Handler {
 		ctx, done := c.read(r.Context())
 		defer done()
 		switch {
+		case q.Action == "search_aliases":
+			var dict catalog.SearchDictionary
+			dict, err = catalog.Dictionary(ctx)
+			result = dict.Entries.V
 		case q.Action == "home_templates":
 			result, err = homepage.Templates(ctx)
 		case q.Action == "information_templates":

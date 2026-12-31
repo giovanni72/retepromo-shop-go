@@ -95,7 +95,41 @@ func ProductMatches(q *db.Query, term, name, description string) *db.Query {
 		condition = `(` + description + ` ~* ? OR (` + name + ` ~* ? AND ` + name + ` !~* ?)) AND ` + description + ` !~* ?`
 		args = []any{term, term, lead, `(^|[^[:alnum:]])` + words, itemStart + exclude, `^[[:space:]]*` + exclude}
 	}
-	return q.WhereRaw(`(lower(model)=lower(?) OR EXISTS (
-		SELECT 1 FROM catalog_variants v WHERE v.product_id=catalog_products.id AND v.active AND lower(v.sku)=lower(?)
+	return q.WhereRaw(`(lower(model)=lower(?) OR catalog_products.id IN (
+        SELECT product_id FROM catalog_variants WHERE active AND lower(sku)=lower(?)
 	) OR (`+condition+`))`, args...)
+}
+
+func ColorTerm(word string) string {
+	switch word {
+	case "bianca", "bianche", "bianchi", "bianco", "white":
+		return "white"
+	case "nero", "neri", "nere", "nera", "black":
+		return "black"
+	case "grigio", "grigia", "grigie", "grigi", "grey", "gray":
+		return "grey"
+	case "beige":
+		return "beige"
+	case "marrone", "marroni", "brown":
+		return "brown"
+	case "rosso", "rossa", "rosse", "rossi", "red":
+		return "red"
+	case "rosa", "pink":
+		return "pink"
+	case "arancione", "arancioni", "orange":
+		return "orange"
+	case "giallo", "gialli", "gialle", "gialla", "yellow":
+		return "yellow"
+	case "verde", "verdi", "green":
+		return "green"
+	case "azzurro", "azzurri", "azzurra", "azzurre", "celeste", "celesti":
+		return "light-blue"
+	case "blu", "blue":
+		return "blue"
+	case "viola", "purple":
+		return "purple"
+	case "multicolore", "multicolori":
+		return "multi"
+	}
+	return ""
 }

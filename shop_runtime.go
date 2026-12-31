@@ -94,6 +94,7 @@ func runShopRuntime() error {
 	defer admin.Close()
 	if spec.Catalog != "" {
 		services.From(admin.Context(life)).Central = services.RemoteCatalog(spec.Catalog)
+		services.From(shop.Context(life)).Central = services.RemoteCatalog(spec.Catalog)
 	}
 	bootstrap.BindPreview(admin.Context, shop.Context(life))
 	bootstrap.BindKoalaQueue(admin.Context(life), shop.Context(life))

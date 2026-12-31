@@ -352,6 +352,12 @@ const items = computed<(AdminNavLink | AdminNavGroup)[]>(() => [
                 permission: ['categories.write'],
             },
             {
+                label: tr('Storefront search'),
+                icon: 'list-search',
+                href: '/admin/settings/search',
+                permission: ['settings.read'],
+            },
+            {
                 label: tr('Aspetto e lingue', 'Appearance and languages'),
                 icon: 'paintRoller',
                 href: '/admin/settings/storefront',

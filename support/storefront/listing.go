@@ -18,6 +18,8 @@ import (
 const DefaultCatalogPageSize = 21
 
 type CatalogFilters struct {
+	Words     bool   `json:"words,omitempty"`
+	Size      string `json:"size,omitempty"`
 	Search    string `json:"q"`
 	Category  string `json:"category"`
 	Brand     string `json:"brand"`
@@ -30,9 +32,10 @@ type CatalogFilters struct {
 // ColorFamilies are the hues catalog_color_families can return, in the order the filter shows them.
 var ColorFamilies = []string{"white", "black", "grey", "beige", "brown", "red", "pink", "orange", "yellow", "green", "light-blue", "blue", "purple", "multi"}
 
-func (filters CatalogFilters) colorFilter() string {
-	return `EXISTS (SELECT 1 FROM ` + productColors(filters.Available) + ` pc
-		WHERE pc.product_id = catalog_products.id AND pc.families @> ARRAY[?]::text[])`
+func (filters CatalogFilters) colorFilter() (string, []any) {
+	source, args := filters.palettes()
+	return `EXISTS (SELECT 1 FROM ` + source + ` pc
+		WHERE pc.product_id = catalog_products.id AND pc.families @> ARRAY[?]::text[])`, append(args, filters.Color)
 }
 
 const ListView = "list"
@@ -59,6 +62,12 @@ func (filters CatalogFilters) Query(fixed CatalogScope) url.Values {
 	}
 	if filters.Available {
 		values.Set("available", "true")
+	}
+	if filters.Words && filters.Search != "" {
+		values.Set("words", "true")
+	}
+	if filters.Size != "" {
+		values.Set("size", filters.Size)
 	}
 	if filters.Product {
 		values.Set("product", "true")
@@ -134,7 +143,10 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 			facetProducts = catalog.PublicProducts.WhereIn("brand_id", brand.Select("id"))
 		}
 	}
-	if filters.Available {
+	if filters.Size != "" {
+		condition, args := filters.variantFilter("")
+		query = query.WhereRaw(condition, args...)
+	} else if filters.Available {
 		query = query.WhereRaw(catalog.AvailabilityExpression)
 	}
 	selection, err := listingPage(ctx, query, filters, locale, page)
@@ -151,12 +163,12 @@ func catalogListing(ctx context.Context, filters CatalogFilters, page pagination
 	page.Number = min(max(1, page.Number), max(1, (total+page.Size-1)/page.Size))
 	cards := []Card{}
 	if len(selection.IDs.V) > 0 {
-		cards, err = orderedCards(ctx, db.Table("catalog_products").WhereIn("id", selection.IDs.V), filters.Search).Get[Card](ctx)
+		cards, err = orderedCards(ctx, db.Table("catalog_products").WhereIn("id", selection.IDs.V), filters).Get[Card](ctx)
 		if err != nil {
 			return result, err
 		}
 	}
-	if err := prepareCards(ctx, cards, "", tiers, filters.Available); err != nil {
+	if err := prepareCards(ctx, cards, "", tiers, filters); err != nil {
 		return result, err
 	}
 	values := filters.Query(fixed)
@@ -201,20 +213,26 @@ type pageSelection struct {
 	IDs    db.JSON[[]int64] `db:"ids"`
 }
 
-// Keep one snapshot of matching IDs for the total, color choices and ordered page.
-// The color facet includes other colors even when the customer has selected one.
-func listingPage(ctx context.Context, query *db.Query, filters CatalogFilters, locale string, page pagination.Page) (pageSelection, error) {
+func rankedCandidates(query *db.Query, filters CatalogFilters, locale string) *db.Query {
 	query = query.Select("id", "sort_order").SelectRaw("lower(" + ProductName(locale) + ") AS title")
 	if filters.Search != "" {
-		priority, args := searchPriority(locale, filters.Search)
+		priority, args := searchPriority(locale, filters)
 		query = query.SelectRaw(priority+" AS priority", args...)
 	} else {
 		query = query.SelectRaw("0 AS priority")
 	}
+	return query
+}
+
+// Keep one snapshot of matching IDs for the total, color choices and ordered page.
+// The color facet includes other colors even when the customer has selected one.
+func listingPage(ctx context.Context, query *db.Query, filters CatalogFilters, locale string, page pagination.Page) (pageSelection, error) {
+	query = rankedCandidates(query, filters, locale)
 	if filters.Color == "" {
 		query = query.SelectRaw("true AS selected")
 	} else {
-		query = query.SelectRaw(filters.colorFilter()+" AS selected", filters.Color)
+		condition, args := filters.colorFilter()
+		query = query.SelectRaw(condition+" AS selected", args...)
 	}
 	sql, args, err := query.ToSQL(ctx)
 	if err != nil {
@@ -222,7 +240,7 @@ func listingPage(ctx context.Context, query *db.Query, filters CatalogFilters, l
 	}
 	// Without facets PostgreSQL can count separately and stop the ordered index scan early.
 	if page.Number <= 1 && locale != "en" && filters.Color == "" && filters.Category == "" &&
-		filters.Brand == "" && filters.Search == "" && !filters.Available {
+		filters.Brand == "" && filters.Size == "" && filters.Search == "" && !filters.Available {
 		// Estimates only choose the plan. Totals always use the current snapshot.
 		largePlainCatalog, err := db.SelectOne[bool](ctx, `
  SELECT reltuples >= 50000 AND NOT EXISTS (SELECT 1 FROM catalog_product_colors)
@@ -238,6 +256,12 @@ func listingPage(ctx context.Context, query *db.Query, filters CatalogFilters, l
  FROM candidates`, sql, page.Size), args...)
 		}
 	}
+	// ToSQL has already numbered the arguments in the candidate subquery.
+	sizeParameter := ""
+	if filters.Size != "" {
+		args = append(args, filters.Size)
+		sizeParameter = "$" + strconv.Itoa(len(args))
+	}
 	return db.SelectOne[pageSelection](ctx, fmt.Sprintf(`
  WITH candidates AS MATERIALIZED (%s),
  totals AS (SELECT count(*) AS total FROM candidates WHERE selected)
@@ -248,5 +272,5 @@ func listingPage(ctx context.Context, query *db.Query, filters CatalogFilters, l
    ) palettes)) AS colors,
    to_json(ARRAY(SELECT id FROM candidates WHERE selected ORDER BY priority,sort_order,title,id
       LIMIT %d OFFSET least(%d, greatest(total-1,0)/%d)*%d)) AS ids
- FROM totals`, sql, productColors(filters.Available), page.Size, max(0, page.Number-1), page.Size, page.Size), args...)
+ FROM totals`, sql, productColors(filters.Available, sizeParameter), page.Size, max(0, page.Number-1), page.Size, page.Size), args...)
 }

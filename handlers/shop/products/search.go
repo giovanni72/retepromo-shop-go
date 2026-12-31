@@ -11,7 +11,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/internal/shops"
-	"app/services"
 	"app/support/cart"
 	"app/support/catalog"
 	"app/support/shoplocale"
@@ -38,8 +37,8 @@ func StartSearch(r *web.Request) *web.Response {
 	if !valid {
 		return web.Abort(400)
 	}
+	original := input.Search
 	if input.Header && input.Search != "" {
-		input.Product = (services.From(r).AISearch || shops.CurrentCatalogOperator(r) != nil) && catalog.IsProductTerm(input.Search)
 		input.CatalogFilters, err = storefront.ResolveHeaderSearch(r, input.CatalogFilters, input.Inferred && input.Category != "")
 		if err != nil {
 			return web.Fail(err)
@@ -75,6 +74,11 @@ func StartSearch(r *web.Request) *web.Response {
 		target += "?" + params.Encode()
 	}
 	page := web.Redirect(target).WithStatus(http.StatusSeeOther).WithHeader("Cache-Control", "private, no-store")
+	if input.Header && shops.CurrentCatalogOperator(r) == nil {
+		if term := catalog.ReportableSearch(original); term != "" {
+			page = page.With("header_query", term).With("header_target", target)
+		}
+	}
 	return input.rememberPageSize(r, page, size)
 }
 
@@ -108,6 +112,7 @@ type SearchSuggestions struct{}
 func (SearchSuggestions) Index(r *web.Request) *web.Response {
 	input, err := r.Query[struct {
 		ListingInput
+		Panel bool `json:"panel"`
 		Probe bool `json:"probe"`
 	}]()
 	if err != nil {
@@ -126,23 +131,16 @@ func (SearchSuggestions) Index(r *web.Request) *web.Response {
 	if utf8.RuneCountInString(input.Search) < 3 {
 		return web.Abort(400)
 	}
-	cards, err := storefront.Suggestions(r, input.Search)
-	if err != nil {
-		return web.Fail(err)
-	}
 	group, err := cart.RequestOwner(r).QuantitySchedule(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err = storefront.PrepareCards(r, cards, "", group.Tiers); err != nil {
+	panel, err := storefront.Suggestions(r, input.Search, input.Panel, group.Tiers)
+	if err != nil {
 		return web.Fail(err)
 	}
-	items := make([]map[string]any, 0, len(cards))
-	for _, card := range cards {
-		items = append(items, map[string]any{
-			"name": card.Name, "model": card.Model, "slug": card.Slug, "image": card.Image, "photo": card.Photo,
-			"configured": card.Configured, "net_cents": card.NetCents, "price_cents": card.PriceCents, "tiers": card.Tiers,
-		})
+	if input.Panel {
+		return web.JSON(panel)
 	}
-	return web.JSON(items)
+	return web.JSON(panel.Products)
 }

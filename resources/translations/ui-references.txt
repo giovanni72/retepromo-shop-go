@@ -587,6 +587,9 @@
   "Add printing": [
     "resources/js/components/catalog/CommercialAssistant.vue"
   ],
+  "Add synonym": [
+    "resources/js/pages/Admin/Settings/Search.vue"
+  ],
   "Add the first band": [
     "resources/js/pages/Admin/Customers/GroupEditor.vue"
   ],
@@ -1725,8 +1728,12 @@
   "Catalogue search": [
     "resources/js/layouts/PublicLayout.vue"
   ],
+  "Catalogue term": [
+    "resources/js/pages/Admin/Settings/Search.vue"
+  ],
   "Categories": [
     "resources/js/components/admin/HomeSectionEditor.vue",
+    "resources/js/components/catalog/SearchSuggestions.vue",
     "resources/js/components/catalog/StoreCatalogMobileMenu.vue",
     "resources/js/components/catalog/TaxonomyBranch.vue",
     "resources/js/layouts/AdminLayout.vue",
@@ -2245,6 +2252,7 @@
   ],
   "Clear": [
     "resources/js/components/admin/ShopConsoleLog.vue",
+    "resources/js/components/catalog/SearchSuggestions.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "Clear all": [
@@ -3526,6 +3534,9 @@
   "Diagnostics": [
     "resources/js/layouts/AdminLayout.vue",
     "resources/js/pages/Admin/Diagnostics.vue"
+  ],
+  "Did you mean": [
+    "resources/js/components/catalog/SearchSuggestions.vue"
   ],
   "Didn’t get the activation email?": [
     "resources/js/pages/Shop/Auth/Login.vue"
@@ -5869,6 +5880,9 @@
   "Last reading": [
     "resources/js/components/admin/RemoteShopDetail.vue"
   ],
+  "Last search": [
+    "resources/js/pages/Admin/Settings/Search.vue"
+  ],
   "Last successful verification": [
     "resources/js/pages/Admin/Updates.vue"
   ],
@@ -6027,6 +6041,9 @@
   ],
   "Local backend alias": [
     "resources/js/components/admin/ShopAI.vue"
+  ],
+  "Local synonyms take priority over shared ones.": [
+    "resources/js/pages/Admin/Settings/Search.vue"
   ],
   "Local total": [
     "resources/js/components/admin/NetworkMediaSpace.vue"
@@ -6882,6 +6899,9 @@
   "No coupons found.": [
     "resources/js/pages/Admin/Coupons/Index.vue"
   ],
+  "No custom synonyms yet.": [
+    "resources/js/pages/Admin/Settings/Search.vue"
+  ],
   "No customer group.": [
     "resources/js/pages/Admin/Customers/Groups.vue"
   ],
@@ -7028,6 +7048,7 @@
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "No products match your search.": [
+    "resources/js/components/catalog/SearchSuggestions.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
   "No provider is charged. Prices and methods are checked locally.": [
@@ -7111,6 +7132,9 @@
   ],
   "No tax zone.": [
     "resources/js/pages/Admin/Taxes/Zones.vue"
+  ],
+  "No unsuccessful searches recorded.": [
+    "resources/js/pages/Admin/Settings/Search.vue"
   ],
   "No value corresponds to the search.": [
     "resources/js/pages/Admin/Catalog/OptionForm.vue"
@@ -8565,8 +8589,7 @@
     "resources/js/pages/Admin/Components.vue"
   ],
   "Product name or code": [
-    "resources/js/components/errors/ErrorShop.vue",
-    "resources/js/layouts/PublicLayout.vue"
+    "resources/js/components/errors/ErrorShop.vue"
   ],
   "Product options": [
     "resources/js/pages/Admin/Catalog/Colors.vue",
@@ -8593,6 +8616,9 @@
   ],
   "Product view": [
     "resources/js/pages/Shop/Products/Index.vue"
+  ],
+  "Product, code, brand or colour": [
+    "resources/js/layouts/PublicLayout.vue"
   ],
   "Production": [
     "resources/js/components/admin/PayPalSettings.vue"
@@ -8925,6 +8951,9 @@
   "Recent orders": [
     "resources/js/pages/Shop/Account.vue"
   ],
+  "Recent searches": [
+    "resources/js/components/catalog/SearchSuggestions.vue"
+  ],
   "Recessed mark before production": [
     "resources/js/pages/Admin/Settings/Index.vue"
   ],
@@ -9225,6 +9254,9 @@
   ],
   "Remove saved password": [
     "resources/js/components/admin/SMTPTransport.vue"
+  ],
+  "Remove synonym": [
+    "resources/js/pages/Admin/Settings/Search.vue"
   ],
   "Remove the :value0 filter": [
     "resources/js/pages/Shop/Products/Index.vue"
@@ -9858,7 +9890,8 @@
     "resources/js/components/admin/ShopManagement.vue",
     "resources/js/components/customer/CheckoutDetailsForm.vue",
     "resources/js/pages/Admin/Catalog/AttributeForm.vue",
-    "resources/js/pages/Admin/Catalog/TaxonomyForm.vue"
+    "resources/js/pages/Admin/Catalog/TaxonomyForm.vue",
+    "resources/js/pages/Admin/Settings/Search.vue"
   ],
   "Save class": [
     "resources/js/pages/Admin/Taxes/Index.vue"
@@ -10080,6 +10113,9 @@
   "Search combination": [
     "resources/js/pages/Admin/Catalog/Variants.vue"
   ],
+  "Search count": [
+    "resources/js/pages/Admin/Settings/Search.vue"
+  ],
   "Search folders": [
     "resources/js/components/media/MediaFolderTree.vue"
   ],
@@ -10118,6 +10154,12 @@
     "resources/js/components/errors/ErrorShop.vue",
     "resources/js/pages/Shop/Products/Index.vue"
   ],
+  "Search suggestions": [
+    "resources/js/components/catalog/SearchSuggestions.vue"
+  ],
+  "Search term": [
+    "resources/js/pages/Admin/Settings/Search.vue"
+  ],
   "Search the guide": [
     "resources/js/pages/Admin/ShopGuide.vue"
   ],
@@ -10130,6 +10172,9 @@
   "Search with :name": [
     "resources/js/components/admin/AssistantPicker.vue",
     "resources/js/layouts/PublicLayout.vue"
+  ],
+  "Searches without results": [
+    "resources/js/pages/Admin/Settings/Search.vue"
   ],
   "Secondary": [
     "resources/js/pages/Admin/Components.vue"
@@ -10168,9 +10213,13 @@
   ],
   "See all products": [
     "resources/js/components/catalog/MenuBranches.vue",
+    "resources/js/components/catalog/SearchSuggestions.vue",
     "resources/js/components/catalog/StoreCatalogMobileMenu.vue",
     "resources/js/components/catalog/StoreCatalogNavigation.vue",
     "resources/js/pages/Shop/Products/Index.vue"
+  ],
+  "See all results": [
+    "resources/js/components/catalog/SearchSuggestions.vue"
   ],
   "See summary": [
     "resources/js/pages/Admin/Catalog/Central.vue"
@@ -10486,6 +10535,12 @@
   "Shared components and usage rules to build the panel pages evenly.": [
     "resources/js/pages/Admin/Components.vue"
   ],
+  "Shared dictionary": [
+    "resources/js/pages/Admin/Settings/Search.vue"
+  ],
+  "Shared dictionary unavailable. Local synonyms still work.": [
+    "resources/js/pages/Admin/Settings/Search.vue"
+  ],
   "Shared images used by products, banners and pages.": [
     "resources/js/pages/Admin/Media/Index.vue"
   ],
@@ -10561,6 +10616,10 @@
   ],
   "Shipping is calculated in the next step.": [
     "resources/js/pages/Shop/Cart/Index.vue"
+  ],
+  "Shop": [
+    "resources/js/components/admin/AdminRemo.vue",
+    "resources/js/pages/Admin/Settings/Search.vue"
   ],
   "Shop VAT": [
     "resources/js/pages/Admin/Catalog/Central.vue"
@@ -10744,6 +10803,9 @@
   ],
   "Size": [
     "resources/js/components/admin/BackupReports.vue"
+  ],
+  "Size :size": [
+    "resources/js/pages/Shop/Products/Index.vue"
   ],
   "Size [2]": [
     "resources/js/components/dashboard/SalesHistory.vue"
@@ -11014,6 +11076,9 @@
     "resources/js/pages/Admin/SEO.vue",
     "resources/js/pages/Admin/Settings/Index.vue"
   ],
+  "Store statistics unavailable.": [
+    "resources/js/pages/Admin/Settings/Search.vue"
+  ],
   "Storefront": [
     "resources/js/components/LanguageRegistry.vue",
     "resources/js/components/admin/LocalShopDetail.vue",
@@ -11034,6 +11099,10 @@
   ],
   "Storefront preview": [
     "resources/js/pages/Admin/Settings/Translations.vue"
+  ],
+  "Storefront search": [
+    "resources/js/layouts/AdminLayout.vue",
+    "resources/js/pages/Admin/Settings/Search.vue"
   ],
   "Storefront ·": [
     "resources/js/components/admin/StorefrontState.vue"
@@ -11179,6 +11248,9 @@
   ],
   "Synchronized [2]": [
     "resources/js/pages/Admin/Catalog/Central.vue"
+  ],
+  "Synonyms": [
+    "resources/js/pages/Admin/Settings/Search.vue"
   ],
   "Synthetic amounts are separate from real carts. A refusal below a minimum is expected.": [
     "resources/js/components/admin/PurchaseChecks.vue"
@@ -11804,6 +11876,9 @@
   "The shipping information for your order has changed.": [
     "mails/order_notice.go"
   ],
+  "The shops receive changes within one minute when connected.": [
+    "resources/js/pages/Admin/Settings/Search.vue"
+  ],
   "The simulator uses predefined VAT classes for shipping and commission.": [
     "resources/js/pages/Admin/Taxes/Preview.vue"
   ],
@@ -12077,6 +12152,9 @@
   "Too many requests": [
     "resources/js/pages/errorText.ts"
   ],
+  "Top 50 terms in the last 30 days. Only submitted searches are counted.": [
+    "resources/js/pages/Admin/Settings/Search.vue"
+  ],
   "Total": [
     "modules/product-configurator/ui/ProductConfigurator.vue",
     "resources/js/components/admin/CartSimulator.vue",
@@ -12219,6 +12297,9 @@
   ],
   "Try again the gearbox": [
     "resources/js/components/admin/ShopContract.vue"
+  ],
+  "Try another term or browse the catalogue.": [
+    "resources/js/components/catalog/SearchSuggestions.vue"
   ],
   "Try fewer details or remove a filter.": [
     "resources/js/layouts/PublicLayout.vue"
@@ -12680,6 +12761,9 @@
   ],
   "Use these variables for store data. Mark instructions to complete with double square brackets.": [
     "resources/js/pages/Admin/Content/Templates.vue"
+  ],
+  "Use up to five words per field. Exact codes take priority.": [
+    "resources/js/pages/Admin/Settings/Search.vue"
   ],
   "Use your administrator account.": [
     "resources/js/pages/Admin/Login.vue"
@@ -14020,6 +14104,7 @@
     "support/appupdates/updates.go",
     "support/homepage/layout.go",
     "support/shoplocale/registry.go",
+    "support/storefront/header.go",
     "support/storefront/listing.go",
     "support/storefront/products.go"
   ],
@@ -14076,7 +14161,8 @@
     "support/catalog/navigation.go",
     "support/catalogimport/jobs.go",
     "support/homepage/layout.go",
-    "support/storefront/home.go"
+    "support/storefront/home.go",
+    "support/storefront/suggestions.go"
   ],
   "category": [
     "handlers/admin/products/list.go",
@@ -14278,7 +14364,8 @@
   ],
   "for": [
     "modules/product-configurator/ui/Examples.vue",
-    "resources/js/pages/Shop/Products/Show.vue"
+    "resources/js/pages/Shop/Products/Show.vue",
+    "support/storefront/words.go"
   ],
   "for a single line or": [
     "modules/product-configurator/ui/Customizations.vue"
@@ -14661,6 +14748,7 @@
     "support/homepage/references.go",
     "support/storefront/home.go",
     "support/storefront/seo.go",
+    "support/storefront/suggestions.go",
     "support/storefront/visibility.go"
   ],
   "promotion": [
@@ -14716,6 +14804,7 @@
     "resources/js/components/orders/OrderProgress.vue"
   ],
   "stores": [
+    "handlers/admin/searchsettings/searchsettings.go",
     "handlers/admin/shops/shops.go",
     "resources/js/components/admin/NetworkMediaSpace.vue",
     "resources/js/components/admin/NetworkNodes.vue",

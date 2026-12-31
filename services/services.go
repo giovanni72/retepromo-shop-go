@@ -31,6 +31,7 @@ type SupplierConnector interface {
 	Fetch(context.Context, camac.Request) ([]byte, error)
 }
 type Services struct {
+	sharedAliases       *sharedAliases
 	SharedPhotos        media.SharedArchive
 	TranslationEditor   func(context.Context, string) int64
 	CustomerAccess      func(context.Context, string, string, bool) (adminaccess.CustomerAccess, bool)
@@ -70,6 +71,7 @@ func New(env *config.Env, app *laravel.App) Services {
 	mode := env.String("SHOP_CONFIGURATOR", "auto")
 	shopID := env.String("MANAGED_SHOP")
 	services := Services{
+		sharedAliases:       &sharedAliases{},
 		SetupComplete:       new(atomic.Bool),
 		CentralInstallation: shopID == "" && env.Bool("SHOPS_ENABLED"),
 		SupplierKey:         appsecrets.FromEnv(env, "supplier-credentials:v1"),

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"app/internal/shopmodules"
+	"app/support/catalog"
 )
 
 // Only the customer's words can set the financial limits of a recommendation.
@@ -58,35 +59,8 @@ var (
 func itemColor(text string) string {
 	var color string
 	for _, word := range strings.Fields(normalizedPhrase(printColor.ReplaceAllString(text, " "))) {
-		switch word {
-		case "bianca", "bianche", "bianchi", "bianco", "white":
-			color = "white"
-		case "nero", "neri", "nere", "nera", "black":
-			color = "black"
-		case "grigio", "grigia", "grigie", "grigi", "grey", "gray":
-			color = "grey"
-		case "beige":
-			color = "beige"
-		case "marrone", "marroni", "brown":
-			color = "brown"
-		case "rosso", "rossa", "rosse", "rossi", "red":
-			color = "red"
-		case "rosa", "pink":
-			color = "pink"
-		case "arancione", "arancioni", "orange":
-			color = "orange"
-		case "giallo", "gialli", "gialle", "gialla", "yellow":
-			color = "yellow"
-		case "verde", "verdi", "green":
-			color = "green"
-		case "azzurro", "azzurri", "azzurra", "azzurre", "celeste", "celesti":
-			color = "light-blue"
-		case "blu", "blue":
-			color = "blue"
-		case "viola", "purple":
-			color = "purple"
-		case "multicolore", "multicolori":
-			color = "multi"
+		if family := catalog.ColorTerm(word); family != "" {
+			color = family
 		}
 	}
 	return color

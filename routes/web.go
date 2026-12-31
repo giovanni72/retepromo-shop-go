@@ -62,6 +62,7 @@ import (
 	"app/handlers/admin/regionalsettings"
 	"app/handlers/admin/registrationsettings"
 	"app/handlers/admin/roles"
+	"app/handlers/admin/searchsettings"
 	"app/handlers/admin/seo"
 	"app/handlers/admin/sessions"
 	"app/handlers/admin/setup"
@@ -242,6 +243,8 @@ func AdminEndpoints(route *routing.Router) {
 			route.Put("/settings/customer-fields", customerfields.Update).Middleware(adminaccess.RequireAny(adminaccess.RegistrationWrite))
 			route.Put("/settings/customer-fields/registration", registrationsettings.Update).
 				Middleware(adminaccess.RequireAny(adminaccess.RegistrationWrite))
+			route.Get("/settings/search", searchsettings.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("settings.search")
+			route.Put("/settings/search", searchsettings.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite), middleware.ThrottlePerMinute(12).WithBucket("admin-search-settings")).Limits(web.Limits{Body: 128 << 10, Fields: 1024})
 			route.Get("/settings/regional", regionalsettings.Edit).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead)).Name("settings.regional")
 			route.Put("/settings/regional", regionalsettings.Update).Middleware(adminaccess.RequireAny(adminaccess.SettingsWrite))
 			route.Get("/settings/translations", translations.Index).Middleware(adminaccess.RequireAny(adminaccess.SettingsRead))

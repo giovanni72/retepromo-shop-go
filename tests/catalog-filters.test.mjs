@@ -107,3 +107,12 @@ test('A selection keeps a short code submitted before the response arrives', (t)
     assert.equal(visits[1].url, '/en/search/XL?color=red&view=list&per_page=42');
     assert.equal(visits[0].cancel.mock.callCount(), 1);
 });
+
+test('Header words and size survive paging and independent filter changes', (t) => {
+    const { filters, listingUrl, listingQuery } = setup(t, 'search');
+    Object.assign(filters.value, { size: 'XL', words: true });
+    assert.equal(listingUrl({ color: 'blue' }), '/en/search/penna?words=true&size=XL&color=blue&view=list&per_page=42');
+    assert.equal(listingUrl({ size: '' }), '/en/search/penna?words=true&view=list&per_page=42');
+    filters.value.q = 'codice';
+    assert.equal(listingQuery().has('words'), false);
+});
